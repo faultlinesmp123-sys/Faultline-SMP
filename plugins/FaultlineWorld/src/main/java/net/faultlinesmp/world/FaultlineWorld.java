@@ -174,7 +174,19 @@ public final class FaultlineWorld extends JavaPlugin {
         List<File> out = new java.util.ArrayList<>();
         for (File d : new File[]{ worldDir, new File(worldDir, "dimensions/minecraft/overworld") })
             if (new File(d, "region").isDirectory()) out.add(d);
+        if (out.isEmpty()) findRegionDirs(worldDir, 0, out);   // any other layout: a "region" folder that isn't the Nether / End / a backup
         return out;
+    }
+
+    private static void findRegionDirs(File dir, int depth, List<File> out) {
+        File[] kids = dir.listFiles(File::isDirectory);
+        if (kids == null || depth > 4) return;
+        for (File k : kids) {
+            String n = k.getName().toLowerCase(java.util.Locale.ROOT);
+            if (n.startsWith("farlands_backup") || n.startsWith("dim-1") || n.startsWith("dim1") || n.contains("nether") || n.contains("end")) continue;
+            if (n.equals("region")) { out.add(dir); continue; }
+            findRegionDirs(k, depth + 1, out);
+        }
     }
 
     List<File> farFiles(File worldDir, int from) {
@@ -219,11 +231,13 @@ public final class FaultlineWorld extends JavaPlugin {
             return;
         }
         File worldDir = new File(Bukkit.getWorldContainer(), levelName());
-        if (!new File(worldDir, "level.dat").isFile() || overworldDirs(worldDir).isEmpty()) {
-            getLogger().warning("[World] the Farlands reset: no world at " + worldDir.getPath() + " (nothing moved).");
-            if (!mk.delete()) mk.deleteOnExit();
+        if (overworldDirs(worldDir).isEmpty()) {
+            // keep the marker: it runs on the next start once the folder is found
+            getLogger().warning("[World] the Farlands reset WAITS: no region folder found under " + worldDir.getAbsolutePath()
+                    + " (looked in region/, dimensions/minecraft/overworld/region/ and every sub-folder). Nothing moved.");
             return;
         }
+        getLogger().warning("[World] the Farlands reset is running: reading " + overworldDirs(worldDir));
         String stamp = new java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new java.util.Date());
         File backup = new File(worldDir, "farlands_backup_" + stamp);
         int moved = 0, failed = 0;

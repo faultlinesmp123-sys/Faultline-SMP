@@ -3963,6 +3963,8 @@ Notes:
   `FaultlineWorld.overworldDirs` checks both layouts; the backup keeps the same sub-path. The datapack wait also passes when the
   installed `datapacks/faultline_world.zip` already equals the jar's (`datapackReady`: it was installed on an earlier start). The
   command prints the folder it reads. RULE: never hard-code `<world>/region`.
+  No region folder found = the marker is KEPT (it used to be deleted: one bad start lost the request) and every sub-folder is
+  searched (`findRegionDirs`, skipping Nether / End / backups); the start logs which folders it reads.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

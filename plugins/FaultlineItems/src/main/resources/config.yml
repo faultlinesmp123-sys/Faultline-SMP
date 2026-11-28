@@ -569,14 +569,18 @@ mace:
 
 # ---------------- Mace limit (2.0) ----------------
 # Only this many maces can ever be crafted on the server. A mace that's destroyed (lava, fire, cactus, the void,
-# despawning) frees its place. /macelimit (op) lists them; /macelimit free <id> frees one by hand.
+# despawning) frees its place. Each mace has a number (#1-#5) on it. /maces = a menu of all of them (anyone);
+# staff: /macelimit list | give | take <player> | remove <n> | free <n|all> | max <n>.
 mace-limit:
   enabled: true
   max: 5
+  expire-days: 14              # a mace nobody holds (its holder offline) for this long crumbles and frees its number; 0 = never
+  public-holders: true         # /maces and the "changed hands" line show who holds each mace (staff always see it)
   announce:                    # when someone forges a mace, everyone gets:
     chat: true                 #   a chat line
     title: true                #   a title on screen
     sound: true                #   an anvil + mace slam sound
+    transfer: true             # "Mace #3 changed hands: Bob has it now (was Alice)."
 
 # ---------------- Mace enchantments (1.2.55) ----------------
 # A mace can only carry these (anything else is stripped; levels are capped): enchanting table, anvil, books, loot,

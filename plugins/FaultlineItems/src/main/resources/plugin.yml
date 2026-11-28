@@ -130,8 +130,8 @@ commands:
     usage: /queenspider spawn [<world> <x> <y> <z>] | killall | brood <servant|venom|ember|swift> [n] [asleep] | quake | nest [here [force]|list|tp [id] [entrance]|respawn [id]|delete [id]|forget [id]]
     permission: items.queenspider
   macelimit:
-    description: "Only 5 maces on the server: list them, free a place, change the limit."
-    usage: /macelimit [list|free <id|all>|max <n>]
+    description: "Only 5 maces on the server: /maces shows who holds each one (staff: give, take, free, change the limit)."
+    usage: /maces   (staff /macelimit [list|give|take <player>|remove <n>|free <n|all>|max <n>])
     aliases: [maces]
   dimlock:
     description: Lock / unlock the Nether and the End (portals still build, but nobody can go through)

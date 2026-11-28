@@ -31,8 +31,10 @@ import java.util.*;
  * one, no shift-click crafting); a mace that's DESTROYED (EntityRemoveEvent DEATH / DESPAWN / OUT_OF_WORLD on its item:
  * lava, fire, cactus, explosions, the void, despawning) frees its place. Maces from before this get an id the first time
  * they're seen in a survival inventory and count too (nobody loses theirs, but no new one is made while there are 5+).
- * MaceRules' restrict mode keeps every mace in its owner's inventory. /macelimit (items.macelimit, op):
- * list | free <id|all> | max <n>.
+ * MaceRules' restrict mode keeps every mace in its owner's inventory. OVERHAUL: each mace has a number (#1..#max, on its
+ * lore), /maces is a menu of every place (holder, who forged it, last held; staff: go to / take), a mace changing hands is
+ * announced, and one nobody holds for mace-limit.expire-days (14) crumbles and frees its number.
+ * /macelimit (items.macelimit, op): list | give | take <player> | remove <n|id> | free <n|id|all> | max <n>.
  */
 final class MaceLimit implements Listener, TabExecutor {
     final FaultlineItems plugin;
@@ -45,6 +47,15 @@ final class MaceLimit implements Listener, TabExecutor {
     final Map<Long, String> holders = new HashMap<>();
     /** Ids staff removed: any mace carrying one is deleted wherever it turns up (offline players, pickups). */
     final Set<Long> revoked = new HashSet<>();
+    /** OVERHAUL: id -> its number (#1..#max, the lowest free one when it's forged; shown on the item and in /maces). */
+    final Map<Long, Integer> slots = new HashMap<>();
+    /** id -> last time it was seen in an online survival player's inventory (ms): what the expiry counts from. */
+    final Map<Long, Long> seen = new HashMap<>();
+    /** id -> last "changed hands" broadcast (ms), so passing one back and forth doesn't spam chat. */
+    private final Map<Long, Long> lastTransfer = new HashMap<>();
+    private long lastSave;
+    static final String LINE_NUM = ChatColor.DARK_RED + "\u2726 Mace #", LINE_BY = ChatColor.DARK_GRAY + "Forged by ",
+            LINE_FOUND = ChatColor.DARK_GRAY + "First held by ";
 
     MaceLimit(FaultlineItems plugin) {
         this.plugin = plugin;
@@ -59,6 +70,14 @@ final class MaceLimit implements Listener, TabExecutor {
             try { holders.put(Long.parseLong(k), y.getString("holders." + k, "")); } catch (NumberFormatException ignored) { }
         }
         for (String k : y.getStringList("revoked")) { try { revoked.add(Long.parseLong(k)); } catch (NumberFormatException ignored) { } }
+        long now = System.currentTimeMillis();
+        for (Long id : maces.keySet()) {
+            int n = y.getInt("slots." + id, 0);
+            if (n > 0 && !slots.containsValue(n)) slots.put(id, n);
+            seen.put(id, y.getLong("seen." + id, now)); // maces from before this: their clock starts now
+        }
+        for (Long id : maces.keySet()) if (!slots.containsKey(id)) slots.put(id, freeSlot());
+        Bukkit.getScheduler().runTaskTimer(plugin, this::expire, 20L * 60, 20L * 600); // every 10 minutes
         Bukkit.getScheduler().runTaskTimer(plugin, this::sweep, 60L, 20L); // every second: an extra mace never lasts
     }
 
@@ -70,9 +89,50 @@ final class MaceLimit implements Listener, TabExecutor {
         YamlConfiguration y = new YamlConfiguration();
         for (var e : maces.entrySet()) y.set("maces." + e.getKey(), e.getValue());
         for (var e : holders.entrySet()) if (maces.containsKey(e.getKey())) y.set("holders." + e.getKey(), e.getValue());
+        for (var e : slots.entrySet()) if (maces.containsKey(e.getKey())) y.set("slots." + e.getKey(), e.getValue());
+        for (var e : seen.entrySet()) if (maces.containsKey(e.getKey())) y.set("seen." + e.getKey(), e.getValue());
         List<String> rv = new ArrayList<>(); for (Long id : revoked) rv.add(String.valueOf(id));
         y.set("revoked", rv);
         SafeYaml.write(plugin, file, y.saveToString());
+        lastSave = System.currentTimeMillis();
+    }
+
+    /** The lowest mace number no registered mace has. */
+    int freeSlot() { int n = 1; while (slots.containsValue(n)) n++; return n; }
+
+    /** A mace's number, or 0. */
+    int slot(Long id) { return id == null ? 0 : slots.getOrDefault(id, 0); }
+
+    /** Name in a "who;time" value ("~Name" = found with an old mace, not forged). */
+    static String maker(String v) { String w = v == null ? "?" : v.split(";", 2)[0]; return w.startsWith("~") ? w.substring(1) : w; }
+    static boolean found(String v) { return v != null && v.startsWith("~"); }
+
+    /** Puts "Mace #n of max" + who forged it on the item's lore (replacing an older line). True = the item changed. */
+    boolean label(ItemStack it) {
+        Long id = idOf(it);
+        if (id == null || !maces.containsKey(id)) return false;
+        String v = maces.get(id);
+        List<String> want = List.of(LINE_NUM + slot(id) + ChatColor.GRAY + " of " + max(), (found(v) ? LINE_FOUND : LINE_BY) + maker(v));
+        ItemMeta m = it.getItemMeta();
+        List<String> lore = m.hasLore() ? new ArrayList<>(m.getLore()) : new ArrayList<>();
+        List<String> old = new ArrayList<>(lore);
+        lore.removeIf(l -> l.startsWith(LINE_NUM) || l.startsWith(LINE_BY) || l.startsWith(LINE_FOUND));
+        lore.addAll(want);
+        if (lore.equals(old)) return false;
+        m.setLore(lore);
+        it.setItemMeta(m);
+        return true;
+    }
+
+    /** Takes our lines off a mace that no longer counts (freed / unlimited copies). */
+    static void unlabel(ItemStack it) {
+        if (it == null || !it.hasItemMeta()) return;
+        ItemMeta m = it.getItemMeta();
+        if (!m.hasLore()) return;
+        List<String> lore = new ArrayList<>(m.getLore());
+        if (!lore.removeIf(l -> l.startsWith(LINE_NUM) || l.startsWith(LINE_BY) || l.startsWith(LINE_FOUND))) return;
+        m.setLore(lore.isEmpty() ? null : lore);
+        it.setItemMeta(m);
     }
 
     /** An admin-made mace (/macelimit give) that never counts toward the limit and is never deleted by it. */
@@ -107,9 +167,12 @@ final class MaceLimit implements Listener, TabExecutor {
         }
         if (!maces.containsKey(id)) {
             maces.put(id, who + ";" + System.currentTimeMillis());
+            slots.put(id, freeSlot());
+            seen.put(id, System.currentTimeMillis());
             save();
-            plugin.getLogger().info("[MaceLimit] mace #" + id + " registered (" + who + "), " + maces.size() + "/" + max());
+            plugin.getLogger().info("[MaceLimit] mace #" + id + " registered as Mace " + slot(id) + " (" + who + "), " + maces.size() + "/" + max());
         }
+        label(it);
     }
 
     /** Every survival player's maces (inventory + cursor) get an id; old ones from before the limit are counted. */
@@ -128,13 +191,17 @@ final class MaceLimit implements Listener, TabExecutor {
             for (int i = 0; i < c.length; i++) {
                 ItemStack it = c[i];
                 if (extra(it, seen)) { p.getInventory().setItem(i, null); killed++; continue; }
-                if (fix(it, p, seen)) p.getInventory().setItem(i, it);
+                boolean edit = fix(it, p, seen);
+                edit |= label(it);
+                if (edit) p.getInventory().setItem(i, it);
                 changed |= hold(it, p);
             }
             ItemStack cur = p.getItemOnCursor();
             if (extra(cur, seen)) { p.setItemOnCursor(null); killed++; }
             else {
-                if (fix(cur, p, seen)) p.setItemOnCursor(cur);
+                boolean edit = fix(cur, p, seen);
+                edit |= label(cur);
+                if (edit) p.setItemOnCursor(cur);
                 changed |= hold(cur, p);
             }
             if (killed > 0) {
@@ -142,7 +209,7 @@ final class MaceLimit implements Listener, TabExecutor {
                 plugin.getLogger().warning("[MaceLimit] deleted " + killed + " extra mace(s) from " + p.getName() + " (limit " + maces.size() + "/" + max() + " full)");
             }
         }
-        if (changed) save();
+        if (changed || System.currentTimeMillis() - lastSave > 60_000 && !maces.isEmpty()) save(); // seen times once a minute
     }
 
     /**
@@ -172,16 +239,78 @@ final class MaceLimit implements Listener, TabExecutor {
             n++;
             plugin.getLogger().warning("[MaceLimit] over the limit: mace #" + id + " (" + who + ") revoked, " + maces.size() + "/" + max());
         }
+        renumber();
         if (n > 0) Bukkit.broadcastMessage(ChatColor.DARK_RED + "" + n + " extra mace" + (n == 1 ? "" : "s") + " over the limit of " + max() + " were deleted.");
         return n > 0;
+    }
+
+    /** After the limit was lowered: maces numbered over it move down to the free numbers (oldest first). */
+    void renumber() {
+        for (Long id : new ArrayList<>(maces.keySet())) {
+            if (slot(id) <= max()) continue;
+            slots.remove(id);
+            slots.put(id, freeSlot());
+        }
+    }
+
+    /** "3" = Mace #3, else a raw id. */
+    Long byNumber(long n) {
+        if (n > 0 && n <= 1000) for (var e : slots.entrySet()) if (e.getValue() == n) return e.getKey();
+        return n;
     }
 
     /** Remembers who has this mace now; true = that changed. */
     boolean hold(ItemStack it, Player p) {
         Long id = idOf(it);
         if (id == null || !maces.containsKey(id)) return false;
+        seen.put(id, System.currentTimeMillis());
         String v = p.getUniqueId() + ";" + p.getName();
-        return !v.equals(holders.put(id, v));
+        String was = holders.put(id, v);
+        if (v.equals(was)) return false;
+        if (was != null && !was.startsWith(p.getUniqueId() + ";")) announceTransfer(id, was.split(";", 2)[was.contains(";") ? 1 : 0], p.getName());
+        return true;
+    }
+
+    /** "Mace #3 changed hands: Bob has it now (was Alice)." Once per mace every 30 s at most. */
+    void announceTransfer(Long id, String from, String to) {
+        long now = System.currentTimeMillis();
+        plugin.getLogger().info("[MaceLimit] Mace " + slot(id) + " (#" + id + ") went from " + from + " to " + to);
+        if (!plugin.getConfig().getBoolean("mace-limit.announce.transfer", true)) return;
+        if (now - lastTransfer.getOrDefault(id, 0L) < 30_000) return;
+        lastTransfer.put(id, now);
+        boolean names = plugin.getConfig().getBoolean("mace-limit.public-holders", true);
+        Bukkit.broadcastMessage(ChatColor.DARK_RED + "\u2726 Mace #" + slot(id) + ChatColor.GRAY + " changed hands"
+                + (names ? ": " + ChatColor.WHITE + to + ChatColor.GRAY + " has it now (was " + from + ")." : "."));
+    }
+
+    /**
+     * A mace whose holder hasn't had it online for mace-limit.expire-days (14; 0 = never) crumbles: revoked (deleted when
+     * they log in) and its number is free to forge again. Quitters can't sit on a place forever.
+     */
+    void expire() {
+        if (!on()) return;
+        int days = plugin.getConfig().getInt("mace-limit.expire-days", 14);
+        if (days <= 0) return;
+        long now = System.currentTimeMillis(), limit = days * 86_400_000L;
+        int n = 0;
+        for (Long id : new ArrayList<>(maces.keySet())) {
+            String h = holders.get(id);
+            if (h != null) {
+                try { Player on = Bukkit.getPlayer(UUID.fromString(h.split(";", 2)[0])); if (on != null && on.isOnline()) continue; }
+                catch (IllegalArgumentException ignored) { }
+            }
+            if (now - seen.getOrDefault(id, now) < limit) continue;
+            String who = h == null ? maker(maces.get(id)) : h.split(";", 2)[h.contains(";") ? 1 : 0];
+            int num = slot(id);
+            revoked.add(id);
+            free(id);
+            n++;
+            plugin.getLogger().warning("[MaceLimit] Mace " + num + " (#" + id + ", " + who + ") expired after " + days + " days unseen");
+            if (plugin.getConfig().getBoolean("mace-limit.announce.chat", true))
+                Bukkit.broadcastMessage(ChatColor.DARK_RED + "\u2726 Mace #" + num + ChatColor.GRAY + " (" + who + ") went " + days
+                        + " days without being held and crumbled. " + ChatColor.WHITE + "One can be forged again.");
+        }
+        if (n > 0) save();
     }
 
     boolean gone(ItemStack it) { Long id = idOf(it); return id != null && revoked.contains(id); }
@@ -235,6 +364,9 @@ final class MaceLimit implements Listener, TabExecutor {
         if (id == null) return;
         maces.remove(id);
         holders.remove(id);
+        slots.remove(id);
+        seen.remove(id);
+        lastTransfer.remove(id);
     }
 
     /** Registers / re-ids one mace in a sweep; true = the item was changed. */
@@ -251,7 +383,7 @@ final class MaceLimit implements Listener, TabExecutor {
             return true;
         }
         if (id != null && maces.containsKey(id)) return false;
-        register(it, p.getName());
+        register(it, "~" + p.getName()); // an old mace from before the limit: found, not forged
         seen.add(idOf(it));
         return true;
     }
@@ -300,7 +432,7 @@ final class MaceLimit implements Listener, TabExecutor {
             if (!others.isEmpty()) Bukkit.getScheduler().runTask(plugin, () -> {
                 if (from > 0 && !holds(p, from)) return; // the craft didn't go through
                 boolean changed = false;
-                for (Long id : others) if (!holds(p, id) && maces.remove(id) != null) changed = true;
+                for (Long id : others) if (!holds(p, id) && maces.containsKey(id)) { free(id); changed = true; }
                 if (changed) { save(); plugin.getLogger().info("[MaceLimit] maces " + others + " merged into #" + from + ", " + maces.size() + "/" + max()); }
             });
             return;
@@ -321,7 +453,7 @@ final class MaceLimit implements Listener, TabExecutor {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (made == null) return;
             if (!holds(p, made)) {
-                if (maces.remove(made) != null) { save(); plugin.getLogger().info("[MaceLimit] mace #" + made + " wasn't really crafted, place freed"); }
+                if (maces.containsKey(made)) { free(made); save(); plugin.getLogger().info("[MaceLimit] mace #" + made + " wasn't really crafted, place freed"); }
                 return;
             }
             announceForge(p, max() - maces.size());
@@ -382,7 +514,8 @@ final class MaceLimit implements Listener, TabExecutor {
         // AUDIT: a click that doesn't take the result (not enough levels, cursor busy) still fires: check a tick later that
         // the second mace really went (not still in the anvil, the inventory or on the cursor)
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (holds(p, gone) || maces.remove(gone) == null) return;
+            if (holds(p, gone) || !maces.containsKey(gone)) return;
+            free(gone);
             save();
             plugin.getLogger().info("[MaceLimit] mace #" + gone + " was merged into #" + keep + ", " + maces.size() + "/" + max());
         });
@@ -397,10 +530,11 @@ final class MaceLimit implements Listener, TabExecutor {
         if (id == null || !maces.containsKey(id)) return;
         EntityRemoveEvent.Cause c = e.getCause();
         if (c != EntityRemoveEvent.Cause.DEATH && c != EntityRemoveEvent.Cause.DESPAWN && c != EntityRemoveEvent.Cause.OUT_OF_WORLD) return;
-        maces.remove(id);
+        int num = slot(id);
+        free(id);
         save();
-        plugin.getLogger().info("[MaceLimit] mace #" + id + " was destroyed (" + c + "), " + maces.size() + "/" + max());
-        Bukkit.broadcastMessage(ChatColor.DARK_RED + "A mace was destroyed. " + ChatColor.GRAY + "One can be forged again.");
+        plugin.getLogger().info("[MaceLimit] Mace " + num + " (#" + id + ") was destroyed (" + c + "), " + maces.size() + "/" + max());
+        Bukkit.broadcastMessage(ChatColor.DARK_RED + "\u2726 Mace #" + num + " was destroyed. " + ChatColor.GRAY + "One can be forged again.");
     }
 
     /** A removed mace picked up (dropped before staff took it, or a dupe) is deleted on the spot. */
@@ -428,13 +562,14 @@ final class MaceLimit implements Listener, TabExecutor {
 
     void removeId(CommandSender s, long id) {
         String h = holders.get(id);
+        int num = slot(id);
         revoked.add(id);
         free(id);
         int n = 0;
         for (Player p : Bukkit.getOnlinePlayers()) { int k = strip(p, false); if (k > 0) { n += k; p.sendMessage(ChatColor.RED + "Staff removed your mace."); } }
         save();
         String who = h == null ? "?" : h.split(";", 2)[h.contains(";") ? 1 : 0];
-        s.sendMessage(ChatColor.GREEN + "Mace #" + id + " (" + who + ") removed" + (n > 0 ? "" : ": it's deleted wherever it turns up") + ". Maces: " + maces.size() + "/" + max());
+        s.sendMessage(ChatColor.GREEN + "Mace #" + num + " (" + who + ") removed" + (n > 0 ? "" : ": it's deleted wherever it turns up") + ". Maces: " + maces.size() + "/" + max());
         announceRemoved(who);
     }
 
@@ -446,22 +581,28 @@ final class MaceLimit implements Listener, TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
-        if (!s.hasPermission("items.macelimit")) { s.sendMessage(ChatColor.GRAY + "Maces on the server: " + maces.size() + "/" + max()); return true; }
+        if (!s.hasPermission("items.macelimit") || a.length == 0) {
+            if (s instanceof Player p) { open(p); return true; }
+            if (!s.hasPermission("items.macelimit")) { s.sendMessage(ChatColor.GRAY + "Maces on the server: " + maces.size() + "/" + max()); return true; }
+        }
         String sub = a.length > 0 ? a[0].toLowerCase(Locale.ROOT) : "list";
         switch (sub) {
             case "free" -> {
                 if (a.length < 2) { s.sendMessage(ChatColor.RED + "/macelimit free <id|all>"); return true; }
-                if (a[1].equalsIgnoreCase("all")) { maces.clear(); save(); s.sendMessage(ChatColor.GREEN + "Every mace place freed (maces still out there are counted again when seen)."); return true; }
+                if (a[1].equalsIgnoreCase("all")) { for (Long id : new ArrayList<>(maces.keySet())) free(id); save(); s.sendMessage(ChatColor.GREEN + "Every mace place freed (maces still out there are counted again when seen)."); return true; }
                 try {
                     long id = Long.parseLong(a[1].replace("#", ""));
-                    s.sendMessage(maces.remove(id) != null ? ChatColor.GREEN + "Freed mace #" + id + "." : ChatColor.RED + "No mace #" + id + ".");
+                    Long real = byNumber(id);
+                    boolean had = real != null && maces.containsKey(real);
+                    if (had) free(real);
+                    s.sendMessage(had ? ChatColor.GREEN + "Freed mace #" + id + "." : ChatColor.RED + "No mace #" + id + ".");
                     save();
                 } catch (NumberFormatException ex) { s.sendMessage(ChatColor.RED + "Not an id: " + a[1]); }
             }
             case "take", "remove" -> { // /macelimit take <player>: delete their mace(s), online or off
                 if (a.length < 2) { s.sendMessage(ChatColor.RED + "/macelimit take <player>   (or /macelimit remove <id>)"); return true; }
                 Long byId = null;
-                try { byId = Long.parseLong(a[1].replace("#", "")); } catch (NumberFormatException ignored) { }
+                try { byId = byNumber(Long.parseLong(a[1].replace("#", ""))); } catch (NumberFormatException ignored) { }
                 if (byId != null && (maces.containsKey(byId) || holders.containsKey(byId))) { removeId(s, byId); return true; }
                 Player t = Bukkit.getPlayerExact(a[1]);
                 if (t != null) {
@@ -502,16 +643,134 @@ final class MaceLimit implements Listener, TabExecutor {
             }
             default -> {
                 s.sendMessage(ChatColor.GOLD + "Maces: " + maces.size() + "/" + max() + (on() ? "" : ChatColor.GRAY + " (limit off)"));
-                for (var e : maces.entrySet()) {
-                    String[] v = e.getValue().split(";", 2);
-                    String h = holders.get(e.getKey());
-                    s.sendMessage(ChatColor.GRAY + " #" + e.getKey() + ChatColor.WHITE + " made/first held by " + v[0]
-                            + (h == null ? "" : ChatColor.GRAY + ", now " + ChatColor.WHITE + h.split(";", 2)[1]));
+                List<Long> ids = new ArrayList<>(maces.keySet());
+                ids.sort(Comparator.comparingInt(this::slot));
+                for (Long id : ids) {
+                    String v = maces.get(id);
+                    String h = holders.get(id);
+                    s.sendMessage(ChatColor.DARK_RED + " Mace " + slot(id) + ChatColor.DARK_GRAY + " (#" + id + ")" + ChatColor.GRAY
+                            + (found(v) ? " first held by " : " forged by ") + ChatColor.WHITE + maker(v)
+                            + (h == null ? "" : ChatColor.GRAY + ", now " + ChatColor.WHITE + h.split(";", 2)[h.contains(";") ? 1 : 0])
+                            + ChatColor.GRAY + ", held " + ago(seen.get(id)));
                 }
-                s.sendMessage(ChatColor.DARK_GRAY + "/macelimit give [player], take <player>, remove <id>, free <id|all>, max <n>");
+                s.sendMessage(ChatColor.DARK_GRAY + "/maces = the menu. /macelimit give [player], take <player>, remove <n|id>, free <n|id|all>, max <n>");
             }
         }
         return true;
+    }
+
+    // ------------------------------------------------------------------ the /maces menu
+
+    /** The menu's holder: which slot shows which mace id. */
+    static final class Menu implements org.bukkit.inventory.InventoryHolder {
+        org.bukkit.inventory.Inventory inv;
+        final Map<Integer, Long> at = new HashMap<>();
+        @Override public org.bukkit.inventory.Inventory getInventory() { return inv; }
+    }
+
+    static String ago(Long t) {
+        if (t == null) return "never";
+        long m = (System.currentTimeMillis() - t) / 60_000;
+        if (m < 2) return "just now";
+        if (m < 60) return m + " min ago";
+        if (m < 48 * 60) return (m / 60) + " h ago";
+        return (m / 1440) + " days ago";
+    }
+
+    /** Every mace place: forged ones (number, holder, who forged it, when it was last held) and the ones still open. */
+    void open(Player p) {
+        boolean staff = p.hasPermission("items.macelimit");
+        boolean names = staff || plugin.getConfig().getBoolean("mace-limit.public-holders", true);
+        int places = Math.max(max(), maces.size());
+        int rows = Math.min(6, 2 + (places + 6) / 7);
+        Menu menu = new Menu();
+        menu.inv = Bukkit.createInventory(menu, rows * 9, ChatColor.DARK_RED + "The Maces " + ChatColor.DARK_GRAY + "(" + maces.size() + "/" + max() + ")");
+        Map<Integer, Long> byNum = new HashMap<>();
+        for (Long id : maces.keySet()) byNum.put(slot(id), id);
+        int days = plugin.getConfig().getInt("mace-limit.expire-days", 14);
+        for (int n = 1; n <= places && n <= (rows - 2) * 7; n++) {
+            int at = 9 + ((n - 1) / 7) * 9 + 1 + (n - 1) % 7;
+            Long id = byNum.get(n);
+            ItemStack icon;
+            List<String> lore = new ArrayList<>();
+            if (id == null) {
+                icon = new ItemStack(Material.LIGHT_GRAY_STAINED_GLASS_PANE);
+                lore.add(ChatColor.GRAY + "Not forged yet.");
+                lore.add(ChatColor.DARK_GRAY + "Craft a mace to claim it.");
+                ItemMeta m = icon.getItemMeta();
+                m.setDisplayName(ChatColor.GRAY + "Mace #" + n);
+                m.setLore(lore);
+                icon.setItemMeta(m);
+            } else {
+                icon = new ItemStack(Material.MACE);
+                String v = maces.get(id), h = holders.get(id);
+                boolean online = false;
+                String holder = h == null ? null : h.split(";", 2)[h.contains(";") ? 1 : 0];
+                if (h != null) try { Player o = Bukkit.getPlayer(UUID.fromString(h.split(";", 2)[0])); online = o != null && o.isOnline(); } catch (IllegalArgumentException ignored) { }
+                if (names) lore.add(ChatColor.GRAY + "Held by " + ChatColor.WHITE + (holder == null ? "nobody yet" : holder)
+                        + (holder == null ? "" : online ? ChatColor.GREEN + " (online)" : ChatColor.DARK_GRAY + " (offline)"));
+                lore.add(ChatColor.GRAY + (found(v) ? "First held by " : "Forged by ") + ChatColor.WHITE + maker(v));
+                try { long t = Long.parseLong(v.split(";", 2)[1]); lore.add(ChatColor.DARK_GRAY + (found(v) ? "Found " : "Forged ") + ago(t)); } catch (RuntimeException ignored) { }
+                if (!online) lore.add(ChatColor.DARK_GRAY + "Last held " + ago(seen.get(id)));
+                if (days > 0 && !online) {
+                    long left = days * 86_400_000L - (System.currentTimeMillis() - seen.getOrDefault(id, System.currentTimeMillis()));
+                    lore.add(ChatColor.DARK_GRAY + "Crumbles in " + Math.max(0, left / 86_400_000L) + " days if nobody holds it");
+                }
+                if (staff) {
+                    lore.add("");
+                    lore.add(ChatColor.YELLOW + "Left-click" + ChatColor.GRAY + ": go to the holder");
+                    lore.add(ChatColor.RED + "Shift + right-click" + ChatColor.GRAY + ": take it away");
+                    lore.add(ChatColor.DARK_GRAY + "id #" + id);
+                }
+                ItemMeta m = icon.getItemMeta();
+                m.setDisplayName(ChatColor.DARK_RED + "" + ChatColor.BOLD + "Mace #" + n);
+                m.setLore(lore);
+                icon.setItemMeta(m);
+                menu.at.put(at, id);
+            }
+            menu.inv.setItem(at, icon);
+        }
+        ItemStack info = new ItemStack(Material.HEAVY_CORE);
+        ItemMeta im = info.getItemMeta();
+        im.setDisplayName(ChatColor.DARK_RED + "" + ChatColor.BOLD + "Only " + max() + " maces can exist");
+        List<String> il = new ArrayList<>();
+        il.add(ChatColor.GRAY + "Forged: " + ChatColor.WHITE + maces.size() + "/" + max());
+        il.add(ChatColor.GRAY + (full() ? "No more can be crafted until one is lost." : (max() - maces.size()) + " can still be crafted."));
+        il.add(ChatColor.DARK_GRAY + "A mace destroyed (lava, fire, the void, despawning)");
+        il.add(ChatColor.DARK_GRAY + "frees its place" + (days > 0 ? ", and so does one nobody holds for " + days + " days." : "."));
+        il.add(ChatColor.DARK_GRAY + "Maces stay in your inventory: no chests, bundles or shulkers.");
+        im.setLore(il);
+        info.setItemMeta(im);
+        menu.inv.setItem(4, info);
+        p.openInventory(menu.inv);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onMenuClick(org.bukkit.event.inventory.InventoryClickEvent e) {
+        if (!(e.getView().getTopInventory().getHolder(false) instanceof Menu menu)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getView().getTopInventory()) return;
+        Long id = menu.at.get(e.getRawSlot());
+        if (id == null || !p.hasPermission("items.macelimit") || !maces.containsKey(id)) return;
+        if (e.isShiftClick() && e.isRightClick()) {
+            p.closeInventory();
+            removeId(p, id);
+            return;
+        }
+        if (e.isLeftClick()) {
+            String h = holders.get(id);
+            Player o = null;
+            if (h != null) try { o = Bukkit.getPlayer(UUID.fromString(h.split(";", 2)[0])); } catch (IllegalArgumentException ignored) { }
+            if (o == null) { p.sendMessage(ChatColor.GRAY + "Its holder is offline."); return; }
+            p.closeInventory();
+            p.teleport(o.getLocation());
+            p.sendMessage(ChatColor.GREEN + "Teleported to " + o.getName() + " (Mace #" + slot(id) + ").");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onMenuDrag(org.bukkit.event.inventory.InventoryDragEvent e) {
+        if (e.getView().getTopInventory().getHolder(false) instanceof Menu) e.setCancelled(true);
     }
 
     @Override
@@ -524,10 +783,10 @@ final class MaceLimit implements Listener, TabExecutor {
             for (String v : holders.values()) { String[] x = v.split(";", 2); if (x.length == 2) out.add(x[1]); }
             return new ArrayList<>(out);
         }
-        if (a.length == 2 && a[0].equalsIgnoreCase("remove")) { List<String> out = new ArrayList<>(); for (Long id : maces.keySet()) out.add(String.valueOf(id)); return out; }
+        if (a.length == 2 && a[0].equalsIgnoreCase("remove")) { List<String> out = new ArrayList<>(); for (Long id : maces.keySet()) out.add(String.valueOf(slot(id))); return out; }
         if (a.length == 2 && a[0].equalsIgnoreCase("free")) {
             List<String> out = new ArrayList<>(List.of("all"));
-            for (Long id : maces.keySet()) out.add(String.valueOf(id));
+            for (Long id : maces.keySet()) out.add(String.valueOf(slot(id)));
             return out;
         }
         return List.of();

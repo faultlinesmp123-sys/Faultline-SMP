@@ -3360,7 +3360,7 @@ Notes:
   gone (`death.respawn` is ignored; `/den home` still works); the dome Respawn Pod can't be bought and doesn't work there;
   Spawn Pads do nothing in `spawn-pad.no-spawn-worlds` [faultline_deep]. Don't add one back unless asked.
 - **5 maces, inventory only (Items, same 2.0.0)**: `Items/MaceLimit.java` (`mace-limit:` enabled / max 5, data `maces.yml`,
-  `/macelimit [list|free <id|all>|max <n>]` (alias `/maces`, `items.macelimit` op; others see the count)): every mace gets an id
+  `/macelimit [list|give|take|remove <n>|free <n|all>|max <n>]` (alias `/maces` = the menu for anyone; `items.macelimit` op)): every mace gets an id
   (item PDC `faultlineitems:mace_id`, random long) when crafted or first seen in a survival inventory (old maces count); crafting
   refused at the limit (grid result cleared, no shift / number-key crafting, Crafter blocks never make one); a forge is
   broadcast. A mace made FROM a mace (Stormbreaker) takes its id (no new count); an anvil / grindstone result that ate a second
@@ -4058,6 +4058,19 @@ Notes:
   arrow at a hidden Queen / brood body after the shooter logged off (null shooter = an error every tick in `HitBox.arrows`);
   the Chrome Runner's `head-skin` reads only online / cached names (an unknown name was a Mojang web lookup on the main thread
   on every spawn).
+- **Mace limit overhaul (Items, same 2.0.0)**: every registered mace has a NUMBER (#1..#max, the lowest free one when it's
+  forged or first found; `MaceLimit.slots`, saved as `slots:` in maces.yml) shown on its lore ("✦ Mace #3 of 5" + "Forged by X" /
+  "First held by X" for maces from before the limit: maker stored as "~Name"; `label()` every sweep, our lines only). `/maces`
+  (anyone) = a menu of every place (`MaceLimit.Menu`, drag guard): forged ones with holder online / offline, who forged it, when,
+  last held, days until it crumbles; open places as grey panes; staff: left-click = teleport to the holder, shift + right-click =
+  take it. A mace changing hands (a different player's inventory in the sweep) is broadcast "Mace #3 changed hands: Bob has it now
+  (was Alice)" (`announce.transfer`, once per mace per 30 s). EXPIRY (`mace-limit.expire-days` 14, 0 = never; checked every 10
+  min): a mace not seen in an ONLINE survival player's inventory for that long (`seen`, saved; a holder online never expires) is
+  revoked (deleted when they log in) and its number freed, broadcast. `mace-limit.public-holders` true (false = only staff see
+  names). Staff commands take a NUMBER (`remove 3`, `free 3`; raw ids still work: `byNumber`); `/macelimit list` = text.
+  Lowering `max` renumbers maces over it. Tested (scratch `ml3/Ml3`: numbers, reuse, found lore, transfer line, expiry, online
+  holder kept, menu, restart). The older `ml/MlTest` + `ml2/Ml2` fail 5 checks on BOTH the old and new jar: they fill more than
+  5 places, which the per-second enforcement now trims (test staleness).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

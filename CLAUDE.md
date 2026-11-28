@@ -3991,6 +3991,12 @@ Notes:
   join and in `/discord`; `/discord status` shows where the URL came from and Discord's last answer (`lastCode`); `/discord test`
   sends one message straight away and tells the sender Discord's answer (204 ok, 401/403/404 = webhook deleted / wrong, 0 = no
   connection). Tested (scratch `dc/DcTest`, a local HTTP server as the webhook).
+- **The Toilet Raid is GONE (Items, Index; same 2.0.0)**: the owner asked. `ToiletRaid.java` is now only the shared reward
+  runner (`ToiletRaid.rewards` + `ENCHANTS` + `PERM`, used by the nest Queen, the Chrome Runner, Farlands loot) and a cleanup:
+  leftover `faultline_toilet*` entities are removed (startup + EntitiesLoadEvent), a Golden Plunger is deleted on use and on
+  join, and `toilet_grief.yml` is healed once at startup (only where the spot is still air / liquid) and deleted. `/toiletraid`,
+  the `toilet-raid:` config, the /itemsmenu and /adminmenu plunger, the 8 Index entries and the Flushed achievement are gone.
+  Don't bring it back unless asked.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

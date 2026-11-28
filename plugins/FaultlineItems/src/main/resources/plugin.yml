@@ -19,9 +19,6 @@ commands:
   legendary:
     description: Legendary weapons (admins) - list, give, reset
     permission: items.legendary.admin
-  toiletraid:
-    description: The Toilet Raid (admins) - start, boss, spawn, stop, restore, plunger
-    permission: items.adminbosses
   chromerunner:
     description: The Chrome Runner boss (admins) - summon, kill, chip, spine
     permission: items.adminbosses

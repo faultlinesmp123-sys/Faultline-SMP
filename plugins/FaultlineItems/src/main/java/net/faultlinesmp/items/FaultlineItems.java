@@ -490,7 +490,6 @@ public final class FaultlineItems extends JavaPlugin {
         if (getCommand("legendary") != null) { getCommand("legendary").setExecutor(legendary); getCommand("legendary").setTabCompleter(legendary); }
         toiletRaid = new ToiletRaid(this);
         getServer().getPluginManager().registerEvents(toiletRaid, this);
-        if (getCommand("toiletraid") != null) { getCommand("toiletraid").setExecutor(toiletRaid); getCommand("toiletraid").setTabCompleter(toiletRaid); }
         chromeRunner = new ChromeRunner(this);
         getServer().getPluginManager().registerEvents(chromeRunner, this);
         if (getCommand("chromerunner") != null) { getCommand("chromerunner").setExecutor(chromeRunner); getCommand("chromerunner").setTabCompleter(chromeRunner); }
@@ -785,7 +784,6 @@ public final class FaultlineItems extends JavaPlugin {
         if (abilities != null) try { abilities.disable(); } catch (RuntimeException ignored) { }
         if (legendary != null) try { legendary.disable(); } catch (RuntimeException ignored) { }
         if (worldBlock != null) try { worldBlock.disable(); } catch (RuntimeException ignored) { }
-        if (toiletRaid != null) try { toiletRaid.shutdown(); } catch (RuntimeException ignored) { }
         if (chromeRunner != null) try { chromeRunner.shutdown(); } catch (RuntimeException ignored) { }
         if (farlands != null) try { farlands.shutdown(); } catch (RuntimeException ignored) { }
         if (blueObsidian != null) try { blueObsidian.shutdown(); } catch (RuntimeException ignored) { }
@@ -6804,7 +6802,6 @@ public final class FaultlineItems extends JavaPlugin {
                 pl -> pl.spawnPad.item(org.bukkit.DyeColor.WHITE, 1), // 1.3.41
                 pl -> pl.backpack.item(), // 1.2.78
                 pl -> pl.krampus.bell(1), // 1.2.78: summons Krampus
-                pl -> pl.toiletRaid.plunger(1), // 1.3.38: starts the Toilet Raid (admins)
                 pl -> pl.chromeRunner.chip(1), // 1.3.38: summons the Chrome Runner (admins)
                 pl -> pl.chromeRunner.spine(),
                 pl -> pl.farlandsNight.sigil(1), // 2.0: starts a Blood Rain (in the Farlands)

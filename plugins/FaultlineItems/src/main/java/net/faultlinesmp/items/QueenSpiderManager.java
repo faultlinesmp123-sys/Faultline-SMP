@@ -98,6 +98,7 @@ final class QueenSpiderManager implements Listener {
         Location lastSpot;       // 1.3.56: stuck checks
         int stuck;
         int exposed;             // 2.0: seconds a wild queen has spent under the open sky with nobody near
+        boolean natural;         // spawned on her own in a cave (only those burrow away)
     }
 
     private final FaultlineItems plugin;
@@ -150,6 +151,8 @@ final class QueenSpiderManager implements Listener {
         if (random.nextDouble() >= Balance.num(plugin, "queen-spider-boss.spawn-chance", 0.01, 0.0025)) return; // 1.3.44: 4x rarer
         if (!roomFor(loc)) return;
         makeQueen(spider);
+        Queen made = queens.get(spider.getUniqueId());
+        if (made != null) made.natural = true;
     }
 
     /** 2.0: deep underground = at least `min-rock-above` (10) blocks under the top of that column. Sky light alone let
@@ -1302,7 +1305,9 @@ final class QueenSpiderManager implements Listener {
     private boolean surfaced(Queen q) {
         Location l = q.body.getLocation();
         boolean open = l.getBlockY() >= l.getWorld().getHighestBlockYAt(l.getBlockX(), l.getBlockZ()) - 1;
-        if (!open || nearestSurvival(l, cfg("surface-leash", 20)) != null) { q.exposed = 0; return false; }
+        // only a queen that spawned on her own burrows: an egg / /queenspider spawn / itemsmenu queen (an admin in creative
+        // watching her) vanished 20 s after it was put down. Never once a player has hit her, never with anyone watching.
+        if (!q.natural || !q.fighters.isEmpty() || !open || anyoneNear(l, cfg("surface-leash", 20))) { q.exposed = 0; return false; }
         q.exposed++;
         if (q.exposed < cfg("surface-seconds", 20)) return false;
         l.getWorld().spawnParticle(Particle.BLOCK, l, 60, q.scale * 0.5, 0.4, q.scale * 0.5, l.clone().add(0, -1, 0).getBlock().getBlockData());
@@ -1310,6 +1315,12 @@ final class QueenSpiderManager implements Listener {
         plugin.getLogger().info("[QueenSpider] a wild queen at " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ() + " burrowed back underground");
         remove(q);
         return true;
+    }
+
+    private static boolean anyoneNear(Location l, double r) {
+        for (Player p : l.getWorld().getPlayers())
+            if (p.getGameMode() != GameMode.SPECTATOR && p.getLocation().distanceSquared(l) <= r * r) return true;
+        return false;
     }
 
     /** Takes a queen away now (her nest's chunk unloaded, the plugin stopping). */

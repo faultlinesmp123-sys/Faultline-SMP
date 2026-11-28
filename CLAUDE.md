@@ -4027,6 +4027,11 @@ Notes:
   `faultlineitems:mace_free` + lore "Doesn't count toward the mace limit": `MaceLimit.unlimited(it)` makes `idOf` null, so it's
   never registered, never counted, never deleted by the sweep / `extra()` / pickups while the limit is full. `/macelimit take
   <player>` still deletes it; MaceRules (inventory only) and MaceEnchants still apply. Tested (scratch `ml2/Ml2`).
+- **Queens vanishing (Items, same 2.0.0)**: the 2.0 "wild queen burrows back underground" rule (open sky, no SURVIVAL player within
+  20 for 20 s) also hit queens from the egg, `/queenspider spawn` and /itemsmenu: an admin watching in creative didn't count,
+  so she vanished 20 s after being put down. Now only a queen that spawned on her own (`Queen.natural`, set in `onSpawn`)
+  burrows, never once a player has hit her (`fighters`), and any non-spectator player within 20 holds her (`anyoneNear`).
+  Tested (scratch `nest/d7/BurrowTest`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

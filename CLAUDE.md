@@ -4052,6 +4052,12 @@ Notes:
   5/5, DupeGuard 15/15, Submersible 22/22 (`sub/SubTest2` with `tp/pat`), PvPManager truce, Farlands / Rim / mountain gear /
   NestGuard / abilities / Caravan / guests / mobs. Tests still holding old numbers (not bugs): FarTest +25% (now +15%) and
   Blood Rain +50% (now +30%), RimTest depth at 4500 (the rim moved), MgTest's queen burrow (egg queens no longer burrow).
+- **Audit 3 (Items, same 2.0.0)**: checked clean: every getCommand has a plugin.yml entry, interact handlers that use
+  up items, async tasks (only file / HTTP work, world access goes back to the main thread), lists changed while looped,
+  config enum parsing, config sections read without a null check, unchecked casts, hard-coded world names. Fixed: a player's
+  arrow at a hidden Queen / brood body after the shooter logged off (null shooter = an error every tick in `HitBox.arrows`);
+  the Chrome Runner's `head-skin` reads only online / cached names (an unknown name was a Mojang web lookup on the main thread
+  on every spawn).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

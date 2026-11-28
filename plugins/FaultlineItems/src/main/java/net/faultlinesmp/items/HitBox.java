@@ -135,7 +135,7 @@ final class HitBox implements Listener {
                 org.bukkit.util.RayTraceResult hit = bb.rayTrace(at.toVector(), v.clone().multiply(1 / len), len + 0.3);
                 if (hit == null) continue;
                 if (a.getPierceLevel() > 0 && a.getScoreboardTags().contains("faultline_hit_" + h.body.getEntityId())) continue;
-                Player shooter = (Player) a.getShooter();
+                if (!(a.getShooter() instanceof Player shooter) || !shooter.isOnline()) { it.remove(); break; }
                 double dmg;
                 if (a instanceof org.bukkit.entity.Trident) dmg = 8;
                 else {

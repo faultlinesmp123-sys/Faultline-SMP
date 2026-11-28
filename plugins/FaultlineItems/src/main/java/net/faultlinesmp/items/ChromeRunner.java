@@ -214,7 +214,7 @@ final class ChromeRunner implements Listener, CommandExecutor, TabCompleter {
         try {
             String name = plugin.getConfig().getString("chrome-runner.head-skin", "");
             OfflinePlayer who = null;
-            if (name != null && !name.isBlank()) who = Bukkit.getOfflinePlayer(name);
+            if (name != null && !name.isBlank()) { who = Bukkit.getPlayerExact(name); if (who == null) who = Bukkit.getOfflinePlayerIfCached(name); } // never a web lookup on the main thread
             else { List<? extends Player> on = new ArrayList<>(Bukkit.getOnlinePlayers()); if (!on.isEmpty()) who = on.get(random.nextInt(on.size())); }
             if (who != null && h.getItemMeta() instanceof SkullMeta sm) { sm.setOwningPlayer(who); h.setItemMeta(sm); }
         } catch (RuntimeException ignored) { }

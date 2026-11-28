@@ -135,3 +135,14 @@ daily-stats:
   enabled: true
   zone: "America/New_York"
   hour: 9
+
+# 2.0: the Ledger = our own CoreProtect. Logs block breaks / places / explosions / fire / mobs changing blocks and what's taken
+# from / put in chests. /co (and /core, /coreprotect) are ours while CoreProtect isn't running; /ledger always works.
+ledger:
+  enabled: true
+  keep-days: 30               # older day files are deleted
+  take-co-command: auto       # auto = only while CoreProtect is missing or turned off; true = always ours; false = never
+  default-radius: 10
+  max-lookup: 20000
+  max-blocks: 500000          # biggest rollback
+  blocks-per-tick: 4000

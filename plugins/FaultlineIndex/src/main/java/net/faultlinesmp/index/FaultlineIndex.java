@@ -174,6 +174,10 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
         dupeGuard = new DupeGuard(this); // 1.9.13: serial numbers on valuables, copies deleted + kicked
         getServer().getPluginManager().registerEvents(dupeGuard, this);
         if (getCommand("dupeguard") != null) getCommand("dupeguard").setExecutor(dupeGuard);
+        ledger = new Ledger(this); // 2.0: our own CoreProtect (/co while CoreProtect is off, /ledger always)
+        getServer().getPluginManager().registerEvents(ledger, this);
+        getCommand("ledger").setExecutor(ledger);
+        getCommand("ledger").setTabCompleter(ledger);
         getCommand("watch").setExecutor(watch);
         getCommand("watch").setTabCompleter(watch);
         getCommand("serverstats").setExecutor(new ServerStats(this));
@@ -252,6 +256,8 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
         }
     }
 
+    Ledger ledger;
+
     @Override
     public void onDisable() {
         saveProgress();
@@ -259,6 +265,7 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
         if (saveGuard != null) try { saveGuard.shutdown(); } catch (RuntimeException ignored) { }
         if (dupeGuard != null) try { dupeGuard.save(); } catch (RuntimeException ignored) { }
         if (watch != null) try { watch.shutdown(); } catch (RuntimeException ignored) { }
+        if (ledger != null) try { ledger.shutdown(); } catch (RuntimeException ignored) { }
         if (daily != null) try { daily.save(); } catch (RuntimeException ignored) { }
         if (discord != null) try { discord.serverStopping(); } catch (RuntimeException ignored) { }
         SafeYaml.flush(); // 1.9.10: let data files still being written finish

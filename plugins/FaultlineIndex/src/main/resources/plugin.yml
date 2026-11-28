@@ -43,12 +43,19 @@ commands:
     description: "Staff: x-ray, cheat, dupe, grief and alt logs"
     usage: /watch [<player>|log [player] [n]|xray [player]|alts <player>|check <player>|alerts]
     permission: faultlineindex.watch
+  ledger:
+    description: "Staff: block + chest logs, lookups and rollbacks (our CoreProtect; /co goes here while CoreProtect is off)"
+    usage: /ledger [inspect|lookup|rollback|restore|undo|near|purge|status]
+    permission: faultlineindex.ledger
   discord:
     description: "Admin: test the Discord bridge (/discord test [message]); reloads its settings"
     usage: /discord [status|test [message]|daily]
     permission: faultlineindex.admin
 
 permissions:
+  faultlineindex.ledger:
+    description: /co (/ledger) inspect, lookup, rollback, restore
+    default: op
   faultlineindex.dupeguard.exempt:
     description: A second copy of an item you hold gets a new serial instead of being deleted (staff moving restored items).
     default: op

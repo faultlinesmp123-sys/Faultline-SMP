@@ -106,6 +106,7 @@ final class Discord implements Listener {
             if (lines.isEmpty()) return;
             String content = String.join("\n", lines);
             int code = send(url, content, 10);
+            if (this == logs) { lastCode = code; lastAt = System.currentTimeMillis(); }
             if (code == 429) {
                 synchronized (queue) { for (int i = lines.size() - 1; i >= 0; i--) queue.addFirst(lines.get(i)); }
                 waitUntil = System.currentTimeMillis() + retryAfter;
@@ -126,6 +127,9 @@ final class Discord implements Listener {
             logAdmin = true, logAll = false, logConsole = true, logTnt = true;
     private volatile String username = "Faultline SMP";
     volatile String suggestUrl = "";
+    volatile String logsFrom = "discord.logs-webhook-url";
+    volatile int lastCode = -1;
+    volatile long lastAt;
     private volatile long retryAfter = 2000;
     private volatile String lastBody = "";
 
@@ -144,7 +148,15 @@ final class Discord implements Listener {
         patterns = p;
         enabled = c.getBoolean("discord.enabled", true);
         pub.url = "";   // 2.0.0: the public channel (chat mirror) is gone; only the STAFF LOGS webhook is used
-        logs.url = cleanUrl(c.getString("discord.logs-webhook-url", ""));
+        // 2.0.0: one channel. A server config that kept its staff webhook under the old public / suggestions key (the
+        // 1.x one-channel setup) still works: the first valid URL of the three is the logs channel.
+        logs.url = "";
+        logsFrom = "discord.logs-webhook-url";
+        for (String k : new String[]{"discord.logs-webhook-url", "discord.webhook-url", "discord.suggestions-webhook-url"}) {
+            String u = cleanUrl(c.getString(k, ""));
+            if (valid(u)) { logs.url = u; logsFrom = k; break; }
+            if (k.equals("discord.logs-webhook-url")) logs.url = u;   // kept for the "isn't valid" warning
+        }
         suggestUrl = "";   // 2.0.0: /suggest goes to the staff logs channel
         username = c.getString("discord.username", "Faultline SMP");
         chat = c.getBoolean("discord.public.chat", true);
@@ -207,6 +219,11 @@ final class Discord implements Listener {
     String logsWarning() {
         if (!enabled) return null;
         String u = logs.url == null ? "" : logs.url.trim();
+        if (u.isEmpty())
+            return "Discord: discord.logs-webhook-url is EMPTY, so the staff logs (TNT, whispers, grief, x-ray, alerts, reports) go nowhere. "
+                    + "Put your staff channel's webhook URL in plugins/FaultlineIndex/config.yml under discord: logs-webhook-url: \"...\", then /discord test.";
+        if (lastCode == 401 || lastCode == 403 || lastCode == 404)
+            return "Discord: the staff logs webhook answered " + lastCode + " (deleted or wrong URL). Make a new webhook in the channel, paste it in discord.logs-webhook-url, then /discord test.";
         if (u.isEmpty() && pub.on())
             return "Discord: discord.logs-webhook-url is EMPTY, so TNT, whispers, grief, x-ray and Watch alerts go nowhere (only chat/joins/deaths go to discord.webhook-url). "
                     + "Put your staff channel's webhook in discord.logs-webhook-url (and empty webhook-url if it's the same channel), then /discord.";
@@ -215,6 +232,8 @@ final class Discord implements Listener {
     }
 
     /** Spaces, <angle brackets> Discord adds when copying, and an upper-case scheme are forgiven. */
+    static boolean valid(String u) { return u != null && (u.startsWith("https://") || u.startsWith("http://127.0.0.1")); }
+
     static String cleanUrl(String u) {
         if (u == null) return "";
         u = u.trim();
@@ -253,8 +272,9 @@ final class Discord implements Listener {
     String status() {
         String sg = suggestUrl != null && (suggestUrl.startsWith("https://") || suggestUrl.startsWith("http://127.0.0.1")) ? "own channel"
                 : pub.on() ? "public channel" : logs.on() ? "logs channel" : "off";
-        return "public " + (pub.on() ? "on (" + pub.size() + " queued)" : "off") + ", logs " + (logs.on() ? "on (" + logs.size() + " queued)" : "off")
-                + ", suggestions " + sg;
+        String last = lastCode < 0 ? "nothing sent yet" : lastCode == 0 ? "last send FAILED (no connection)"
+                : "last answer " + lastCode + (lastCode >= 200 && lastCode < 300 ? " ok" : " ERROR") + " " + ((System.currentTimeMillis() - lastAt) / 1000) + " s ago";
+        return "staff logs " + (logs.on() ? "on (" + logs.size() + " queued, from " + logsFrom + ", " + last + ")" : "OFF") + ", suggestions " + sg;
     }
 
     // ---------------------------------------------------------------- public
@@ -479,13 +499,31 @@ final class Discord implements Listener {
         return true;
     }
 
+    /** /discord test: one message straight to the logs webhook; the answer goes back to whoever asked. */
+    void test(String msg, org.bukkit.command.CommandSender to) {
+        if (!logs.on()) { to.sendMessage(ChatColor.RED + "The staff logs channel is off: " + (enabled ? logsWarning() : "discord.enabled is false.")); return; }
+        String url = logs.url, content = msg + " " + stamp();
+        Bukkit.getScheduler().runTaskAsynchronously(index, () -> {
+            int code = send(url, content, 10);
+            lastCode = code; lastAt = System.currentTimeMillis();
+            String body = lastBody;
+            Bukkit.getScheduler().runTask(index, () -> {
+                if (code >= 200 && code < 300) to.sendMessage(ChatColor.GREEN + "Discord got it (" + code + "). Check the staff logs channel.");
+                else if (code == 0) to.sendMessage(ChatColor.RED + "Couldn't reach Discord at all (network / firewall / DNS on the server). See the console.");
+                else if (code == 401 || code == 403 || code == 404) to.sendMessage(ChatColor.RED + "Discord answered " + code + ": that webhook was deleted or the URL is wrong. Make a new webhook in the channel and paste it in discord.logs-webhook-url.");
+                else to.sendMessage(ChatColor.RED + "Discord answered " + code + body);
+            });
+        });
+    }
+
     private void sendRaw(String url, String content, String allowedMentions) {
         String body = "{\"username\":" + json(username) + ",\"content\":" + json(content) + ",\"allowed_mentions\":" + allowedMentions + "}";
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10))
                     .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build();
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
-            if (res.statusCode() >= 300) index.getLogger().warning("Discord report answered " + res.statusCode());
+            lastCode = res.statusCode(); lastAt = System.currentTimeMillis();
+            if (res.statusCode() >= 300) index.getLogger().warning("Discord report/alert answered " + res.statusCode());
         } catch (Exception ex) { index.getLogger().warning("Discord report failed: " + ex.getMessage()); }
     }
 
@@ -572,6 +610,7 @@ final class Discord implements Listener {
             lastBody = b.isEmpty() ? "" : ": " + (b.length() > 200 ? b.substring(0, 200) : b);
             return res.statusCode();
         } catch (Exception ex) {
+            if (url.equals(logs.url)) { lastCode = 0; lastAt = System.currentTimeMillis(); }
             if (System.currentTimeMillis() - pub.warned > 60000) {
                 pub.warned = System.currentTimeMillis();
                 index.getLogger().warning("Discord webhook failed: " + ex.getClass().getSimpleName() + " " + ex.getMessage());

@@ -208,9 +208,8 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
             }
             if (args.length == 0 || args[0].equalsIgnoreCase("status")) { sender.sendMessage(ChatColor.GOLD + "Discord: " + ChatColor.WHITE + discord.status()); String w = discord.logsWarning(); if (w != null) sender.sendMessage(ChatColor.RED + w); return true; }
             String msg = args.length > 1 ? String.join(" ", Arrays.copyOfRange(args, 1, args.length)) : "Faultline SMP is connected to Discord.";
-            discord.pub.add(msg);
-            discord.logs.add("[logs channel] " + msg + " " + Discord.stamp());
-            sender.sendMessage(ChatColor.GREEN + "Sent to every channel that has a URL: " + discord.status() + ".");
+            sender.sendMessage(ChatColor.GRAY + "Sending a test to the staff logs webhook (" + discord.logsFrom + ")...");
+            discord.test("[test] " + msg, sender);
             return true;
         });
         getServer().getScheduler().runTask(this, () -> discord.serverStarted());

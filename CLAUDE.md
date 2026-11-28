@@ -3984,6 +3984,13 @@ Notes:
   `purge t:30d`, `status`. u: also matches `#tnt (Name)`. Not logged: liquid flow, pistons, hoppers, entities (frames, stands).
   Tested (scratch `led/LedTest`: 11 checks: breaks / lava / 15 diamonds taken in a lookup, rollback = wall + no lava + diamonds
   back, TNT'd chest back with its diamonds, undo, /co rewrite, inspector, day file; MockBukkit needs `hp/patched` getHolder(false)).
+- **Staff logs fixed (Index, same 2.0.0)**: 2.0 only read `discord.logs-webhook-url`, so a server config that kept the staff
+  webhook under the old `discord.webhook-url` (the 1.x one-channel setup) sent NOTHING, and the "logs URL is empty" warning only
+  fired while the (removed) public channel was on, so nobody was told. The logs channel is now the first valid URL of
+  `logs-webhook-url`, `webhook-url`, `suggestions-webhook-url` (`Discord.logsFrom`); an empty one warns in the console, to ops on
+  join and in `/discord`; `/discord status` shows where the URL came from and Discord's last answer (`lastCode`); `/discord test`
+  sends one message straight away and tells the sender Discord's answer (204 ok, 401/403/404 = webhook deleted / wrong, 0 = no
+  connection). Tested (scratch `dc/DcTest`, a local HTTP server as the webhook).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

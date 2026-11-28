@@ -52,6 +52,7 @@ final class MobThrottle implements Listener, CommandExecutor {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onSpawn(CreatureSpawnEvent e) {
         if (!(e.getEntity() instanceof Enemy) || !CUT.contains(e.getSpawnReason())) return;
+        if (!plugin.getConfig().getBoolean("mob-spawning.enabled", true)) return; // off = no cut at all (the Farlands' extra one too)
         double r = reduce();
         // the Farlands get an extra cut on top (owner: too many mobs out there)
         if (Farlands.in(e.getLocation())) r = 1 - (1 - r) * (1 - Math.max(0, Math.min(1, plugin.getConfig().getDouble("mob-spawning.farlands-reduce", 0.5))));

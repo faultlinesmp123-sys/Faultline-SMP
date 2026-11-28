@@ -4043,6 +4043,15 @@ Notes:
   the PLAIN name back when it ends) wiped the faction / Outlaw / Guest prefix for good (we only set it on join and on faction
   changes). Every 2 s a player whose tab name is plain again (colour-stripped = their name) or empty gets ours back
   (`refreshName`); a name another plugin is showing right now (the red combat name) is left alone.
+- **Audit (Items, same 2.0.0)**: `mob-spawning.enabled: false` still let the Farlands' extra `farlands-reduce` cut half the
+  spawns there (`MobThrottle.onSpawn` only checked enabled inside `reduce()`): off is off now. Checked clean: all 13 plugins
+  compile on 1.21.11 / 26.2 / 26.3; no direct `setVelocity` without a finite check, no `Slime.class` spawns, every FLASH /
+  EFFECT particle has data, health set right after its own max (under 1024), no `getHolder()` copies, every data file loads
+  through SafeYaml (the rest read jar resources / other plugins' configs); whole-server smoke (scratch `prof/Prof`, 11 plugins,
+  20 players, 1200 ticks: no errors, 0.8 ms/tick); feature tests re-run on today's jars: World Block 38/38, Ledger 12/12, kits
+  5/5, DupeGuard 15/15, Submersible 22/22 (`sub/SubTest2` with `tp/pat`), PvPManager truce, Farlands / Rim / mountain gear /
+  NestGuard / abilities / Caravan / guests / mobs. Tests still holding old numbers (not bugs): FarTest +25% (now +15%) and
+  Blood Rain +50% (now +30%), RimTest depth at 4500 (the rim moved), MgTest's queen burrow (egg queens no longer burrow).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

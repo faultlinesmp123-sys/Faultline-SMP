@@ -4039,6 +4039,10 @@ Notes:
   the Wardrobe or the Upgraded Grindstone are fine; maces keep the old any-non-workstation rule). Elytras already in ender chests /
   shulker items / bundles go back to the inventory (the 5 s `unbundle`, join). Wearing, dropping and anvils work. Creative and
   `faultline.mace.bypass` skip it. Tested (scratch `ely/ElyTest`).
+- **Tab prefixes come back (Kingdoms, same 2.0.0)**: another plugin (PvPManager's combat tag colours the tab name red, then sets
+  the PLAIN name back when it ends) wiped the faction / Outlaw / Guest prefix for good (we only set it on join and on faction
+  changes). Every 2 s a player whose tab name is plain again (colour-stripped = their name) or empty gets ours back
+  (`refreshName`); a name another plugin is showing right now (the red combat name) is left alone.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

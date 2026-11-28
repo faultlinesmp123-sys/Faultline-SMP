@@ -98,6 +98,17 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
         gateway = new DiscordGateway(this, discord);
         gateway.start();
         getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
+        // another plugin (PvPManager's combat tag, nicknames...) resetting a tab name to the plain name wiped our prefix for good:
+        // every 2 s a player whose tab name is back to plain (or empty) gets it again; a name someone else is showing is left alone
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            if (!getConfig().getBoolean("display.tab-prefix", true)) return;
+            for (Player p : getServer().getOnlinePlayers()) {
+                String cur;
+                try { cur = p.getPlayerListName(); } catch (RuntimeException ex) { continue; }
+                String plain = cur == null ? "" : ChatColor.stripColor(cur);
+                if (cur == null || cur.isEmpty() || plain.equals(p.getName())) refreshName(p);
+            }
+        }, 60L, 40L);
         for (Player p : Bukkit.getOnlinePlayers()) { member(p); refreshName(p); }
         getLogger().info("Faultline Factions enabled: " + members.size() + " players known, factions set by staff" + (discord.on() ? "" : "") + ".");
     }

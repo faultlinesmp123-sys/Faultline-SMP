@@ -4023,6 +4023,10 @@ Notes:
   deleting it. A kit handed out by a GUI click / on first join with no command isn't covered (add that plugin's command, or give the
   kit maker the exempt perm only while making it). Tested (scratch `kit/KitTest`: /kit and console kit copies kept with own serials,
   a copy with no kit command still deleted).
+- **Unlimited maces (Items, same 2.0.0)**: `/macelimit give [player]` (`items.macelimit`) = a MACE with item PDC
+  `faultlineitems:mace_free` + lore "Doesn't count toward the mace limit": `MaceLimit.unlimited(it)` makes `idOf` null, so it's
+  never registered, never counted, never deleted by the sweep / `extra()` / pickups while the limit is full. `/macelimit take
+  <player>` still deletes it; MaceRules (inventory only) and MaceEnchants still apply. Tested (scratch `ml2/Ml2`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

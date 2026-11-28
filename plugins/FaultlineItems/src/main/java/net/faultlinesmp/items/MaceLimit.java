@@ -36,7 +36,7 @@ import java.util.*;
  */
 final class MaceLimit implements Listener, TabExecutor {
     final FaultlineItems plugin;
-    final NamespacedKey idKey;
+    final NamespacedKey idKey, freeKey;
     final File file;
     /** id -> "holder name;time first seen". */
     final Map<Long, String> maces = new LinkedHashMap<>();
@@ -49,6 +49,7 @@ final class MaceLimit implements Listener, TabExecutor {
     MaceLimit(FaultlineItems plugin) {
         this.plugin = plugin;
         idKey = new NamespacedKey(plugin, "mace_id");
+        freeKey = new NamespacedKey(plugin, "mace_free");
         file = new File(plugin.getDataFolder(), "maces.yml");
         YamlConfiguration y = SafeYaml.load(plugin, file).yaml;
         if (y.isConfigurationSection("maces")) for (String k : y.getConfigurationSection("maces").getKeys(false)) {
@@ -74,8 +75,22 @@ final class MaceLimit implements Listener, TabExecutor {
         SafeYaml.write(plugin, file, y.saveToString());
     }
 
+    /** An admin-made mace (/macelimit give) that never counts toward the limit and is never deleted by it. */
+    boolean unlimited(ItemStack it) {
+        return it != null && it.getType() == Material.MACE && it.getPersistentDataContainer().has(freeKey, PersistentDataType.BYTE);
+    }
+
+    ItemStack unlimitedMace() {
+        ItemStack it = new ItemStack(Material.MACE);
+        ItemMeta m = it.getItemMeta();
+        m.setLore(List.of(ChatColor.GRAY + "Doesn't count toward the mace limit."));
+        m.getPersistentDataContainer().set(freeKey, PersistentDataType.BYTE, (byte) 1);
+        it.setItemMeta(m);
+        return it;
+    }
+
     Long idOf(ItemStack it) {
-        if (it == null || it.getType() != Material.MACE) return null;
+        if (it == null || it.getType() != Material.MACE || unlimited(it)) return null;
         return it.getPersistentDataContainer().get(idKey, PersistentDataType.LONG);
     }
 
@@ -135,7 +150,7 @@ final class MaceLimit implements Listener, TabExecutor {
      * the limit is full: it can't exist, so the sweep deletes it.
      */
     boolean extra(ItemStack it, Set<Long> seen) {
-        if (!mace(it) || !full()) return false;
+        if (!mace(it) || !full() || unlimited(it)) return false;
         Long id = idOf(it);
         if (id == null || !maces.containsKey(id)) return true;
         return seen.contains(id);
@@ -224,7 +239,7 @@ final class MaceLimit implements Listener, TabExecutor {
 
     /** Registers / re-ids one mace in a sweep; true = the item was changed. */
     boolean fix(ItemStack it, Player p, Set<Long> seen) {
-        if (it == null || it.getType() != Material.MACE) return false;
+        if (it == null || it.getType() != Material.MACE || unlimited(it)) return false;
         Long id = idOf(it);
         if (id != null && !seen.add(id)) { // a second copy of an id
             ItemMeta m = it.getItemMeta();
@@ -392,7 +407,7 @@ final class MaceLimit implements Listener, TabExecutor {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPickup(org.bukkit.event.entity.EntityPickupItemEvent e) {
         ItemStack it = e.getItem().getItemStack();
-        if (!mace(it)) return;
+        if (!mace(it) || unlimited(it)) return;
         boolean extra = on() && full() && (idOf(it) == null || !maces.containsKey(idOf(it)))
                 && !(e.getEntity() instanceof Player pp && (pp.getGameMode() == GameMode.CREATIVE || pp.getGameMode() == GameMode.SPECTATOR));
         if (!extra && (revoked.isEmpty() || !gone(it))) return;
@@ -470,6 +485,13 @@ final class MaceLimit implements Listener, TabExecutor {
                 s.sendMessage(ChatColor.GREEN + "Removed " + a[1] + "'s mace" + (n == 1 ? "" : "s (" + n + ")") + ": it's deleted the moment they log in. Maces: " + maces.size() + "/" + max());
                 announceRemoved(a[1]);
             }
+            case "give" -> { // an unlimited mace: never counts, never deleted by the limit
+                Player t = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : (s instanceof Player sp ? sp : null);
+                if (t == null) { s.sendMessage(ChatColor.RED + "/macelimit give [player]"); return true; }
+                for (ItemStack left : t.getInventory().addItem(unlimitedMace()).values()) t.getWorld().dropItem(t.getLocation(), left);
+                plugin.getLogger().info("[MaceLimit] " + s.getName() + " gave " + t.getName() + " an unlimited mace");
+                s.sendMessage(ChatColor.GREEN + "Gave " + t.getName() + " a mace that doesn't count toward the limit.");
+            }
             case "max" -> {
                 if (a.length < 2) { s.sendMessage(ChatColor.RED + "/macelimit max <n>"); return true; }
                 try {
@@ -486,7 +508,7 @@ final class MaceLimit implements Listener, TabExecutor {
                     s.sendMessage(ChatColor.GRAY + " #" + e.getKey() + ChatColor.WHITE + " made/first held by " + v[0]
                             + (h == null ? "" : ChatColor.GRAY + ", now " + ChatColor.WHITE + h.split(";", 2)[1]));
                 }
-                s.sendMessage(ChatColor.DARK_GRAY + "/macelimit take <player>, remove <id>, free <id|all>, max <n>");
+                s.sendMessage(ChatColor.DARK_GRAY + "/macelimit give [player], take <player>, remove <id>, free <id|all>, max <n>");
             }
         }
         return true;
@@ -495,8 +517,8 @@ final class MaceLimit implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender s, Command c, String label, String[] a) {
         if (!s.hasPermission("items.macelimit")) return List.of();
-        if (a.length == 1) return List.of("list", "take", "remove", "free", "max");
-        if (a.length == 2 && a[0].equalsIgnoreCase("take")) {
+        if (a.length == 1) return List.of("list", "give", "take", "remove", "free", "max");
+        if (a.length == 2 && (a[0].equalsIgnoreCase("take") || a[0].equalsIgnoreCase("give"))) {
             Set<String> out = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
             for (Player o : Bukkit.getOnlinePlayers()) out.add(o.getName());
             for (String v : holders.values()) { String[] x = v.split(";", 2); if (x.length == 2) out.add(x[1]); }

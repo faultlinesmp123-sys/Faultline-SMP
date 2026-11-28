@@ -70,6 +70,10 @@ final class DupeGuard implements Listener, CommandExecutor {
     private final Map<String, String[]> seen = new HashMap<>();
     private boolean dirty;
     private long graceUntil;
+    /** Players who just got items from a kit / give command: a copy of a serial in their inventory is re-serialed, not deleted. */
+    private final Map<UUID, Long> kitGrace = new java.util.concurrent.ConcurrentHashMap<>();
+    static final List<String> KIT_COMMANDS = List.of("kit", "kits", "ekit", "essentials:kit", "give", "i", "item", "eitem", "egive",
+            "cmi", "starterkit", "claimkit", "getkit", "xkit", "playerkits", "pk", "kitpvp", "kitgive", "givekit", "minecraft:give");
     private int caught;
     private int cursor;
     private final List<String> configWarnings = new ArrayList<>();
@@ -269,7 +273,9 @@ final class DupeGuard implements Listener, CommandExecutor {
         ItemStack slot = h.inv.getItem(h.slot);
         if (slot == null) return;
         Player culprit = owner != null ? owner : viewer;
-        boolean pardon = System.currentTimeMillis() < graceUntil || (culprit != null && culprit.hasPermission("faultlineindex.dupeguard.exempt"));
+        long now = System.currentTimeMillis();
+        boolean pardon = now < graceUntil || (culprit != null && culprit.hasPermission("faultlineindex.dupeguard.exempt"))
+                || (owner != null && kitGrace.getOrDefault(owner.getUniqueId(), 0L) > now);
         String what;
         if (h.nested < 0) {
             what = slot.getType().name().toLowerCase(Locale.ROOT);
@@ -410,6 +416,39 @@ final class DupeGuard implements Listener, CommandExecutor {
         if (e.getEntity() instanceof Player) return;
         for (ItemStack it : e.getDrops()) if (uid(it) != null) withUid(it, newId());
     }
+
+    /**
+     * KITS: a kit plugin hands out the SAME stored items again and again. A kit made from items that were in someone's inventory
+     * keeps their serial, so every copy looked like a dupe and was deleted. A kit / give command (dupe-guard.kit-commands) gives
+     * the sender and every online player named in it dupe-guard.kit-grace-seconds where a copy just gets a new serial.
+     */
+    private void kitCommand(CommandSender by, String line) {
+        String l = line.startsWith("/") ? line.substring(1) : line;
+        String[] a = l.trim().split("\\s+");
+        if (a.length == 0) return;
+        String label = a[0].toLowerCase(Locale.ROOT);
+        List<String> cmds = index.getConfig().isList("dupe-guard.kit-commands") ? index.getConfig().getStringList("dupe-guard.kit-commands") : KIT_COMMANDS;
+        boolean match = false;
+        for (String c : cmds) {
+            String k = c.toLowerCase(Locale.ROOT).replaceFirst("^/", "");
+            if (label.equals(k) || label.endsWith(":" + k)) { match = true; break; }
+        }
+        if (!match) return;
+        long until = System.currentTimeMillis() + 1000L * index.getConfig().getInt("dupe-guard.kit-grace-seconds", 15);
+        if (by instanceof Player p) kitGrace.put(p.getUniqueId(), until);
+        for (int i = 1; i < a.length; i++) {
+            Player t = Bukkit.getPlayerExact(a[i]);
+            if (t != null) kitGrace.put(t.getUniqueId(), until);
+            if (a[i].equals("@a") || a[i].equals("*")) for (Player o : Bukkit.getOnlinePlayers()) kitGrace.put(o.getUniqueId(), until);
+        }
+        kitGrace.values().removeIf(v -> v < System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onKitCommand(org.bukkit.event.player.PlayerCommandPreprocessEvent e) { kitCommand(e.getPlayer(), e.getMessage()); }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onKitConsole(org.bukkit.event.server.ServerCommandEvent e) { kitCommand(e.getSender(), e.getCommand()); }
 
     /** InventoryRollbackPlus restores hand out old copies on purpose: 15 s where a second copy gets a new serial instead. */
     @EventHandler(priority = EventPriority.MONITOR)

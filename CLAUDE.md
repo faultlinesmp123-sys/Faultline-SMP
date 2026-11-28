@@ -4015,6 +4015,14 @@ Notes:
   column), then `Life.fixFarlandsBiome(ch, true)` sets the generator's biome (no snow; needs the datapack loaded) and placed
   chests / spawners get `Life.fillOne`. Containers already there stay. Players left in blocks are put on top. Tested in MockBukkit
   (scratch `bk/RgCheck`: a stone-filled chunk at 5086,7000 redrawn to the generator's surface 223).
+- **Kits vanished (Index, same 2.0.0)**: a kit plugin hands out the SAME stored items again and again; a kit made from items that
+  had been in someone's inventory carries DupeGuard's serial (`faultlineindex:uid`), so every kit copy looked like a dupe and was
+  deleted (+ kick). `DupeGuard.kitCommand` (PlayerCommandPreprocessEvent / ServerCommandEvent MONITOR): a command whose label is in
+  `dupe-guard.kit-commands` (kit, ekit, give, cmi, playerkits... with or without a namespace) gives the sender and every online player
+  named in it (`@a` / `*` = everyone) `kit-grace-seconds` 15 in `kitGrace`, during which `copy()` re-serials their copy instead of
+  deleting it. A kit handed out by a GUI click / on first join with no command isn't covered (add that plugin's command, or give the
+  kit maker the exempt perm only while making it). Tested (scratch `kit/KitTest`: /kit and console kit copies kept with own serials,
+  a copy with no kit command still deleted).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

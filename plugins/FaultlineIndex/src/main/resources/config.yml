@@ -72,6 +72,10 @@ save-guard:
 # can't be serialed). /dupeguard = status + Paper's dupe settings, /dupeguard check <player>.
 dupe-guard:
   enabled: true
+  # kits hand out the same stored items again and again: after one of these commands the sender and every player named in
+  # it have kit-grace-seconds where a copy gets its own serial instead of being deleted as a dupe
+  kit-commands: [kit, kits, ekit, give, i, item, eitem, egive, cmi, starterkit, claimkit, getkit, xkit, playerkits, pk, kitpvp, kitgive, givekit]
+  kit-grace-seconds: 15
   kick: true
   kick-message: "Duped item detected and removed. Duping gets you kicked."
 

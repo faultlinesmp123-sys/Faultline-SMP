@@ -46,9 +46,10 @@ public final class FaultlineWorld extends JavaPlugin {
 
     Rim rim;
     final BaseRestore restore = new BaseRestore(this);
+    final Regen regen = new Regen(this);
 
     @Override
-    public void onDisable() { if (life != null) life.stop(); if (rim != null) rim.stop(); restore.stop(); }
+    public void onDisable() { if (life != null) life.stop(); if (rim != null) rim.stop(); restore.stop(); regen.stop(); }
 
     @Override
     public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) { return gen; }
@@ -224,11 +225,13 @@ public final class FaultlineWorld extends JavaPlugin {
         File worldDir0 = new File(Bukkit.getWorldContainer(), levelName());
         if (!datapackReady(worldDir0)) {
             getLogger().warning("[World] the Farlands reset waits: this start loads the new datapack first. RESTART once more and the Farlands reset then.");
+            try { getDataFolder().mkdirs(); Files.writeString(new File(getDataFolder(), "reset-farlands-last.txt").toPath(), new java.util.Date() + ": WAITED (" + "[World] the Farlands reset waits: this start loads the new datapack first. RESTART once more and the Farlands reset then." + ")"); } catch (Exception ignored) { }
             return;
         }
         // SAFETY: only while the main world is closed (at startup). Never move a file a loaded world is using.
         if (Bukkit.getWorld(levelName()) != null) {
             getLogger().warning("[World] the Farlands reset waits: the world '" + levelName() + "' is already open. It runs on the next full restart.");
+            try { getDataFolder().mkdirs(); Files.writeString(new File(getDataFolder(), "reset-farlands-last.txt").toPath(), new java.util.Date() + ": WAITED (" + "[World] the Farlands reset waits: the world '" + levelName() + "' is already open. It runs on the next full restart." + ")"); } catch (Exception ignored) { }
             return;
         }
         File worldDir = new File(Bukkit.getWorldContainer(), levelName());
@@ -248,6 +251,7 @@ public final class FaultlineWorld extends JavaPlugin {
             catch (Exception e) { failed++; getLogger().warning("[World] couldn't move " + f + ": " + e); }
         }
         if (!mk.delete()) mk.deleteOnExit();
+        try { Files.writeString(new File(getDataFolder(), "reset-farlands-last.txt").toPath(), new java.util.Date() + ": moved " + moved + " region file(s), " + failed + " failed, from " + overworldDirs(worldDir)); } catch (Exception ignored) { }
         getLogger().warning("[World] FARLANDS RESET: moved " + moved + " region file(s) (" + from + "+ blocks out) to " + backup.getName()
                 + (failed > 0 ? " (" + failed + " failed)" : "") + ". Those chunks generate fresh. Delete that folder once you're happy.");
     }
@@ -257,6 +261,10 @@ public final class FaultlineWorld extends JavaPlugin {
         if (args.length >= 1 && args[0].equalsIgnoreCase("restorebase")) {
             if (!sender.hasPermission("faultlineworld.admin") && !(sender instanceof org.bukkit.command.ConsoleCommandSender)) { sender.sendMessage("§cAdmins only."); return true; }
             return restore.command(sender, args);
+        }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("regen") && sender instanceof Player p) {
+            if (!p.hasPermission("faultlineworld.admin")) { p.sendMessage("§cAdmins only."); return true; }
+            return regen.command(p, args);
         }
         if (args.length >= 1 && args[0].equalsIgnoreCase("resetfarlands")) {
             if (!sender.hasPermission("faultlineworld.admin") && !(sender instanceof org.bukkit.command.ConsoleCommandSender)) { sender.sendMessage("§cAdmins only."); return true; }
@@ -269,6 +277,10 @@ public final class FaultlineWorld extends JavaPlugin {
             boolean cancel = java.util.Arrays.stream(args).anyMatch(a -> a.equalsIgnoreCase("cancel"));
             if (cancel) { sender.sendMessage(resetMarker().delete() ? "§3[World] §7Farlands reset cancelled." : "§3[World] §7No reset was waiting."); return true; }
             if (!confirm) {
+                File last = new File(getDataFolder(), "reset-farlands-last.txt");
+                if (resetMarker().isFile()) sender.sendMessage("§e[World] A reset is WAITING for the next restart.");
+                if (last.isFile()) try { sender.sendMessage("§8Last reset: " + Files.readString(last.toPath()).trim()); } catch (Exception ignored) { }
+                sender.sendMessage("§8Datapack biomes loaded: " + (WorldGen.BiomeMap.lookup("faultline:missing_chunks") != null ? "§ayes" : "§cNO (the Farlands will snow; restart once more)"));
                 int all = 0;
                 for (File d : overworldDirs(worldDir)) { File[] rf = new File(d, "region").listFiles(); if (rf != null) for (File f : rf) if (f.getName().endsWith(".mca")) all++; }
                 if (overworldDirs(worldDir).isEmpty()) { sender.sendMessage("§c[World] No region folder found in " + worldDir.getAbsolutePath() + " (looked in region/ and dimensions/minecraft/overworld/region/)."); return true; }
@@ -363,13 +375,13 @@ public final class FaultlineWorld extends JavaPlugin {
             sender.sendMessage("§3[World] §7/fworld tp <site name | pyramid1-3 | mountaincore / junglecore / icecore / fiberscore / skycore>");
             return true;
         }
-        sender.sendMessage("§3[World] §7/fworld where §8| §7/fworld tp <site | pyramid1-3 | <faction>core> §8| §7/fworld resetfarlands [confirm|cancel] [from <blocks>] §8| §7/fworld restorebase <faction|all|build> [confirm]");
+        sender.sendMessage("§3[World] §7/fworld where §8| §7/fworld tp <site | pyramid1-3 | <faction>core> §8| §7/fworld resetfarlands [confirm|cancel] [from <blocks>] §8| §7/fworld restorebase <faction|all|build> [confirm] §8| §7/fworld regen [radius] [confirm]");
         return true;
     }
 
     @Override
     public java.util.List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-        java.util.List<String> opts = args.length == 1 ? java.util.List.of("where", "tp", "restorebase", "resetfarlands", "rim", "giant")
+        java.util.List<String> opts = args.length == 1 ? java.util.List.of("where", "tp", "restorebase", "resetfarlands", "regen", "rim", "giant")
                 : args.length == 2 && args[0].equalsIgnoreCase("restorebase") ? restore.names()
                 : args.length == 3 && args[0].equalsIgnoreCase("restorebase") ? java.util.List.of("confirm") : java.util.List.of();
         String p = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);

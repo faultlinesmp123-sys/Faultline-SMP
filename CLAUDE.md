@@ -4007,6 +4007,14 @@ Notes:
   block entity it PLACES gets `Life.fillOne` = fresh loot / spawner mob). 25 ms of chunks a tick; players left inside a wall are
   lifted to the first open spot above. Needs a restart to install (FaultlineWorld isn't reloaded by /faultline reload). Not run
   on a real world here (FaultlineWorld can't load in MockBukkit); compiled on 1.21.11.
+- **/fworld regen (FaultlineWorld, same 2.0.0, `World/Regen.java`)**: the owner's Broken Lands still showed the old snowy
+  walls after `/fworld resetfarlands` (cause unknown without the console: the reset only records its result now, in
+  `plugins/FaultlineWorld/reset-farlands-last.txt`, shown by `/fworld resetfarlands` with "A reset is WAITING" and whether the
+  datapack biomes are loaded). `/fworld regen [radius 16-256, default 96] [confirm]` (stop) rebuilds the Farlands round the admin
+  IN PLACE, no restart: `Redraw.chunk` with keep = within the radius and a Farlands column (`farlands >= 0.5`, cached per
+  column), then `Life.fixFarlandsBiome(ch, true)` sets the generator's biome (no snow; needs the datapack loaded) and placed
+  chests / spawners get `Life.fillOne`. Containers already there stay. Players left in blocks are put on top. Tested in MockBukkit
+  (scratch `bk/RgCheck`: a stone-filled chunk at 5086,7000 redrawn to the generator's surface 223).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

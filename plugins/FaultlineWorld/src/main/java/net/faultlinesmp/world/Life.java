@@ -217,16 +217,19 @@ final class Life implements Listener {
      * datapack says now. When such a chunk loads, every 4x4x4 biome cell is set to what the generator gives there now
      * (faultline:farlands or a Broken Lands biome: warm, rain) and the chunk is re-sent. One biome read when it's already right.
      */
-    void fixFarlandsBiome(Chunk ch) {
+    void fixFarlandsBiome(Chunk ch) { fixFarlandsBiome(ch, false); }
+
+    /** force: check every column (a regen), not just the chunk's middle. */
+    void fixFarlandsBiome(Chunk ch, boolean force) {
         if (WorldGen.BiomeMap.lookup("faultline:farlands") == null) return;           // the datapack isn't loaded: nothing to set
         World w = ch.getWorld();
         int bx = ch.getX() << 4, bz = ch.getZ() << 4;
         Terrain t = terrain(w);
         Terrain.Col c = t.column(bx + 8, bz + 8);
-        if (c.farlands < 0.5) return;
+        if (c.farlands < 0.5 && !force) return;
         int y = Math.max(w.getMinHeight(), Math.min(w.getMaxHeight() - 1, c.surface + 2));
         String key = w.getBiome(bx + 8, y, bz + 8).getKey().toString();
-        if (key.startsWith("faultline:")) return;
+        if (key.startsWith("faultline:") && !force) return;
         WorldGen.Biomes prov = new WorldGen.Biomes(plugin.gen);
         int changed = 0;
         for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) for (int yy = w.getMinHeight(); yy < w.getMaxHeight(); yy += 4) {

@@ -340,63 +340,9 @@ final class Rim implements Listener {
     }
 
     private long redraw(World w, int cx, int cz, int mx, int mz, int r) {
-        Chunk ch = w.getChunkAt(cx, cz);
-        int minY = w.getMinHeight(), maxY = w.getMaxHeight(), h = maxY - minY;
-        BlockData[] a = new BlockData[16 * 16 * h];
-        BlockData air = Bukkit.createBlockData(Material.AIR);
-        java.util.Arrays.fill(a, air);
-        ChunkData cd = (ChunkData) java.lang.reflect.Proxy.newProxyInstance(Rim.class.getClassLoader(), new Class<?>[]{ChunkData.class}, (o, m, args) -> {
-            switch (m.getName()) {
-                case "setBlock" -> {
-                    int x = (int) args[0], y = (int) args[1], z = (int) args[2];
-                    if (y < minY || y >= maxY || x < 0 || x > 15 || z < 0 || z > 15) return null;
-                    a[((y - minY) * 16 + z) * 16 + x] = args[3] instanceof Material mm ? mm.createBlockData() : (BlockData) args[3];
-                    return null;
-                }
-                case "setRegion" -> {
-                    int x0 = (int) args[0], y0 = (int) args[1], z0 = (int) args[2], x1 = (int) args[3], y1 = (int) args[4], z1 = (int) args[5];
-                    BlockData bd = args[6] instanceof Material mm ? mm.createBlockData() : (BlockData) args[6];
-                    for (int x = Math.max(0, x0); x < Math.min(16, x1); x++) for (int z = Math.max(0, z0); z < Math.min(16, z1); z++)
-                        for (int y = Math.max(minY, y0); y < Math.min(maxY, y1); y++) a[((y - minY) * 16 + z) * 16 + x] = bd;
-                    return null;
-                }
-                case "getType" -> {
-                    int x = (int) args[0], y = (int) args[1], z = (int) args[2];
-                    if (y < minY || y >= maxY || x < 0 || x > 15 || z < 0 || z > 15) return Material.AIR;
-                    return a[((y - minY) * 16 + z) * 16 + x].getMaterial();
-                }
-                case "getBlockData" -> {
-                    int x = (int) args[0], y = (int) args[1], z = (int) args[2];
-                    if (y < minY || y >= maxY || x < 0 || x > 15 || z < 0 || z > 15) return air;
-                    return a[((y - minY) * 16 + z) * 16 + x];
-                }
-                case "getMinHeight" -> { return minY; }
-                case "getMaxHeight" -> { return maxY; }
-                case "hashCode" -> { return System.identityHashCode(o); }
-                case "equals" -> { return o == args[0]; }
-                default -> { return null; }
-            }
-        });
-        WorldGen gen = (WorldGen) w.getGenerator();
-        gen.generateNoise(w, new Random(w.getSeed() ^ ((long) cx << 32) ^ cz), cx, cz, cd);
-        gen.generateSurface(w, new Random(w.getSeed() ^ ((long) cx << 32) ^ cz), cx, cz, cd);
-        ChunkSnapshot snap = ch.getChunkSnapshot(false, false, false);
-        long n = 0;
-        int bx = cx << 4, bz = cz << 4;
-        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
-            if (Math.hypot(bx + x - mx, bz + z - mz) > r) continue;
-            for (int y = minY; y < maxY; y++) {
-                BlockData want = a[((y - minY) * 16 + z) * 16 + x];
-                BlockData have = snap.getBlockData(x, y, z);
-                if (have.equals(want)) continue;
-                Block b = ch.getBlock(x, y, z);
-                if (b.getState(false) instanceof org.bukkit.block.TileState) continue;   // chests / furnaces / signs already there stay
-                b.setBlockData(want, false);
-                n++;
-            }
-        }
+        long n = Redraw.chunk(w, cx, cz, (x, y, z) -> Math.hypot(x - mx, z - mz) <= r, null);
         // loot for the new chests / spawners (the chunk's "filled" mark was set when it first loaded)
-        if (plugin.life != null) try { plugin.life.fillChunk(ch); } catch (Throwable ignored) { }
+        if (plugin.life != null) try { plugin.life.fillChunk(w.getChunkAt(cx, cz)); } catch (Throwable ignored) { }
         return n;
     }
 

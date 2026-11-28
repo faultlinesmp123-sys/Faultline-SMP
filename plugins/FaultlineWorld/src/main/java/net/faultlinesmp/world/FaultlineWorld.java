@@ -45,9 +45,10 @@ public final class FaultlineWorld extends JavaPlugin {
     }
 
     Rim rim;
+    final BaseRestore restore = new BaseRestore(this);
 
     @Override
-    public void onDisable() { if (life != null) life.stop(); if (rim != null) rim.stop(); }
+    public void onDisable() { if (life != null) life.stop(); if (rim != null) rim.stop(); restore.stop(); }
 
     @Override
     public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) { return gen; }
@@ -253,6 +254,10 @@ public final class FaultlineWorld extends JavaPlugin {
 
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
+        if (args.length >= 1 && args[0].equalsIgnoreCase("restorebase")) {
+            if (!sender.hasPermission("faultlineworld.admin") && !(sender instanceof org.bukkit.command.ConsoleCommandSender)) { sender.sendMessage("§cAdmins only."); return true; }
+            return restore.command(sender, args);
+        }
         if (args.length >= 1 && args[0].equalsIgnoreCase("resetfarlands")) {
             if (!sender.hasPermission("faultlineworld.admin") && !(sender instanceof org.bukkit.command.ConsoleCommandSender)) { sender.sendMessage("§cAdmins only."); return true; }
             int from = RESET_FROM;
@@ -358,7 +363,16 @@ public final class FaultlineWorld extends JavaPlugin {
             sender.sendMessage("§3[World] §7/fworld tp <site name | pyramid1-3 | mountaincore / junglecore / icecore / fiberscore / skycore>");
             return true;
         }
-        sender.sendMessage("§3[World] §7/fworld where §8| §7/fworld tp <site | pyramid1-3 | <faction>core> §8| §7/fworld resetfarlands [confirm|cancel] [from <blocks>]");
+        sender.sendMessage("§3[World] §7/fworld where §8| §7/fworld tp <site | pyramid1-3 | <faction>core> §8| §7/fworld resetfarlands [confirm|cancel] [from <blocks>] §8| §7/fworld restorebase <faction|all|build> [confirm]");
         return true;
+    }
+
+    @Override
+    public java.util.List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
+        java.util.List<String> opts = args.length == 1 ? java.util.List.of("where", "tp", "restorebase", "resetfarlands", "rim", "giant")
+                : args.length == 2 && args[0].equalsIgnoreCase("restorebase") ? restore.names()
+                : args.length == 3 && args[0].equalsIgnoreCase("restorebase") ? java.util.List.of("confirm") : java.util.List.of();
+        String p = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
+        return opts.stream().filter(o -> o.startsWith(p)).toList();
     }
 }

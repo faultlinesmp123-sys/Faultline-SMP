@@ -3156,7 +3156,7 @@ Notes:
   code default or the jar config's old number, `OLD_NEST_DAMAGE`); nest health 3600 -> 2600 and per-fighter 0.3 -> 0.2
   (`Balance.num`). Tested (scratch `nest/d6/MoveTest`: abyssal nest + queen + NestApi, all 10 moves run and end, no errors).
 - **FAULTLINE 2.0 (every plugin is version 2.0.0; `release/FAULTLINESMPJAR-2.0.jar`; setup guide `release/SETUP-2.0.md`; Paper 26.3)**:
-  NEW PLUGIN **FaultlineWorld** (`plugins/FaultlineWorld`, `net.faultlinesmp.world`, `load: STARTUP`, `/fworld [where|giant|tp <site|pyramid1-3|hole1-3>]`):
+  NEW PLUGIN **FaultlineWorld** (`plugins/FaultlineWorld`, `net.faultlinesmp.world`, `load: STARTUP`, `/fworld [where|giant|restorebase <faction|all|build> [confirm]|tp <site|pyramid1-3|hole1-3>]`):
   the MAIN world's `ChunkGenerator` (bukkit.yml `worlds.<level>.generator: FaultlineWorld`), pure functions of seed + position
   (`Layout` = every fixed place, `Terrain` = heights/biomes, `WorldGen` = generateNoise + BiomeProvider, `Canvas` = drawing clipped to
   a chunk, `Shapes` caverns/canyon, `Decor` biome ground + trees, `Structures` pyramids/dungeons/cores/sky isles/cities/villages,
@@ -3997,6 +3997,16 @@ Notes:
   join, and `toilet_grief.yml` is healed once at startup (only where the spot is still air / liquid) and deleted. `/toiletraid`,
   the `toilet-raid:` config, the /itemsmenu and /adminmenu plunger, the 8 Index entries and the Flushed achievement are gone.
   Don't bring it back unless asked.
+- **/fworld restorebase (FaultlineWorld, same 2.0.0, `World/BaseRestore.java`, `faultlineworld.admin` / console)**: puts the faction
+  builds back the way the generator made them after griefing. `/fworld restorebase <mountain|jungle|ice|fibers|sky|all|<build>|
+  <faction>core>` shows what it covers, `... confirm` runs it, `stop` stops it. Only the builds' own cells: for ruined castles /
+  bases / SEABED builds every schematic column from its lowest to its highest block (rooms included = player blocks in them
+  removed, holes filled) + the carved doorway (`Sites.ENTRANCES`); for statues only their own blocks; for a shrine its 31x31 box
+  from `coreBase - 2` to `+26`. Land round them never changes. Uses `Redraw.chunk` (split out of `Rim.redraw`: each chunk is
+  generated again into memory, differing blocks the `Keep` allows are set; existing block entities stay with their items; a
+  block entity it PLACES gets `Life.fillOne` = fresh loot / spawner mob). 25 ms of chunks a tick; players left inside a wall are
+  lifted to the first open spot above. Needs a restart to install (FaultlineWorld isn't reloaded by /faultline reload). Not run
+  on a real world here (FaultlineWorld can't load in MockBukkit); compiled on 1.21.11.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

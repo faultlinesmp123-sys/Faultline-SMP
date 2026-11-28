@@ -248,10 +248,15 @@ final class Life implements Listener {
         for (BlockState st : ch.getTileEntities(b -> {
             Material m = b.getType();
             return m == Material.CHEST || m == Material.BARREL || m == Material.SPAWNER || m == Material.TRIAL_SPAWNER || m == Material.VAULT;
-        }, false)) {
+        }, false)) fillOne(t, st);
+    }
+
+    /** Loot / a mob for one chest, barrel or blank spawner (only empty, unset ones). */
+    void fillOne(Terrain t, BlockState st) {
+        {
             Block b = st.getBlock();
             Context ctx = context(t, b);
-            if (ctx == null) continue;
+            if (ctx == null) return;
             try {
                 if (st instanceof Chest chest && chest.getLootTable() == null && chest.getBlockInventory().isEmpty()) {
                     chest.setLootTable(ctx.loot, random.nextLong()); chest.update(true, false);

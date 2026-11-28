@@ -77,7 +77,7 @@ final class MaceRules implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> guard(this::sweepLoaded), 60L);
         // 2.0: maces that were in a bundle / shulker / ender chest from before come back to the inventory (every 5 s)
         Bukkit.getScheduler().runTaskTimer(plugin, () -> guard(() -> {
-            if (removing() || !on("inventory-only")) return;
+            if (removing() || !guardOn()) return;
             for (Player p : Bukkit.getOnlinePlayers()) if (!bypass(p)) unbundle(p);
         }), 100L, 100L);
     }
@@ -115,6 +115,17 @@ final class MaceRules implements Listener {
 
     static boolean mace(ItemStack it) { return it != null && it.getType() == Material.MACE; }
 
+    /** Elytras live in their owner's inventory too (worn or carried): no ender chest, chests, shulkers, bundles, frames,
+     *  stands, pots, hoppers. `elytra.inventory-only` (true). Any ELYTRA item counts (hang gliders too). */
+    boolean elytraOn() { return plugin.getConfig().getBoolean("elytra.inventory-only", true); }
+
+    static boolean elytra(ItemStack it) { return it != null && it.getType() == Material.ELYTRA; }
+
+    /** The inventory-only rules apply to this item (a mace in restrict mode, or an elytra). */
+    boolean locked(ItemStack it) { return mace(it) && on("inventory-only") || elytra(it) && elytraOn(); }
+
+    boolean guardOn() { return on("inventory-only") || elytraOn(); }
+
     static boolean holds(Material m) { String n = m.name(); return n.endsWith("BUNDLE") || n.endsWith("SHULKER_BOX"); }
 
     private boolean bypass(Entity e) {
@@ -124,7 +135,7 @@ final class MaceRules implements Listener {
     }
 
     private static void no(Player p, String what) {
-        p.sendActionBar(ChatColor.RED + "A mace can't go " + what + ChatColor.GRAY + " (it stays in your inventory).");
+        p.sendActionBar(ChatColor.RED + "Maces and elytras can't go " + what + ChatColor.GRAY + " (they stay in your inventory).");
     }
 
     // ===================================================================== crafting
@@ -152,14 +163,25 @@ final class MaceRules implements Listener {
         return top != null && !WORKSTATIONS.contains(top.getType());
     }
 
+    /** This item may not go into this (non-workstation) top inventory. Maces: any of them. Elytras: real storage (chests,
+     *  barrels, shulkers, hoppers, crafters, the ender chest, chest minecarts / boats, donkeys) and the /backpack; plugin menus
+     *  like the Wardrobe (wearing it) or the Upgraded Grindstone are fine. */
+    private boolean lockedIn(Inventory top, ItemStack it) {
+        if (mace(it)) return on("inventory-only");
+        if (!elytra(it) || !elytraOn()) return false;
+        org.bukkit.inventory.InventoryHolder h;
+        try { h = top.getHolder(false); } catch (NoSuchMethodError | RuntimeException x) { h = top.getHolder(); }
+        return AccessoryStacks.realStorage(top) || h instanceof Backpack.Holder || h instanceof org.bukkit.entity.AbstractHorse;
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onClick(InventoryClickEvent e) {
-        if (!on("inventory-only") || !(e.getWhoClicked() instanceof Player p) || bypass(p)) return;
+        if (!guardOn() || !(e.getWhoClicked() instanceof Player p) || bypass(p)) return;
         InventoryAction a = e.getAction();
         ItemStack cursor = e.getCursor(), current = e.getCurrentItem();
         // bundles, anywhere (your own inventory too): no mace goes into one
         if (a.name().contains("INTO_BUNDLE") || bundleClick(e)) {
-            if (mace(cursor) || mace(current)) { e.setCancelled(true); no(p, "in a bundle"); }
+            if (locked(cursor) || locked(current)) { e.setCancelled(true); no(p, "in a bundle"); }
             return;
         }
         Inventory top = e.getView().getTopInventory();
@@ -167,24 +189,24 @@ final class MaceRules implements Listener {
         boolean clickedTop = e.getRawSlot() >= 0 && e.getRawSlot() < top.getSize();
         if (current == null && !clickedTop && e.getRawSlot() >= 0) current = e.getView().getItem(e.getRawSlot());
         // shift-click from your inventory into the container
-        if (!clickedTop && e.getRawSlot() >= 0 && (a == InventoryAction.MOVE_TO_OTHER_INVENTORY || e.isShiftClick()) && mace(current)) {
+        if (!clickedTop && e.getRawSlot() >= 0 && (a == InventoryAction.MOVE_TO_OTHER_INVENTORY || e.isShiftClick()) && lockedIn(top, current)) {
             e.setCancelled(true); no(p, "in there"); return;
         }
         if (!clickedTop) return;
         // a mace on the cursor put down in the container
-        if (mace(cursor) && (a.name().startsWith("PLACE_") || a == InventoryAction.SWAP_WITH_CURSOR)) { e.setCancelled(true); no(p, "in there"); return; }
+        if (lockedIn(top, cursor) && (a.name().startsWith("PLACE_") || a == InventoryAction.SWAP_WITH_CURSOR)) { e.setCancelled(true); no(p, "in there"); return; }
         // number keys / F (offhand) swapping a mace into a container slot
         if (a == InventoryAction.HOTBAR_SWAP || a.name().equals("HOTBAR_MOVE_AND_READD") || e.getClick() == ClickType.NUMBER_KEY || e.getClick() == ClickType.SWAP_OFFHAND) {
             ItemStack swapped = e.getClick() == ClickType.SWAP_OFFHAND ? p.getInventory().getItemInOffHand()
                     : e.getHotbarButton() >= 0 ? p.getInventory().getItem(e.getHotbarButton()) : null;
-            if (mace(swapped)) { e.setCancelled(true); no(p, "in there"); }
+            if (lockedIn(top, swapped)) { e.setCancelled(true); no(p, "in there"); }
         }
     }
 
     /** A bundle clicked onto a mace, or a mace clicked onto a bundle (older API names). */
-    private static boolean bundleClick(InventoryClickEvent e) {
+    private boolean bundleClick(InventoryClickEvent e) {
         ItemStack cursor = e.getCursor(), current = e.getCurrentItem();
-        boolean bundleInvolved = isBundle(cursor) && mace(current) || isBundle(current) && mace(cursor);
+        boolean bundleInvolved = isBundle(cursor) && locked(current) || isBundle(current) && locked(cursor);
         return bundleInvolved && (e.getClick() == ClickType.RIGHT || e.getClick() == ClickType.LEFT);
     }
 
@@ -192,10 +214,9 @@ final class MaceRules implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDrag(InventoryDragEvent e) {
-        if (!on("inventory-only") || !(e.getWhoClicked() instanceof Player p) || bypass(p)) return;
-        if (!mace(e.getOldCursor())) return;
+        if (!guardOn() || !(e.getWhoClicked() instanceof Player p) || bypass(p)) return;
         Inventory top = e.getView().getTopInventory();
-        if (!storage(top)) return;
+        if (!storage(top) || !lockedIn(top, e.getOldCursor())) return;
         for (int raw : e.getRawSlots()) if (raw < top.getSize()) { e.setCancelled(true); no(p, "in there"); return; }
     }
 
@@ -203,7 +224,7 @@ final class MaceRules implements Listener {
      *  server configs) is ignored; `mace.drop-locked: true` brings the lock back. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDrop(org.bukkit.event.player.PlayerDropItemEvent e) {
-        if (!on("inventory-only") || bypass(e.getPlayer()) || !mace(e.getItemDrop().getItemStack())) return;
+        if (!guardOn() || bypass(e.getPlayer()) || !mace(e.getItemDrop().getItemStack())) return;
         if (!plugin.getConfig().getBoolean("mace.drop-locked", false)) return;
         e.setCancelled(true);
         no(e.getPlayer(), "on the ground");
@@ -212,19 +233,19 @@ final class MaceRules implements Listener {
     /** Hoppers (and hopper minecarts) can't suck a dropped mace up... */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onHopperPickup(InventoryPickupItemEvent e) {
-        if (on("inventory-only") && mace(e.getItem().getItemStack())) e.setCancelled(true);
+        if (guardOn() && locked(e.getItem().getItemStack())) e.setCancelled(true);
     }
 
     /** ...or pass one along from a container it was left in before this. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMove(InventoryMoveItemEvent e) {
-        if (on("inventory-only") && mace(e.getItem())) e.setCancelled(true);
+        if (guardOn() && locked(e.getItem())) e.setCancelled(true);
     }
 
     /** Only players pick maces up (no allays, foxes, zombies... carrying it off). */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMobPickup(EntityPickupItemEvent e) {
-        if (on("inventory-only") && !(e.getEntity() instanceof Player) && mace(e.getItem().getItemStack())) e.setCancelled(true);
+        if (guardOn() && !(e.getEntity() instanceof Player) && locked(e.getItem().getItemStack())) e.setCancelled(true);
     }
 
     // ===================================================================== frames, stands, pots, shelves, allays
@@ -232,9 +253,9 @@ final class MaceRules implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityUse(PlayerInteractEntityEvent e) {
         Player p = e.getPlayer();
-        if (!on("inventory-only") || bypass(p)) return;
+        if (!guardOn() || bypass(p)) return;
         ItemStack hand = e.getHand() == EquipmentSlot.OFF_HAND ? p.getInventory().getItemInOffHand() : p.getInventory().getItemInMainHand();
-        if (!mace(hand)) return;
+        if (!locked(hand)) return;
         Entity t = e.getRightClicked();
         if (t instanceof ItemFrame) { e.setCancelled(true); no(p, "in an item frame"); }
         else if (t instanceof Allay) { e.setCancelled(true); no(p, "to an allay"); }
@@ -246,14 +267,14 @@ final class MaceRules implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onStand(PlayerArmorStandManipulateEvent e) {
-        if (on("inventory-only") && !bypass(e.getPlayer()) && mace(e.getPlayerItem())) { e.setCancelled(true); no(e.getPlayer(), "on an armor stand"); }
+        if (guardOn() && !bypass(e.getPlayer()) && locked(e.getPlayerItem())) { e.setCancelled(true); no(e.getPlayer(), "on an armor stand"); }
     }
 
     /** Decorated pots and shelves take the item in your hand on a right-click. */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBlockUse(PlayerInteractEvent e) {
-        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null || !on("inventory-only") || bypass(e.getPlayer())) return;
-        if (!mace(e.getItem())) return;
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null || !guardOn() || bypass(e.getPlayer())) return;
+        if (!locked(e.getItem())) return;
         String n = e.getClickedBlock().getType().name();
         if (n.equals("DECORATED_POT") || n.endsWith("_SHELF") || n.equals("CHISELED_BOOKSHELF")) {
             e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
@@ -530,7 +551,7 @@ final class MaceRules implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         if (removing()) { Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) sweep(p); }, 20L); return; }
-        if (!on("inventory-only")) return;
+        if (!guardOn()) return;
         Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) unbundle(p); }, 40L);
     }
 
@@ -546,7 +567,7 @@ final class MaceRules implements Listener {
             List<ItemStack> keep = new ArrayList<>();
             boolean changed = false;
             for (ItemStack in : bm.getItems()) {
-                if (mace(in)) { out.add(in); changed = true; n += in.getAmount(); } else keep.add(in);
+                if (locked(in)) { out.add(in); changed = true; n += in.getAmount(); } else keep.add(in);
             }
             if (!changed) continue;
             bm.setItems(keep);
@@ -561,7 +582,7 @@ final class MaceRules implements Listener {
             boolean changed = false;
             for (int k = 0; k < box.getInventory().getSize(); k++) {
                 ItemStack in = box.getInventory().getItem(k);
-                if (mace(in)) { out.add(in); box.getInventory().setItem(k, null); changed = true; n += in.getAmount(); }
+                if (locked(in)) { out.add(in); box.getInventory().setItem(k, null); changed = true; n += in.getAmount(); }
             }
             if (!changed) continue;
             bsm.setBlockState(box);
@@ -571,10 +592,10 @@ final class MaceRules implements Listener {
         org.bukkit.inventory.Inventory ec = p.getEnderChest();
         for (int k = 0; k < ec.getSize(); k++) {
             ItemStack in = ec.getItem(k);
-            if (mace(in)) { out.add(in); ec.setItem(k, null); n += in.getAmount(); }
+            if (locked(in)) { out.add(in); ec.setItem(k, null); n += in.getAmount(); }
         }
         for (ItemStack m : out) p.getInventory().addItem(m).values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
-        if (n > 0) p.sendMessage(ChatColor.GOLD + "Maces stay in your inventory: " + ChatColor.GRAY + "your mace was taken out of storage and given back to you.");
+        if (n > 0) p.sendMessage(ChatColor.GOLD + "Maces and elytras stay in your inventory: " + ChatColor.GRAY + "yours was taken out of storage and given back to you.");
         return n;
     }
 }

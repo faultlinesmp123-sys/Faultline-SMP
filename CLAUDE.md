@@ -4032,6 +4032,13 @@ Notes:
   so she vanished 20 s after being put down. Now only a queen that spawned on her own (`Queen.natural`, set in `onSpawn`)
   burrows, never once a player has hit her (`fighters`), and any non-spectator player within 20 holds her (`anyoneNear`).
   Tested (scratch `nest/d7/BurrowTest`).
+- **Elytras stay in your inventory (Items, same 2.0.0, `MaceRules`, `elytra.inventory-only` true)**: the maces' inventory-only
+  rules now cover every ELYTRA item too (hang gliders included): no ender chest, chests / barrels / shulkers / hoppers / crafters,
+  chest minecarts / boats / donkeys, the /backpack, bundles, item frames, armor stands, pots, shelves; hoppers and mobs can't pick
+  one up. `locked(it)` / `guardOn()` / `lockedIn(top, it)`: for elytras only REAL storage + the backpack count (plugin menus like
+  the Wardrobe or the Upgraded Grindstone are fine; maces keep the old any-non-workstation rule). Elytras already in ender chests /
+  shulker items / bundles go back to the inventory (the 5 s `unbundle`, join). Wearing, dropping and anvils work. Creative and
+  `faultline.mace.bypass` skip it. Tested (scratch `ely/ElyTest`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

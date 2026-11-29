@@ -126,6 +126,34 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         combatKey = new NamespacedKey(plugin, "ability_combat");
         load();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::autoMaskSkin, 60L, 20L * 300); // until it has one
+    }
+
+    private boolean fetchingMask;
+
+    /** No mask skin set = fetch `abilities.outlaws.mask-skin.account` (default MHF_Question: Mojang's own question-mark
+     *  head account) by itself, so outlaws wear a ? without anyone typing /ability maskskin. */
+    private void autoMaskSkin() {
+        if (maskSkin() != null || fetchingMask) return;
+        String acc = plugin.getConfig().getString("abilities.outlaws.mask-skin.account", "MHF_Question");
+        if (acc == null || acc.isBlank()) return;
+        fetchingMask = true;
+        com.destroystokyo.paper.profile.PlayerProfile prof = Bukkit.createProfile(acc.trim());
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            com.destroystokyo.paper.profile.ProfileProperty tex = null;
+            try {
+                if (prof.complete(true)) for (com.destroystokyo.paper.profile.ProfileProperty pp : prof.getProperties())
+                    if ("textures".equals(pp.getName()) && pp.isSigned()) tex = pp;
+            } catch (Throwable ignored) { }
+            final com.destroystokyo.paper.profile.ProfileProperty got = tex;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                fetchingMask = false;
+                if (got == null) { plugin.getLogger().warning("[Abilities] couldn't get " + acc + "'s skin for the outlaws (tries again in 5 min)"); return; }
+                if (maskSkin() != null) return;
+                setMaskSkin(got.getValue(), got.getSignature());
+                plugin.getLogger().info("[Abilities] outlaws now wear " + acc + "'s skin (a question mark).");
+            });
+        });
     }
 
     private boolean on() { return plugin.getConfig().getBoolean("abilities.enabled", true); }

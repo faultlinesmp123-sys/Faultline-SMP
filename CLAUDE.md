@@ -4160,6 +4160,10 @@ Notes:
   (`frost.always-sprint-hits`, `sprint-knockback` 0.5, added the tick after vanilla's, x KB resistance) and every hit while off
   the ground (going up too; not in water / climbing / riding / flying) is a crit x`crit-multiplier` 1.5 (`air-crits`). Tested
   (scratch `sh/ShTest`; MockBukkit has no isListed / unlistPlayer).
+- **Outlaws wear a question mark (Items, same 2.0.0)**: with no `abilities.outlaws.mask-skin.value` set, `Abilities.autoMaskSkin`
+  (on start, then every 5 min until it has one) fetches the SIGNED skin of `mask-skin.account` (default `MHF_Question`, Mojang's own
+  question-mark head account) off the main thread and saves it as the mask skin, so every outlaw's head (tab list, body) is a ?.
+  An empty account = off; `/ability maskskin` still overrides it. Mojang wasn't reachable from the build container: untested live.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

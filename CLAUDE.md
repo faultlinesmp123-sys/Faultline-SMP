@@ -4200,6 +4200,9 @@ Notes:
   isn't flagged) = the copy is removed, Watch ALERT against the thrower (else nearest player within 16), the thrower is
   quiet-kicked (not crash victims; exempt / kit / restore grace re-serial instead). Catches portal, chunk-border, item frame and
   lag drop dupes. Compiled; not run in MockBukkit.
+- **Engineer builds in /adminmenu (Items, same 2.0.0)**: slots 25 / 26 = a Turret and a Wooden Wall (`Engineer.turret()` /
+  `wall()`), logged "[Abilities] X took a Turret". The owner (`OwnerOnly`) may set them up too (`Engineer.builder` = the Engineer or
+  the owner); anyone else still gets "Only an Engineer can...".
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

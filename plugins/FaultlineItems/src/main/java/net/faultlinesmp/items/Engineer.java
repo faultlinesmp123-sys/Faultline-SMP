@@ -98,6 +98,8 @@ final class Engineer implements Listener {
     private double cfg(String path, double def) { return plugin.getConfig().getDouble("abilities.engineer." + path, def); }
 
     boolean engineer(Player p) { return abilities.of(p) == Abilities.Kind.AIM; }
+    /** Who may set up turrets and walls: the Engineer, and the owner (who hands them out from /adminmenu). */
+    boolean builder(Player p) { return engineer(p) || OwnerOnly.is(plugin, p, Abilities.ADMIN); }
 
     // ================================================================= items + recipes
 
@@ -219,7 +221,7 @@ final class Engineer implements Listener {
     public void onPlaceTurret(BlockPlaceEvent e) {
         if (placing || !isTurretItem(e.getItemInHand())) return;
         Player p = e.getPlayer();
-        if (!engineer(p)) { e.setCancelled(true); p.sendMessage(ChatColor.RED + "Only an Engineer can set up a turret."); return; }
+        if (!builder(p)) { e.setCancelled(true); p.sendMessage(ChatColor.RED + "Only an Engineer can set up a turret."); return; }
         int max = (int) cfg("max-turrets", 4);
         if (count(p.getUniqueId()) >= max) { e.setCancelled(true); p.sendMessage(ChatColor.RED + "You already have " + max + " turrets out. Pick one up first."); }
     }
@@ -417,7 +419,7 @@ final class Engineer implements Listener {
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK || !isWallItem(e.getItem()) || e.getClickedBlock() == null) return;
         e.setCancelled(true);
         Player p = e.getPlayer();
-        if (!engineer(p)) { p.sendMessage(ChatColor.RED + "Only an Engineer can put up this wall."); return; }
+        if (!builder(p)) { p.sendMessage(ChatColor.RED + "Only an Engineer can put up this wall."); return; }
         Block base = e.getClickedBlock().getRelative(e.getBlockFace() == BlockFace.DOWN ? BlockFace.UP : e.getBlockFace());
         if (e.getBlockFace() != BlockFace.UP) base = e.getClickedBlock().getRelative(BlockFace.UP);
         // the wall runs across the look direction

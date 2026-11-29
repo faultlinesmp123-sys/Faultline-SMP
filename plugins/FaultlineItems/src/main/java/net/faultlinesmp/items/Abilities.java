@@ -750,7 +750,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         ItemMeta im = info.getItemMeta();
         im.setDisplayName(ChatColor.YELLOW + "How it works");
         im.setLore(List.of(ChatColor.GRAY + "Top row: click to get an ability item.", ChatColor.GRAY + "Right-clicking it gives that ability forever.",
-                ChatColor.GRAY + "Row 3: the World Block (areas), faction compasses.", ChatColor.GRAY + "Heads below: players with an ability.", ChatColor.RED + "Click a head to REMOVE their ability."));
+                ChatColor.GRAY + "Row 3: the World Block (areas), faction compasses,", ChatColor.GRAY + "a Turret and a Wooden Wall (Engineer builds).", ChatColor.GRAY + "Heads below: players with an ability.", ChatColor.RED + "Click a head to REMOVE their ability."));
         info.setItemMeta(im);
         m.inv.setItem(8, info);
         // 1.3.38: row 2 = the legendary weapons + the admin-only bosses
@@ -760,6 +760,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         // 2.0: row 3 = the kingdom compasses (give one to each king: it points to their abandoned kingdom)
         if (plugin.kingdomCompass != null) for (int k = 1; k <= 5; k++) m.inv.setItem(18 + k + 1, plugin.kingdomCompass.item(k));
         if (plugin.worldBlock != null) m.inv.setItem(18, plugin.worldBlock.tool()); // 2.0: the World Block (only here)
+        if (engineer != null) { m.inv.setItem(25, engineer.turret()); m.inv.setItem(26, engineer.wall()); } // the Engineer's builds
         int s = 27;
         List<Map.Entry<UUID, Kind>> list = new ArrayList<>(owned.entrySet());
         list.sort(Comparator.comparing(e -> names.getOrDefault(e.getKey(), "?").toLowerCase(Locale.ROOT)));
@@ -808,6 +809,12 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             for (ItemStack left : p.getInventory().addItem(plugin.kingdomCompass.item(k)).values()) p.getWorld().dropItem(p.getLocation(), left);
             p.sendMessage(ChatColor.GREEN + "Got the " + KingdomCompass.NAMES[k - 1] + " Compass. Give it to their leader.");
             plugin.getLogger().info("[Abilities] " + p.getName() + " took the " + KingdomCompass.NAMES[k - 1] + " Compass from /adminmenu");
+        } else if ((slot == 25 || slot == 26) && engineer != null) {
+            ItemStack it = slot == 25 ? engineer.turret() : engineer.wall();
+            for (ItemStack left : p.getInventory().addItem(it).values()) p.getWorld().dropItem(p.getLocation(), left);
+            String n = slot == 25 ? "Turret" : "Wooden Wall";
+            p.sendMessage(ChatColor.GREEN + "Got a " + n + ".");
+            plugin.getLogger().info("[Abilities] " + p.getName() + " took a " + n + " from /adminmenu");
         } else if (slot >= 27 && slot - 27 < m.heads.size()) {
             UUID id = m.heads.get(slot - 27);
             String n = names.getOrDefault(id, "?");

@@ -135,7 +135,7 @@ def biomes():
         "missing_texture": broken(sky="#5a0a5a", fog="#2a002a", grass="#c000c0", particles=[("minecraft:portal", 0.01), ("minecraft:ash", 0.01)]),
         "the_smear": broken(sky="#4a3a2a", fog="#6a5a40", particles=[("minecraft:white_ash", 0.04)]),
         "upside_down": broken(sky="#0a0a14", fog="#120a14", particles=[("minecraft:falling_obsidian_tear", 0.004), ("minecraft:ash", 0.02)]),
-        "debug_fields": broken(sky="#7fb2ff", fog="#c0d8ff", grass="#79c05a", particles=[("minecraft:end_rod", 0.002)]),
+        "debug_fields": broken(sky="#14182a", fog="#262c40", grass="#79c05a", particles=[("minecraft:end_rod", 0.002)]),
     }
 
 

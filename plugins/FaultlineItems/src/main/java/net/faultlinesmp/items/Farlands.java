@@ -113,8 +113,20 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
     static boolean in(Location l) {
         if (l == null || l.getWorld() == null) return false;
         if (forceIn) return true;
-        try { return BIOMES.contains(l.getWorld().getBiome(l.getBlockX(), l.getBlockY(), l.getBlockZ()).getKey().toString()); }
-        catch (Throwable t) { return false; }
+        try { if (BIOMES.contains(l.getWorld().getBiome(l.getBlockX(), l.getBlockY(), l.getBlockZ()).getKey().toString())) return true; }
+        catch (Throwable ignored) { }
+        return byPosition(l);
+    }
+
+    /** 2.0: also by WHERE you are (FaultlineWorld's main world only): 3420+ from 0,0 is always the Farlands (3280 + its wobble
+     *  and blend), and 5000+ on either axis is the Broken Lands. Chunks saved with a vanilla fallback biome (the datapack not
+     *  loaded yet when they were made) got no night, rain or darkness before. */
+    static boolean byPosition(Location l) {
+        World w = l.getWorld();
+        if (w.getEnvironment() != World.Environment.NORMAL || Bukkit.getWorlds().isEmpty() || w != Bukkit.getWorlds().get(0)) return false;
+        if (!Bukkit.getPluginManager().isPluginEnabled("FaultlineWorld")) return false;
+        double x = l.getX(), z = l.getZ();
+        return x * x + z * z >= 3420.0 * 3420.0 || Math.max(Math.abs(x), Math.abs(z)) >= 5000;
     }
 
     boolean inCached(Player p) {

@@ -4183,6 +4183,11 @@ Notes:
   (highest non-leaf solid, 2 air above) with a FaultlineWorld Farlands loot table (camp near, vault / deep vault further out; a
   vanilla table without the datapack; `Farlands.onLoot` adds its extras), a soul lantern / skull / bone block / lantern beside it.
   Skipped in chunks that already hold a block entity (bases, structures).
+- **Farlands by position (Items, World datapack; same 2.0.0)**: the owner's Broken Lands had a plain blue daytime sky: chunks made
+  while the datapack's Broken Lands biomes weren't loaded got a vanilla fallback biome, and `Farlands.in` only went by biome
+  (no night, rain, music, insanity...). `Farlands.byPosition`: in FaultlineWorld's main world, 3420+ from 0,0 or 5000+ on either
+  axis counts as the Farlands whatever the biome says. The Debug Fields' sky / fog are dark now (#14182a / #262c40, was a bright
+  blue); every Broken Lands biome is dark. Datapack change = the jar replaces it, then a second restart loads it.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

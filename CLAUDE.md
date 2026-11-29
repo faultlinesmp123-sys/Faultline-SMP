@@ -4071,6 +4071,42 @@ Notes:
   Lowering `max` renumbers maces over it. Tested (scratch `ml3/Ml3`: numbers, reuse, found lore, transfer line, expiry, online
   holder kept, menu, restart). The older `ml/MlTest` + `ml2/Ml2` fail 5 checks on BOTH the old and new jar: they fill more than
   5 places, which the per-second enforcement now trims (test staleness).
+- **OUTLAW abilities + diving gear fix (Items, Index; same 2.0.0)**: OWNER ONLY (`Items/OwnerOnly.java`, `owner-only.users`
+  [voisethegoat], console too; [] = the old perms): /adminmenu, /itemsmenu (open + clicks) and /ability list / give / remove;
+  plugin.yml lost their `permission:` lines. Every ability holder is an OUTLAW (`abilities.outlaws.kinds` all five): endless
+  hidden Invisibility until ANOTHER PLAYER pops their totem (`poppedByPlayer` = last damage cause from `TotemLimit.playerBehind`;
+  a fall / mob pop keeps it), then visible `visible-after-pop-seconds` 300 or until respawn; ANONYMOUS (`outlaws.anonymous`): tab
+  name red "???" (re-set every second; Kingdoms' refresh leaves a non-plain name alone) and no skin (`mask`: the profile's
+  `textures` property removed via `Player#setPlayerProfile`, put back by `unmask` when the ability is removed; a relog fetches it
+  fresh), death lines "??? has died" (no player killer) / "??? was slain by X" (X = ??? too if an outlaw; `onDeath`). Chat, join /
+  quit lines and the name tag after a pop still show the real name. The kinds (ids unchanged, so saved holders keep theirs):
+  FROST "Frostbite" = BEDROCK COMBAT (ATTACK_SPEED +100 ADD_NUMBER `ability_combat` = no cooldown; sneak + F (PlayerSwapHandItems)
+  or `/ability pvp` toggles, saved `players.<uuid>.combat: java`; E opens the client's own inventory, which the server never
+  sees) + the chill nerfed 50% -> 12%, Slowness II 3 s -> I 1.5 s, 1.5 -> 8 s per victim (Balance.num reads old defaults);
+  AIM "Engineer" (`Items/Engineer.java`, data `turrets.yml`): secret recipes `faultlineitems:outlaw_turret` (" B "/"IDI"/"CCC":
+  bow, iron, dispenser, cobblestone) and `outlaw_wall` (8 logs round an iron ingot), never unlocked for anyone else
+  (`RecipeUnlock` skips `outlaw_*`, `syncRecipes` discovers / undiscovers on join + grant), the grid shows nothing for others, the
+  Crafter refuses, and the wall/turret items never go into other recipes. TURRET = a real DISPENSER block placed from the item
+  (max `engineer.max-turrets` 4): every `fire-ticks` 20 it faces (6 dispenser facings) and shoots an arrow (owner as shooter,
+  damage 1.4, no pickup, tag `faultline_turret_arrow`) at the nearest monster, or (owner online) player who isn't the owner /
+  their faction / an ally / a guest / vanished / creative, within 16 in sight; `turret-hp` 3 = left-clicks (BlockDamageEvent,
+  cancelled) by others; the owner breaks it = the item back; explosions destroy it; pistons, opening, redstone firing and hoppers
+  are refused. WOODEN WALL: right-click a block = 9 x 6 (spruce planks, oak log posts at the ends / middle, log top) across your
+  look, a row every 2 ticks, only into air / plants, each block through a fired BlockPlaceEvent (claims, World Block, Ledger).
+  BUILD SPEED: a plain block placed (no name / lore / model / PDC, solid, not a block entity) puts down 1 more in the same line
+  the next tick (Engineer x2, Shade 1 + 50% another = x2.5), using items from the hand, only into air, never into a body.
+  MINING: BLOCK_BREAK_SPEED `ability_mine` Engineer +25%, Shade +100%. SPEED "Swiftwind" = 1.2x + the old Hawkeye arrows
+  (`Kind.archer()`). HOPS "Warlord" = Strength II, Swiftness II, Fire Resistance forever (no jump any more). SHADE = the mining /
+  building above. The Index texts no longer name who each was made for; Turret + Wooden Wall Index entries. DIVING GEAR
+  (`Items/SerialCraft.java`): every ExactChoice recipe that takes our one-of-a-kind items (Diving Gear, Abyssal Gear, dive
+  helmet upgrades, combination charms, the Ankh, the Ancient Core) stopped matching once DupeGuard serialed the pieces
+  (`faultlineindex:uid`). When a WORKBENCH / 2x2 grid matches nothing but `Bukkit.getCraftingRecipe` on the serial-free copy
+  finds a faultline* recipe, the grid items lose their serial a tick later (`setMatrix`) and the real recipe takes over (a
+  result forced without a matching recipe gives the ingredients back = a dupe). Tested (scratch `at/AtTest`: owner-only menus,
+  outlaws invisible + ???, fall pop vs player pop, "??? has died", Warlord effects, recipe only for the Engineer, turret placed /
+  refused / 3 hits, 54-block wall, build x2; `at/DvTest`: serialed Helmet + Flipper = no recipe before, the cleaned copy
+  matches). MockBukkit has no ATTACK_SPEED / BLOCK_BREAK_SPEED attributes or spawnArrow (those checks can't run there), and its
+  `Block.getLocation()` is the block's own Location: Engineer builds new ones (`at`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

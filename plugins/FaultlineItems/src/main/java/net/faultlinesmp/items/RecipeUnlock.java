@@ -36,7 +36,7 @@ final class RecipeUnlock implements Listener {
             try { r = it.next(); } catch (RuntimeException e) { continue; }
             if (!(r instanceof Keyed k)) continue;
             String ns = k.getKey().getNamespace();
-            if (ns.startsWith("faultline") || ns.startsWith("limbo")) out.add(k.getKey());
+            if ((ns.startsWith("faultline") || ns.startsWith("limbo")) && !Engineer.secret(k.getKey())) out.add(k.getKey()); // outlaw recipes: only the Engineer
         }
         return out;
     }

@@ -1,0 +1,513 @@
+package net.faultlinesmp.items;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.TileState;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.Orientable;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Arrow;
+import org.bukkit.entity.Enemy;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Recipe;
+import org.bukkit.inventory.RecipeChoice;
+import org.bukkit.inventory.ShapedRecipe;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.Vector;
+
+import java.io.File;
+import java.util.*;
+
+/**
+ * 2.0 OUTLAW ABILITY "ENGINEER" (the old Hawkeye id `aim`) + the faster building of Engineer and Shade.
+ *  - Two recipes only an Engineer can see (they're never unlocked for anyone else: RecipeUnlock skips `outlaw_*`) or
+ *    craft (the grid shows nothing for anyone else): a TURRET (bow, 2 iron, dispenser, 3 cobblestone) and a WOODEN WALL
+ *    (8 logs round an iron ingot).
+ *  - TURRET: placed like a dispenser (it IS a real dispenser block, saved in abilities.yml `turrets:`). Every `fire-ticks`
+ *    20 it turns to and shoots the nearest monster, and (owner online) the nearest player who isn't the owner, their
+ *    faction, an ally, a Special Guest, vanished, creative or spectating, within `range` 16 in sight. Arrows count as the
+ *    owner's (PvP rules, grace, guests all apply). HP `turret-hp` 3: every hit (a left-click on it) by another player takes
+ *    one; at 0 it breaks (nothing drops). The owner breaks it to pick it back up. Explosions destroy it, pistons can't move
+ *    it, nobody opens it, redstone doesn't fire it, hoppers can't feed it. At most `max-turrets` 4 each.
+ *  - WOODEN WALL: right-click a block = a 9 wide x 6 tall wall of planks with log posts across where you look, built row
+ *    by row; only into air / plants, and every block goes through a normal place check (claims, the World Block...).
+ *  - FASTER BUILDING: every plain block an Engineer places places 1 more in the same line (x2); Shade 1 more, and half the
+ *    time 2 (x2.5). Each extra uses an item from your hand, only into air, never into someone, never a block entity.
+ */
+final class Engineer implements Listener {
+
+    private final FaultlineItems plugin;
+    private final Abilities abilities;
+    final NamespacedKey turretKey, wallKey, turretRecipe, wallRecipe;
+    /** "world;x;y;z" -> owner. */
+    final Map<String, UUID> turrets = new LinkedHashMap<>();
+    private final Map<String, Integer> hp = new HashMap<>();
+    private final File file;
+    private boolean placing;
+    private long tick;
+    private final Random random = new Random();
+
+    Engineer(FaultlineItems plugin, Abilities abilities) {
+        this.plugin = plugin;
+        this.abilities = abilities;
+        turretKey = new NamespacedKey(plugin, "outlaw_turret");
+        wallKey = new NamespacedKey(plugin, "outlaw_wall");
+        turretRecipe = new NamespacedKey(plugin, "outlaw_turret");
+        wallRecipe = new NamespacedKey(plugin, "outlaw_wall");
+        file = new File(plugin.getDataFolder(), "turrets.yml");
+        load();
+        recipes();
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 1L);
+    }
+
+    private double cfg(String path, double def) { return plugin.getConfig().getDouble("abilities.engineer." + path, def); }
+
+    boolean engineer(Player p) { return abilities.of(p) == Abilities.Kind.AIM; }
+
+    // ================================================================= items + recipes
+
+    ItemStack turret() {
+        ItemStack it = new ItemStack(Material.DISPENSER);
+        ItemMeta m = it.getItemMeta();
+        m.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "Turret");
+        m.setLore(List.of(ChatColor.GRAY + "Place it: it shoots monsters and", ChatColor.GRAY + "enemies within 16 blocks.",
+                ChatColor.DARK_GRAY + "3 hits break it. Break it yourself to pick it up."));
+        try { m.setEnchantmentGlintOverride(true); } catch (Throwable ignored) { }
+        m.getPersistentDataContainer().set(turretKey, PersistentDataType.BYTE, (byte) 1);
+        it.setItemMeta(m);
+        return it;
+    }
+
+    ItemStack wall() {
+        ItemStack it = new ItemStack(Material.OAK_LOG);
+        ItemMeta m = it.getItemMeta();
+        m.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "Wooden Wall");
+        m.setLore(List.of(ChatColor.GRAY + "Right-click a block: a 9 x 6 wall", ChatColor.GRAY + "goes up across where you look."));
+        try { m.setEnchantmentGlintOverride(true); } catch (Throwable ignored) { }
+        m.getPersistentDataContainer().set(wallKey, PersistentDataType.BYTE, (byte) 1);
+        it.setItemMeta(m);
+        return it;
+    }
+
+    boolean isTurretItem(ItemStack it) { return it != null && it.getType() == Material.DISPENSER && it.getPersistentDataContainer().has(turretKey, PersistentDataType.BYTE); }
+    boolean isWallItem(ItemStack it) { return it != null && it.getType() == Material.OAK_LOG && it.getPersistentDataContainer().has(wallKey, PersistentDataType.BYTE); }
+
+    private void recipes() {
+        try { Bukkit.removeRecipe(turretRecipe); Bukkit.removeRecipe(wallRecipe); } catch (Throwable ignored) { }
+        ShapedRecipe t = new ShapedRecipe(turretRecipe, turret());
+        t.shape(" B ", "IDI", "CCC");
+        t.setIngredient('B', Material.BOW);
+        t.setIngredient('I', Material.IRON_INGOT);
+        t.setIngredient('D', Material.DISPENSER);
+        t.setIngredient('C', Material.COBBLESTONE);
+        ShapedRecipe w = new ShapedRecipe(wallRecipe, wall());
+        w.shape("LLL", "LIL", "LLL");
+        w.setIngredient('L', new RecipeChoice.MaterialChoice(Tag.LOGS));
+        w.setIngredient('I', Material.IRON_INGOT);
+        try { Bukkit.addRecipe(t); Bukkit.addRecipe(w); } catch (IllegalStateException ignored) { }
+    }
+
+    static boolean secret(NamespacedKey k) { return k.getKey().startsWith("outlaw_"); }
+
+    /** Only the Engineer knows the recipes (shown in their recipe book; everyone else has them taken out). */
+    void syncRecipes(Player p) {
+        boolean e = engineer(p);
+        for (NamespacedKey k : List.of(turretRecipe, wallRecipe)) {
+            try { if (e) p.discoverRecipe(k); else p.undiscoverRecipe(k); } catch (Throwable ignored) { }
+        }
+    }
+
+    private boolean ours(Recipe r) {
+        return r instanceof org.bukkit.Keyed k && (k.getKey().equals(turretRecipe) || k.getKey().equals(wallRecipe));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepare(PrepareItemCraftEvent e) {
+        if (!ours(e.getRecipe())) { // our wall / turret are never planks or anything else
+            for (ItemStack it : e.getInventory().getMatrix()) if (isTurretItem(it) || isWallItem(it)) { e.getInventory().setResult(null); return; }
+            return;
+        }
+        if (!(e.getView().getPlayer() instanceof Player p) || !engineer(p)) e.getInventory().setResult(null);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCraft(CraftItemEvent e) {
+        if (ours(e.getRecipe()) && !(e.getWhoClicked() instanceof Player p && engineer(p))) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCrafter(org.bukkit.event.block.CrafterCraftEvent e) {
+        if (isTurretItem(e.getResult()) || isWallItem(e.getResult())) e.setCancelled(true);
+    }
+
+    // ================================================================= turrets: data
+
+    /** A new Location (never Block#getLocation().add: some servers hand out the block's own). */
+    static Location at(Block b, double x, double y, double z) { return new Location(b.getWorld(), b.getX() + x, b.getY() + y, b.getZ() + z); }
+
+    static String key(Block b) { return b.getWorld().getName() + ";" + b.getX() + ";" + b.getY() + ";" + b.getZ(); }
+
+    private Block blockOf(String k) {
+        String[] s = k.split(";");
+        World w = Bukkit.getWorld(s[0]);
+        if (w == null) return null;
+        int x = Integer.parseInt(s[1]), z = Integer.parseInt(s[3]);
+        if (!w.isChunkLoaded(x >> 4, z >> 4)) return null;
+        return w.getBlockAt(x, Integer.parseInt(s[2]), z);
+    }
+
+    private void load() {
+        if (!file.exists()) return;
+        YamlConfiguration y = SafeYaml.load(plugin, file).yaml;
+        for (String line : y.getStringList("turrets")) {
+            int i = line.lastIndexOf(';');
+            if (i < 0) continue;
+            try { turrets.put(line.substring(0, i), UUID.fromString(line.substring(i + 1))); } catch (IllegalArgumentException ignored) { }
+        }
+    }
+
+    private void save() {
+        YamlConfiguration y = new YamlConfiguration();
+        List<String> l = new ArrayList<>();
+        for (var e : turrets.entrySet()) l.add(e.getKey() + ";" + e.getValue());
+        y.set("turrets", l);
+        SafeYaml.write(plugin, file, y.saveToString());
+    }
+
+    int count(UUID owner) { int n = 0; for (UUID u : turrets.values()) if (u.equals(owner)) n++; return n; }
+
+    void forget(String k) { if (turrets.remove(k) != null) { hp.remove(k); save(); } }
+
+    // ================================================================= turrets: placing, hitting, breaking
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlaceTurret(BlockPlaceEvent e) {
+        if (placing || !isTurretItem(e.getItemInHand())) return;
+        Player p = e.getPlayer();
+        if (!engineer(p)) { e.setCancelled(true); p.sendMessage(ChatColor.RED + "Only an Engineer can set up a turret."); return; }
+        int max = (int) cfg("max-turrets", 4);
+        if (count(p.getUniqueId()) >= max) { e.setCancelled(true); p.sendMessage(ChatColor.RED + "You already have " + max + " turrets out. Pick one up first."); }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlacedTurret(BlockPlaceEvent e) {
+        if (placing || !isTurretItem(e.getItemInHand())) return;
+        String k = key(e.getBlockPlaced());
+        turrets.put(k, e.getPlayer().getUniqueId());
+        hp.put(k, maxHp());
+        save();
+        e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("Turret set up (" + count(e.getPlayer().getUniqueId()) + "/" + (int) cfg("max-turrets", 4) + ")",
+                net.kyori.adventure.text.format.NamedTextColor.GOLD));
+        e.getBlockPlaced().getWorld().playSound(e.getBlockPlaced().getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.8f, 1.4f);
+    }
+
+    private int maxHp() { return Math.max(1, (int) cfg("turret-hp", 3)); }
+
+    /** A left-click on a turret by someone else = one hit. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHitTurret(BlockDamageEvent e) {
+        String k = key(e.getBlock());
+        UUID owner = turrets.get(k);
+        if (owner == null) return;
+        Player p = e.getPlayer();
+        if (p.getUniqueId().equals(owner)) return; // the owner mines it normally (= picks it up)
+        if (p.getGameMode() == GameMode.SPECTATOR) return;
+        e.setCancelled(true);
+        int left = hp.getOrDefault(k, maxHp()) - 1;
+        Block b = e.getBlock();
+        Location c = at(b, 0.5, 0.5, 0.5);
+        b.getWorld().spawnParticle(Particle.BLOCK, c, 12, 0.3, 0.3, 0.3, 0, Material.DISPENSER.createBlockData());
+        if (left > 0) {
+            hp.put(k, left);
+            b.getWorld().playSound(c, Sound.BLOCK_ANVIL_LAND, 0.5f, 1.6f);
+            p.sendActionBar(net.kyori.adventure.text.Component.text("Turret: " + left + "/" + maxHp(), net.kyori.adventure.text.format.NamedTextColor.RED));
+            return;
+        }
+        destroy(k, b);
+        p.sendActionBar(net.kyori.adventure.text.Component.text("Turret destroyed!", net.kyori.adventure.text.format.NamedTextColor.GREEN));
+        Player o = Bukkit.getPlayer(owner);
+        if (o != null) o.sendMessage(ChatColor.RED + "One of your turrets was destroyed.");
+    }
+
+    private void destroy(String k, Block b) {
+        forget(k);
+        b.setType(Material.AIR, false);
+        Location c = at(b, 0.5, 0.5, 0.5);
+        b.getWorld().spawnParticle(Particle.EXPLOSION, c, 1);
+        b.getWorld().playSound(c, Sound.ENTITY_ITEM_BREAK, 1f, 0.7f);
+        b.getWorld().playSound(c, Sound.BLOCK_DISPENSER_FAIL, 1f, 0.6f);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBreakTurret(BlockBreakEvent e) {
+        String k = key(e.getBlock());
+        UUID owner = turrets.get(k);
+        if (owner == null) return;
+        e.setDropItems(false);
+        forget(k);
+        if (e.getPlayer().getUniqueId().equals(owner) && e.getPlayer().getGameMode() != GameMode.CREATIVE)
+            e.getBlock().getWorld().dropItemNaturally(at(e.getBlock(), 0.5, 0.5, 0.5), turret());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onExplode(EntityExplodeEvent e) { boom(e.blockList()); }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent e) { boom(e.blockList()); }
+
+    private void boom(List<Block> list) {
+        if (turrets.isEmpty()) return;
+        for (Iterator<Block> it = list.iterator(); it.hasNext(); ) {
+            Block b = it.next();
+            String k = key(b);
+            if (!turrets.containsKey(k)) continue;
+            it.remove();
+            destroy(k, b);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPush(BlockPistonExtendEvent e) { for (Block b : e.getBlocks()) if (turrets.containsKey(key(b))) { e.setCancelled(true); return; } }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPull(BlockPistonRetractEvent e) { for (Block b : e.getBlocks()) if (turrets.containsKey(key(b))) { e.setCancelled(true); return; } }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDispense(BlockDispenseEvent e) { if (turrets.containsKey(key(e.getBlock()))) e.setCancelled(true); }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFeed(InventoryMoveItemEvent e) {
+        if (e.getDestination().getLocation() != null && turrets.containsKey(key(e.getDestination().getLocation().getBlock()))) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onOpen(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null || !turrets.containsKey(key(e.getClickedBlock()))) return;
+        if (e.getPlayer().isSneaking() && e.getItem() != null && e.getItem().getType().isBlock()) return; // building against it
+        e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+    }
+
+    // ================================================================= turrets: shooting
+
+    private void tick() {
+        tick++;
+        int every = Math.max(5, (int) cfg("fire-ticks", 20));
+        if (tick % every != 0 || turrets.isEmpty()) return;
+        List<String> gone = new ArrayList<>();
+        for (var e : new ArrayList<>(turrets.entrySet())) {
+            Block b;
+            try { b = blockOf(e.getKey()); } catch (RuntimeException ex) { gone.add(e.getKey()); continue; }
+            if (b == null) continue; // unloaded
+            if (b.getType() != Material.DISPENSER) { gone.add(e.getKey()); continue; }
+            try { shoot(b, e.getValue()); } catch (RuntimeException ex) { if (tick % 1200 == 0) plugin.getLogger().warning("[Turret] " + ex); }
+        }
+        for (String k : gone) forget(k);
+    }
+
+    private void shoot(Block b, UUID ownerId) {
+        Player owner = Bukkit.getPlayer(ownerId);
+        Location c = at(b, 0.5, 0.6, 0.5);
+        double range = cfg("range", 16);
+        LivingEntity best = null; double bd = Double.MAX_VALUE;
+        for (Entity en : b.getWorld().getNearbyEntities(c, range, range, range)) {
+            if (!(en instanceof LivingEntity le) || le.isDead() || le.isInvisible() && !(le instanceof Enemy)) continue;
+            if (le instanceof Player p) { if (owner == null || !enemy(owner, p)) continue; }
+            else if (!(le instanceof Enemy)) continue;
+            boolean hitbox = false;
+            for (String t : le.getScoreboardTags()) if (t.contains("hitbox") || t.equals("faultline_bedrock_stand")) hitbox = true;
+            if (hitbox) continue;
+            Location at = le.getLocation().add(0, le.getHeight() * 0.6, 0);
+            double d = at.distanceSquared(c);
+            if (d > range * range || d >= bd || !sees(c, at)) continue;
+            bd = d; best = le;
+        }
+        if (best == null) return;
+        Location at = best.getLocation().add(0, best.getHeight() * 0.6, 0);
+        Vector dir = at.toVector().subtract(c.toVector());
+        if (dir.lengthSquared() < 1e-4) return;
+        dir.normalize();
+        if (b.getBlockData() instanceof Directional d) {
+            BlockFace face = nearest(dir);
+            if (d.getFacing() != face && d.getFaces().contains(face)) { d.setFacing(face); b.setBlockData(d, false); }
+        }
+        Location from = c.clone().add(dir.clone().multiply(0.75));
+        Arrow a = b.getWorld().spawnArrow(from, dir.clone().add(new Vector(0, 0.04 * Math.sqrt(bd) / 8, 0)), (float) cfg("arrow-speed", 1.9), (float) cfg("spread", 2));
+        if (owner != null) a.setShooter(owner);
+        a.setDamage(cfg("arrow-damage", 1.4));
+        a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+        a.addScoreboardTag("faultline_turret_arrow");
+        b.getWorld().playSound(from, Sound.BLOCK_DISPENSER_LAUNCH, 0.7f, 1.3f);
+        b.getWorld().spawnParticle(Particle.SMOKE, from, 4, 0.05, 0.05, 0.05, 0.01);
+    }
+
+    private static BlockFace nearest(Vector d) {
+        double ax = Math.abs(d.getX()), ay = Math.abs(d.getY()), az = Math.abs(d.getZ());
+        if (ay > ax && ay > az) return d.getY() > 0 ? BlockFace.UP : BlockFace.DOWN;
+        if (ax > az) return d.getX() > 0 ? BlockFace.EAST : BlockFace.WEST;
+        return d.getZ() > 0 ? BlockFace.SOUTH : BlockFace.NORTH;
+    }
+
+    /** Should this turret shoot that player? Never its owner, their faction, an ally, a guest, vanished / creative / spectating. */
+    private static boolean enemy(Player owner, Player p) {
+        if (p.equals(owner) || p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR || p.hasMetadata("vanished")) return false;
+        try {
+            Class<?> k = Class.forName("net.faultlinesmp.kingdoms.FaultlineKingdoms", true, Bukkit.getPluginManager().getPlugin("FaultlineKingdoms").getClass().getClassLoader());
+            if ((boolean) k.getMethod("isGuest", UUID.class).invoke(null, p.getUniqueId())) return false;
+            int a = (int) k.getMethod("kingdomOf", UUID.class).invoke(null, owner.getUniqueId());
+            int b = (int) k.getMethod("kingdomOf", UUID.class).invoke(null, p.getUniqueId());
+            if (a > 0 && a == b) return false;
+            if ((boolean) k.getMethod("allies", UUID.class, UUID.class).invoke(null, owner.getUniqueId(), p.getUniqueId())) return false;
+        } catch (Throwable ignored) { } // no FaultlineKingdoms: everyone but the owner
+        return true;
+    }
+
+    private static boolean sees(Location a, Location b) {
+        Vector d = b.toVector().subtract(a.toVector());
+        double len = d.length();
+        if (len < 1e-3) return true;
+        d.multiply(1 / len);
+        World w = a.getWorld();
+        for (double t = 0.8; t < len - 0.4; t += 0.4) {
+            int x = (int) Math.floor(a.getX() + d.getX() * t), y = (int) Math.floor(a.getY() + d.getY() * t), z = (int) Math.floor(a.getZ() + d.getZ() * t);
+            if (!w.isChunkLoaded(x >> 4, z >> 4)) return false;
+            if (w.getBlockAt(x, y, z).getType().isOccluding()) return false;
+        }
+        return true;
+    }
+
+    // ================================================================= the wooden wall
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onWall(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || !isWallItem(e.getItem()) || e.getClickedBlock() == null) return;
+        e.setCancelled(true);
+        Player p = e.getPlayer();
+        if (!engineer(p)) { p.sendMessage(ChatColor.RED + "Only an Engineer can put up this wall."); return; }
+        Block base = e.getClickedBlock().getRelative(e.getBlockFace() == BlockFace.DOWN ? BlockFace.UP : e.getBlockFace());
+        if (e.getBlockFace() != BlockFace.UP) base = e.getClickedBlock().getRelative(BlockFace.UP);
+        // the wall runs across the look direction
+        Vector look = p.getLocation().getDirection().setY(0);
+        boolean alongX = Math.abs(look.getZ()) >= Math.abs(look.getX()); // looking north/south = wall along x
+        int w = 9, h = 6, half = w / 2;
+        List<int[]> cells = new ArrayList<>();
+        for (int y = 0; y < h; y++) for (int i = -half; i <= half; i++) cells.add(new int[]{i, y});
+        ItemStack hand = e.getHand() == EquipmentSlot.OFF_HAND ? p.getInventory().getItemInOffHand() : p.getInventory().getItemInMainHand();
+        if (p.getGameMode() != GameMode.CREATIVE) hand.setAmount(hand.getAmount() - 1);
+        Block origin = base;
+        p.getWorld().playSound(origin.getLocation(), Sound.ENTITY_VILLAGER_WORK_FLETCHER, 1f, 0.8f);
+        final boolean ax = alongX;
+        for (int row = 0; row < h; row++) {
+            final int r = row;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!p.isOnline()) return;
+                for (int i = -half; i <= half; i++) {
+                    Block b = origin.getRelative(ax ? i : 0, r, ax ? 0 : i);
+                    if (!(b.getType().isAir() || b.isReplaceable())) continue;
+                    boolean post = i == -half || i == half || i == 0 || r == h - 1;
+                    BlockData data = (post ? Material.OAK_LOG : Material.SPRUCE_PLANKS).createBlockData();
+                    if (data instanceof Orientable o && r == h - 1 && !(i == -half || i == half || i == 0))
+                        o.setAxis(ax ? org.bukkit.Axis.X : org.bukkit.Axis.Z);
+                    if (!place(p, b, b.getRelative(BlockFace.DOWN), data, new ItemStack(data.getMaterial()))) continue;
+                }
+                origin.getWorld().playSound(at(origin, 0, r, 0), Sound.BLOCK_WOOD_PLACE, 1f, 0.9f + r * 0.05f);
+            }, row * 2L + 1);
+        }
+    }
+
+    /** Puts a block down as this player would (a place event other plugins can refuse first). */
+    private boolean place(Player p, Block b, Block against, BlockData data, ItemStack item) {
+        for (Entity en : b.getWorld().getNearbyEntities(BoundingBox.of(b))) if (en instanceof LivingEntity) return false;
+        BlockState before = b.getState();
+        b.setBlockData(data, false);
+        BlockPlaceEvent ev = new BlockPlaceEvent(b, before, against, item, p, true, EquipmentSlot.HAND);
+        placing = true;
+        try { Bukkit.getPluginManager().callEvent(ev); } finally { placing = false; }
+        if (ev.isCancelled() || !ev.canBuild()) { before.update(true, false); return false; }
+        return true;
+    }
+
+    // ================================================================= faster building
+
+    /** A plain block item: no name, lore, model or plugin data (ours and other plugins' special blocks are skipped). */
+    private static boolean plain(ItemStack it) {
+        if (it == null || it.getType().isAir()) return false;
+        if (!it.getPersistentDataContainer().isEmpty()) return false;
+        if (!it.hasItemMeta()) return true;
+        ItemMeta m = it.getItemMeta();
+        try { if (m.hasItemModel()) return false; } catch (Throwable ignored) { }
+        return !m.hasDisplayName() && !m.hasLore() && !m.hasEnchants();
+    }
+
+    /** Engineer x2, Shade x2.5: the placed block is followed by 1 (or 2) more in the same line. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBuild(BlockPlaceEvent e) {
+        if (placing) return;
+        Player p = e.getPlayer();
+        Abilities.Kind k = abilities.of(p);
+        double speed = k == Abilities.Kind.AIM ? cfg("build-speed", 2.0) : k == Abilities.Kind.SHADE ? plugin.getConfig().getDouble("abilities.shade.build-speed", 2.5) : 1;
+        if (speed <= 1) return;
+        ItemStack item = e.getItemInHand();
+        if (!plain(item)) return;
+        Block placed = e.getBlockPlaced();
+        if (!placed.getType().isSolid() || placed.getState() instanceof TileState) return;
+        Block against = e.getBlockAgainst();
+        int dx = placed.getX() - against.getX(), dy = placed.getY() - against.getY(), dz = placed.getZ() - against.getZ();
+        if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1) return;
+        double extra = speed - 1;
+        int n = (int) Math.floor(extra) + (random.nextDouble() < extra - Math.floor(extra) ? 1 : 0);
+        if (n <= 0) return;
+        EquipmentSlot hand = e.getHand();
+        Material mat = placed.getType();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline() || placed.getType() != mat) return;
+            BlockData data = placed.getBlockData().clone();
+            Block last = placed;
+            for (int i = 0; i < n; i++) {
+                Block next = last.getRelative(dx, dy, dz);
+                if (!(next.getType().isAir() || next.isReplaceable()) || next.isLiquid()) return;
+                ItemStack h = hand == EquipmentSlot.OFF_HAND ? p.getInventory().getItemInOffHand() : p.getInventory().getItemInMainHand();
+                boolean creative = p.getGameMode() == GameMode.CREATIVE;
+                if (!creative && (h.getType() != mat || !plain(h) || h.getAmount() <= 0)) return;
+                if (!place(p, next, last, data, new ItemStack(mat))) return;
+                if (!creative) h.setAmount(h.getAmount() - 1);
+                last = next;
+            }
+            try { placed.getWorld().playSound(at(last, 0.5, 0.5, 0.5), data.getSoundGroup().getPlaceSound(), 0.8f, 1.1f); } catch (RuntimeException ignored) { }
+        });
+    }
+}

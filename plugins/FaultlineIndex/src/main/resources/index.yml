@@ -158,20 +158,26 @@ entries:
      how: "Craft it: 8 Blue Obsidian around a Grindstone.",
      does: "A blue grindstone that takes enchants off your gear, BOSS ENCHANTS too. Place it and right-click it, put an item in the middle, then click any one enchant to take just that one off, or take off every boss enchant, every normal enchant, or everything. Boss enchants come back to you as their book. Normal enchants give XP like a grindstone. Curses stay on."}
   - {chapter: weapons, id: ability_frost, name: "Ability: Frostbite", icon: frost_flare, detect: "faultlineitems:ability_frost",
-     how: "Admins only (/adminmenu). Right-click it and the ability is yours forever (one ability each).",
-     does: "Star's ability: your hits (melee and arrows) can frostbite whoever you hit, slowing them down (Slowness II and the freezing chill for 3 seconds). Made for winning team fights."}
-  - {chapter: weapons, id: ability_aim, name: "Ability: Hawkeye", icon: hawkeye_monocle, detect: "faultlineitems:ability_aim",
-     how: "Admins only (/adminmenu). Right-click it and the ability is yours forever (one ability each).",
-     does: "Lucian's ability: your arrows lock onto whoever you aim at and curve to them. A shield still blocks them. An arrow that hits a wall bounces off it at someone in sight (twice)."}
+     how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
+     does: "An outlaw ability: Bedrock combat (no attack cooldown, every click is a full hit); sneak + F or /ability pvp switches back to normal combat. Hits now and then chill whoever you hit (Slowness I). Outlaws are invisible until another player pops their totem, and show as a red ??? in the tab list."}
+  - {chapter: weapons, id: ability_aim, name: "Ability: Engineer", icon: hawkeye_monocle, detect: "faultlineitems:ability_aim",
+     how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
+     does: "An outlaw ability: secret recipes only you can see: TURRETS (a bow, 2 iron, a dispenser, 3 cobblestone: they shoot monsters and enemies within 16 blocks; 3 hits break one) and WOODEN WALLS (8 logs round an iron ingot: right-click a block for a 9 x 6 wall). You build 2x and mine 1.25x faster."}
   - {chapter: weapons, id: ability_speed, name: "Ability: Swiftwind", icon: harpy_ring, detect: "faultlineitems:ability_speed",
-     how: "Admins only (/adminmenu). Right-click it and the ability is yours forever (one ability each).",
-     does: "Voise's ability: you move 20% faster. Good luck catching him."}
-  - {chapter: weapons, id: ability_hops, name: "Ability: Skyhop", icon: windrunner_band, detect: "faultlineitems:ability_hops",
-     how: "Admins only (/adminmenu). Right-click it and the ability is yours forever (one ability each).",
-     does: "Zombie's ability: you jump higher (about 2.2 blocks), so mace slams come from higher and hit harder. A little more safe fall too."}
+     how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
+     does: "An outlaw ability: you move 20% faster, and your arrows lock onto whoever you aim at, curve to them and bounce off walls (a shield still blocks them)."}
+  - {chapter: weapons, id: ability_hops, name: "Ability: Warlord", icon: windrunner_band, detect: "faultlineitems:ability_hops",
+     how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
+     does: "An outlaw ability: Strength II, Swiftness II and Fire Resistance, forever."}
   - {chapter: weapons, id: ability_shade, name: "Ability: Shade", icon: shrieking_phantom, detect: "faultlineitems:ability_shade",
-     how: "Admins only (/adminmenu). Right-click it and the ability is yours forever (one ability each).",
-     does: "Sin's ability: Strength II, Swiftness II and Fire Resistance forever, and Invisibility until a totem pops. It comes back 5 minutes after the pop, or when you respawn."}
+     how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
+     does: "An outlaw ability: you mine 2x and build 2.5x faster (every block you place puts down more in the same line)."}
+  - {chapter: weapons, id: outlaw_turret, name: "Turret", icon: ship_cannon, detect: "faultlineitems:outlaw_turret",
+     how: "Only an Engineer can see and craft it: a bow over 2 iron ingots and a dispenser, on 3 cobblestone.",
+     does: "Place it like a block. Every second it turns and fires an arrow at the nearest monster or enemy player within 16 blocks it can see (never its owner, their faction, allies or guests). 3 hits from another player break it; its owner breaks it to pick it back up. Up to 4 each."}
+  - {chapter: weapons, id: outlaw_wall, name: "Wooden Wall", icon: ancient_gear_part, detect: "faultlineitems:outlaw_wall",
+     how: "Only an Engineer can see and craft it: 8 logs round an iron ingot.",
+     does: "Right-click a block: a 9 wide, 6 tall wall of planks and log posts goes up across where you look, row by row. It only fills air and plants."}
   - {chapter: weapons, name: "Faction Compass", icon: umbral_sonar, detect: "faultlineitems:kingdom_compass",
      how: "Staff give one to each faction's leader (/adminmenu).",
      does: "Points the way to your faction's abandoned home: the Mountain's castle, the Jungle's Himeji castle, the Ice's frozen cathedral, the way down to the Fibers, or the ladder up to the Sky's floating city. Hold it to see the distance and which way to go."}

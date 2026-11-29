@@ -57,31 +57,31 @@ import java.io.File;
 import java.util.*;
 
 /**
- * PERSONAL ABILITIES (Items 1.3.33, config abilities:, data abilities.yml). Admins get the five ability items from /adminmenu
- * (op only). Right-clicking one binds that ability to you FOREVER (the item is used up; it's saved by UUID, survives
- * relogs / restarts / deaths). One ability per player; only an admin can take it away (/adminmenu: click their head, or
- * /ability remove <player>).
- *  - FROST (Star):     your hits (melee and your arrows) can frostbite: Slowness + the freezing overlay.
- *  - AIM (Lucian):     your arrows lock onto the player / mob closest to where you aim (in sight) and curve to them; a shield
- *                      still blocks them. An arrow that hits a wall bounces off it at someone in sight (up to 2 bounces).
- *  - SPEED (Voise):    move 1.2x as fast (was 2x until 1.3.34).
- *  - HOPS (Zombie):    jump higher (mace slams hit harder from higher), a little more safe fall.
- *  - SHADE (Sin):      Strength II, Swiftness II, Fire Resistance forever, and Invisibility until a totem pops; it comes back
- *                      `shade.invis-return-seconds` (300) later, or when you respawn.
+ * OUTLAW ABILITIES (Items 1.3.33, reworked in 2.0; config abilities:, data abilities.yml). Only the owner (`owner-only.users`,
+ * default voisethegoat) gets the five items from /adminmenu and sees who has them. Right-clicking one binds it FOREVER.
+ * Every holder is an OUTLAW (`abilities.outlaws.*`): invisible until ANOTHER PLAYER pops their totem (visible for
+ * `visible-after-pop-seconds` 300, or until they respawn; a fall / mob pop keeps them hidden), a red ??? in the tab list
+ * with no skin, and "??? has died" / "??? was slain by X" death lines.
+ *  - FROST (Frostbite): Bedrock combat (no attack cooldown); sneak + F or /ability pvp switches to normal combat. Hits
+ *                       chill rarely now (12%, Slowness I 1.5 s, 8 s per victim).
+ *  - AIM (Engineer):    secret Turret + Wooden Wall recipes (Engineer.java), build x2, mine x1.25.
+ *  - SPEED (Swiftwind): 1.2x speed + the old Hawkeye arrows (lock on, curve, bounce off walls).
+ *  - HOPS (Warlord):    Strength II, Swiftness II, Fire Resistance forever.
+ *  - SHADE (Shade):     mine x2, build x2.5.
  */
 final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     enum Kind {
         FROST("frost", "Frostbite", "Star", Material.PAPER, "blue_ice", ChatColor.AQUA,
-                "Your hits can frostbite: Slowness and the freezing chill.", "Wins team fights by slowing everyone down."),
-        AIM("aim", "Hawkeye", "Lucian", Material.PAPER, "spectral_arrow", ChatColor.GOLD,
-                "Your arrows lock onto whoever you aim at and curve to them.", "Arrows bounce off walls at someone in sight. Shields still block."),
+                "Bedrock combat: no attack cooldown, spam click.", "/ability pvp (or sneak + F) switches. Hits rarely chill."),
+        AIM("aim", "Engineer", "Lucian", Material.PAPER, "dispenser", ChatColor.GOLD,
+                "Secret recipes: Turrets and Wooden Walls.", "Build 2x faster, mine 1.25x faster."),
         SPEED("speed", "Swiftwind", "Voise", Material.PAPER, "feather", ChatColor.WHITE,
-                "You move 20% faster.", "Perfect for getting away."),
-        HOPS("hops", "Skyhop", "Zombie", Material.PAPER, "rabbit_foot", ChatColor.GREEN,
-                "You jump higher (and slam harder with a mace).", "A little more safe fall too."),
+                "You move 20% faster.", "Your arrows lock on, curve and bounce off walls."),
+        HOPS("hops", "Warlord", "Zombie", Material.PAPER, "blaze_powder", ChatColor.RED,
+                "Strength II, Swiftness II and Fire Resistance,", "forever."),
         SHADE("shade", "Shade", "Sin", Material.PAPER, "echo_shard", ChatColor.DARK_PURPLE,
-                "Strength II, Swiftness II and Fire Resistance, forever.", "Invisible until a totem pops (it comes back later).");
+                "Mine 2x faster, build 2.5x faster.", "Like every outlaw: invisible and nameless.");
 
         final String id, title, owner, model, line1, line2;
         final Material base;
@@ -90,6 +90,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             this.id = id; this.title = title; this.owner = owner; this.base = base; this.model = model; this.color = color; this.line1 = line1; this.line2 = line2;
         }
         static Kind of(String s) { for (Kind k : values()) if (k.id.equalsIgnoreCase(s) || k.title.equalsIgnoreCase(s) || k.owner.equalsIgnoreCase(s)) return k; return null; }
+        boolean archer() { return this == SPEED; } // 2.0: Swiftwind = the old Hawkeye arrows + the speed
     }
 
     static final String ADMIN = "items.abilities.admin";
@@ -98,7 +99,12 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     private final File file;
     private final Map<UUID, Kind> owned = new HashMap<>();
     private final Map<UUID, String> names = new HashMap<>();
-    private final NamespacedKey itemKey, arrowKey, speedKey, jumpKey, fallKey;
+    private final NamespacedKey itemKey, arrowKey, speedKey, jumpKey, fallKey, mineKey, combatKey;
+    /** Frostbite players who switched back to normal (Java) combat. */
+    private final Set<UUID> javaCombat = new HashSet<>();
+    /** Outlaws' real skins, while we show them faceless (put back when the ability goes). */
+    private final Map<UUID, com.destroystokyo.paper.profile.ProfileProperty> skins = new HashMap<>();
+    Engineer engineer;
     private final Map<UUID, Long> frostReady = new HashMap<>();
     /** Sin: invisibility gone (popped) until this time (ms); absent = invisible. */
     private final Map<UUID, Long> invisBackAt = new HashMap<>();
@@ -116,6 +122,8 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         speedKey = new NamespacedKey(plugin, "ability_speed");
         jumpKey = new NamespacedKey(plugin, "ability_jump");
         fallKey = new NamespacedKey(plugin, "ability_fall");
+        mineKey = new NamespacedKey(plugin, "ability_mine");
+        combatKey = new NamespacedKey(plugin, "ability_combat");
         load();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
     }
@@ -139,6 +147,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
                 UUID id = UUID.fromString(k);
                 owned.put(id, kind);
                 names.put(id, s.getString(k + ".name", "?"));
+                if ("java".equals(s.getString(k + ".combat"))) javaCombat.add(id);
             } catch (IllegalArgumentException ignored) { }
         }
     }
@@ -148,6 +157,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         for (Map.Entry<UUID, Kind> e : owned.entrySet()) {
             y.set("players." + e.getKey() + ".ability", e.getValue().id);
             y.set("players." + e.getKey() + ".name", names.getOrDefault(e.getKey(), "?"));
+            if (javaCombat.contains(e.getKey())) y.set("players." + e.getKey() + ".combat", "java");
         }
         SafeYaml.write(plugin, file, y.saveToString());
     }
@@ -157,7 +167,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         names.put(id, name);
         save();
         Player p = Bukkit.getPlayer(id);
-        if (p != null) { strip(p); apply(p); }
+        if (p != null) { strip(p); apply(p); if (engineer != null) engineer.syncRecipes(p); }
         plugin.getLogger().info("[Abilities] " + name + " now has " + k.title);
     }
 
@@ -168,7 +178,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         invisBackAt.remove(id);
         save();
         Player p = Bukkit.getPlayer(id);
-        if (p != null) { strip(p); p.sendMessage(ChatColor.GRAY + "Your " + k.title + " ability was removed by an admin."); }
+        if (p != null) { strip(p); unmask(p); if (engineer != null) engineer.syncRecipes(p); p.sendMessage(ChatColor.GRAY + "Your " + k.title + " ability was removed by an admin."); }
         plugin.getLogger().info("[Abilities] removed " + k.title + " from " + n);
         return true;
     }
@@ -180,7 +190,6 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         ItemMeta m = it.getItemMeta();
         m.setDisplayName(k.color + "" + ChatColor.BOLD + "Ability: " + k.title);
         m.setLore(List.of(ChatColor.GRAY + k.line1, ChatColor.GRAY + k.line2, "",
-                ChatColor.DARK_GRAY + "Made for " + k.owner + ".",
                 ChatColor.YELLOW + "Right-click: it's yours forever (one ability each)."));
         try { m.setItemModel(NamespacedKey.minecraft(k.model)); } catch (Throwable ignored) { }
         try { m.setEnchantmentGlintOverride(true); } catch (Throwable ignored) { }
@@ -235,26 +244,86 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     void apply(Player p) {
         Kind k = of(p);
         modifier(p, Attribute.MOVEMENT_SPEED, speedKey, k == Kind.SPEED ? Balance.num(plugin, "abilities.speed.multiplier", 2.0, 1.2) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
-        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, k == Kind.HOPS ? Balance.num(plugin, "abilities.hops.jump-bonus", 0.35, 0.42) : 0);
-        modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, k == Kind.HOPS ? cfg("hops.safe-fall-bonus", 0.5) : 0);
-        if (k == Kind.SHADE && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
-            effect(p, PotionEffectType.STRENGTH, (int) cfg("shade.strength-level", 2) - 1);
-            effect(p, PotionEffectType.SPEED, (int) cfg("shade.swiftness-level", 2) - 1);
-            effect(p, PotionEffectType.FIRE_RESISTANCE, 0);
-            Long back = invisBackAt.get(p.getUniqueId());
-            if (back != null && back > 0 && System.currentTimeMillis() >= back) { invisBackAt.remove(p.getUniqueId()); back = null; p.sendMessage(ChatColor.DARK_PURPLE + "You fade back into the shadows."); }
-            if (back == null) effect(p, PotionEffectType.INVISIBILITY, 0);
+        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, 0); // 2.0: Skyhop is gone (Warlord now)
+        modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, 0);
+        modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, k == Kind.AIM ? cfg("engineer.mine-speed", 1.25) - 1 : k == Kind.SHADE ? cfg("shade.mine-speed", 2.0) - 1 : 0);
+        // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
+        modifier(p, Attribute.ATTACK_SPEED, combatKey, k == Kind.FROST && !javaCombat.contains(p.getUniqueId()) ? cfg("frost.bedrock-attack-speed", 100) : 0, AttributeModifier.Operation.ADD_NUMBER);
+        Set<PotionEffectType> want = new HashSet<>();
+        if (k != null && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
+            if (k == Kind.HOPS) {
+                effect(p, PotionEffectType.STRENGTH, (int) cfg("warlord.strength-level", 2) - 1); want.add(PotionEffectType.STRENGTH);
+                effect(p, PotionEffectType.SPEED, (int) cfg("warlord.swiftness-level", 2) - 1); want.add(PotionEffectType.SPEED);
+                effect(p, PotionEffectType.FIRE_RESISTANCE, 0); want.add(PotionEffectType.FIRE_RESISTANCE);
+            }
+            if (outlaw(k) && plugin.getConfig().getBoolean("abilities.outlaws.invisible", true)) {
+                Long back = invisBackAt.get(p.getUniqueId());
+                if (back != null && back > 0 && System.currentTimeMillis() >= back) { invisBackAt.remove(p.getUniqueId()); back = null; p.sendMessage(ChatColor.DARK_PURPLE + "You fade back into the shadows."); }
+                if (back == null) { effect(p, PotionEffectType.INVISIBILITY, 0); want.add(PotionEffectType.INVISIBILITY); }
+            }
         }
+        for (PotionEffectType t : OURS) if (!want.contains(t)) {
+            PotionEffect cur = p.getPotionEffect(t);
+            if (cur != null && cur.isInfinite() && cur.isAmbient()) p.removePotionEffect(t); // only ours (endless + ambient)
+        }
+        if (k != null && anonymous(k)) mask(p);
+    }
+
+    private static final List<PotionEffectType> OURS = List.of(PotionEffectType.STRENGTH, PotionEffectType.SPEED, PotionEffectType.FIRE_RESISTANCE, PotionEffectType.INVISIBILITY);
+
+    /** 2.0: every ability holder is an OUTLAW (`abilities.outlaws.kinds`, default all five): invisible and nameless. */
+    boolean outlaw(Kind k) {
+        if (k == null) return false;
+        List<String> kinds = plugin.getConfig().isList("abilities.outlaws.kinds") ? plugin.getConfig().getStringList("abilities.outlaws.kinds") : null;
+        if (kinds == null) return true;
+        for (String s : kinds) if (k.id.equalsIgnoreCase(s)) return true;
+        return false;
+    }
+
+    boolean anonymous(Kind k) { return outlaw(k) && plugin.getConfig().getBoolean("abilities.outlaws.anonymous", true); }
+
+    boolean anonymous(Player p) { return p != null && anonymous(of(p)); }
+
+    static final String MASK = ChatColor.RED + "???";
+
+    /** Red ??? in the tab list and no skin (the default one), for everyone. */
+    private void mask(Player p) {
+        if (!MASK.equals(p.getPlayerListName())) p.setPlayerListName(MASK);
+        if (skins.containsKey(p.getUniqueId())) return;
+        try {
+            com.destroystokyo.paper.profile.PlayerProfile prof = p.getPlayerProfile();
+            com.destroystokyo.paper.profile.ProfileProperty tex = null;
+            for (com.destroystokyo.paper.profile.ProfileProperty pp : prof.getProperties()) if ("textures".equals(pp.getName())) tex = pp;
+            skins.put(p.getUniqueId(), tex); // null = there was none (still counts as done)
+            if (tex == null) return;
+            prof.removeProperty("textures");
+            p.setPlayerProfile(prof);
+        } catch (Throwable t) { skins.put(p.getUniqueId(), null); plugin.getLogger().warning("[Abilities] couldn't hide " + p.getName() + "'s skin: " + t); }
+    }
+
+    /** Their real name and skin back (the ability was removed). */
+    private void unmask(Player p) {
+        if (MASK.equals(p.getPlayerListName())) p.setPlayerListName(null);
+        if (!skins.containsKey(p.getUniqueId())) return;
+        com.destroystokyo.paper.profile.ProfileProperty tex = skins.remove(p.getUniqueId());
+        if (tex == null) return;
+        try {
+            com.destroystokyo.paper.profile.PlayerProfile prof = p.getPlayerProfile();
+            prof.setProperty(tex);
+            p.setPlayerProfile(prof);
+        } catch (Throwable ignored) { }
     }
 
     /** Our modifier at exactly this amount (MULTIPLY_SCALAR_1); 0 = none. */
-    private static void modifier(Player p, Attribute a, NamespacedKey key, double amount) {
+    private static void modifier(Player p, Attribute a, NamespacedKey key, double amount) { modifier(p, a, key, amount, AttributeModifier.Operation.MULTIPLY_SCALAR_1); }
+
+    private static void modifier(Player p, Attribute a, NamespacedKey key, double amount, AttributeModifier.Operation op) {
         AttributeInstance inst = p.getAttribute(a);
         if (inst == null) return;
         AttributeModifier have = null;
         for (AttributeModifier m : inst.getModifiers()) if (key.equals(m.getKey())) have = m;
-        if (have != null && (amount == 0 || Math.abs(have.getAmount() - amount) > 1e-9)) { inst.removeModifier(have); have = null; }
-        if (have == null && amount != 0) inst.addModifier(new AttributeModifier(key, amount, AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
+        if (have != null && (amount == 0 || Math.abs(have.getAmount() - amount) > 1e-9 || have.getOperation() != op)) { inst.removeModifier(have); have = null; }
+        if (have == null && amount != 0) inst.addModifier(new AttributeModifier(key, amount, op, EquipmentSlotGroup.ANY));
     }
 
     /** An endless effect at this level (hidden particles), unless a stronger one is running. */
@@ -266,25 +335,23 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     /** Takes off everything an ability gave (removed, or a different one now). */
     void strip(Player p) {
-        modifier(p, Attribute.MOVEMENT_SPEED, speedKey, 0);
-        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, 0);
-        modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, 0);
-        if (owned.get(p.getUniqueId()) != Kind.SHADE)
-            for (PotionEffectType t : List.of(PotionEffectType.STRENGTH, PotionEffectType.SPEED, PotionEffectType.FIRE_RESISTANCE, PotionEffectType.INVISIBILITY)) {
-                PotionEffect cur = p.getPotionEffect(t);
-                if (cur != null && cur.isInfinite() && cur.isAmbient()) p.removePotionEffect(t); // only ours (endless + ambient)
-            }
+        for (NamespacedKey key : List.of(speedKey, jumpKey, fallKey, mineKey, combatKey)) for (Attribute a : List.of(Attribute.MOVEMENT_SPEED, Attribute.JUMP_STRENGTH, Attribute.SAFE_FALL_DISTANCE, Attribute.BLOCK_BREAK_SPEED, Attribute.ATTACK_SPEED))
+            modifier(p, a, key, 0);
+        for (PotionEffectType t : OURS) {
+            PotionEffect cur = p.getPotionEffect(t);
+            if (cur != null && cur.isInfinite() && cur.isAmbient()) p.removePotionEffect(t); // only ours (endless + ambient)
+        }
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         if (owned.containsKey(p.getUniqueId())) names.put(p.getUniqueId(), p.getName());
-        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) { strip(p); apply(p); } }, 10L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) { strip(p); apply(p); if (engineer != null) engineer.syncRecipes(p); } }, 10L);
     }
 
     @EventHandler
-    public void onQuit(PlayerQuitEvent e) { frostReady.remove(e.getPlayer().getUniqueId()); }
+    public void onQuit(PlayerQuitEvent e) { frostReady.remove(e.getPlayer().getUniqueId()); skins.remove(e.getPlayer().getUniqueId()); }
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
@@ -293,17 +360,57 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) apply(p); }, 2L);
     }
 
-    void disable() { for (Player p : Bukkit.getOnlinePlayers()) { modifier(p, Attribute.MOVEMENT_SPEED, speedKey, 0); modifier(p, Attribute.JUMP_STRENGTH, jumpKey, 0); modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, 0); } }
+    void disable() { for (Player p : Bukkit.getOnlinePlayers()) { strip(p); unmask(p); } }
 
     // ---------------- SHADE: a totem pop takes the invisibility
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPop(EntityResurrectEvent e) {
-        if (!(e.getEntity() instanceof Player p) || of(p) != Kind.SHADE) return;
+        if (!(e.getEntity() instanceof Player p) || !outlaw(of(p))) return;
+        if (!poppedByPlayer(p)) return; // 2.0: ONLY a player popping the totem breaks the invisibility
         p.removePotionEffect(PotionEffectType.INVISIBILITY);
-        double secs = cfg("shade.invis-return-seconds", 300);
+        double secs = plugin.getConfig().isSet("abilities.outlaws.visible-after-pop-seconds") ? cfg("outlaws.visible-after-pop-seconds", 300) : cfg("shade.invis-return-seconds", 300);
         invisBackAt.put(p.getUniqueId(), secs <= 0 ? -1L : System.currentTimeMillis() + (long) (secs * 1000));
         p.sendMessage(ChatColor.DARK_PURPLE + "Your totem broke the shadows: you're visible" + (secs > 0 ? " for " + (int) Math.round(secs / 60) + " min." : " until you respawn."));
+    }
+
+    private static boolean poppedByPlayer(Player p) {
+        org.bukkit.event.entity.EntityDamageEvent last = p.getLastDamageCause();
+        if (!(last instanceof EntityDamageByEntityEvent ed)) return false;
+        Player by = TotemLimit.playerBehind(ed.getDamager());
+        return by != null && !by.equals(p);
+    }
+
+    /** 2.0: outlaws die as "???": "??? has died" when no player did it, else "??? was slain by X" (X is ??? too if an outlaw). */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDeath(org.bukkit.event.entity.PlayerDeathEvent e) {
+        Player v = e.getEntity();
+        Player k = v.getKiller();
+        boolean vAnon = anonymous(v), kAnon = k != null && anonymous(k);
+        if (!vAnon && !kAnon) return;
+        String vn = vAnon ? "???" : v.getName();
+        if (k == null || k.equals(v)) { e.deathMessage(net.kyori.adventure.text.Component.text(vn + " has died")); return; }
+        e.deathMessage(net.kyori.adventure.text.Component.text(vn + " was slain by " + (kAnon ? "???" : k.getName())));
+    }
+
+    // ---------------- FROST: switch between Bedrock and Java combat (sneak + F, or /ability pvp)
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSwap(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
+        Player p = e.getPlayer();
+        if (!p.isSneaking() || of(p) != Kind.FROST) return;
+        e.setCancelled(true);
+        togglePvp(p);
+    }
+
+    void togglePvp(Player p) {
+        if (!javaCombat.remove(p.getUniqueId())) javaCombat.add(p.getUniqueId());
+        save();
+        apply(p);
+        boolean bedrock = !javaCombat.contains(p.getUniqueId());
+        p.sendActionBar(net.kyori.adventure.text.Component.text(bedrock ? "Bedrock combat: spam click (no cooldown)" : "Normal combat (attack cooldown)",
+                bedrock ? net.kyori.adventure.text.format.NamedTextColor.AQUA : net.kyori.adventure.text.format.NamedTextColor.GRAY));
+        p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_CHAIN, 1f, bedrock ? 1.6f : 0.8f);
     }
 
     // ---------------- FROST: hits frostbite
@@ -322,10 +429,11 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         long now = tick; // server ticks (lag stretches it like the fight itself)
         Long ready = frostReady.get(victim.getUniqueId());
         if (ready != null && now < ready) return;
-        if (Math.random() >= cfg("frost.chance", 0.5)) return;
-        frostReady.put(victim.getUniqueId(), now + (long) (cfg("frost.cooldown-seconds", 1.5) * 20));
-        int ticks = (int) (cfg("frost.seconds", 3) * 20);
-        int amp = Math.max(0, (int) cfg("frost.slowness-level", 2) - 1);
+        // 2.0 NERF (old defaults read as the new ones): 50% -> 12%, once every 1.5 -> 8 s a victim, Slowness II 3 s -> I 1.5 s
+        if (Math.random() >= Balance.num(plugin, "abilities.frost.chance", 0.5, 0.12)) return;
+        frostReady.put(victim.getUniqueId(), now + (long) (Balance.num(plugin, "abilities.frost.cooldown-seconds", 1.5, 8) * 20));
+        int ticks = (int) (Balance.num(plugin, "abilities.frost.seconds", 3, 1.5) * 20);
+        int amp = Math.max(0, (int) Balance.num(plugin, "abilities.frost.slowness-level", 2, 1) - 1);
         PotionEffect cur = victim.getPotionEffect(PotionEffectType.SLOWNESS);
         if (cur == null || cur.getAmplifier() <= amp) victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, amp, false, true, true));
         try { victim.setFreezeTicks(Math.min(victim.getMaxFreezeTicks() - 1, Math.max(victim.getFreezeTicks(), 0) + ticks)); } catch (Throwable ignored) { }
@@ -339,7 +447,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onShoot(ProjectileLaunchEvent e) {
-        if (!(e.getEntity() instanceof AbstractArrow arrow) || !(arrow.getShooter() instanceof Player p) || of(p) != Kind.AIM) return;
+        if (!(e.getEntity() instanceof AbstractArrow arrow) || !(arrow.getShooter() instanceof Player p) || (of(p) == null || !of(p).archer())) return;
         arrow.getPersistentDataContainer().set(arrowKey, PersistentDataType.INTEGER, (int) cfg("aim.bounces", 2));
         Bukkit.getScheduler().runTask(plugin, () -> { // its velocity is set by now
             if (!arrow.isValid()) return;
@@ -417,7 +525,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     public void onArrowHit(ProjectileHitEvent e) {
         if (!(e.getEntity() instanceof AbstractArrow a) || e.getHitBlock() == null || e.isCancelled()) return;
         Integer left = a.getPersistentDataContainer().get(arrowKey, PersistentDataType.INTEGER);
-        if (left == null || left <= 0 || !(a.getShooter() instanceof Player p) || of(p) != Kind.AIM) return;
+        if (left == null || left <= 0 || !(a.getShooter() instanceof Player p) || of(p) == null || !of(p).archer()) return;
         BlockFace face = e.getHitBlockFace();
         Vector n = face == null ? new Vector() : face.getDirection();
         Location from = a.getLocation().add(n.clone().multiply(0.35));
@@ -509,7 +617,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     public void onMenuClick(InventoryClickEvent e) {
         if (!(e.getView().getTopInventory().getHolder(false) instanceof Menu m)) return;
         e.setCancelled(true);
-        if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != m.inv || !p.hasPermission(ADMIN)) return;
+        if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != m.inv || !OwnerOnly.is(plugin, p, ADMIN)) return;
         int slot = e.getSlot();
         if (slot >= 2 && slot < 2 + Kind.values().length) {
             Kind k = Kind.values()[slot - 2];
@@ -550,14 +658,19 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
-        boolean admin = s.hasPermission(ADMIN);
+        boolean admin = OwnerOnly.is(plugin, s, ADMIN); // 2.0: only the owner knows who the outlaws are
         if (cmd.getName().equalsIgnoreCase("adminmenu")) {
-            if (!admin) { s.sendMessage(ChatColor.RED + "Admins only."); return true; }
+            if (!admin) { s.sendMessage(ChatColor.RED + "Unknown command."); return true; }
             if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
             openMenu(p);
             return true;
         }
         // /ability
+        if (a.length > 0 && a[0].equalsIgnoreCase("pvp") && s instanceof Player pp) {
+            if (of(pp) != Kind.FROST) pp.sendMessage(ChatColor.GRAY + "Only Frostbite can switch combat.");
+            else togglePvp(pp);
+            return true;
+        }
         if (a.length == 0 || !admin) {
             if (!(s instanceof Player p)) { s.sendMessage("Usage: /ability list | remove <player> | give <player> <" + ids() + ">"); return true; }
             Kind k = owned.get(p.getUniqueId());
@@ -607,7 +720,8 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
-        if (!cmd.getName().equalsIgnoreCase("ability") || !s.hasPermission(ADMIN)) return List.of();
+        if (!cmd.getName().equalsIgnoreCase("ability")) return List.of();
+        if (!OwnerOnly.is(plugin, s, ADMIN)) return a.length == 1 && s instanceof Player p && of(p) == Kind.FROST ? List.of("pvp") : List.of();
         List<String> out = new ArrayList<>();
         if (a.length == 1) out.addAll(List.of("list", "remove", "give", "item"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("remove")) out.addAll(names.values());

@@ -482,6 +482,8 @@ public final class FaultlineItems extends JavaPlugin {
         worldBlock = new WorldBlock(this); // 2.0: the World Block (/adminmenu slot 18)
         getServer().getPluginManager().registerEvents(worldBlock, this);
         abilities = new Abilities(this); // 1.3.33: personal abilities (/adminmenu)
+        getServer().getPluginManager().registerEvents(new SerialCraft(this), this); // 2.0: serialed items fit our recipes again
+        { Engineer en = new Engineer(this, abilities); abilities.engineer = en; getServer().getPluginManager().registerEvents(en, this); } // 2.0: turrets, walls, fast building
         getServer().getPluginManager().registerEvents(abilities, this);
         for (String c : new String[]{"adminmenu", "ability"}) if (getCommand(c) != null) { getCommand(c).setExecutor(abilities); getCommand(c).setTabCompleter(abilities); }
         getServer().getPluginManager().registerEvents(new GlideGuard(this), this); // 1.3.40: no gliding without an elytra
@@ -7316,7 +7318,7 @@ public final class FaultlineItems extends JavaPlugin {
             event.setCancelled(true); // the menu is a catalog, nothing in it can be moved
             if (!(event.getWhoClicked() instanceof Player player)) return;
             if (event.getClickedInventory() != event.getInventory()) return;
-            if (!player.hasPermission("items.menu")) return;
+            if (!OwnerOnly.is(plugin, player, "items.menu")) return;
 
             int slot = event.getSlot();
             ItemStack clicked = event.getCurrentItem();
@@ -7351,7 +7353,7 @@ public final class FaultlineItems extends JavaPlugin {
                 sender.sendMessage(ChatColor.RED + "Only players can open the item menu.");
                 return true;
             }
-            if (!player.hasPermission("items.menu")) {
+            if (!OwnerOnly.is(plugin, player, "items.menu")) {
                 player.sendMessage(ChatColor.RED + "You don't have permission to do that.");
                 return true;
             }

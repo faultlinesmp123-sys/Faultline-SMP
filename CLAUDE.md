@@ -4171,6 +4171,11 @@ Notes:
   shows) is shown to every other player in the same world with each armour piece carrying a REDSTONE VEX trim
   (`sendEquipmentChange` with trimmed copies; pieces that can't take a trim unchanged; their real items never change); once they're
   visible (a player popped their totem) everyone gets the real armour back. The wearer sees their own. Tested (scratch `sh/ShTest`).
+- **/farlands tp (Items, same 2.0.0)**: admin `/farlands tp <missing_chunks|missing_texture|the_smear|upside_down|debug_fields|walls> [player]`
+  (short names smear / debug / upsidedown / farlands work): the main world, the wedge's middle angle (54/126/198/270/342) at
+  Chebyshev 7000 (walls: 162 degrees at 4200), chunk loaded / generated async, ground = the highest solid block with 2 free above
+  (the Upside Down: the lowest from y 190 up = its floor under the hanging land), else the next spot 24-48 off. Old chunks there
+  still show whatever was generated before (`/fworld resetfarlands` / `regen`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

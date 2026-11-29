@@ -963,6 +963,7 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
         }
         if (plugin.outerRim != null && plugin.outerRim.command(s, a)) return true;   // siege, storm, fake, chart, shards
         switch (sub) {
+            case "tp" -> { tpBiome(s, p, a); return true; }
             case "trader" -> {
                 if (p == null) { s.sendMessage("Players only."); return true; }
                 Entity t = trader == null ? null : Bukkit.getEntity(trader);
@@ -1078,7 +1079,87 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
-        if (!s.hasPermission(PERM) || a.length != 1) return List.of();
-        return Legendary.filter(List.of("status", "trader", "mimic", "insanity", "stillness", "rot", "longnight", "echostorm", "faceless", "lantern", "dread", "lost", "crawler", "ghast", "echoes", "music", "bloodrain", "sigil", "watcher", "collapse", "siege", "storm", "fake", "chart", "shards"), a[0]);
+        if (!s.hasPermission(PERM)) return List.of();
+        if (a.length == 2 && a[0].equalsIgnoreCase("tp")) return Legendary.filter(new ArrayList<>(TP_SPOTS.keySet()), a[1]);
+        if (a.length == 3 && a[0].equalsIgnoreCase("tp")) return null;   // player names
+        if (a.length != 1) return List.of();
+        return Legendary.filter(List.of("status", "tp", "trader", "mimic", "insanity", "stillness", "rot", "longnight", "echostorm", "faceless", "lantern", "dread", "lost", "crawler", "ghast", "echoes", "music", "bloodrain", "sigil", "watcher", "collapse", "siege", "storm", "fake", "chart", "shards"), a[0]);
+    }
+
+    // ================================================================== /farlands tp <biome> [player]
+
+    /** Where each Farlands biome is: {angle in degrees (atan2(z, x)), Chebyshev distance}. The Broken Lands are wedges at
+     *  54/126/198/270/342 degrees from 5000 out (FaultlineWorld's Broken.java); 7000 is well inside each one. The walls
+     *  (plain Farlands) sit between two wedges before 5000. */
+    static final Map<String, double[]> TP_SPOTS = new LinkedHashMap<>();
+    static {
+        TP_SPOTS.put("missing_chunks", new double[]{54, 7000});
+        TP_SPOTS.put("missing_texture", new double[]{126, 7000});
+        TP_SPOTS.put("the_smear", new double[]{198, 7000});
+        TP_SPOTS.put("upside_down", new double[]{270, 7000});
+        TP_SPOTS.put("debug_fields", new double[]{342, 7000});
+        TP_SPOTS.put("walls", new double[]{162, 4200});
+    }
+
+    void tpBiome(CommandSender s, Player p, String[] a) {
+        if (a.length < 2) { s.sendMessage(ChatColor.GRAY + "/farlands tp <" + String.join("|", TP_SPOTS.keySet()) + "> [player]"); return; }
+        String key = a[1].toLowerCase(Locale.ROOT).replace("faultline:", "").replace('-', '_');
+        key = switch (key) {
+            case "smear" -> "the_smear";
+            case "debug" -> "debug_fields";
+            case "upsidedown", "upside" -> "upside_down";
+            case "farlands", "wall" -> "walls";
+            case "missing", "chunks" -> "missing_chunks";
+            case "texture", "missingtexture" -> "missing_texture";
+            default -> key;
+        };
+        double[] spot = TP_SPOTS.get(key);
+        if (spot == null) { s.sendMessage(ChatColor.RED + "Unknown biome. One of: " + String.join(", ", TP_SPOTS.keySet())); return; }
+        Player t = a.length > 2 ? Bukkit.getPlayerExact(a[2]) : p;
+        if (t == null) { s.sendMessage(ChatColor.RED + (a.length > 2 ? "No player " + a[2] + " online." : "Name a player.")); return; }
+        World w = Bukkit.getWorlds().get(0);
+        double ang = Math.toRadians(spot[0]), cx = Math.cos(ang), cz = Math.sin(ang);
+        double k = spot[1] / Math.max(Math.abs(cx), Math.abs(cz));
+        int bx = (int) Math.round(cx * k), bz = (int) Math.round(cz * k);
+        boolean under = key.equals("upside_down");
+        s.sendMessage(ChatColor.GRAY + "Loading " + key + " at " + bx + ", " + bz + "...");
+        tryTp(s, t, w, bx, bz, under, key, 0);
+    }
+
+    /** Loads the chunk (generating it if needed), finds ground, teleports. A missing chunk / no ground = the next spot 24 out. */
+    private void tryTp(CommandSender s, Player t, World w, int bx, int bz, boolean under, String key, int n) {
+        if (n >= 12) { s.sendMessage(ChatColor.RED + "Couldn't find ground near there."); return; }
+        int[][] off = {{0,0},{24,0},{0,24},{-24,0},{0,-24},{24,24},{-24,24},{24,-24},{-24,-24},{48,0},{0,48},{-48,0}};
+        int x = bx + off[n][0], z = bz + off[n][1];
+        w.getChunkAtAsync(x >> 4, z >> 4, true).thenAccept(ch -> {
+            if (!t.isOnline()) return;
+            Location at = ground(w, x, z, under);
+            if (at == null) { tryTp(s, t, w, bx, bz, under, key, n + 1); return; }
+            at.setYaw(t.getLocation().getYaw());
+            t.teleportAsync(at).thenAccept(ok -> {
+                t.sendMessage(ChatColor.DARK_RED + "Farlands: " + ChatColor.GRAY + key.replace('_', ' ') + " at " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ());
+                if (s != t) s.sendMessage(ChatColor.GREEN + "Sent " + t.getName() + " to " + key + ".");
+            });
+        });
+    }
+
+    /** Somewhere to stand: solid (not lava / water / leaves) under 2 free blocks. `under` = the lowest one from sea level up
+     *  (the Upside Down's floor, under the land hanging over it), else the highest. */
+    static Location ground(World w, int x, int z, boolean under) {
+        int top = Math.min(w.getMaxHeight() - 2, w.getHighestBlockYAt(x, z) + 1), lo = Math.max(w.getMinHeight() + 1, 190);
+        if (under) { for (int y = lo; y <= top; y++) if (stand(w, x, y, z)) return new Location(w, x + 0.5, y, z + 0.5); }
+        else for (int y = top; y >= lo; y--) if (stand(w, x, y, z)) return new Location(w, x + 0.5, y, z + 0.5);
+        return null;
+    }
+
+    private static boolean stand(World w, int x, int y, int z) {
+        Block f = w.getBlockAt(x, y - 1, z);
+        Material m = f.getType();
+        if (!m.isSolid() || m == Material.LAVA || m == Material.MAGMA_BLOCK || Tag.LEAVES.isTagged(m)) return false;
+        for (int i = 0; i < 2; i++) {
+            Block b = w.getBlockAt(x, y + i, z);
+            if (!b.isPassable() || b.isLiquid() || b.getType() == Material.FIRE) return false;
+        }
+        return true;
     }
 }

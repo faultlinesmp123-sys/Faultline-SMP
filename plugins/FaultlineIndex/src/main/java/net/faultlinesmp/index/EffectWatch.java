@@ -132,7 +132,8 @@ final class EffectWatch implements Listener, CommandExecutor, TabCompleter {
         boolean big = n.isInfinite() || n.getDuration() < 0 || n.getAmplifier() + 1 >= index.getConfig().getInt("effect-watch.high-level", 5);
         Watch.Sev sev = buff && big ? Watch.Sev.ALERT : Watch.Sev.LOG;
         index.watch.record(p, "effect", sev, Watch.b(p.getName()) + " (not an admin) has " + name(n.getType()) + " " + roman(n.getAmplifier())
-                + " for " + time(n) + (n.hasParticles() ? "" : ", hidden particles") + " from " + from);
+                + " for " + time(n) + (n.hasParticles() ? "" : ", hidden particles") + " from " + from
+                + " (" + p.getGameMode().name().toLowerCase(Locale.ROOT) + ", " + Math.round(p.getHealth()) + " hp, at " + Discord.where(p.getLocation()) + ")");
     }
 
     /** Effects players already had (before a restart, or given in a way that fired no event). */

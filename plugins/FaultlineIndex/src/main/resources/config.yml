@@ -128,7 +128,13 @@ watch:
     explosion-min-blocks: 6
     explosion-alert-blocks: 30
   creative:
-    min-items: 64              # creative inventory takes are summed up every 30 s
+    # every creative inventory grab is logged (admins too) with each item's name, enchants, custom tag and shulker
+    # contents, once they stop grabbing for summary-seconds; leaving creative logs what they came out carrying.
+    min-items: 1               # an old 64 reads as 1
+    summary-seconds: 4
+    max-lines: 12
+    valuable-worth: 9          # a stack worth this many diamonds is flagged ⚠ (also netherite, eggs, maces, elytra, command blocks, our items)
+    alert-non-admins: true     # a non-admin in creative / grabbing flagged items = an ALERT
 
 # /report <player> <reason>: to the Discord logs channel, online staff (faultlineindex.reports) and reports.yml.
 reports:

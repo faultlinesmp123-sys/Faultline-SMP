@@ -79,6 +79,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumMap;
@@ -257,7 +258,6 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
     private final Map<UUID, Double> lastValue = new HashMap<>();
     private final Map<UUID, Map<Material, Integer>> lastCounts = new HashMap<>();
     private final Map<String, long[]> handoffs = new HashMap<>(); // "from|to|material" -> {amount, first ms}
-    private final Map<UUID, Map<Material, Integer>> creative = new HashMap<>();
     private final Map<UUID, UUID> crystalHitBy = new HashMap<>();
     private final Map<Long, Map<UUID, Integer>> builders = new HashMap<>();
     private final Set<Long> dirtyChunks = new HashSet<>();
@@ -1056,36 +1056,242 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
 
     // ---------------------------------------------------------------- creative / game modes
 
+    /** A run of creative inventory takes (one log line once they stop for a few seconds). */
+    private static final class Grab {
+        Map<String, Integer> before;           // what they carried when the run started (describe key -> count)
+        final Map<String, ItemStack> samples = new HashMap<>();
+        final Map<String, Integer> dropped = new LinkedHashMap<>();
+        long started, last;
+    }
+
+    private final Map<UUID, Grab> grabs = new HashMap<>();
+    /** What a player carried when they entered creative (to log what they leave it with), + when. */
+    private final Map<UUID, Map<String, Integer>> enteredWith = new HashMap<>();
+    private final Map<UUID, Long> enteredAt = new HashMap<>();
+    private final Map<UUID, Map<String, ItemStack>> enteredSamples = new HashMap<>();
+    /** The last /gamemode-type command and who ran it. */
+    private String modeCmd, modeCmdBy;
+    private long modeCmdAt;
+
+    private static final Set<String> MODE_CMDS = Set.of("gamemode", "gm", "gmc", "gms", "gmsp", "gma", "creative", "survival",
+            "spectator", "adventure", "gmt");
+
+    private static final Set<String> RISKY = Set.of("MACE", "ELYTRA", "COMMAND_BLOCK", "CHAIN_COMMAND_BLOCK", "REPEATING_COMMAND_BLOCK",
+            "COMMAND_BLOCK_MINECART", "STRUCTURE_BLOCK", "STRUCTURE_VOID", "JIGSAW", "BARRIER", "BEDROCK", "SPAWNER", "TRIAL_SPAWNER",
+            "VAULT", "DRAGON_EGG", "DEBUG_STICK", "LIGHT", "KNOWLEDGE_BOOK", "END_PORTAL_FRAME", "REINFORCED_DEEPSLATE", "TOTEM_OF_UNDYING",
+            "ENCHANTED_GOLDEN_APPLE", "NETHER_STAR", "HEAVY_CORE", "BEACON", "CONDUIT", "TEST_BLOCK", "TEST_INSTANCE_BLOCK");
+
+    private static int creativeMin(ConfigurationSection c) {
+        int v = c.getInt("creative.min-items", 1);
+        return v == 64 ? 1 : Math.max(1, v); // 2.0: an old config's 64 reads as 1 (every grab is logged)
+    }
+
+    /** Readable one-item description: name, enchants, custom tag, shulker contents. Never includes the amount. */
+    static String describe(ItemStack it) {
+        StringBuilder s = new StringBuilder();
+        ItemMeta m = it.hasItemMeta() ? it.getItemMeta() : null;
+        String shown = null;
+        if (m != null) {
+            try { if (m.hasDisplayName()) shown = ChatColor.stripColor(m.getDisplayName()); } catch (RuntimeException | LinkageError ignored) { }
+        }
+        s.append(shown != null && !shown.isBlank() ? "\"" + shown + "\" (" + Discord.pretty(it.getType()) + ")" : Discord.pretty(it.getType()));
+        if (m == null) return s.toString();
+        List<String> ench = new ArrayList<>();
+        m.getEnchants().forEach((e, l) -> ench.add(enchName(e) + " " + l));
+        if (m instanceof EnchantmentStorageMeta es) es.getStoredEnchants().forEach((e, l) -> ench.add(enchName(e) + " " + l));
+        if (!ench.isEmpty()) { Collections.sort(ench); s.append(" [").append(String.join(", ", ench)).append(']'); }
+        try { if (m.isUnbreakable()) s.append(" [unbreakable]"); } catch (RuntimeException | LinkageError ignored) { }
+        String custom = null;
+        for (NamespacedKey k : it.getPersistentDataContainer().getKeys()) {
+            if (k.getNamespace().equals("faultlineindex") && k.getKey().equals("uid")) continue;
+            if (ours(k.getNamespace())) { custom = k.getNamespace() + ":" + k.getKey(); break; }
+        }
+        if (custom == null) try { if (m.hasItemModel() && ours(m.getItemModel().getNamespace())) custom = m.getItemModel().toString(); } catch (RuntimeException | LinkageError ignored) { }
+        if (custom != null) s.append(" {custom ").append(custom).append('}');
+        if (m instanceof BlockStateMeta bs) {
+            try {
+                if (bs.hasBlockState() && bs.getBlockState() instanceof ShulkerBox box) {
+                    Map<Material, Integer> in = new HashMap<>();
+                    for (ItemStack x : box.getInventory().getContents()) if (x != null && !x.getType().isAir()) in.merge(x.getType(), x.getAmount(), Integer::sum);
+                    if (!in.isEmpty()) s.append(" (holds ").append(kinds(in)).append(')');
+                }
+            } catch (RuntimeException | LinkageError ignored) { }
+        }
+        return s.toString();
+    }
+
+    private static String enchName(Enchantment e) {
+        String k = e.getKey().getKey().replace('_', ' ');
+        return e.getKey().getNamespace().equals("minecraft") ? k : e.getKey().toString();
+    }
+
+    /** Worth flagging: a server-breaking block, our custom items, spawn eggs, enchanted / valuable stuff. */
+    private boolean risky(ItemStack it, int amount) {
+        String t = it.getType().name();
+        if (RISKY.contains(t) || t.endsWith("_SPAWN_EGG") || t.startsWith("NETHERITE_")) return true;
+        if (value.getOrDefault(it.getType(), 0.0) * amount >= cfg().getDouble("creative.valuable-worth", 9)) return true;
+        if (it.hasItemMeta() && (it.getItemMeta().hasEnchants() || it.getItemMeta() instanceof EnchantmentStorageMeta)) return true;
+        for (NamespacedKey k : it.getPersistentDataContainer().getKeys())
+            if (ours(k.getNamespace()) && !(k.getNamespace().equals("faultlineindex") && k.getKey().equals("uid"))) return true;
+        return false;
+    }
+
+    /** Everything a player carries (inventory, armour, off hand) counted by describe(). */
+    private static Map<String, Integer> carried(Player p, Map<String, ItemStack> samples) {
+        Map<String, Integer> out = new HashMap<>();
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (it == null || it.getType().isAir()) continue;
+            String d = describe(it);
+            out.merge(d, it.getAmount(), Integer::sum);
+            if (samples != null) samples.putIfAbsent(d, it);
+        }
+        return out;
+    }
+
+    private static Map<String, Integer> gained(Map<String, Integer> before, Map<String, Integer> now) {
+        Map<String, Integer> g = new LinkedHashMap<>();
+        now.forEach((k, n) -> { int d = n - before.getOrDefault(k, 0); if (d > 0) g.put(k, d); });
+        return g;
+    }
+
+    private String list(Map<String, Integer> items, int max) {
+        StringBuilder s = new StringBuilder();
+        int shown = 0;
+        for (var e : items.entrySet().stream().sorted((a, c) -> c.getValue() - a.getValue()).toList()) {
+            if (shown++ == max) { s.append("\n  ... and ").append(items.size() - max).append(" more"); break; }
+            s.append("\n  • ").append(e.getValue()).append("x ").append(Discord.esc(e.getKey()));
+        }
+        return s.toString();
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCreative(InventoryCreativeEvent e) {
         if (!(e.getWhoClicked() instanceof Player p) || !enabled("creative")) return;
-        ItemStack it = e.getCursor();
-        if (it == null || it.getType().isAir()) return;
-        creative.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>()).merge(it.getType(), it.getAmount(), Integer::sum);
-    }
-
-    private long creativeFlushed;
-
-    private void flushCreative() {
         long now = System.currentTimeMillis();
-        if (now - creativeFlushed < 30000 || creative.isEmpty()) return;
-        creativeFlushed = now;
-        creative.forEach((u, items) -> {
-            int total = items.values().stream().mapToInt(Integer::intValue).sum();
-            if (total >= cfg().getInt("creative.min-items", 64)) record(u, nameOf(u), "creative", Sev.LOG, "🎨 " + b(nameOf(u)) + " took from the creative inventory: " + kinds(items), null);
-        });
-        creative.clear();
+        Grab g = grabs.get(p.getUniqueId());
+        if (g == null) {
+            g = new Grab();
+            g.before = carried(p, null); // the event fires before the slot changes: this is "before"
+            g.started = now;
+            grabs.put(p.getUniqueId(), g);
+        }
+        g.last = now;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCreativeDrop(org.bukkit.event.player.PlayerDropItemEvent e) {
+        Player p = e.getPlayer();
+        if (p.getGameMode() != GameMode.CREATIVE || !enabled("creative")) return;
+        ItemStack it = e.getItemDrop().getItemStack();
+        Grab g = grabs.computeIfAbsent(p.getUniqueId(), k -> { Grab n = new Grab(); n.before = carried(p, null); n.started = System.currentTimeMillis(); return n; });
+        g.last = System.currentTimeMillis();
+        String d = describe(it);
+        g.dropped.merge(d, it.getAmount(), Integer::sum);
+        g.samples.putIfAbsent(d, it.clone());
+    }
+
+    private void flushCreative() {
+        long now = System.currentTimeMillis();
+        long quiet = (long) (cfg().getDouble("creative.summary-seconds", 4) * 1000);
+        grabs.entrySet().removeIf(en -> {
+            Grab g = en.getValue();
+            Player p = Bukkit.getPlayer(en.getKey());
+            if (p != null && now - g.last < quiet && now - g.started < quiet * 5) return false;
+            if (p == null) return true;
+            Map<String, ItemStack> samples = new HashMap<>(g.samples);
+            Map<String, Integer> got = gained(g.before, carried(p, samples));
+            reportCreative(p, got, g.dropped, samples, null);
+            return true;
+        });
+    }
+
+    private void reportCreative(Player p, Map<String, Integer> got, Map<String, Integer> dropped, Map<String, ItemStack> samples, String head) {
+        int total = got.values().stream().mapToInt(Integer::intValue).sum() + dropped.values().stream().mapToInt(Integer::intValue).sum();
+        if (total < creativeMin(cfg())) return;
+        boolean risky = false;
+        for (var e : got.entrySet()) { ItemStack s = samples.get(e.getKey()); if (s != null && risky(s, e.getValue())) risky = true; }
+        for (var e : dropped.entrySet()) { ItemStack s = samples.get(e.getKey()); if (s != null && risky(s, e.getValue())) risky = true; }
+        boolean admin = p.isOp() || p.hasPermission("faultlineindex.watch");
+        String who = b(p.getName()) + (admin ? " (admin)" : " (**NOT an admin**)");
+        StringBuilder t = new StringBuilder(head != null ? head : "🎨 " + (risky ? "⚠ " : "") + who + " took from the creative inventory at "
+                + Discord.where(p.getLocation()) + ":");
+        if (!got.isEmpty()) t.append(list(got, cfg().getInt("creative.max-lines", 12)));
+        if (!dropped.isEmpty()) t.append("\n  dropped on the ground:").append(list(dropped, 6));
+        Sev sev = risky && !admin && cfg().getBoolean("creative.alert-non-admins", true) ? Sev.ALERT : Sev.LOG;
+        record(p.getUniqueId(), p.getName(), "creative", sev, t.toString(), p.getLocation());
+    }
+
+    private void noteModeCommand(String by, String line) {
+        String l = line.startsWith("/") ? line.substring(1) : line;
+        String label = l.split(" ", 2)[0].toLowerCase(Locale.ROOT);
+        int c = label.indexOf(':');
+        if (c >= 0) label = label.substring(c + 1);
+        if (!MODE_CMDS.contains(label)) return;
+        modeCmdBy = by;
+        modeCmd = by + ": /" + l;
+        modeCmdAt = System.currentTimeMillis();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onModeCmd(org.bukkit.event.player.PlayerCommandPreprocessEvent e) { noteModeCommand(e.getPlayer().getName(), e.getMessage()); }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onModeConsole(org.bukkit.event.server.ServerCommandEvent e) { noteModeCommand(e.getSender().getName(), e.getCommand()); }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMode(PlayerGameModeChangeEvent e) {
-        GameMode g = e.getNewGameMode();
-        if (!enabled("creative") || g == GameMode.SURVIVAL || g == GameMode.ADVENTURE) return;
+        if (!enabled("creative")) return;
+        Player p = e.getPlayer();
+        GameMode g = e.getNewGameMode(), was = p.getGameMode();
         String cause = "";
         try { cause = e.getCause().name().toLowerCase(Locale.ROOT); } catch (RuntimeException | LinkageError ignored) { }
-        if (g == GameMode.SPECTATOR && cause.equals("plugin")) return; // /camera and other plugins
-        Player p = e.getPlayer();
-        record(p, "gamemode", Sev.LOG, "🎮 " + b(p.getName()) + " switched to **" + g.name().toLowerCase(Locale.ROOT) + "**" + (cause.isEmpty() ? "" : " (" + cause.replace('_', ' ') + ")")
+        String by = null;
+        if (modeCmd != null && System.currentTimeMillis() - modeCmdAt < 1500) {
+            String c = modeCmd.toLowerCase(Locale.ROOT), n = p.getName().toLowerCase(Locale.ROOT);
+            // only a command they ran themselves, or one that names them / everyone
+            if (p.getName().equalsIgnoreCase(modeCmdBy) && c.split(" ").length <= 3 || c.matches(".*[ ,]" + java.util.regex.Pattern.quote(n) + "( .*|,.*|$)") || c.contains("@a") || c.contains("*"))
+                by = modeCmd;
+        }
+        UUID id = p.getUniqueId();
+        // leaving creative: what did they come out with? (the change applies after this event: read it a tick later)
+        if (was == GameMode.CREATIVE && g != GameMode.CREATIVE) {
+            Map<String, Integer> before = enteredWith.remove(id);
+            Long since = enteredAt.remove(id);
+            Map<String, ItemStack> samples = enteredSamples.remove(id);
+            Grab open = grabs.remove(id);
+            if (open != null) {
+                Map<String, ItemStack> s2 = new HashMap<>(open.samples);
+                reportCreative(p, gained(open.before, carried(p, s2)), open.dropped, s2, null);
+            }
+            if (before != null) {
+                Map<String, ItemStack> s = samples != null ? new HashMap<>(samples) : new HashMap<>();
+                Map<String, Integer> got = gained(before, carried(p, s));
+                long secs = since == null ? -1 : (System.currentTimeMillis() - since) / 1000;
+                String mins = secs < 0 ? "" : " after " + (secs < 60 ? secs + " s" : secs / 60 + " min");
+                String head = "🎮 " + b(p.getName()) + " left creative (to " + g.name().toLowerCase(Locale.ROOT) + ")" + mins
+                        + (by != null ? " by " + Discord.esc(by) : "") + " at " + Discord.where(p.getLocation())
+                        + (got.isEmpty() ? ", carrying nothing new." : ", carrying NEW items:");
+                if (got.isEmpty()) record(p, "gamemode", Sev.LOG, head);
+                else reportCreative(p, got, Map.of(), s, head);
+                return;
+            }
+        }
+        if (g == GameMode.SURVIVAL || g == GameMode.ADVENTURE) {
+            record(p, "gamemode", Sev.LOG, "🎮 " + b(p.getName()) + " switched to " + g.name().toLowerCase(Locale.ROOT) + " (was " + was.name().toLowerCase(Locale.ROOT) + ")"
+                    + (by != null ? " by " + Discord.esc(by) : "") + " at " + Discord.where(p.getLocation()));
+            return;
+        }
+        if (g == GameMode.SPECTATOR && cause.equals("plugin") && by == null) return; // /camera and other plugins
+        if (g == GameMode.CREATIVE) {
+            Map<String, ItemStack> s = new HashMap<>();
+            enteredWith.put(id, carried(p, s));
+            enteredSamples.put(id, s);
+            enteredAt.put(id, System.currentTimeMillis());
+        }
+        boolean admin = p.isOp() || p.hasPermission("faultlineindex.watch");
+        Sev sev = g == GameMode.CREATIVE && !admin && cfg().getBoolean("creative.alert-non-admins", true) ? Sev.ALERT : Sev.LOG;
+        record(p, "gamemode", sev, "🎮 " + b(p.getName()) + (admin ? "" : " (**NOT an admin**)") + " switched to **" + g.name().toLowerCase(Locale.ROOT) + "**"
+                + " (was " + was.name().toLowerCase(Locale.ROOT) + ")" + (by != null ? " by " + Discord.esc(by) : cause.isEmpty() ? "" : " (" + cause.replace('_', ' ') + ")")
                 + " at " + Discord.where(p.getLocation()));
     }
 

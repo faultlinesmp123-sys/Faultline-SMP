@@ -4128,6 +4128,17 @@ Notes:
   `faultlineindex.watch`) getting an effect by command, or holding a non-ambient one forever / over 30 min / level 5+, is a Watch
   record kind `effect` (ALERT for buffs, else LOG; once per effect per session; also a 30 s scan). Ambient effects (beacons,
   conduits, our plugins incl. outlaw abilities) never count, so outlaws aren't revealed. Tested (scratch `ef/EfTest`).
+- **Creative logs (Index, same 2.0.0, `Watch` kind `creative` / `gamemode`, `watch.creative.*`)**: EVERY creative inventory
+  grab is logged (admins too; `min-items` 1, an old 64 reads as 1): `onCreative` snapshots what the player carried at the first
+  click of a run (`Grab`), and once they stop for `summary-seconds` 4 the difference is one line per item kind with its name,
+  enchants, unbreakable, our custom tag (`{custom faultlineitems:...}`) and shulker contents (`describe`), plus anything they
+  DROPPED while in creative (`onCreativeDrop`), "(admin)" / "(**NOT an admin**)", and where. ⚠ = flagged (`risky`: netherite,
+  spawn eggs, maces, elytra, totems, command / structure blocks, bedrock, spawners, enchanted items, our items, a stack worth
+  `valuable-worth` 9 diamonds). Entering creative remembers their inventory; LEAVING creative logs "left creative after N, carrying
+  NEW items:" (what they took out into survival). Game mode lines say what they were before and WHO switched them (the
+  /gamemode-type command within 1.5 s that they ran themselves or that names them / @a). A non-admin entering creative or
+  grabbing flagged items = ALERT (`alert-non-admins`). Effect logs also give game mode, health and position. Tested (scratch
+  `cr/CrTest`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

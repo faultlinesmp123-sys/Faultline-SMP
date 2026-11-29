@@ -12,6 +12,9 @@ commands:
     usage: /mobspawns [percent]
   adminmenu:
     description: Owner menu (outlaw ability items, who has them)
+  shroud:
+    description: Outlaws only - hide even deeper (no tab, chat as ???, nothing on Discord). Also sneak + F looking straight up
+    aliases: [hide, outlawhide]
   ability:
     description: Your ability (admins - list, remove, give)
     aliases: [abilities]

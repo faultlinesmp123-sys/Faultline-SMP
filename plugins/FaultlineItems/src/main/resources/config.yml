@@ -707,6 +707,10 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     mask-skin:                     #   the black "?" skin outlaws wear. MUST be SIGNED (the game shows unsigned skins as Steve/Alex).
       value: ""                    #   set in game: /ability maskskin <account wearing it>, or paste value + signature from
       signature: ""                #   mineskin.org (upload release/outlaw_skin.png). Empty = the default skin.
+    hide-from-tab: true            #   outlaws aren't in the tab list at all (admins = op / items.outlaw.see still see them)
+    hide-from-commands: true       #   a non-admin naming an outlaw in a command (/tpa, /msg, /tp...) = "No player was found"
+  shroud:                          # /shroud (or sneak + F looking straight up), outlaws only: chat as ???, no join / leave /
+    enabled: true                  #   death lines, nothing on Discord (the Index bridge writes ??? for their name)
   frost:                           # Frostbite: Bedrock combat + a chill + Swiftness I
     bedrock-attack-speed: 100      #   no attack cooldown (sneak + F or /ability pvp = normal combat)
     chance: 0.25                   #   buffed (was 0.12; old 0.5 / 0.12 read as 0.25)
@@ -714,6 +718,10 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     slowness-level: 1
     cooldown-seconds: 4            #   per victim (was 8)
     speed-level: 1                 #   endless Swiftness I (0 = none)
+    always-sprint-hits: true       #   in Bedrock combat every melee hit gets the sprint knockback
+    sprint-knockback: 0.5          #   (vanilla's sprint bonus)
+    air-crits: true                #   any hit while off the ground (jumping) is a crit: jump + spam click = crits
+    crit-multiplier: 1.5
   engineer:                        # Engineer (Lucian): secret Turret + Wooden Wall recipes
     build-speed: 2.0               #   every block placed puts down 1 more in the same line
     mine-speed: 1.25

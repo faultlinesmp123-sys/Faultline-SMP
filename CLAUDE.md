@@ -4144,6 +4144,22 @@ Notes:
   0.12), Slowness I 2.5 s (`seconds`, was 1.5), once every 4 s a victim (`cooldown-seconds`, was 8). `Abilities.tuned(path, new,
   olds...)` reads any older default (0.5 / 0.12, 3 / 1.5, 1.5 / 8) as the new value. Tested (scratch `fb/FbTest`: Swiftness I,
   103/400 chilled, 2.5 s).
+- **Outlaws leave the tab + /shroud; Frostbite sprint hits + air crits (Items, Index, Kingdoms, LimboBlackMarket; same 2.0.0)**:
+  `Items/Shroud.java`: EVERY outlaw (ability holder) is out of the tab list for everyone but admins (op / `items.outlaw.see` /
+  the owner; `Player#unlistPlayer`, re-checked every second and on join; `abilities.outlaws.hide-from-tab`), out of the
+  server-list player sample and count, and a non-admin naming an online outlaw in ANY command (PlayerCommandPreprocessEvent
+  LOWEST: /tpa, /msg, /tp, /pay...) gets "No player was found"; their names are dropped from plugin tab completion
+  (`hide-from-commands`). Only admins can teleport to them. `/shroud` (aliases hide, outlawhide) or sneak + F looking straight
+  up (pitch < -60; Frostbite's combat switch is sneak + F looking anywhere else), outlaws only, saved in `shroud.yml`
+  (`abilities.shroud.enabled`): metadata `faultline_shrouded`, chat name ??? (admins see "??? (name)"), no join / leave / death
+  lines, name tags off (main-scoreboard team `fl_shroud`; a per-player scoreboard from a sidebar plugin won't have it), and
+  Kingdoms' head tag + the kill streak crown hidden. Index `Discord`: shrouded players' joins / leaves / deaths aren't posted,
+  they're not in the online count, and EVERY line sent (chat, logs, whispers, Watch...) has their name (and its markdown-escaped
+  form) replaced with ??? (`unname`, names refreshed every second on the main thread). In-game staff logs (Watch files, Ledger)
+  keep real names. FROSTBITE in Bedrock combat (`Abilities.onBedrockHit`, HIGH): every melee hit gets vanilla's sprint knockback
+  (`frost.always-sprint-hits`, `sprint-knockback` 0.5, added the tick after vanilla's, x KB resistance) and every hit while off
+  the ground (going up too; not in water / climbing / riding / flying) is a crit x`crit-multiplier` 1.5 (`air-crits`). Tested
+  (scratch `sh/ShTest`; MockBukkit has no isListed / unlistPlayer).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -113,7 +113,7 @@ final class HeadTags implements Listener {
     /** Hidden from the player themself, and from anyone who shouldn't see them right now. */
     boolean hidden(Player owner) {
         return owner.isDead() || owner.getGameMode() == GameMode.SPECTATOR || owner.hasPotionEffect(PotionEffectType.INVISIBILITY)
-                || owner.isInvisible() || owner.hasMetadata("vanished");
+                || owner.isInvisible() || owner.hasMetadata("vanished") || owner.hasMetadata("faultline_shrouded");
     }
 
     void sync(Player owner, TextDisplay d) {

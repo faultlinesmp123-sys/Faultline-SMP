@@ -137,6 +137,7 @@ final class Discord implements Listener {
         this.index = index;
         reload();
         Bukkit.getScheduler().runTaskTimerAsynchronously(index, () -> { pub.pump(); logs.pump(); }, 42L, 42L);
+        Bukkit.getScheduler().runTaskTimer(index, Discord::refreshShrouded, 20L, 20L);
     }
 
     void reload() {
@@ -254,12 +255,40 @@ final class Discord implements Listener {
 
     /** A line for the public channel (and the logs, which mirror it). */
     void post(String text) {
+        text = unname(text);
         pub.add(text);
         if (logMirror) logs.add(text);
     }
 
     /** A line for the logs channel only, stamped with the date and time. */
-    void log(String text) { logs.add(text + " " + stamp()); }
+    void log(String text) { logs.add(unname(text) + " " + stamp()); }
+
+    /** Names of SHROUDED outlaws (FaultlineItems /shroud sets the "faultline_shrouded" metadata), refreshed every second on
+     *  the main thread so async chat can read it. Every Discord line has their name replaced with ???. */
+    private static volatile List<Pattern> shroudedNames = List.of();
+
+    static boolean shrouded(Player p) {
+        for (var v : p.getMetadata("faultline_shrouded")) if (v.asBoolean()) return true;
+        return false;
+    }
+
+    static void refreshShrouded() {
+        List<Pattern> l = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) if (shrouded(p)) {
+            l.add(namePattern(p.getName()));
+            if (!esc(p.getName()).equals(p.getName())) l.add(namePattern(esc(p.getName()))); // markdown-escaped (_ -> \_)
+        }
+        shroudedNames = l;
+    }
+
+    static Pattern namePattern(String name) { return Pattern.compile("(?i)(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])"); }
+
+    static String unname(String text) {
+        List<Pattern> l = shroudedNames;
+        if (text == null || l.isEmpty()) return text;
+        for (Pattern p : l) text = p.matcher(text).replaceAll("???");
+        return text;
+    }
 
     /** Discord shows {@code <t:..:f>} in each reader's own time zone; the UTC text stays readable in a copy-paste. */
     static String stamp() {
@@ -292,26 +321,26 @@ final class Discord implements Listener {
         if (!chat || !on()) return;
         String msg = plain(e.message());
         if (msg.isEmpty()) return;
-        post("**" + esc(e.getPlayer().getName()) + "**: " + esc(msg));
+        post("**" + esc(e.getPlayer().getName()) + "**: " + esc(msg)); // unname() turns a shrouded outlaw's name into ???
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent e) {
         String w = e.getPlayer().isOp() ? logsWarning() : null;
         if (w != null) Bukkit.getScheduler().runTaskLater(index, () -> e.getPlayer().sendMessage(ChatColor.RED + "[Faultline] " + w), 60L);
-        if (!joins || !on() || vanished(e.getPlayer())) return;
+        if (!joins || !on() || vanished(e.getPlayer()) || shrouded(e.getPlayer())) return;
         post("➕ **" + esc(e.getPlayer().getName()) + "** joined (" + visible(null) + " online)");
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent e) {
-        if (!joins || !on() || vanished(e.getPlayer())) return;
+        if (!joins || !on() || vanished(e.getPlayer()) || shrouded(e.getPlayer())) return;
         post("➖ **" + esc(e.getPlayer().getName()) + "** left (" + visible(e.getPlayer()) + " online)");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent e) {
-        if (!deaths || !on()) return;
+        if (!deaths || !on() || shrouded(e.getEntity())) return;
         Component dm = e.deathMessage();
         String text = dm == null ? "" : plain(dm);
         if (text.isEmpty()) text = e.getEntity().getName() + " died";
@@ -530,7 +559,7 @@ final class Discord implements Listener {
     /** Players online that everyone can see (vanished staff don't count), leaving one out. */
     static int visible(Player leaving) {
         int n = 0;
-        for (Player o : Bukkit.getOnlinePlayers()) if (!o.equals(leaving) && !vanished(o)) n++;
+        for (Player o : Bukkit.getOnlinePlayers()) if (!o.equals(leaving) && !vanished(o) && !shrouded(o)) n++;
         return n;
     }
 

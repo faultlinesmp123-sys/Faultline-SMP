@@ -73,7 +73,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     enum Kind {
         FROST("frost", "Frostbite", "Star", Material.PAPER, "blue_ice", ChatColor.AQUA,
-                "Bedrock combat: no attack cooldown, spam click. Swiftness I.", "/ability pvp (or sneak + F) switches. Hits can chill (25%)."),
+                "Bedrock combat: no cooldown, every hit a sprint hit, jump + spam = crits.", "Swiftness I. /ability pvp (or sneak + F) switches. Hits can chill (25%)."),
         AIM("aim", "Engineer", "Lucian", Material.PAPER, "dispenser", ChatColor.GOLD,
                 "Secret recipes: Turrets and Wooden Walls.", "Build 2x faster, mine 1.25x faster."),
         SPEED("speed", "Swiftwind", "Voise", Material.PAPER, "feather", ChatColor.WHITE,
@@ -479,6 +479,47 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (damager instanceof Player p) return p;
         if (damager instanceof Projectile pr && pr.getShooter() instanceof Player p) return p;
         return null;
+    }
+
+    /** FROSTBITE in Bedrock combat: every melee hit is a SPRINT hit (the extra knockback, sprinting or not), and a hit
+     *  while in the air (jumping, falling) is a CRIT (x1.5) every time, so jump + spam click = a crit each click. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBedrockHit(EntityDamageByEntityEvent e) {
+        if (!(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || victim.equals(p)) return;
+        if (e.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
+        if (of(p) != Kind.FROST || javaCombat.contains(p.getUniqueId())) return;
+        if (victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
+        boolean crit = e.isCritical();
+        if (!crit && plugin.getConfig().getBoolean("abilities.frost.air-crits", true) && airborne(p)) {
+            e.setDamage(e.getDamage() * cfg("frost.crit-multiplier", 1.5));
+            Location at = victim.getLocation().add(0, victim.getHeight() * 0.7, 0);
+            victim.getWorld().spawnParticle(Particle.CRIT, at, 14, 0.3, 0.4, 0.3, 0.25);
+            victim.getWorld().playSound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);
+        }
+        // vanilla only gives the sprint knockback while sprinting (and the client stops sprinting after it): add it ourselves
+        if (!p.isSprinting() && plugin.getConfig().getBoolean("abilities.frost.always-sprint-hits", true)) {
+            double kb = cfg("frost.sprint-knockback", 0.5);
+            Vector dir = p.getLocation().getDirection().setY(0);
+            if (dir.lengthSquared() < 1e-6) return;
+            dir.normalize();
+            AttributeInstance res = victim.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
+            double k = kb * (1 - Math.min(1, res == null ? 0 : res.getValue()));
+            if (k <= 0) return;
+            Bukkit.getScheduler().runTask(plugin, () -> { // after vanilla's own knockback
+                if (!victim.isValid() || victim.isDead()) return;
+                Vector v = victim.getVelocity().add(dir.clone().multiply(k));
+                v.setY(Math.min(0.5, v.getY() + 0.1));
+                Safe.vel(victim, v);
+            });
+            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 0.8f, 1f);
+        }
+    }
+
+    /** Off the ground in a jump / fall (not swimming, climbing, riding, flying or gliding). */
+    @SuppressWarnings("deprecation")
+    private static boolean airborne(Player p) {
+        if (p.isOnGround() || p.isInWater() || p.isClimbing() || p.isInsideVehicle() || p.isFlying() || p.isGliding()) return false;
+        return true; // the whole jump counts, going up too (vanilla only crits on the way down)
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

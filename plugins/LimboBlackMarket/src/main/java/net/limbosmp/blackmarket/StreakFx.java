@@ -49,7 +49,7 @@ final class StreakFx implements Listener {
     int crownAt() { return pl.getConfig().getInt("streak-cosmetics.crown-at", 10); }
 
     static boolean hidden(Player p) {
-        return p.isDead() || p.getGameMode() == GameMode.SPECTATOR || p.hasPotionEffect(PotionEffectType.INVISIBILITY) || p.isInvisible() || p.hasMetadata("vanished");
+        return p.isDead() || p.getGameMode() == GameMode.SPECTATOR || p.hasPotionEffect(PotionEffectType.INVISIBILITY) || p.isInvisible() || p.hasMetadata("vanished") || p.hasMetadata("faultline_shrouded");
     }
 
     /** Just above the kingdom head tag (Kingdoms puts it at hitbox top + 0.45); the crown model sits ~0.3 over its anchor. */

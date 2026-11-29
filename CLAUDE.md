@@ -4176,6 +4176,12 @@ Notes:
   Chebyshev 7000 (walls: 162 degrees at 4200), chunk loaded / generated async, ground = the highest solid block with 2 free above
   (the Upside Down: the lowest from y 190 up = its floor under the hanging land), else the next spot 24-48 off. Old chunks there
   still show whatever was generated before (`/fworld resetfarlands` / `regen`).
+- **Farlands loot chests (Items, same 2.0.0, `Items/FarChests.java`, `far-chests:`)**: on each main-world chunk's FIRST load after
+  this update whose middle is 4000-10000 out (Chebyshev; chunk PDC `faultlineitems:far_chest` = done, so already-generated /
+  pregenerated chunks get them too), `chance-near` 2% at 4000 rising to `chance-far` 5% at 10000 = a chest on the surface
+  (highest non-leaf solid, 2 air above) with a FaultlineWorld Farlands loot table (camp near, vault / deep vault further out; a
+  vanilla table without the datapack; `Farlands.onLoot` adds its extras), a soul lantern / skull / bone block / lantern beside it.
+  Skipped in chunks that already hold a block entity (bases, structures).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -507,6 +507,7 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(farlandsDread, this);
         getServer().getPluginManager().registerEvents(farlandsNight, this);
         getServer().getPluginManager().registerEvents(farlands, this);
+        getServer().getPluginManager().registerEvents(new FarChests(this), this);   // Farlands loot chests 4000-10000 out
         if (getCommand("farlands") != null) { getCommand("farlands").setExecutor(farlands); getCommand("farlands").setTabCompleter(farlands); }
         truce = new Truce(this); // 1.3.20: both say mb = the fight stops
         if (getCommand("mball") != null) getCommand("mball").setExecutor(truce); // 1.3.32: /mball = "mb all"

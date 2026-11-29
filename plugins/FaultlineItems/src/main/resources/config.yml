@@ -665,6 +665,12 @@ legendary:                         # 1.3.38: Stormbreaker, Void Piercer, Inferna
   void-piercer: {cooldown-seconds: 35, distance: 12, blast-radius: 3.5, blast-damage: 3, speed-seconds: 10}
   infernal-reaper: {cooldown-seconds: 25, burn-seconds: 12, burn-damage: 1, spike-radius: 6, spike-damage: 4, freeze-chance: 0.25, freeze-seconds: 1}
 # ---------------- 2.0 round 10: THE FARLANDS (Farlands.java, FarlandsNight.java) ----------------
+far-chests:              # Farlands loot chests on the ground 4000-10000 out (old chunks too, once each)
+  enabled: true
+  min-distance: 4000
+  max-distance: 10000
+  chance-near: 0.02       # per chunk at 4000 out
+  chance-far: 0.05        # per chunk at 10000 out (and better loot)
 farlands:
   enabled: true
   mob-health: 0.25        # every monster out there: +25% health

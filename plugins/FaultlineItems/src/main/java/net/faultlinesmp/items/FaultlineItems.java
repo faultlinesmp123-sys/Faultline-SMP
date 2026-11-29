@@ -487,7 +487,7 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(abilities, this);
         for (String c : new String[]{"adminmenu", "ability"}) if (getCommand(c) != null) { getCommand(c).setExecutor(abilities); getCommand(c).setTabCompleter(abilities); }
         shroud = new Shroud(this); // 2.0: outlaws out of tab / commands, and /shroud (chat + Discord as ???)
-        if (getCommand("shroud") != null) getCommand("shroud").setExecutor(shroud);
+        if (getCommand("shroud") != null) { getCommand("shroud").setExecutor(shroud); getCommand("shroud").setTabCompleter(shroud); }
         getServer().getPluginManager().registerEvents(new GlideGuard(this), this); // 1.3.40: no gliding without an elytra
         legendary = new Legendary(this); // 1.3.38: the legendary weapons, the Toilet Raid, the Chrome Runner (admin only)
         getServer().getPluginManager().registerEvents(legendary, this);

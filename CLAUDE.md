@@ -4164,6 +4164,13 @@ Notes:
   (on start, then every 5 min until it has one) fetches the SIGNED skin of `mask-skin.account` (default `MHF_Question`, Mojang's own
   question-mark head account) off the main thread and saves it as the mask skin, so every outlaw's head (tab list, body) is a ?.
   An empty account = off; `/ability maskskin` still overrides it. Mojang wasn't reachable from the build container: untested live.
+- **Forced shroud + the outlaw trim (Items, same 2.0.0)**: `/shroud` also works for the OWNER themself (`owner-only.users`);
+  owner / console `/shroud <player> [on|off]` FORCES an outlaw into the shroud (`forced`, saved as `forced:` in shroud.yml; they
+  can't come out with /shroud or the keybind, "kept in the shroud by an admin") or lets them out, `/shroud list`, tab completion.
+  THE OUTLAW TRIM (`Shroud.trimTick`, every 10 ticks, `abilities.outlaws.trim` true): an outlaw with Invisibility (their armour still
+  shows) is shown to every other player in the same world with each armour piece carrying a REDSTONE VEX trim
+  (`sendEquipmentChange` with trimmed copies; pieces that can't take a trim unchanged; their real items never change); once they're
+  visible (a player popped their totem) everyone gets the real armour back. The wearer sees their own. Tested (scratch `sh/ShTest`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

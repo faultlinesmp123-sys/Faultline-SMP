@@ -13,7 +13,7 @@ commands:
   adminmenu:
     description: Owner menu (outlaw ability items, who has them)
   shroud:
-    description: Outlaws only - hide even deeper (no tab, chat as ???, nothing on Discord). Also sneak + F looking straight up
+    description: Outlaws - hide even deeper (no tab, chat as ???, nothing on Discord); sneak + F looking up. Owner - /shroud <player> [on|off] forces it, /shroud list
     aliases: [hide, outlawhide]
   ability:
     description: Your ability (admins - list, remove, give)

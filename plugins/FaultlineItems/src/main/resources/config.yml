@@ -708,6 +708,7 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
       account: MHF_Question        #   empty value below = fetched from this account by itself (Mojang's question-mark head)
       value: ""                    #   set in game: /ability maskskin <account wearing it>, or paste value + signature from
       signature: ""                #   mineskin.org (upload release/outlaw_skin.png). Empty = the default skin.
+    trim: true                     #   while invisible, everyone else sees their armour with a REDSTONE VEX trim (real armour once visible)
     hide-from-tab: true            #   outlaws aren't in the tab list at all (admins = op / items.outlaw.see still see them)
     hide-from-commands: true       #   a non-admin naming an outlaw in a command (/tpa, /msg, /tp...) = "No player was found"
   shroud:                          # /shroud (or sneak + F looking straight up), outlaws only: chat as ???, no join / leave /

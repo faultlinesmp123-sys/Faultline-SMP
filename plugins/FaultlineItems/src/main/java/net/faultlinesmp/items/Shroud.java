@@ -45,7 +45,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *    the online count and writes ??? wherever their name appears; Kingdoms' head tag and the kill streak crown hide.
  * The state stays over relogs. Losing the ability (or the outlaw rule) ends it.
  */
-final class Shroud implements Listener, CommandExecutor {
+final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabCompleter {
 
     static final String META = "faultline_shrouded";
     private static final String TEAM = "fl_shroud";
@@ -54,12 +54,19 @@ final class Shroud implements Listener, CommandExecutor {
     private final File file;
     /** Read from async chat, so concurrent. */
     private final Set<UUID> on = ConcurrentHashMap.newKeySet();
+    /** Shrouded by the owner (/shroud <player> on): they can't come out themselves. */
+    private final Set<UUID> forced = ConcurrentHashMap.newKeySet();
+    /** Outlaws whose armour other players are being shown with the redstone Vex trim. */
+    private final Set<UUID> trimmed = new java.util.HashSet<>();
 
     Shroud(FaultlineItems plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "shroud.yml");
         if (file.exists()) for (String s : SafeYaml.load(plugin, file).yaml.getStringList("shrouded"))
             try { on.add(UUID.fromString(s)); } catch (IllegalArgumentException ignored) { }
+        if (file.exists()) for (String s : SafeYaml.load(plugin, file).yaml.getStringList("forced"))
+            try { forced.add(UUID.fromString(s)); on.add(UUID.fromString(s)); } catch (IllegalArgumentException ignored) { }
+        Bukkit.getScheduler().runTaskTimer(plugin, this::trimTick, 25L, 10L);
         Bukkit.getPluginManager().registerEvents(this, plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         for (Player p : Bukkit.getOnlinePlayers()) refresh(p);
@@ -70,7 +77,10 @@ final class Shroud implements Listener, CommandExecutor {
     private boolean outlaw(Player p) { return plugin.abilities != null && plugin.abilities.outlaw(plugin.abilities.of(p)); }
 
     /** Shrouded right now (and still allowed to be). */
-    boolean is(Player p) { return p != null && on.contains(p.getUniqueId()) && enabled() && outlaw(p); }
+    boolean is(Player p) { return p != null && on.contains(p.getUniqueId()) && enabled() && (outlaw(p) || owner(p)); }
+
+    /** The owner (owner-only.users) may shroud themself and force outlaws into the shroud. */
+    private boolean owner(CommandSender s) { return OwnerOnly.is(plugin, s, "items.abilities.admin"); }
 
     /** ADMINS (op, `items.outlaw.see`, or the owner) see outlaws in the tab list and may name them in commands. */
     boolean sees(CommandSender viewer) {
@@ -85,14 +95,20 @@ final class Shroud implements Listener, CommandExecutor {
     private void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.set("shrouded", on.stream().map(UUID::toString).toList());
+        y.set("forced", forced.stream().map(UUID::toString).toList());
         SafeYaml.write(plugin, file, y.saveToString());
     }
 
     void toggle(Player p) {
         if (!enabled()) { p.sendMessage(ChatColor.GRAY + "The shroud is turned off on this server."); return; }
-        if (!outlaw(p)) { p.sendMessage(ChatColor.GRAY + "Only outlaws can shroud themselves."); return; }
-        boolean now = !on.remove(p.getUniqueId());
-        if (now) on.add(p.getUniqueId());
+        if (!outlaw(p) && !owner(p)) { p.sendMessage(ChatColor.GRAY + "Only outlaws can shroud themselves."); return; }
+        if (forced.contains(p.getUniqueId())) { p.sendMessage(ChatColor.DARK_PURPLE + "You're kept in the shroud by an admin."); return; }
+        set(p, !on.contains(p.getUniqueId()));
+    }
+
+    /** Puts p in / out of the shroud and tells them. */
+    private void set(Player p, boolean now) {
+        if (now) on.add(p.getUniqueId()); else on.remove(p.getUniqueId());
         save();
         refresh(p);
         p.sendActionBar(Component.text(now ? "Shrouded: gone from tab, chat and Discord" : "Shroud off", now ? NamedTextColor.DARK_PURPLE : NamedTextColor.GRAY));
@@ -157,7 +173,7 @@ final class Shroud implements Listener, CommandExecutor {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onSwap(PlayerSwapHandItemsEvent e) {
         Player p = e.getPlayer();
-        if (!p.isSneaking() || p.getLocation().getPitch() > -60 || !enabled() || !outlaw(p)) return;
+        if (!p.isSneaking() || p.getLocation().getPitch() > -60 || !enabled() || !(outlaw(p) || owner(p))) return;
         e.setCancelled(true);
         toggle(p);
     }
@@ -242,10 +258,92 @@ final class Shroud implements Listener, CommandExecutor {
         if (l.removeIf(x -> hidden.contains(x.toLowerCase(java.util.Locale.ROOT)))) e.setCompletions(l);
     }
 
+    // ---------------------------------------------------------------- the outlaw trim
+
+    /** Every 10 ticks: an outlaw who is invisible shows their armour to everyone else with a REDSTONE VEX trim
+     *  (`abilities.outlaws.trim`); out of invisibility (a totem popped) they get their real armour back. The wearer
+     *  always sees their own. The server re-sends the real gear whenever it changes, so this keeps repainting it. */
+    private void trimTick() {
+        boolean onCfg = plugin.getConfig().getBoolean("abilities.outlaws.trim", true);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            boolean want = onCfg && outlaw(p) && p.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY)
+                    && p.getGameMode() != org.bukkit.GameMode.SPECTATOR && !p.isDead();
+            if (want) { trimmed.add(p.getUniqueId()); paint(p, true); }
+            else if (trimmed.remove(p.getUniqueId())) paint(p, false);
+        }
+        trimmed.removeIf(id -> Bukkit.getPlayer(id) == null);
+    }
+
+    private static final org.bukkit.inventory.EquipmentSlot[] ARMOUR = {
+            org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST,
+            org.bukkit.inventory.EquipmentSlot.LEGS, org.bukkit.inventory.EquipmentSlot.FEET };
+
+    private void paint(Player p, boolean trim) {
+        java.util.Map<org.bukkit.inventory.EquipmentSlot, org.bukkit.inventory.ItemStack> gear = new java.util.EnumMap<>(org.bukkit.inventory.EquipmentSlot.class);
+        org.bukkit.inventory.EntityEquipment eq = p.getEquipment();
+        for (org.bukkit.inventory.EquipmentSlot slot : ARMOUR) {
+            org.bukkit.inventory.ItemStack it = eq.getItem(slot);
+            gear.put(slot, trim ? trimmed(it) : (it == null ? new org.bukkit.inventory.ItemStack(org.bukkit.Material.AIR) : it));
+        }
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            if (o.equals(p) || !o.getWorld().equals(p.getWorld())) continue;
+            try { o.sendEquipmentChange(p, gear); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** A copy of the piece with the redstone Vex trim (pieces that can't take a trim, like an elytra, stay as they are). */
+    private static org.bukkit.inventory.ItemStack trimmed(org.bukkit.inventory.ItemStack it) {
+        if (it == null || it.getType().isAir()) return new org.bukkit.inventory.ItemStack(org.bukkit.Material.AIR);
+        org.bukkit.inventory.ItemStack c = it.clone();
+        try {
+            if (c.getItemMeta() instanceof org.bukkit.inventory.meta.ArmorMeta am) {
+                am.setTrim(new org.bukkit.inventory.meta.trim.ArmorTrim(org.bukkit.inventory.meta.trim.TrimMaterial.REDSTONE,
+                        org.bukkit.inventory.meta.trim.TrimPattern.VEX));
+                c.setItemMeta(am);
+            }
+        } catch (Throwable ignored) { }
+        return c;
+    }
+
+    // ---------------------------------------------------------------- command
+
+    /** /shroud = yourself (outlaws, and the owner). Owner / console: /shroud <player> [on|off] = force an outlaw in (they
+     *  can't come out) or let them out; /shroud list. */
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
-        if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
+        if (a.length >= 1 && owner(s)) {
+            if (a[0].equalsIgnoreCase("list")) {
+                StringBuilder b = new StringBuilder();
+                for (Player o : Bukkit.getOnlinePlayers()) if (on.contains(o.getUniqueId()))
+                    b.append(b.length() == 0 ? "" : ", ").append(o.getName()).append(forced.contains(o.getUniqueId()) ? " (forced)" : "");
+                s.sendMessage(ChatColor.DARK_PURPLE + "Shrouded now: " + ChatColor.WHITE + (b.length() == 0 ? "nobody" : b));
+                return true;
+            }
+            Player t = Bukkit.getPlayerExact(a[0]);
+            if (t == null) for (Player o : Bukkit.getOnlinePlayers()) if (o.getName().equalsIgnoreCase(a[0])) t = o;
+            if (t == null) { s.sendMessage(ChatColor.RED + a[0] + " isn't online."); return true; }
+            if (!outlaw(t) && !owner(t)) { s.sendMessage(ChatColor.RED + t.getName() + " isn't an outlaw."); return true; }
+            boolean now = a.length >= 2 ? a[1].equalsIgnoreCase("on") || a[1].equalsIgnoreCase("force")
+                    : !on.contains(t.getUniqueId());
+            if (now) forced.add(t.getUniqueId()); else forced.remove(t.getUniqueId());
+            set(t, now);
+            s.sendMessage(ChatColor.DARK_PURPLE + t.getName() + (now ? " is shrouded (forced: they can't come out)." : " is out of the shroud."));
+            plugin.getLogger().info("[Shroud] " + s.getName() + (now ? " forced " : " released ") + t.getName());
+            return true;
+        }
+        if (!(s instanceof Player p)) { s.sendMessage("Usage: shroud <player> [on|off] | list"); return true; }
         toggle(p);
         return true;
+    }
+
+    @Override
+    public java.util.List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
+        if (!owner(s)) return java.util.List.of();
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (a.length == 1) { out.add("list"); for (Player o : Bukkit.getOnlinePlayers()) if (outlaw(o)) out.add(o.getName()); }
+        else if (a.length == 2) out.addAll(java.util.List.of("on", "off"));
+        String last = a[a.length - 1].toLowerCase(java.util.Locale.ROOT);
+        out.removeIf(x -> !x.toLowerCase(java.util.Locale.ROOT).startsWith(last));
+        return out;
     }
 }

@@ -4211,6 +4211,14 @@ Notes:
   spot is solid, aims with a little lead, invisible players count (armour stands / hitboxes never). Right-clicking your turret
   (owner or the owner-only admin) = action bar "Turret 3/3: shooting at zombie / no target within 16 / N behind walls / error";
   the first 5 errors are logged "[Turret]". Compiled; arrow flight untested (MockBukkit has no spawnArrow).
+- **Healing Station, Engineer mining 1.5x, revealed outlaws in the tab (Items, Index; same 2.0.0)**: Engineer `engineer.mine-speed`
+  1.5 (an old 1.25 reads as 1.5). HEALING STATION (after Forsaken's builder dispenser; `Engineer.healer()`: BEACON + PDC
+  `faultlineitems:outlaw_healer`, secret recipe `outlaw_healer` " M "/"IGI"/"CCC" = glistering melon, iron, gold block, cobblestone;
+  /adminmenu slot 19): placed = an entry in the turret map + `healers` set (saved as `healers:` in turrets.yml), so it shares the turret's
+  3 hits / owner pick-up / explosions / pistons / no-GUI rules; `max-healers` 1. `healTick` every `heal-every-ticks` 20: the owner, their
+  faction and allies (`friend`, FaultlineKingdoms by reflection) within `heal-radius` 8 get +`heal-amount` 1.0, a green dust line +
+  heart. Right-click = status. Index entry `outlaw_healer`. SHROUD: an outlaw whose totem a player popped is back in everyone's tab
+  list (still "Outlaw ???") until they fade again (`Abilities.revealed` = `invisBackAt` running; overrides `/shroud` too).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

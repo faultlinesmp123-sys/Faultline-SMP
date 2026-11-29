@@ -88,7 +88,11 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
     }
 
     /** Every outlaw is out of the tab list and can't be named in commands (`abilities.outlaws.hide-from-tab` / `hide-from-commands`). */
-    private boolean tabHidden(Player p) { return plugin.getConfig().getBoolean("abilities.outlaws.hide-from-tab", true) && outlaw(p) || is(p); }
+    /** Out of the tab list, unless a player popped their totem (revealed: back in the tab until they fade again). */
+    private boolean tabHidden(Player p) {
+        if (plugin.abilities != null && plugin.abilities.revealed(p.getUniqueId())) return false;
+        return plugin.getConfig().getBoolean("abilities.outlaws.hide-from-tab", true) && outlaw(p) || is(p);
+    }
 
     private boolean cmdHidden(Player p) { return plugin.getConfig().getBoolean("abilities.outlaws.hide-from-commands", true) && outlaw(p) || is(p); }
 

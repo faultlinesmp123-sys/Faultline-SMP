@@ -74,7 +74,9 @@ final class Engineer implements Listener {
 
     private final FaultlineItems plugin;
     private final Abilities abilities;
-    final NamespacedKey turretKey, wallKey, turretRecipe, wallRecipe;
+    final NamespacedKey turretKey, wallKey, turretRecipe, wallRecipe, healerKey, healerRecipe;
+    /** Turret keys that are Healing Stations (same map, same hits / breaking rules). */
+    private final Set<String> healers = new HashSet<>();
     /** "world;x;y;z" -> owner. */
     final Map<String, UUID> turrets = new LinkedHashMap<>();
     private final Map<String, Integer> hp = new HashMap<>();
@@ -91,6 +93,8 @@ final class Engineer implements Listener {
         wallKey = new NamespacedKey(plugin, "outlaw_wall");
         turretRecipe = new NamespacedKey(plugin, "outlaw_turret");
         wallRecipe = new NamespacedKey(plugin, "outlaw_wall");
+        healerKey = new NamespacedKey(plugin, "outlaw_healer");
+        healerRecipe = new NamespacedKey(plugin, "outlaw_healer");
         file = new File(plugin.getDataFolder(), "turrets.yml");
         load();
         recipes();
@@ -128,6 +132,20 @@ final class Engineer implements Listener {
         return it;
     }
 
+    ItemStack healer() {
+        ItemStack it = new ItemStack(Material.BEACON);
+        ItemMeta m = it.getItemMeta();
+        m.setDisplayName(ChatColor.GREEN + "" + ChatColor.BOLD + "Healing Station");
+        m.setLore(List.of(ChatColor.GRAY + "Place it: it heals you, your faction", ChatColor.GRAY + "and your allies within 8 blocks.",
+                ChatColor.DARK_GRAY + "3 hits break it. Break it yourself to pick it up."));
+        try { m.setEnchantmentGlintOverride(true); } catch (Throwable ignored) { }
+        m.getPersistentDataContainer().set(healerKey, PersistentDataType.BYTE, (byte) 1);
+        it.setItemMeta(m);
+        return it;
+    }
+
+    boolean isHealerItem(ItemStack it) { return it != null && it.getType() == Material.BEACON && it.getPersistentDataContainer().has(healerKey, PersistentDataType.BYTE); }
+
     boolean isTurretItem(ItemStack it) { return it != null && it.getType() == Material.DISPENSER && it.getPersistentDataContainer().has(turretKey, PersistentDataType.BYTE); }
     boolean isWallItem(ItemStack it) { return it != null && it.getType() == Material.OAK_LOG && it.getPersistentDataContainer().has(wallKey, PersistentDataType.BYTE); }
 
@@ -143,7 +161,14 @@ final class Engineer implements Listener {
         w.shape("LLL", "LIL", "LLL");
         w.setIngredient('L', new RecipeChoice.MaterialChoice(Tag.LOGS));
         w.setIngredient('I', Material.IRON_INGOT);
-        try { Bukkit.addRecipe(t); Bukkit.addRecipe(w); } catch (IllegalStateException ignored) { }
+        try { Bukkit.removeRecipe(healerRecipe); } catch (Throwable ignored) { }
+        ShapedRecipe h = new ShapedRecipe(healerRecipe, healer());
+        h.shape(" M ", "IGI", "CCC");
+        h.setIngredient('M', Material.GLISTERING_MELON_SLICE);
+        h.setIngredient('I', Material.IRON_INGOT);
+        h.setIngredient('G', Material.GOLD_BLOCK);
+        h.setIngredient('C', Material.COBBLESTONE);
+        try { Bukkit.addRecipe(t); Bukkit.addRecipe(w); Bukkit.addRecipe(h); } catch (IllegalStateException ignored) { }
     }
 
     static boolean secret(NamespacedKey k) { return k.getKey().startsWith("outlaw_"); }
@@ -151,19 +176,19 @@ final class Engineer implements Listener {
     /** Only the Engineer knows the recipes (shown in their recipe book; everyone else has them taken out). */
     void syncRecipes(Player p) {
         boolean e = engineer(p);
-        for (NamespacedKey k : List.of(turretRecipe, wallRecipe)) {
+        for (NamespacedKey k : List.of(turretRecipe, wallRecipe, healerRecipe)) {
             try { if (e) p.discoverRecipe(k); else p.undiscoverRecipe(k); } catch (Throwable ignored) { }
         }
     }
 
     private boolean ours(Recipe r) {
-        return r instanceof org.bukkit.Keyed k && (k.getKey().equals(turretRecipe) || k.getKey().equals(wallRecipe));
+        return r instanceof org.bukkit.Keyed k && (k.getKey().equals(turretRecipe) || k.getKey().equals(wallRecipe) || k.getKey().equals(healerRecipe));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPrepare(PrepareItemCraftEvent e) {
         if (!ours(e.getRecipe())) { // our wall / turret are never planks or anything else
-            for (ItemStack it : e.getInventory().getMatrix()) if (isTurretItem(it) || isWallItem(it)) { e.getInventory().setResult(null); return; }
+            for (ItemStack it : e.getInventory().getMatrix()) if (isTurretItem(it) || isWallItem(it) || isHealerItem(it)) { e.getInventory().setResult(null); return; }
             return;
         }
         if (!(e.getView().getPlayer() instanceof Player p) || !engineer(p)) e.getInventory().setResult(null);
@@ -176,7 +201,7 @@ final class Engineer implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCrafter(org.bukkit.event.block.CrafterCraftEvent e) {
-        if (isTurretItem(e.getResult()) || isWallItem(e.getResult())) e.setCancelled(true);
+        if (isTurretItem(e.getResult()) || isWallItem(e.getResult()) || isHealerItem(e.getResult())) e.setCancelled(true);
     }
 
     // ================================================================= turrets: data
@@ -203,6 +228,7 @@ final class Engineer implements Listener {
             if (i < 0) continue;
             try { turrets.put(line.substring(0, i), UUID.fromString(line.substring(i + 1))); } catch (IllegalArgumentException ignored) { }
         }
+        for (String k : y.getStringList("healers")) if (turrets.containsKey(k)) healers.add(k);
     }
 
     private void save() {
@@ -210,31 +236,47 @@ final class Engineer implements Listener {
         List<String> l = new ArrayList<>();
         for (var e : turrets.entrySet()) l.add(e.getKey() + ";" + e.getValue());
         y.set("turrets", l);
+        y.set("healers", new ArrayList<>(healers));
         SafeYaml.write(plugin, file, y.saveToString());
     }
 
-    int count(UUID owner) { int n = 0; for (UUID u : turrets.values()) if (u.equals(owner)) n++; return n; }
+    int count(UUID owner) { int n = 0; for (var e : turrets.entrySet()) if (e.getValue().equals(owner) && !healers.contains(e.getKey())) n++; return n; }
 
-    void forget(String k) { if (turrets.remove(k) != null) { hp.remove(k); save(); } }
+    int countHealers(UUID owner) { int n = 0; for (var e : turrets.entrySet()) if (e.getValue().equals(owner) && healers.contains(e.getKey())) n++; return n; }
+
+    void forget(String k) { if (turrets.remove(k) != null) { hp.remove(k); healers.remove(k); status.remove(k); save(); } }
 
     // ================================================================= turrets: placing, hitting, breaking
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlaceTurret(BlockPlaceEvent e) {
-        if (placing || !isTurretItem(e.getItemInHand())) return;
+        boolean heal = isHealerItem(e.getItemInHand());
+        if (placing || !(heal || isTurretItem(e.getItemInHand()))) return;
         Player p = e.getPlayer();
-        if (!builder(p)) { e.setCancelled(true); p.sendMessage(ChatColor.RED + "Only an Engineer can set up a turret."); return; }
+        if (!builder(p)) { e.setCancelled(true); p.sendMessage(ChatColor.RED + "Only an Engineer can set up " + (heal ? "a Healing Station." : "a turret.")); return; }
+        if (heal) {
+            int mh = (int) cfg("max-healers", 1);
+            if (countHealers(p.getUniqueId()) >= mh) { e.setCancelled(true); p.sendMessage(ChatColor.RED + "You already have " + mh + " Healing Station" + (mh == 1 ? "" : "s") + " out. Pick one up first."); }
+            return;
+        }
         int max = (int) cfg("max-turrets", 4);
         if (count(p.getUniqueId()) >= max) { e.setCancelled(true); p.sendMessage(ChatColor.RED + "You already have " + max + " turrets out. Pick one up first."); }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlacedTurret(BlockPlaceEvent e) {
-        if (placing || !isTurretItem(e.getItemInHand())) return;
+        boolean heal = isHealerItem(e.getItemInHand());
+        if (placing || !(heal || isTurretItem(e.getItemInHand()))) return;
         String k = key(e.getBlockPlaced());
         turrets.put(k, e.getPlayer().getUniqueId());
+        if (heal) healers.add(k); else healers.remove(k);
         hp.put(k, maxHp());
         save();
+        if (heal) {
+            e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("Healing Station set up", net.kyori.adventure.text.format.NamedTextColor.GREEN));
+            e.getBlockPlaced().getWorld().playSound(e.getBlockPlaced().getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.8f, 1.4f);
+            return;
+        }
         e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("Turret set up (" + count(e.getPlayer().getUniqueId()) + "/" + (int) cfg("max-turrets", 4) + ")",
                 net.kyori.adventure.text.format.NamedTextColor.GOLD));
         e.getBlockPlaced().getWorld().playSound(e.getBlockPlaced().getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.8f, 1.4f);
@@ -262,10 +304,11 @@ final class Engineer implements Listener {
             p.sendActionBar(net.kyori.adventure.text.Component.text("Turret: " + left + "/" + maxHp(), net.kyori.adventure.text.format.NamedTextColor.RED));
             return;
         }
+        boolean wasHeal = healers.contains(k);
         destroy(k, b);
-        p.sendActionBar(net.kyori.adventure.text.Component.text("Turret destroyed!", net.kyori.adventure.text.format.NamedTextColor.GREEN));
+        p.sendActionBar(net.kyori.adventure.text.Component.text(wasHeal ? "Healing Station destroyed!" : "Turret destroyed!", net.kyori.adventure.text.format.NamedTextColor.GREEN));
         Player o = Bukkit.getPlayer(owner);
-        if (o != null) o.sendMessage(ChatColor.RED + "One of your turrets was destroyed.");
+        if (o != null) o.sendMessage(ChatColor.RED + "One of your " + (wasHeal ? "Healing Stations" : "turrets") + " was destroyed.");
     }
 
     private void destroy(String k, Block b) {
@@ -283,9 +326,10 @@ final class Engineer implements Listener {
         UUID owner = turrets.get(k);
         if (owner == null) return;
         e.setDropItems(false);
+        boolean heal = healers.contains(k);
         forget(k);
         if (e.getPlayer().getUniqueId().equals(owner) && e.getPlayer().getGameMode() != GameMode.CREATIVE)
-            e.getBlock().getWorld().dropItemNaturally(at(e.getBlock(), 0.5, 0.5, 0.5), turret());
+            e.getBlock().getWorld().dropItemNaturally(at(e.getBlock(), 0.5, 0.5, 0.5), heal ? healer() : turret());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -326,7 +370,7 @@ final class Engineer implements Listener {
         e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
         String k = key(e.getClickedBlock());
         if (e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND && (e.getPlayer().getUniqueId().equals(turrets.get(k)) || OwnerOnly.is(plugin, e.getPlayer(), Abilities.ADMIN)))
-            e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("Turret " + hp.getOrDefault(k, maxHp()) + "/" + maxHp() + ": "
+            e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text((healers.contains(k) ? "Healing Station " : "Turret ") + hp.getOrDefault(k, maxHp()) + "/" + maxHp() + ": "
                     + status.getOrDefault(k, "warming up"), net.kyori.adventure.text.format.NamedTextColor.GOLD));
     }
 
@@ -334,6 +378,7 @@ final class Engineer implements Listener {
 
     private void tick() {
         tick++;
+        if (!healers.isEmpty() && tick % Math.max(5, (int) cfg("heal-every-ticks", 20)) == 0) healTick();
         int every = Math.max(5, (int) cfg("fire-ticks", 20));
         if (tick % every != 0 || turrets.isEmpty()) return;
         List<String> gone = new ArrayList<>();
@@ -341,7 +386,9 @@ final class Engineer implements Listener {
             Block b;
             try { b = blockOf(e.getKey()); } catch (RuntimeException ex) { gone.add(e.getKey()); continue; }
             if (b == null) continue; // unloaded
-            if (b.getType() != Material.DISPENSER) { gone.add(e.getKey()); continue; }
+            boolean heal = healers.contains(e.getKey());
+            if (b.getType() != (heal ? Material.BEACON : Material.DISPENSER)) { gone.add(e.getKey()); continue; }
+            if (heal) continue; // healers tick on their own clock (healTick)
             try { shoot(b, e.getValue()); } catch (RuntimeException ex) {
                 status.put(e.getKey(), "error: " + ex);
                 if (warned++ < 5 || tick % 1200 == 0) plugin.getLogger().warning("[Turret] " + e.getKey() + ": " + ex);
@@ -402,6 +449,47 @@ final class Engineer implements Listener {
         b.getWorld().playSound(from, Sound.BLOCK_DISPENSER_LAUNCH, 0.7f, 1.3f);
         b.getWorld().spawnParticle(Particle.SMOKE, from, 4, 0.05, 0.05, 0.05, 0.01);
         status.put(k, "shooting at " + (best instanceof Player p ? p.getName() : best.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ')));
+    }
+
+    /** Every Healing Station heals its owner, their faction and allies (never enemies, never mobs) within heal-radius. */
+    private void healTick() {
+        double r = cfg("heal-radius", 8), amount = cfg("heal-amount", 1.0);
+        for (String k : new ArrayList<>(healers)) {
+            UUID ownerId = turrets.get(k);
+            Block b;
+            try { b = blockOf(k); } catch (RuntimeException ex) { continue; }
+            if (b == null || b.getType() != Material.BEACON || ownerId == null) continue;
+            Location c = at(b, 0.5, 1.1, 0.5);
+            int healed = 0;
+            for (Player p : b.getWorld().getPlayers()) {
+                if (p.getGameMode() == GameMode.SPECTATOR || p.isDead() || p.getLocation().distanceSquared(c) > r * r) continue;
+                if (!p.getUniqueId().equals(ownerId) && !friend(ownerId, p.getUniqueId())) continue;
+                var max = p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+                double top = max == null ? 20 : max.getValue();
+                if (p.getHealth() >= top) continue;
+                p.setHealth(Math.min(top, p.getHealth() + amount));
+                healed++;
+                Location at = p.getLocation().add(0, 1, 0);
+                Vector d = at.toVector().subtract(c.toVector());
+                double len = d.length();
+                if (len > 0.1) { d.multiply(1 / len); for (double t = 0; t < len; t += 0.6) b.getWorld().spawnParticle(Particle.DUST, c.clone().add(d.clone().multiply(t)), 1, 0, 0, 0, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(90, 230, 110), 0.8f)); }
+                p.getWorld().spawnParticle(Particle.HEART, at.add(0, 0.6, 0), 1, 0.2, 0.2, 0.2, 0);
+            }
+            b.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, c, healed > 0 ? 6 : 2, 0.3, 0.2, 0.3, 0);
+            if (healed > 0 && tick % 60 == 0) b.getWorld().playSound(c, Sound.BLOCK_BEACON_AMBIENT, 0.5f, 1.6f);
+            status.put(k, healed > 0 ? "healing " + healed + " player" + (healed == 1 ? "" : "s") : "nobody hurt within " + (int) r + " blocks");
+        }
+    }
+
+    /** Same faction or allied (FaultlineKingdoms); a guest is no one's friend here. */
+    private static boolean friend(UUID a, UUID b) {
+        try {
+            Class<?> k = Class.forName("net.faultlinesmp.kingdoms.FaultlineKingdoms", true, Bukkit.getPluginManager().getPlugin("FaultlineKingdoms").getClass().getClassLoader());
+            int x = (int) k.getMethod("kingdomOf", UUID.class).invoke(null, a);
+            int y = (int) k.getMethod("kingdomOf", UUID.class).invoke(null, b);
+            if (x > 0 && x == y) return true;
+            return (boolean) k.getMethod("allies", UUID.class, UUID.class).invoke(null, a, b);
+        } catch (Throwable t) { return false; }
     }
 
     /** How far from the block's middle the line along dir leaves the block. */

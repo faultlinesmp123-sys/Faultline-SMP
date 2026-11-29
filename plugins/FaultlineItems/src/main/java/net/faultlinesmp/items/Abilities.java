@@ -281,7 +281,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         modifier(p, Attribute.MOVEMENT_SPEED, speedKey, k == Kind.SPEED ? Balance.num(plugin, "abilities.speed.multiplier", 2.0, 1.2) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
         modifier(p, Attribute.JUMP_STRENGTH, jumpKey, 0); // 2.0: Skyhop is gone (Warlord now)
         modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, 0);
-        modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, k == Kind.AIM ? cfg("engineer.mine-speed", 1.25) - 1 : k == Kind.SHADE ? cfg("shade.mine-speed", 2.0) - 1 : 0);
+        modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, k == Kind.AIM ? tuned("engineer.mine-speed", 1.5, 1.25) - 1 : k == Kind.SHADE ? cfg("shade.mine-speed", 2.0) - 1 : 0);
         // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
         modifier(p, Attribute.ATTACK_SPEED, combatKey, k == Kind.FROST && !javaCombat.contains(p.getUniqueId()) ? cfg("frost.bedrock-attack-speed", 100) : 0, AttributeModifier.Operation.ADD_NUMBER);
         Set<PotionEffectType> want = new HashSet<>();
@@ -321,6 +321,9 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     boolean anonymous(Kind k) { return outlaw(k) && plugin.getConfig().getBoolean("abilities.outlaws.anonymous", true); }
 
     boolean anonymous(Player p) { return p != null && anonymous(of(p)); }
+
+    /** A player popped this outlaw's totem and they're visible right now (back in the tab list too). */
+    boolean revealed(UUID id) { Long t = invisBackAt.get(id); return t != null && (t < 0 || t > System.currentTimeMillis()); }
 
     /** A name as other plugins should show it: "???" for an anonymous outlaw (online or not), else the name. */
     String shown(String name) {
@@ -774,7 +777,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         // 2.0: row 3 = the kingdom compasses (give one to each king: it points to their abandoned kingdom)
         if (plugin.kingdomCompass != null) for (int k = 1; k <= 5; k++) m.inv.setItem(18 + k + 1, plugin.kingdomCompass.item(k));
         if (plugin.worldBlock != null) m.inv.setItem(18, plugin.worldBlock.tool()); // 2.0: the World Block (only here)
-        if (engineer != null) { m.inv.setItem(25, engineer.turret()); m.inv.setItem(26, engineer.wall()); } // the Engineer's builds
+        if (engineer != null) { m.inv.setItem(19, engineer.healer()); m.inv.setItem(25, engineer.turret()); m.inv.setItem(26, engineer.wall()); } // the Engineer's builds
         int s = 27;
         List<Map.Entry<UUID, Kind>> list = new ArrayList<>(owned.entrySet());
         list.sort(Comparator.comparing(e -> names.getOrDefault(e.getKey(), "?").toLowerCase(Locale.ROOT)));
@@ -823,10 +826,10 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             for (ItemStack left : p.getInventory().addItem(plugin.kingdomCompass.item(k)).values()) p.getWorld().dropItem(p.getLocation(), left);
             p.sendMessage(ChatColor.GREEN + "Got the " + KingdomCompass.NAMES[k - 1] + " Compass. Give it to their leader.");
             plugin.getLogger().info("[Abilities] " + p.getName() + " took the " + KingdomCompass.NAMES[k - 1] + " Compass from /adminmenu");
-        } else if ((slot == 25 || slot == 26) && engineer != null) {
-            ItemStack it = slot == 25 ? engineer.turret() : engineer.wall();
+        } else if ((slot == 19 || slot == 25 || slot == 26) && engineer != null) {
+            ItemStack it = slot == 19 ? engineer.healer() : slot == 25 ? engineer.turret() : engineer.wall();
             for (ItemStack left : p.getInventory().addItem(it).values()) p.getWorld().dropItem(p.getLocation(), left);
-            String n = slot == 25 ? "Turret" : "Wooden Wall";
+            String n = slot == 19 ? "Healing Station" : slot == 25 ? "Turret" : "Wooden Wall";
             p.sendMessage(ChatColor.GREEN + "Got a " + n + ".");
             plugin.getLogger().info("[Abilities] " + p.getName() + " took a " + n + " from /adminmenu");
         } else if (slot >= 27 && slot - 27 < m.heads.size()) {

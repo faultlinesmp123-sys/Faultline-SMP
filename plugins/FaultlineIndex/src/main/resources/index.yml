@@ -162,7 +162,7 @@ entries:
      does: "An outlaw ability: Bedrock combat (no attack cooldown, every click is a full hit, every hit is a sprint hit, and every hit while jumping is a crit, so jump + spam click = crits); sneak + F or /ability pvp switches back to normal combat. Endless Swiftness I, and 1 hit in 4 chills whoever you hit (Slowness I for 2.5 s, once every 4 s a target). Outlaws are invisible until another player pops their totem; killed by a player (or combat logging) with no totem, their real head drops. They aren't in the tab list, and can't be named in other players' commands (only admins can teleport to them). /shroud (or sneak + F looking straight up) hides them even deeper: chat as ???, no join / leave / death lines, nothing on Discord."}
   - {chapter: weapons, id: ability_aim, name: "Ability: Engineer", icon: hawkeye_monocle, detect: "faultlineitems:ability_aim",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
-     does: "An outlaw ability: secret recipes only you can see: TURRETS (a bow, 2 iron, a dispenser, 3 cobblestone: they shoot monsters and enemies within 16 blocks; 3 hits break one) and WOODEN WALLS (8 logs round an iron ingot: right-click a block for a 9 x 6 wall). You build 2x and mine 1.25x faster."}
+     does: "An outlaw ability: secret recipes only you can see: TURRETS (a bow, 2 iron, a dispenser, 3 cobblestone: they shoot monsters and enemies within 16 blocks; 3 hits break one) and WOODEN WALLS (8 logs round an iron ingot: right-click a block for a 9 x 6 wall) and a HEALING STATION (a glistering melon, 2 iron, a gold block, 3 cobblestone: heals you, your faction and allies within 8 blocks). You build 2x and mine 1.5x faster."}
   - {chapter: weapons, id: ability_speed, name: "Ability: Swiftwind", icon: harpy_ring, detect: "faultlineitems:ability_speed",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
      does: "An outlaw ability: you move 20% faster, and your arrows lock onto whoever you aim at, curve to them and bounce off walls (a shield still blocks them)."}
@@ -175,6 +175,9 @@ entries:
   - {chapter: weapons, id: outlaw_turret, name: "Turret", icon: ship_cannon, detect: "faultlineitems:outlaw_turret",
      how: "Only an Engineer can see and craft it: a bow over 2 iron ingots and a dispenser, on 3 cobblestone.",
      does: "Place it like a block. Every second it turns and fires an arrow at the nearest monster or enemy player within 16 blocks it can see (never its owner, their faction, allies or guests). 3 hits from another player break it; its owner breaks it to pick it back up. Up to 4 each."}
+  - {chapter: weapons, id: outlaw_healer, name: "Healing Station", icon: life_jelly, detect: "faultlineitems:outlaw_healer",
+     how: "Only an Engineer can see and craft it: a glistering melon slice over 2 iron ingots and a gold block, on 3 cobblestone.",
+     does: "Place it like a block. Every second it heals its owner, their faction and allies within 8 blocks by half a heart (never enemies). 3 hits from another player break it; its owner breaks it to pick it back up. One each."}
   - {chapter: weapons, id: outlaw_wall, name: "Wooden Wall", icon: ancient_gear_part, detect: "faultlineitems:outlaw_wall",
      how: "Only an Engineer can see and craft it: 8 logs round an iron ingot.",
      does: "Right-click a block: a 9 wide, 6 tall wall of planks and log posts goes up across where you look, row by row. It only fills air and plants."}

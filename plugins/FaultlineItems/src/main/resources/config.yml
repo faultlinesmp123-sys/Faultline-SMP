@@ -731,9 +731,13 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     sprint-knockback: 0.5          #   (vanilla's sprint bonus)
     air-crits: true                #   any hit while off the ground (jumping) is a crit: jump + spam click = crits
     crit-multiplier: 1.5
-  engineer:                        # Engineer (Lucian): secret Turret + Wooden Wall recipes
+  engineer:                        # Engineer (Lucian): secret Turret + Wooden Wall + Healing Station recipes
     build-speed: 2.0               #   every block placed puts down 1 more in the same line
-    mine-speed: 1.25
+    mine-speed: 1.5                #   (was 1.25; an old 1.25 reads as 1.5)
+    max-healers: 1                 #   Healing Stations each
+    heal-radius: 8                 #   heals the owner, their faction and allies within this
+    heal-amount: 1.0               #   health (half a heart) per heal
+    heal-every-ticks: 20
     max-turrets: 4
     turret-hp: 3                   #   hits by other players to break one
     range: 16

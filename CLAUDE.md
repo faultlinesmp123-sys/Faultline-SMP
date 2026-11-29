@@ -4111,7 +4111,9 @@ Notes:
   crit one-shot Prot IV players (the arrow itself adds no damage). Now `cooldown-seconds` 45 (was 20), `buff-seconds` 2 (was 3),
   Strength I / Swiftness I (were II), and NO Strength when the arrow hit a PLAYER (`unholy-arrows.strength-on-players` false =
   only Swiftness in PvP). `Balance.num` reads a server config still on the old defaults as the new ones; old arrows' lore is
-  refreshed when held. Index text updated.
+  refreshed when held. Index text updated. NERFED AGAIN (owner): NO Strength at all (`strength-level` 0, mobs too), Swiftness I
+  for 1.5 s, `cooldown-seconds` 60, drops 2% x1 (was 5% x1-2), the recipe makes 1 (was 2); `UnholyArrows.tuned(key, new, olds...)`
+  reads any older default as the new one.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

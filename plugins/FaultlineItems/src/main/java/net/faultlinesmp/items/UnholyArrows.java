@@ -48,8 +48,8 @@ import java.util.UUID;
  *  - Skeletons, Strays and Bogged killed by a player drop 1-2, `unholy-arrows.drop-chance` 5% (never spawner / trial
  *    spawner mobs: no farms).
  *  - Crafted from witch ingredients + an arrow (shapeless): Arrow + Fermented Spider Eye + Glowstone Dust + Redstone = 2.
- *  - No bonus damage any more (was +2.5%). Instead a near-full-draw hit on a living thing gives the SHOOTER Strength II and
- *    Swiftness II for `buff-seconds` 3, at most once every `cooldown-seconds` 20 (action bar countdown).
+ *  - No bonus damage. A near-full-draw hit on a living thing gives the SHOOTER Swiftness I for `buff-seconds` 1.5, at most
+ *    once every `cooldown-seconds` 60 (action bar countdown). No Strength (2.0 nerf: it fed one-shots).
  *  - Infinity doesn't make them endless (one is used up per shot); picking one up gives the Unholy Arrow back. Purple trail.
  *  - Admin: /giveunholy [amount] [player].
  */
@@ -66,7 +66,7 @@ final class UnholyArrows implements Listener, CommandExecutor {
     UnholyArrows(FaultlineItems plugin) {
         this.plugin = plugin;
         try {
-            ShapelessRecipe r = new ShapelessRecipe(new NamespacedKey(plugin, "unholy_arrow"), item(2));
+            ShapelessRecipe r = new ShapelessRecipe(new NamespacedKey(plugin, "unholy_arrow"), item(1));
             r.addIngredient(Material.ARROW);
             r.addIngredient(Material.FERMENTED_SPIDER_EYE);
             r.addIngredient(Material.GLOWSTONE_DUST);
@@ -78,13 +78,20 @@ final class UnholyArrows implements Listener, CommandExecutor {
 
     double cfg(String k, double d) { return plugin.getConfig().getDouble("unholy-arrows." + k, d); }
 
+    /** A server config still holding any OLD default reads as the new one; a value the owner picked is kept. */
+    double tuned(String k, double now, double... olds) {
+        double v = cfg(k, now);
+        for (double o : olds) if (Math.abs(v - o) < 1e-9) return now;
+        return v;
+    }
+
     static ItemStack item(int amount) {
         ItemStack item = new ItemStack(Material.ARROW, Math.max(1, amount));
         ItemMeta meta = item.getItemMeta();
         meta.setItemModel(new NamespacedKey("faultline", "unholy_arrow"));
         meta.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Unholy Arrow");
         meta.setLore(List.of(ChatColor.GRAY + "Hit something with a full draw:",
-                ChatColor.GREEN + "Strength I + Swiftness I for 2s" + ChatColor.DARK_GRAY + " (45s cooldown)", ChatColor.DARK_GRAY + "(only Swiftness when you hit a player)",
+                ChatColor.GREEN + "Swiftness I for 1.5s" + ChatColor.DARK_GRAY + " (60s cooldown)",
                 ChatColor.DARK_GRAY + "Dropped by skeletons, or crafted."));
         meta.getPersistentDataContainer().set(KEY, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
@@ -115,8 +122,8 @@ final class UnholyArrows implements Listener, CommandExecutor {
             if (why == CreatureSpawnEvent.SpawnReason.SPAWNER || why == CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER) return;
         } catch (Throwable ignored) { }
         if (v.getScoreboardTags().contains("faultline_mutant_minion")) return;
-        if (random.nextDouble() >= cfg("drop-chance", 0.05)) return;
-        e.getDrops().add(item(1 + random.nextInt(2)));
+        if (random.nextDouble() >= tuned("drop-chance", 0.02, 0.05)) return;
+        e.getDrops().add(item(1));
     }
 
     // ---------------------------------------------------------------- shooting
@@ -151,16 +158,15 @@ final class UnholyArrows implements Listener, CommandExecutor {
             p.sendActionBar(Meteor.legacy(ChatColor.DARK_PURPLE + "Unholy Arrow: " + ChatColor.GRAY + "ready in " + ((at - now + 999) / 1000) + "s"));
             return;
         }
-        // 2.0 NERF (an old config's defaults read as the new ones): arrow + Strength II + a sword crit one-shot Prot IV players.
-        // Now: 45 s cooldown (was 20), 2 s (was 3), Strength I (was II) and Swiftness I (was II), and NO Strength at all when
-        // the arrow hit a PLAYER (`strength-on-players` false): in PvP it's only a burst of speed.
-        ready.put(p.getUniqueId(), now + (long) (Balance.num(plugin, "unholy-arrows.cooldown-seconds", 20, 45) * 1000));
-        int ticks = (int) Math.round(Balance.num(plugin, "unholy-arrows.buff-seconds", 3, 2) * 20);
+        // 2.0 NERF x2: arrow + Strength II + a sword crit one-shot Prot IV players. Now NO Strength at all (mobs too),
+        // Swiftness I for 1.5 s, once a minute. Any older default in a server config reads as the new value (`tuned`).
+        ready.put(p.getUniqueId(), now + (long) (tuned("cooldown-seconds", 60, 20, 45) * 1000));
+        int ticks = (int) Math.round(tuned("buff-seconds", 1.5, 3, 2) * 20);
         boolean pvp = victim instanceof Player;
-        int str = (int) Balance.num(plugin, "unholy-arrows.strength-level", 2, 1);
+        int str = (int) tuned("strength-level", 0, 2, 1);
         if (pvp && !plugin.getConfig().getBoolean("unholy-arrows.strength-on-players", false)) str = 0;
         give(p, PotionEffectType.STRENGTH, str - 1, ticks);
-        give(p, PotionEffectType.SPEED, (int) Balance.num(plugin, "unholy-arrows.swiftness-level", 2, 1) - 1, ticks);
+        give(p, PotionEffectType.SPEED, (int) tuned("swiftness-level", 1, 2) - 1, ticks);
         p.getWorld().spawnParticle(Particle.DUST, p.getLocation().add(0, 1, 0), 20, 0.4, 0.6, 0.4, 0, new Particle.DustOptions(Color.fromRGB(150, 50, 200), 1.4f));
         p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SHOOT, 0.5f, 1.6f);
         p.sendActionBar(Meteor.legacy(ChatColor.DARK_PURPLE + "Unholy! " + ChatColor.GRAY + (str > 0 ? "Strength + Swiftness" : "Swiftness")));

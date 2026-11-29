@@ -84,7 +84,7 @@ final class UnholyArrows implements Listener, CommandExecutor {
         meta.setItemModel(new NamespacedKey("faultline", "unholy_arrow"));
         meta.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Unholy Arrow");
         meta.setLore(List.of(ChatColor.GRAY + "Hit something with a full draw:",
-                ChatColor.GREEN + "Strength II + Swiftness II for 3s" + ChatColor.DARK_GRAY + " (20s cooldown)",
+                ChatColor.GREEN + "Strength I + Swiftness I for 2s" + ChatColor.DARK_GRAY + " (45s cooldown)", ChatColor.DARK_GRAY + "(only Swiftness when you hit a player)",
                 ChatColor.DARK_GRAY + "Dropped by skeletons, or crafted."));
         meta.getPersistentDataContainer().set(KEY, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
@@ -151,13 +151,19 @@ final class UnholyArrows implements Listener, CommandExecutor {
             p.sendActionBar(Meteor.legacy(ChatColor.DARK_PURPLE + "Unholy Arrow: " + ChatColor.GRAY + "ready in " + ((at - now + 999) / 1000) + "s"));
             return;
         }
-        ready.put(p.getUniqueId(), now + (long) (cfg("cooldown-seconds", 20) * 1000));
-        int ticks = (int) Math.round(cfg("buff-seconds", 3) * 20);
-        give(p, PotionEffectType.STRENGTH, (int) cfg("strength-level", 2) - 1, ticks);
-        give(p, PotionEffectType.SPEED, (int) cfg("swiftness-level", 2) - 1, ticks);
+        // 2.0 NERF (an old config's defaults read as the new ones): arrow + Strength II + a sword crit one-shot Prot IV players.
+        // Now: 45 s cooldown (was 20), 2 s (was 3), Strength I (was II) and Swiftness I (was II), and NO Strength at all when
+        // the arrow hit a PLAYER (`strength-on-players` false): in PvP it's only a burst of speed.
+        ready.put(p.getUniqueId(), now + (long) (Balance.num(plugin, "unholy-arrows.cooldown-seconds", 20, 45) * 1000));
+        int ticks = (int) Math.round(Balance.num(plugin, "unholy-arrows.buff-seconds", 3, 2) * 20);
+        boolean pvp = victim instanceof Player;
+        int str = (int) Balance.num(plugin, "unholy-arrows.strength-level", 2, 1);
+        if (pvp && !plugin.getConfig().getBoolean("unholy-arrows.strength-on-players", false)) str = 0;
+        give(p, PotionEffectType.STRENGTH, str - 1, ticks);
+        give(p, PotionEffectType.SPEED, (int) Balance.num(plugin, "unholy-arrows.swiftness-level", 2, 1) - 1, ticks);
         p.getWorld().spawnParticle(Particle.DUST, p.getLocation().add(0, 1, 0), 20, 0.4, 0.6, 0.4, 0, new Particle.DustOptions(Color.fromRGB(150, 50, 200), 1.4f));
         p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SHOOT, 0.5f, 1.6f);
-        p.sendActionBar(Meteor.legacy(ChatColor.DARK_PURPLE + "Unholy! " + ChatColor.GRAY + "Strength II + Swiftness II"));
+        p.sendActionBar(Meteor.legacy(ChatColor.DARK_PURPLE + "Unholy! " + ChatColor.GRAY + (str > 0 ? "Strength + Swiftness" : "Swiftness")));
     }
 
     /** Never cuts a stronger or longer effect the player already has. */

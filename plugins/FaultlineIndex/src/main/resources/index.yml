@@ -195,7 +195,7 @@ entries:
      does: "Right-click the side of a wall: a ladder runs up it, up to 16 blocks (look down first and it runs down instead). It comes loose after 2 minutes and drops nothing."}
   - {chapter: weapons, name: "Unholy Arrow", icon: unholy_arrow, detect: "faultlinebosses:unholy_arrow",
      how: "5% from Skeletons, Strays and Bogged you kill (1-2; never from spawners), or craft it: an Arrow, a Fermented Spider Eye, Glowstone Dust and Redstone make 2.",
-     does: "A normal arrow's damage, but hit something with a full draw (crossbows always count) and YOU get Strength II and Swiftness II for 3 seconds. Once every 20 seconds. Infinity doesn't make them endless."}
+     does: "A normal arrow's damage, but hit something with a full draw (crossbows always count) and YOU get Strength I and Swiftness I for 2 seconds (only Swiftness when you hit a player). Once every 45 seconds. Infinity doesn't make them endless."}
   - {chapter: weapons, name: "Rotbeard's Grappling Hook", icon: grappling_hook, detect: "faultlineitems:grappling_hook",
      how: "10% from Captain Rotbeard.",
      does: "Cast it at a wall, ceiling, or ledge, then reel in to launch yourself there. No fall damage from the landing. Never breaks."}

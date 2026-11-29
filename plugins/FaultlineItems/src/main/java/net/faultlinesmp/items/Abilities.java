@@ -284,9 +284,11 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     boolean anonymous(Player p) { return p != null && anonymous(of(p)); }
 
-    static final String MASK = ChatColor.RED + "???";
+    /** Like FaultlineKingdoms' own "Outlaw name" tab line, with the name hidden. */
+    static final String MASK = ChatColor.DARK_RED + "Outlaw " + ChatColor.RED + "???";
+    static final String OLD_MASK = ChatColor.RED + "???";
 
-    /** Red ??? in the tab list and no skin (the default one), for everyone. */
+    /** "Outlaw ???" in the tab list and no skin (the default one), for everyone. */
     private void mask(Player p) {
         if (!MASK.equals(p.getPlayerListName())) p.setPlayerListName(MASK);
         if (skins.containsKey(p.getUniqueId())) return;
@@ -303,7 +305,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     /** Their real name and skin back (the ability was removed). */
     private void unmask(Player p) {
-        if (MASK.equals(p.getPlayerListName())) p.setPlayerListName(null);
+        if (MASK.equals(p.getPlayerListName()) || OLD_MASK.equals(p.getPlayerListName())) p.setPlayerListName(null);
         if (!skins.containsKey(p.getUniqueId())) return;
         com.destroystokyo.paper.profile.ProfileProperty tex = skins.remove(p.getUniqueId());
         if (tex == null) return;

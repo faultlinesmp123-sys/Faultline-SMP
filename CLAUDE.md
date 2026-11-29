@@ -4114,6 +4114,8 @@ Notes:
   refreshed when held. Index text updated. NERFED AGAIN (owner): NO Strength at all (`strength-level` 0, mobs too), Swiftness I
   for 1.5 s, `cooldown-seconds` 60, drops 2% x1 (was 5% x1-2), the recipe makes 1 (was 2); `UnholyArrows.tuned(key, new, olds...)`
   reads any older default as the new one.
+- **Outlaw tab line (Items, same 2.0.0)**: an ability holder's tab name is "Outlaw ???" (DARK_RED Outlaw + red ???, `Abilities.MASK`,
+  like Kingdoms' own Outlaw line) instead of a bare red "???"; the death lines stay "??? has died".
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

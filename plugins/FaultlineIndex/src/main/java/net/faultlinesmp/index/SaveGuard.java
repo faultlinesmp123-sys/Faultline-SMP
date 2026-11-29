@@ -199,7 +199,7 @@ final class SaveGuard implements Listener {
         if (dupe && index.getConfig().getBoolean("save-guard.kick-on-dupe", true)) {
             String msg = index.getConfig().getString("save-guard.kick-message",
                     "Your inventory didn't match what you logged out with, so it was put back. Duping gets you kicked.");
-            Bukkit.getScheduler().runTaskLater(index, () -> { if (p.isOnline()) p.kickPlayer(msg); }, 2L);
+            Bukkit.getScheduler().runTaskLater(index, () -> DupeGuard.quietKick(index, p, msg), 2L);
         } else {
             p.sendMessage(org.bukkit.ChatColor.YELLOW + "Your save didn't load right, so your inventory was put back to what you logged out with.");
         }

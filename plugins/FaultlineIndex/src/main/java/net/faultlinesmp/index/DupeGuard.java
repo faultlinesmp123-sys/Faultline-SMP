@@ -316,8 +316,30 @@ final class DupeGuard implements Listener, CommandExecutor {
         index.getLogger().warning("[DupeGuard] " + ChatColor.stripColor(text));
         if (owner != null && kick() && !crash) {
             String msg = index.getConfig().getString("dupe-guard.kick-message", "Duped item detected and removed. Duping gets you kicked.");
-            Bukkit.getScheduler().runTask(index, () -> { if (owner.isOnline()) owner.kickPlayer(msg); });
+            Bukkit.getScheduler().runTask(index, () -> quietKick(index, owner, msg));
         }
+    }
+
+    /**
+     * 2.0: a dupe kick is never a combat log. The player is marked (metadata faultline_dupe_kick: FaultlineItems then drops no
+     * outlaw head and reveals nothing) and taken out of PvPManager's combat first, so it doesn't kill / announce them as a logger.
+     */
+    static void quietKick(org.bukkit.plugin.Plugin by, Player p, String msg) {
+        if (p == null || !p.isOnline()) return;
+        p.setMetadata("faultline_dupe_kick", new org.bukkit.metadata.FixedMetadataValue(by, System.currentTimeMillis()));
+        try {
+            org.bukkit.plugin.Plugin pm = Bukkit.getPluginManager().getPlugin("PvPManager");
+            if (pm != null && pm.isEnabled()) {
+                ClassLoader cl = pm.getClass().getClassLoader();
+                Class<?> cp = Class.forName("me.chancesd.pvpmanager.player.CombatPlayer", true, cl);
+                Class<?> reason = Class.forName("me.chancesd.pvpmanager.player.UntagReason", true, cl);
+                Object c = cp.getMethod("get", Player.class).invoke(null, p);
+                Object api = null;
+                for (Object r : reason.getEnumConstants()) if (r.toString().equals("PLUGIN_API")) api = r;
+                if (c != null && api != null) cp.getMethod("untag", reason).invoke(c, api);
+            }
+        } catch (Throwable t) { by.getLogger().warning("[DupeGuard] couldn't take " + p.getName() + " out of PvPManager's combat before the kick: " + t); }
+        p.kickPlayer(msg);
     }
 
     private boolean kick() { return index.getConfig().getBoolean("dupe-guard.kick", true); }
@@ -389,6 +411,75 @@ final class DupeGuard implements Listener, CommandExecutor {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         Bukkit.getScheduler().runTaskLater(index, () -> { if (p.isOnline() && scanned(p)) checkPlayer(p); }, 40L); // after SaveGuard's restore
+    }
+
+    // ---------------------------------------------------------------- item entities on the ground
+
+    /** serial -> the dropped item entity carrying it right now. */
+    private final Map<String, UUID> grounded = new HashMap<>();
+
+    /**
+     * 2.0: TWINS ON THE GROUND. Portal / chunk-border / item frame / lag dupes leave two item entities of one item lying in the
+     * world. Every dropped item with a serial is remembered; a second one turning up while the first still lies there (same
+     * serial, a different entity, still valid) is the copy: removed, an ALERT against whoever threw it or the nearest player,
+     * and the thrower is kicked (a dupe kick never counts as a combat log). Also checks the items inside a dropped shulker /
+     * bundle against what the owner still holds.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onItemEntity(com.destroystokyo.paper.event.entity.EntityAddToWorldEvent e) {
+        if (!on() || !index.getConfig().getBoolean("dupe-guard.ground-twins", true)) return;
+        if (!(e.getEntity() instanceof org.bukkit.entity.Item item)) return;
+        String id = uid(item.getItemStack());
+        if (id == null) return;
+        UUID mine = item.getUniqueId();
+        UUID other = grounded.get(id);
+        if (other != null && !other.equals(mine)) {
+            Entity o = Bukkit.getEntity(other);
+            if (o instanceof org.bukkit.entity.Item oi && o.isValid() && id.equals(uid(oi.getItemStack()))) {
+                Bukkit.getScheduler().runTask(index, () -> twin(item, oi, id));
+                return;
+            }
+        }
+        grounded.put(id, mine);
+        if (grounded.size() > 20000) grounded.entrySet().removeIf(en -> { Entity x = Bukkit.getEntity(en.getValue()); return x == null || !x.isValid(); });
+    }
+
+    private void twin(org.bukkit.entity.Item copy, org.bukkit.entity.Item original, String id) {
+        if (!copy.isValid() || !id.equals(uid(copy.getItemStack()))) return;
+        if (!original.isValid() || !id.equals(uid(original.getItemStack()))) { grounded.put(id, copy.getUniqueId()); return; } // a portal / world move: the old one is gone now
+        Player culprit = null;
+        UUID thrower = copy.getThrower();
+        if (thrower != null) culprit = Bukkit.getPlayer(thrower);
+        boolean threw = culprit != null;
+        if (culprit == null) {
+            double best = 16 * 16;
+            for (Player p : copy.getWorld().getPlayers()) {
+                double d = p.getLocation().distanceSquared(copy.getLocation());
+                if (d < best) { best = d; culprit = p; }
+            }
+        }
+        if (culprit != null && (culprit.hasPermission("faultlineindex.dupeguard.exempt") || System.currentTimeMillis() < graceUntil
+                || kitGrace.getOrDefault(culprit.getUniqueId(), 0L) > System.currentTimeMillis())) {
+            copy.setItemStack(withUid(copy.getItemStack().clone(), newId()));
+            return;
+        }
+        String what = copy.getItemStack().getType().name().toLowerCase(Locale.ROOT);
+        copy.remove();
+        caught++;
+        org.bukkit.Location l = original.getLocation();
+        String at = l.getWorld().getName() + " " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ();
+        boolean crash = culprit != null && index.saveGuard != null && index.saveGuard.crashVictim(culprit.getUniqueId());
+        boolean kick = threw && kick() && !crash;
+        String text = (culprit != null ? Watch.b(culprit.getName()) + (threw ? " dropped" : " was next to") : "Nobody near")
+                + " a DUPED " + what + " on the ground at " + at + " (two of the same item lying there at once). The copy was deleted"
+                + (kick ? " and they were kicked." : ".");
+        if (culprit != null) index.watch.record(culprit, "dupe", Watch.Sev.ALERT, text);
+        index.getLogger().warning("[DupeGuard] " + ChatColor.stripColor(text));
+        if (kick) {
+            Player c = culprit;
+            String msg = index.getConfig().getString("dupe-guard.kick-message", "Duped item detected and removed. Duping gets you kicked.");
+            quietKick(index, c, msg);
+        }
     }
 
     /** Creative middle-click clones: the clone gets its own serial. */

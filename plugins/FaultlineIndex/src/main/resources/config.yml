@@ -76,6 +76,7 @@ dupe-guard:
   # it have kit-grace-seconds where a copy gets its own serial instead of being deleted as a dupe
   kit-commands: [kit, kits, ekit, give, i, item, eitem, egive, cmi, starterkit, claimkit, getkit, xkit, playerkits, pk, kitpvp, kitgive, givekit]
   kit-grace-seconds: 15
+  ground-twins: true          # two dropped item entities of the same serial lying at once = the newer one is a copy (portal / frame / chunk dupes)
   kick: true
   kick-message: "Duped item detected and removed. Duping gets you kicked."
 

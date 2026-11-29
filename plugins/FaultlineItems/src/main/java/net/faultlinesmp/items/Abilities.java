@@ -438,6 +438,42 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) { strip(p); apply(p); if (engineer != null) engineer.syncRecipes(p); } }, 10L);
     }
 
+    /** Players whose quit is being handled right now: a death during it = a combat-log kill (PvPManager kills loggers). */
+    private final Set<UUID> quitting = new HashSet<>();
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onQuitStart(PlayerQuitEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        quitting.add(id);
+        Bukkit.getScheduler().runTask(plugin, () -> quitting.remove(id));
+    }
+
+    /**
+     * 2.0: an outlaw is only REVEALED two ways: a player pops their totem (onPop: visible for a while), or they die with no
+     * totem to save them, killed by a player or by combat logging (PvPManager's logout kill): then their real head drops, 100%.
+     * A dupe kick is never a reveal (DupeGuard marks it faultline_dupe_kick and takes them out of combat first), and a death
+     * to mobs / falling / lava reveals nothing.
+     */
+    private void revealOnDeath(org.bukkit.event.entity.PlayerDeathEvent e, Player v, Player k) {
+        if (!plugin.getConfig().getBoolean("abilities.outlaws.head-on-death", true)) return;
+        if (v.hasMetadata("faultline_dupe_kick")) return;
+        boolean byPlayer = (k != null && !k.equals(v)) || poppedByPlayer(v);
+        boolean logged = quitting.contains(v.getUniqueId());
+        if (!byPlayer && !logged) return;
+        for (ItemStack d : e.getDrops())
+            if (d != null && d.getType() == Material.PLAYER_HEAD && d.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta sm
+                    && sm.getOwningPlayer() != null && v.getUniqueId().equals(sm.getOwningPlayer().getUniqueId())) return; // DropHeads did it
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        if (head.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta sm) {
+            try { sm.setPlayerProfile(Bukkit.createProfile(v.getUniqueId(), v.getName())); } catch (Throwable t) { sm.setOwningPlayer(v); }
+            sm.displayName(net.kyori.adventure.text.Component.text(v.getName() + "'s Head", net.kyori.adventure.text.format.NamedTextColor.YELLOW)
+                    .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+            head.setItemMeta(sm);
+        }
+        if (e.getKeepInventory()) v.getWorld().dropItemNaturally(v.getLocation(), head); else e.getDrops().add(head);
+        plugin.getLogger().info("[Outlaws] " + v.getName() + " was revealed (" + (logged ? "combat logged" : "killed") + "): head dropped");
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent e) { frostReady.remove(e.getPlayer().getUniqueId()); skins.remove(e.getPlayer().getUniqueId()); maskedWith.remove(e.getPlayer().getUniqueId()); }
 
@@ -475,6 +511,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         Player v = e.getEntity();
         Player k = v.getKiller();
         boolean vAnon = anonymous(v), kAnon = k != null && anonymous(k);
+        if (outlaw(of(v))) revealOnDeath(e, v, k);
         if (!vAnon && !kAnon) return;
         String vn = vAnon ? "???" : v.getName();
         if (k == null || k.equals(v)) { e.deathMessage(net.kyori.adventure.text.Component.text(vn + " has died")); return; }

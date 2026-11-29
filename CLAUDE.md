@@ -4188,6 +4188,18 @@ Notes:
   (no night, rain, music, insanity...). `Farlands.byPosition`: in FaultlineWorld's main world, 3420+ from 0,0 or 5000+ on either
   axis counts as the Farlands whatever the biome says. The Debug Fields' sky / fog are dark now (#14182a / #262c40, was a bright
   blue); every Broken Lands biome is dark. Datapack change = the jar replaces it, then a second restart loads it.
+- **Outlaw reveals + ground twins (Items, Index; same 2.0.0)**: an outlaw is only revealed by (1) a player popping their totem
+  (visible a while, as before) or (2) dying with no totem, killed by a player or COMBAT LOGGING (a death while their quit is being
+  handled = PvPManager's logout kill; `Abilities.quitting`, LOWEST quit + next tick): their real head drops 100% (`revealOnDeath`,
+  PLAYER_HEAD with their profile, "<name>'s Head"; skipped if DropHeads already dropped it; `abilities.outlaws.head-on-death`).
+  Mob / fall / lava deaths reveal nothing. A DUPE KICK is never a reveal: `DupeGuard.quietKick` (used by DupeGuard and SaveGuard's
+  dupe kick) sets player metadata `faultline_dupe_kick` and untags them in PvPManager (reflection) BEFORE kicking, so PvPManager
+  doesn't kill / announce a combat log and no head drops. DUPES: GROUND TWINS (`DupeGuard.onItemEntity`, Paper
+  EntityAddToWorldEvent, `dupe-guard.ground-twins`): every dropped item with a serial is remembered (`grounded`); a second item
+  entity with that serial while the first still lies there (checked a tick later, so a portal move whose old entity is removed
+  isn't flagged) = the copy is removed, Watch ALERT against the thrower (else nearest player within 16), the thrower is
+  quiet-kicked (not crash victims; exempt / kit / restore grace re-serial instead). Catches portal, chunk-border, item frame and
+  lag drop dupes. Compiled; not run in MockBukkit.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

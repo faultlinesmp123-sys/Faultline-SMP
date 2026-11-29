@@ -1118,9 +1118,25 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
         Player t = a.length > 2 ? Bukkit.getPlayerExact(a[2]) : p;
         if (t == null) { s.sendMessage(ChatColor.RED + (a.length > 2 ? "No player " + a[2] + " online." : "Name a player.")); return; }
         World w = Bukkit.getWorlds().get(0);
-        double ang = Math.toRadians(spot[0]), cx = Math.cos(ang), cz = Math.sin(ang);
-        double k = spot[1] / Math.max(Math.abs(cx), Math.abs(cz));
-        int bx = (int) Math.round(cx * k), bz = (int) Math.round(cz * k);
+        // Chunks made before the Broken Lands existed still hold the old walls, so go to the first spot along the wedge whose
+        // chunk was never generated (it generates fresh now); none left = the given distance.
+        int bx = 0, bz = 0; boolean fresh = false;
+        double from = spot[1] >= 5000 ? 5400 : spot[1], to = spot[1] >= 5000 ? 9800 : 4900;
+        outer:
+        for (double dist = from; dist <= to; dist += 160)
+            for (double da : new double[]{0, 7, -7, 14, -14}) {
+                if (spot[1] < 5000 && da != 0) continue;
+                double ang = Math.toRadians(spot[0] + da), cx = Math.cos(ang), cz = Math.sin(ang);
+                double k = dist / Math.max(Math.abs(cx), Math.abs(cz));
+                int x = (int) Math.round(cx * k), z = (int) Math.round(cz * k);
+                if (!w.isChunkGenerated(x >> 4, z >> 4)) { bx = x; bz = z; fresh = true; break outer; }
+            }
+        if (!fresh) {
+            double ang = Math.toRadians(spot[0]), cx = Math.cos(ang), cz = Math.sin(ang);
+            double k = spot[1] / Math.max(Math.abs(cx), Math.abs(cz));
+            bx = (int) Math.round(cx * k); bz = (int) Math.round(cz * k);
+            s.sendMessage(ChatColor.YELLOW + "Every chunk along that wedge was already generated (before the Broken Lands): it may still show the old walls.");
+        }
         boolean under = key.equals("upside_down");
         s.sendMessage(ChatColor.GRAY + "Loading " + key + " at " + bx + ", " + bz + "...");
         tryTp(s, t, w, bx, bz, under, key, 0);

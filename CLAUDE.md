@@ -4173,7 +4173,8 @@ Notes:
   visible (a player popped their totem) everyone gets the real armour back. The wearer sees their own. Tested (scratch `sh/ShTest`).
 - **/farlands tp (Items, same 2.0.0)**: admin `/farlands tp <missing_chunks|missing_texture|the_smear|upside_down|debug_fields|walls> [player]`
   (short names smear / debug / upsidedown / farlands work): the main world, the wedge's middle angle (54/126/198/270/342) at
-  Chebyshev 7000 (walls: 162 degrees at 4200), chunk loaded / generated async, ground = the highest solid block with 2 free above
+  Chebyshev 7000 (walls: 162 degrees at 4200); it goes to the FIRST NEVER-GENERATED chunk along the wedge (5400-9800 out, +-7/14
+  degrees; `isChunkGenerated`) so it lands in fresh Broken Lands, not old pregenerated walls; chunk loaded / generated async, ground = the highest solid block with 2 free above
   (the Upside Down: the lowest from y 190 up = its floor under the hanging land), else the next spot 24-48 off. Old chunks there
   still show whatever was generated before (`/fworld resetfarlands` / `regen`).
 - **Farlands loot chests (Items, same 2.0.0, `Items/FarChests.java`, `far-chests:`)**: on each main-world chunk's FIRST load after

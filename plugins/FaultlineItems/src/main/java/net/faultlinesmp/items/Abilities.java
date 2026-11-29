@@ -284,28 +284,76 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     boolean anonymous(Player p) { return p != null && anonymous(of(p)); }
 
-    /** Like FaultlineKingdoms' own "Outlaw name" tab line, with the name hidden. */
-    static final String MASK = ChatColor.DARK_RED + "Outlaw " + ChatColor.RED + "???";
+    /** Like FaultlineKingdoms' own "Outlaw name" tab line, with the name hidden (bold ???). */
+    static final String MASK = ChatColor.DARK_RED + "Outlaw " + ChatColor.RED + "" + ChatColor.BOLD + "???";
     static final String OLD_MASK = ChatColor.RED + "???";
+    static final String OLD_MASK2 = ChatColor.DARK_RED + "Outlaw " + ChatColor.RED + "???";
 
-    /** "Outlaw ???" in the tab list and no skin (the default one), for everyone. */
+    /** Which mask skin each outlaw is wearing now ("" = none / the default skin). */
+    private final Map<UUID, String> maskedWith = new HashMap<>();
+
+    /** The black "?" skin outlaws wear: a SIGNED textures property (the game shows unsigned skins of other players as the
+     *  default one). From config `abilities.outlaws.mask-skin.value/signature`; set with /ability maskskin. */
+    private com.destroystokyo.paper.profile.ProfileProperty maskSkin() {
+        String v = plugin.getConfig().getString("abilities.outlaws.mask-skin.value", "");
+        String sig = plugin.getConfig().getString("abilities.outlaws.mask-skin.signature", "");
+        if (v == null || v.isBlank() || sig == null || sig.isBlank()) return null;
+        return new com.destroystokyo.paper.profile.ProfileProperty("textures", v.trim(), sig.trim());
+    }
+
+    /** "Outlaw ???" in the tab list and the mask skin (or no skin = the default one), for everyone. */
     private void mask(Player p) {
         if (!MASK.equals(p.getPlayerListName())) p.setPlayerListName(MASK);
-        if (skins.containsKey(p.getUniqueId())) return;
+        com.destroystokyo.paper.profile.ProfileProperty want = maskSkin();
+        String key = want == null ? "" : want.getValue();
+        if (skins.containsKey(p.getUniqueId()) && key.equals(maskedWith.get(p.getUniqueId()))) return;
         try {
             com.destroystokyo.paper.profile.PlayerProfile prof = p.getPlayerProfile();
-            com.destroystokyo.paper.profile.ProfileProperty tex = null;
-            for (com.destroystokyo.paper.profile.ProfileProperty pp : prof.getProperties()) if ("textures".equals(pp.getName())) tex = pp;
-            skins.put(p.getUniqueId(), tex); // null = there was none (still counts as done)
-            if (tex == null) return;
-            prof.removeProperty("textures");
+            if (!skins.containsKey(p.getUniqueId())) {
+                com.destroystokyo.paper.profile.ProfileProperty tex = null;
+                for (com.destroystokyo.paper.profile.ProfileProperty pp : prof.getProperties()) if ("textures".equals(pp.getName())) tex = pp;
+                skins.put(p.getUniqueId(), tex); // null = there was none (still counts as done)
+            }
+            maskedWith.put(p.getUniqueId(), key);
+            if (want != null) prof.setProperty(want); else prof.removeProperty("textures");
             p.setPlayerProfile(prof);
-        } catch (Throwable t) { skins.put(p.getUniqueId(), null); plugin.getLogger().warning("[Abilities] couldn't hide " + p.getName() + "'s skin: " + t); }
+        } catch (Throwable t) {
+            skins.putIfAbsent(p.getUniqueId(), null); maskedWith.put(p.getUniqueId(), key);
+            plugin.getLogger().warning("[Abilities] couldn't hide " + p.getName() + "'s skin: " + t);
+        }
+    }
+
+    /** /ability maskskin <player>: copy that Mojang account's (signed) skin as the outlaws' mask. Off the main thread. */
+    private void fetchMaskSkin(CommandSender s, String name) {
+        s.sendMessage(ChatColor.GRAY + "Looking up " + name + "'s skin...");
+        com.destroystokyo.paper.profile.PlayerProfile prof = Bukkit.createProfile(name);
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            boolean ok;
+            try { ok = prof.complete(true); } catch (Throwable t) { ok = false; }
+            com.destroystokyo.paper.profile.ProfileProperty tex = null;
+            if (ok) for (com.destroystokyo.paper.profile.ProfileProperty pp : prof.getProperties())
+                if ("textures".equals(pp.getName()) && pp.isSigned()) tex = pp;
+            final com.destroystokyo.paper.profile.ProfileProperty got = tex;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (got == null) { s.sendMessage(ChatColor.RED + "Couldn't get a signed skin for " + name + " (no such account, or Mojang didn't answer)."); return; }
+                setMaskSkin(got.getValue(), got.getSignature());
+                s.sendMessage(ChatColor.GREEN + "Outlaws now wear " + name + "'s skin.");
+            });
+        });
+    }
+
+    private void setMaskSkin(String value, String signature) {
+        plugin.getConfig().set("abilities.outlaws.mask-skin.value", value == null ? "" : value);
+        plugin.getConfig().set("abilities.outlaws.mask-skin.signature", signature == null ? "" : signature);
+        plugin.saveConfig();
+        for (Player p : Bukkit.getOnlinePlayers()) { Kind k = of(p); if (k != null && anonymous(k)) mask(p); }
     }
 
     /** Their real name and skin back (the ability was removed). */
     private void unmask(Player p) {
-        if (MASK.equals(p.getPlayerListName()) || OLD_MASK.equals(p.getPlayerListName())) p.setPlayerListName(null);
+        String ln = p.getPlayerListName();
+        if (MASK.equals(ln) || OLD_MASK.equals(ln) || OLD_MASK2.equals(ln)) p.setPlayerListName(null);
+        maskedWith.remove(p.getUniqueId());
         if (!skins.containsKey(p.getUniqueId())) return;
         com.destroystokyo.paper.profile.ProfileProperty tex = skins.remove(p.getUniqueId());
         if (tex == null) return;
@@ -353,7 +401,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     }
 
     @EventHandler
-    public void onQuit(PlayerQuitEvent e) { frostReady.remove(e.getPlayer().getUniqueId()); skins.remove(e.getPlayer().getUniqueId()); }
+    public void onQuit(PlayerQuitEvent e) { frostReady.remove(e.getPlayer().getUniqueId()); skins.remove(e.getPlayer().getUniqueId()); maskedWith.remove(e.getPlayer().getUniqueId()); }
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
@@ -706,7 +754,17 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
                 if (!(s instanceof Player p) || a.length < 2 || Kind.of(a[1]) == null) { s.sendMessage("Usage: /ability item <" + ids() + ">"); return true; }
                 p.getInventory().addItem(item(Kind.of(a[1])));
             }
-            default -> s.sendMessage("Usage: /ability list | remove <player> | give <player> <" + ids() + "> | item <id>");
+            case "maskskin", "skin" -> {
+                if (a.length < 2) {
+                    s.sendMessage(ChatColor.GRAY + "Outlaw skin: " + (maskSkin() == null ? "none (the default skin)" : "set") + ChatColor.DARK_GRAY
+                            + ". /ability maskskin <account name> | <value> <signature> | clear");
+                    return true;
+                }
+                if (a[1].equalsIgnoreCase("clear") || a[1].equalsIgnoreCase("none")) { setMaskSkin("", ""); s.sendMessage(ChatColor.YELLOW + "Outlaws wear the default skin again."); return true; }
+                if (a.length >= 3) { setMaskSkin(a[1], a[2]); s.sendMessage(ChatColor.GREEN + "Outlaw skin set."); return true; }
+                fetchMaskSkin(s, a[1]);
+            }
+            default -> s.sendMessage("Usage: /ability list | remove <player> | give <player> <" + ids() + "> | item <id> | maskskin <name|clear>");
         }
         return true;
     }
@@ -725,7 +783,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (!cmd.getName().equalsIgnoreCase("ability")) return List.of();
         if (!OwnerOnly.is(plugin, s, ADMIN)) return a.length == 1 && s instanceof Player p && of(p) == Kind.FROST ? List.of("pvp") : List.of();
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("list", "remove", "give", "item"));
+        if (a.length == 1) out.addAll(List.of("list", "remove", "give", "item", "maskskin"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("remove")) out.addAll(names.values());
         else if (a.length == 2 && a[0].equalsIgnoreCase("give")) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         else if (a.length == 2 && a[0].equalsIgnoreCase("item") || a.length == 3 && a[0].equalsIgnoreCase("give")) for (Kind k : Kind.values()) out.add(k.id);

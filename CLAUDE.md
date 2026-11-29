@@ -4116,6 +4116,10 @@ Notes:
   reads any older default as the new one.
 - **Outlaw tab line (Items, same 2.0.0)**: an ability holder's tab name is "Outlaw ???" (DARK_RED Outlaw + red ???, `Abilities.MASK`,
   like Kingdoms' own Outlaw line) instead of a bare red "???"; the death lines stay "??? has died".
+  The ??? is BOLD, and outlaws can wear a black "?" MASK SKIN (`abilities.outlaws.mask-skin.value/signature`, applied by `mask()`,
+  tracked in `maskedWith`): it must be a SIGNED textures property (the client shows other players' unsigned skins as Steve/Alex),
+  so it can't be made here: `/ability maskskin <account>` copies a Mojang account's signed skin (`PlayerProfile.complete(true)`
+  async), or `/ability maskskin <value> <signature>` pastes one from mineskin.org (upload `release/outlaw_skin.png`), `clear` = none.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

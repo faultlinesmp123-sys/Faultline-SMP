@@ -43,6 +43,11 @@ commands:
     description: "Staff: x-ray, cheat, dupe, grief and alt logs"
     usage: /watch [<player>|log [player] [n]|xray [player]|alts <player>|check <player>|alerts]
     permission: faultlineindex.watch
+  effects:
+    description: "Staff: every effect a player has (level, time, where it came from)"
+    usage: /effects <player>
+    aliases: [checkeffects, effectcheck]
+    permission: faultlineindex.watch
   ledger:
     description: "Staff: block + chest logs, lookups and rollbacks (our CoreProtect; /co goes here while CoreProtect is off)"
     usage: /ledger [inspect|lookup|rollback|restore|undo|near|purge|status]

@@ -82,6 +82,13 @@ dupe-guard:
 # Watch (1.6.15): catches x-rayers, cheaters, dupers and griefers. Daily log files in plugins/FaultlineIndex/logs/,
 # /watch in game. LOG lines go to the Discord logs channel, ALERTS also to staff in game (faultlineindex.alerts) and ping
 # discord.logs.alert-role. Every check can be turned off with <check>.enabled: false.
+# 2.0: /effects <player> (staff) + a Watch log when a NON-admin gets an effect by command, or holds one forever /
+# longer than long-minutes / level high-level or more. Ambient effects (beacons, conduits, our plugins) never count.
+effect-watch:
+  enabled: true
+  long-minutes: 30
+  high-level: 5
+
 watch:
   enabled: true
   log-file: true

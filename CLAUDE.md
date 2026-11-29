@@ -4120,6 +4120,14 @@ Notes:
   tracked in `maskedWith`): it must be a SIGNED textures property (the client shows other players' unsigned skins as Steve/Alex),
   so it can't be made here: `/ability maskskin <account>` copies a Mojang account's signed skin (`PlayerProfile.complete(true)`
   async), or `/ability maskskin <value> <signature>` pastes one from mineskin.org (upload `release/outlaw_skin.png`), `clear` = none.
+- **Unholy nerf 3 + effect checks (Items, Index; same 2.0.0)**: Unholy Arrows give NOTHING when they hit a player
+  (`unholy-arrows.pvp-buff` false) and crossbows never trigger them (`crossbows` false; they always counted as a full draw).
+  `Index/EffectWatch.java` (`effect-watch:` enabled / long-minutes 30 / high-level 5): staff `/effects <player>` (`checkeffects`,
+  perm `faultlineindex.watch`) = every effect with level, time ("forever"), ambient/hidden flags and where it came from (the
+  EntityPotionEffectEvent cause + who ran an /effect-type command in the last 1.5 s). A NON-admin (not op, no
+  `faultlineindex.watch`) getting an effect by command, or holding a non-ambient one forever / over 30 min / level 5+, is a Watch
+  record kind `effect` (ALERT for buffs, else LOG; once per effect per session; also a 30 s scan). Ambient effects (beacons,
+  conduits, our plugins incl. outlaw abilities) never count, so outlaws aren't revealed. Tested (scratch `ef/EfTest`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

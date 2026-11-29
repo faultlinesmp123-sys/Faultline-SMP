@@ -91,7 +91,7 @@ final class UnholyArrows implements Listener, CommandExecutor {
         meta.setItemModel(new NamespacedKey("faultline", "unholy_arrow"));
         meta.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Unholy Arrow");
         meta.setLore(List.of(ChatColor.GRAY + "Hit something with a full draw:",
-                ChatColor.GREEN + "Swiftness I for 1.5s" + ChatColor.DARK_GRAY + " (60s cooldown)",
+                ChatColor.GREEN + "Swiftness I for 1.5s" + ChatColor.DARK_GRAY + " (60s cooldown)", ChatColor.DARK_GRAY + "Mobs only, bows only",
                 ChatColor.DARK_GRAY + "Dropped by skeletons, or crafted."));
         meta.getPersistentDataContainer().set(KEY, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
@@ -142,7 +142,8 @@ final class UnholyArrows implements Listener, CommandExecutor {
                 arrow.setPickupStatus(AbstractArrow.PickupStatus.ALLOWED);
         } catch (RuntimeException ignored) { }
         arrow.addScoreboardTag(FLIGHT);
-        if (e.getForce() >= cfg("min-draw", 0.9) || bow != null && bow.getType() == Material.CROSSBOW) arrow.addScoreboardTag(FULL);
+        // 2.0 nerf x3: crossbows no longer count as a full draw (they always did)
+        if (e.getForce() >= cfg("min-draw", 0.9) && (bow == null || bow.getType() != Material.CROSSBOW || plugin.getConfig().getBoolean("unholy-arrows.crossbows", false))) arrow.addScoreboardTag(FULL);
         flying.add(arrow.getUniqueId());
     }
 
@@ -152,6 +153,8 @@ final class UnholyArrows implements Listener, CommandExecutor {
         if (!(arrow.getShooter() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand || victim == p) return;
         if (victim.isInvisible() && !(victim instanceof Player)) return; // boss hitboxes
         if (!arrow.getScoreboardTags().contains(FULL)) { p.sendActionBar(Meteor.legacy(ChatColor.DARK_PURPLE + "Unholy Arrow: " + ChatColor.GRAY + "needs a full draw")); return; }
+        // 2.0 nerf x3: hitting a PLAYER gives nothing at all (`pvp-buff` false): in PvP it's just an arrow
+        if (victim instanceof Player && !plugin.getConfig().getBoolean("unholy-arrows.pvp-buff", false)) return;
         long now = System.currentTimeMillis();
         long at = ready.getOrDefault(p.getUniqueId(), 0L);
         if (now < at) {

@@ -179,6 +179,9 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
         getCommand("ledger").setExecutor(ledger);
         getCommand("ledger").setTabCompleter(ledger);
         getCommand("watch").setExecutor(watch);
+        EffectWatch effects = new EffectWatch(this); // 2.0: /effects + logs of non-admins getting forever / huge effects
+        getServer().getPluginManager().registerEvents(effects, this);
+        if (getCommand("effects") != null) { getCommand("effects").setExecutor(effects); getCommand("effects").setTabCompleter(effects); }
         getCommand("watch").setTabCompleter(watch);
         getCommand("serverstats").setExecutor(new ServerStats(this));
         Reports reports = new Reports(this);

@@ -322,6 +322,20 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     boolean anonymous(Player p) { return p != null && anonymous(of(p)); }
 
+    /** A name as other plugins should show it: "???" for an anonymous outlaw (online or not), else the name. */
+    String shown(String name) {
+        if (name == null || !on()) return name;
+        String n = name.startsWith("~") ? name.substring(1) : name;
+        for (var e : names.entrySet()) {
+            if (!e.getValue().equalsIgnoreCase(n)) continue;
+            Kind k = owned.get(e.getKey());
+            if (anonymous(k)) return "???";
+        }
+        Player p = Bukkit.getPlayerExact(n);
+        if (p != null && anonymous(p)) return "???";
+        return name;
+    }
+
     /** Like FaultlineKingdoms' own "Outlaw name" tab line, with the name hidden (bold ???). */
     static final String MASK = ChatColor.DARK_RED + "Outlaw " + ChatColor.RED + "" + ChatColor.BOLD + "???";
     static final String OLD_MASK = ChatColor.RED + "???";

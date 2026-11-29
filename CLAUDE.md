@@ -4203,6 +4203,14 @@ Notes:
 - **Engineer builds in /adminmenu (Items, same 2.0.0)**: slots 25 / 26 = a Turret and a Wooden Wall (`Engineer.turret()` /
   `wall()`), logged "[Abilities] X took a Turret". The owner (`OwnerOnly`) may set them up too (`Engineer.builder` = the Engineer or
   the owner); anyone else still gets "Only an Engineer can...".
+- **Outlaws hidden in mace messages, turret fixes (Items, same 2.0.0)**: every mace line (changed hands, forged chat + title, crumbled,
+  taken by staff, the item's "Forged by / First held by" lore, the /maces menu for non-staff) shows an anonymous outlaw as "???"
+  (`MaceLimit.nm` -> `Abilities.shown(name)`: by saved ability names or the online player); staff in the menu still see real names.
+  TURRETS (`Engineer.shoot`): the line-of-sight walk and the arrow both start where the aim leaves the turret block (`exit`; the old
+  0.8 start was still inside the dispenser for steep / diagonal aims, so it never "saw" anything), the arrow is refused if that
+  spot is solid, aims with a little lead, invisible players count (armour stands / hitboxes never). Right-clicking your turret
+  (owner or the owner-only admin) = action bar "Turret 3/3: shooting at zombie / no target within 16 / N behind walls / error";
+  the first 5 errors are logged "[Turret]". Compiled; arrow flight untested (MockBukkit has no spawnArrow).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

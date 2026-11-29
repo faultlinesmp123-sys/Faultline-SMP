@@ -19,6 +19,7 @@ import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.Orientable;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
@@ -80,6 +81,7 @@ final class Engineer implements Listener {
     private final File file;
     private boolean placing;
     private long tick;
+    private int warned;
     private final Random random = new Random();
 
     Engineer(FaultlineItems plugin, Abilities abilities) {
@@ -322,6 +324,10 @@ final class Engineer implements Listener {
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null || !turrets.containsKey(key(e.getClickedBlock()))) return;
         if (e.getPlayer().isSneaking() && e.getItem() != null && e.getItem().getType().isBlock()) return; // building against it
         e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+        String k = key(e.getClickedBlock());
+        if (e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND && (e.getPlayer().getUniqueId().equals(turrets.get(k)) || OwnerOnly.is(plugin, e.getPlayer(), Abilities.ADMIN)))
+            e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("Turret " + hp.getOrDefault(k, maxHp()) + "/" + maxHp() + ": "
+                    + status.getOrDefault(k, "warming up"), net.kyori.adventure.text.format.NamedTextColor.GOLD));
     }
 
     // ================================================================= turrets: shooting
@@ -336,30 +342,46 @@ final class Engineer implements Listener {
             try { b = blockOf(e.getKey()); } catch (RuntimeException ex) { gone.add(e.getKey()); continue; }
             if (b == null) continue; // unloaded
             if (b.getType() != Material.DISPENSER) { gone.add(e.getKey()); continue; }
-            try { shoot(b, e.getValue()); } catch (RuntimeException ex) { if (tick % 1200 == 0) plugin.getLogger().warning("[Turret] " + ex); }
+            try { shoot(b, e.getValue()); } catch (RuntimeException ex) {
+                status.put(e.getKey(), "error: " + ex);
+                if (warned++ < 5 || tick % 1200 == 0) plugin.getLogger().warning("[Turret] " + e.getKey() + ": " + ex);
+            }
         }
         for (String k : gone) forget(k);
     }
 
+    /** What the turret last did, shown to its owner when they right-click it. */
+    private final Map<String, String> status = new HashMap<>();
+
     private void shoot(Block b, UUID ownerId) {
         Player owner = Bukkit.getPlayer(ownerId);
-        Location c = at(b, 0.5, 0.6, 0.5);
+        Location c = at(b, 0.5, 0.5, 0.5);
         double range = cfg("range", 16);
         LivingEntity best = null; double bd = Double.MAX_VALUE;
+        int seen = 0, blocked = 0;
         for (Entity en : b.getWorld().getNearbyEntities(c, range, range, range)) {
-            if (!(en instanceof LivingEntity le) || le.isDead() || le.isInvisible() && !(le instanceof Enemy)) continue;
+            if (!(en instanceof LivingEntity le) || le.isDead() || en instanceof ArmorStand) continue;
             if (le instanceof Player p) { if (owner == null || !enemy(owner, p)) continue; }
             else if (!(le instanceof Enemy)) continue;
             boolean hitbox = false;
             for (String t : le.getScoreboardTags()) if (t.contains("hitbox") || t.equals("faultline_bedrock_stand")) hitbox = true;
             if (hitbox) continue;
+            seen++;
             Location at = le.getLocation().add(0, le.getHeight() * 0.6, 0);
             double d = at.distanceSquared(c);
-            if (d > range * range || d >= bd || !sees(c, at)) continue;
+            if (d > range * range || d >= bd) continue;
+            if (!sees(c, at)) { blocked++; continue; }
             bd = d; best = le;
         }
-        if (best == null) return;
+        String k = key(b);
+        if (best == null) {
+            status.put(k, seen == 0 ? "no target within " + (int) range + " blocks" : seen + " target(s) near, none in sight (" + blocked + " behind walls)");
+            return;
+        }
         Location at = best.getLocation().add(0, best.getHeight() * 0.6, 0);
+        // lead a moving target a little
+        Vector lead = best.getVelocity().clone().setY(0).multiply(Math.sqrt(bd) / 1.9);
+        if (Double.isFinite(lead.getX()) && lead.lengthSquared() < 16) at.add(lead);
         Vector dir = at.toVector().subtract(c.toVector());
         if (dir.lengthSquared() < 1e-4) return;
         dir.normalize();
@@ -367,14 +389,28 @@ final class Engineer implements Listener {
             BlockFace face = nearest(dir);
             if (d.getFacing() != face && d.getFaces().contains(face)) { d.setFacing(face); b.setBlockData(d, false); }
         }
-        Location from = c.clone().add(dir.clone().multiply(0.75));
-        Arrow a = b.getWorld().spawnArrow(from, dir.clone().add(new Vector(0, 0.04 * Math.sqrt(bd) / 8, 0)), (float) cfg("arrow-speed", 1.9), (float) cfg("spread", 2));
+        // the arrow starts just outside the turret block along the aim, never inside a wall
+        double out = exit(dir) + 0.15;
+        Location from = c.clone().add(dir.clone().multiply(out));
+        if (from.getBlock().getType().isOccluding()) { status.put(k, "blocked in on that side"); return; }
+        Vector v = dir.clone().add(new Vector(0, 0.05 * Math.sqrt(bd) / 8, 0));
+        Arrow a = b.getWorld().spawnArrow(from, v, (float) cfg("arrow-speed", 1.9), (float) cfg("spread", 2));
         if (owner != null) a.setShooter(owner);
         a.setDamage(cfg("arrow-damage", 1.4));
         a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
         a.addScoreboardTag("faultline_turret_arrow");
         b.getWorld().playSound(from, Sound.BLOCK_DISPENSER_LAUNCH, 0.7f, 1.3f);
         b.getWorld().spawnParticle(Particle.SMOKE, from, 4, 0.05, 0.05, 0.05, 0.01);
+        status.put(k, "shooting at " + (best instanceof Player p ? p.getName() : best.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ')));
+    }
+
+    /** How far from the block's middle the line along dir leaves the block. */
+    private static double exit(Vector d) {
+        double t = 10;
+        if (Math.abs(d.getX()) > 1e-6) t = Math.min(t, 0.5 / Math.abs(d.getX()));
+        if (Math.abs(d.getY()) > 1e-6) t = Math.min(t, 0.5 / Math.abs(d.getY()));
+        if (Math.abs(d.getZ()) > 1e-6) t = Math.min(t, 0.5 / Math.abs(d.getZ()));
+        return t;
     }
 
     private static BlockFace nearest(Vector d) {
@@ -404,7 +440,7 @@ final class Engineer implements Listener {
         if (len < 1e-3) return true;
         d.multiply(1 / len);
         World w = a.getWorld();
-        for (double t = 0.8; t < len - 0.4; t += 0.4) {
+        for (double t = exit(d) + 0.05; t < len - 0.4; t += 0.25) {
             int x = (int) Math.floor(a.getX() + d.getX() * t), y = (int) Math.floor(a.getY() + d.getY() * t), z = (int) Math.floor(a.getZ() + d.getZ() * t);
             if (!w.isChunkLoaded(x >> 4, z >> 4)) return false;
             if (w.getBlockAt(x, y, z).getType().isOccluding()) return false;

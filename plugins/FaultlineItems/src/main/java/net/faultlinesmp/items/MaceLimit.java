@@ -104,6 +104,9 @@ final class MaceLimit implements Listener, TabExecutor {
     int slot(Long id) { return id == null ? 0 : slots.getOrDefault(id, 0); }
 
     /** Name in a "who;time" value ("~Name" = found with an old mace, not forged). */
+    /** Outlaws (anonymous ability holders) are "???" in everything the mace limit shows. */
+    String nm(String name) { return plugin.abilities == null ? name : plugin.abilities.shown(name); }
+
     static String maker(String v) { String w = v == null ? "?" : v.split(";", 2)[0]; return w.startsWith("~") ? w.substring(1) : w; }
     static boolean found(String v) { return v != null && v.startsWith("~"); }
 
@@ -112,7 +115,7 @@ final class MaceLimit implements Listener, TabExecutor {
         Long id = idOf(it);
         if (id == null || !maces.containsKey(id)) return false;
         String v = maces.get(id);
-        List<String> want = List.of(LINE_NUM + slot(id) + ChatColor.GRAY + " of " + max(), (found(v) ? LINE_FOUND : LINE_BY) + maker(v));
+        List<String> want = List.of(LINE_NUM + slot(id) + ChatColor.GRAY + " of " + max(), (found(v) ? LINE_FOUND : LINE_BY) + nm(maker(v)));
         ItemMeta m = it.getItemMeta();
         List<String> lore = m.hasLore() ? new ArrayList<>(m.getLore()) : new ArrayList<>();
         List<String> old = new ArrayList<>(lore);
@@ -280,7 +283,7 @@ final class MaceLimit implements Listener, TabExecutor {
         lastTransfer.put(id, now);
         boolean names = plugin.getConfig().getBoolean("mace-limit.public-holders", true);
         Bukkit.broadcastMessage(ChatColor.DARK_RED + "\u2726 Mace #" + slot(id) + ChatColor.GRAY + " changed hands"
-                + (names ? ": " + ChatColor.WHITE + to + ChatColor.GRAY + " has it now (was " + from + ")." : "."));
+                + (names ? ": " + ChatColor.WHITE + nm(to) + ChatColor.GRAY + " has it now (was " + nm(from) + ")." : "."));
     }
 
     /**
@@ -307,7 +310,7 @@ final class MaceLimit implements Listener, TabExecutor {
             n++;
             plugin.getLogger().warning("[MaceLimit] Mace " + num + " (#" + id + ", " + who + ") expired after " + days + " days unseen");
             if (plugin.getConfig().getBoolean("mace-limit.announce.chat", true))
-                Bukkit.broadcastMessage(ChatColor.DARK_RED + "\u2726 Mace #" + num + ChatColor.GRAY + " (" + who + ") went " + days
+                Bukkit.broadcastMessage(ChatColor.DARK_RED + "\u2726 Mace #" + num + ChatColor.GRAY + " (" + nm(who) + ") went " + days
                         + " days without being held and crumbled. " + ChatColor.WHITE + "One can be forged again.");
         }
         if (n > 0) save();
@@ -466,12 +469,12 @@ final class MaceLimit implements Listener, TabExecutor {
         String path = "mace-limit.announce.";
         if (plugin.getConfig().getBoolean(path + "chat", true))
             Bukkit.broadcastMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + "A mace has been forged" + ChatColor.GRAY + " by "
-                    + ChatColor.WHITE + p.getName() + ChatColor.GRAY + ". " + tail);
+                    + ChatColor.WHITE + nm(p.getName()) + ChatColor.GRAY + ". " + tail);
         boolean title = plugin.getConfig().getBoolean(path + "title", true);
         boolean sound = plugin.getConfig().getBoolean(path + "sound", true);
         for (Player o : Bukkit.getOnlinePlayers()) {
             if (title) o.sendTitle(ChatColor.DARK_RED + "" + ChatColor.BOLD + "A MACE HAS BEEN FORGED",
-                    ChatColor.GRAY + "by " + ChatColor.WHITE + p.getName() + ChatColor.GRAY + " · " + tail, 10, 60, 20);
+                    ChatColor.GRAY + "by " + ChatColor.WHITE + nm(p.getName()) + ChatColor.GRAY + " · " + tail, 10, 60, 20);
             if (sound) {
                 o.playSound(o.getLocation(), org.bukkit.Sound.BLOCK_ANVIL_USE, org.bukkit.SoundCategory.MASTER, 1f, 0.6f);
                 o.playSound(o.getLocation(), org.bukkit.Sound.ITEM_MACE_SMASH_GROUND_HEAVY, org.bukkit.SoundCategory.MASTER, 1f, 0.8f);
@@ -575,7 +578,7 @@ final class MaceLimit implements Listener, TabExecutor {
 
     void announceRemoved(String who) {
         if (!plugin.getConfig().getBoolean("mace-limit.announce.chat", true)) return;
-        Bukkit.broadcastMessage(ChatColor.DARK_RED + "A mace was taken from " + ChatColor.WHITE + who + ChatColor.DARK_RED + " by staff. "
+        Bukkit.broadcastMessage(ChatColor.DARK_RED + "A mace was taken from " + ChatColor.WHITE + nm(who) + ChatColor.DARK_RED + " by staff. "
                 + ChatColor.GRAY + "One can be forged again.");
     }
 
@@ -707,9 +710,9 @@ final class MaceLimit implements Listener, TabExecutor {
                 boolean online = false;
                 String holder = h == null ? null : h.split(";", 2)[h.contains(";") ? 1 : 0];
                 if (h != null) try { Player o = Bukkit.getPlayer(UUID.fromString(h.split(";", 2)[0])); online = o != null && o.isOnline(); } catch (IllegalArgumentException ignored) { }
-                if (names) lore.add(ChatColor.GRAY + "Held by " + ChatColor.WHITE + (holder == null ? "nobody yet" : holder)
+                if (names) lore.add(ChatColor.GRAY + "Held by " + ChatColor.WHITE + (holder == null ? "nobody yet" : staff ? holder : nm(holder))
                         + (holder == null ? "" : online ? ChatColor.GREEN + " (online)" : ChatColor.DARK_GRAY + " (offline)"));
-                lore.add(ChatColor.GRAY + (found(v) ? "First held by " : "Forged by ") + ChatColor.WHITE + maker(v));
+                lore.add(ChatColor.GRAY + (found(v) ? "First held by " : "Forged by ") + ChatColor.WHITE + (staff ? maker(v) : nm(maker(v))));
                 try { long t = Long.parseLong(v.split(";", 2)[1]); lore.add(ChatColor.DARK_GRAY + (found(v) ? "Found " : "Forged ") + ago(t)); } catch (RuntimeException ignored) { }
                 if (!online) lore.add(ChatColor.DARK_GRAY + "Last held " + ago(seen.get(id)));
                 if (days > 0 && !online) {

@@ -4139,6 +4139,11 @@ Notes:
   /gamemode-type command within 1.5 s that they ran themselves or that names them / @a). A non-admin entering creative or
   grabbing flagged items = ALERT (`alert-non-admins`). Effect logs also give game mode, health and position. Tested (scratch
   `cr/CrTest`).
+- **Frostbite buffed (Items, Index; same 2.0.0)**: the Bedrock-combat outlaw ability (`Kind.FROST`) also has endless ambient
+  Swiftness I (`abilities.frost.speed-level` 1, 0 = none; in both combat modes), and its chill is 25% a hit (`frost.chance`, was
+  0.12), Slowness I 2.5 s (`seconds`, was 1.5), once every 4 s a victim (`cooldown-seconds`, was 8). `Abilities.tuned(path, new,
+  olds...)` reads any older default (0.5 / 0.12, 3 / 1.5, 1.5 / 8) as the new value. Tested (scratch `fb/FbTest`: Swiftness I,
+  103/400 chilled, 2.5 s).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

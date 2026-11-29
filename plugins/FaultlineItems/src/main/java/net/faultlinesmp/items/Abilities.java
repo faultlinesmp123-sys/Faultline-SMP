@@ -73,7 +73,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     enum Kind {
         FROST("frost", "Frostbite", "Star", Material.PAPER, "blue_ice", ChatColor.AQUA,
-                "Bedrock combat: no attack cooldown, spam click.", "/ability pvp (or sneak + F) switches. Hits rarely chill."),
+                "Bedrock combat: no attack cooldown, spam click. Swiftness I.", "/ability pvp (or sneak + F) switches. Hits can chill (25%)."),
         AIM("aim", "Engineer", "Lucian", Material.PAPER, "dispenser", ChatColor.GOLD,
                 "Secret recipes: Turrets and Wooden Walls.", "Build 2x faster, mine 1.25x faster."),
         SPEED("speed", "Swiftwind", "Voise", Material.PAPER, "feather", ChatColor.WHITE,
@@ -130,6 +130,13 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     private boolean on() { return plugin.getConfig().getBoolean("abilities.enabled", true); }
     private double cfg(String path, double def) { return plugin.getConfig().getDouble("abilities." + path, def); }
+
+    /** A server config still holding one of the OLD defaults reads as the new value (an owner-picked number is kept). */
+    private double tuned(String path, double now, double... olds) {
+        double v = plugin.getConfig().getDouble("abilities." + path, now);
+        for (double o : olds) if (Math.abs(v - o) < 1e-9) return now;
+        return v;
+    }
 
     Kind of(Player p) { return on() ? owned.get(p.getUniqueId()) : null; }
 
@@ -251,6 +258,9 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         modifier(p, Attribute.ATTACK_SPEED, combatKey, k == Kind.FROST && !javaCombat.contains(p.getUniqueId()) ? cfg("frost.bedrock-attack-speed", 100) : 0, AttributeModifier.Operation.ADD_NUMBER);
         Set<PotionEffectType> want = new HashSet<>();
         if (k != null && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
+            if (k == Kind.FROST && cfg("frost.speed-level", 1) > 0) { // the buff: Swiftness I forever
+                effect(p, PotionEffectType.SPEED, (int) cfg("frost.speed-level", 1) - 1); want.add(PotionEffectType.SPEED);
+            }
             if (k == Kind.HOPS) {
                 effect(p, PotionEffectType.STRENGTH, (int) cfg("warlord.strength-level", 2) - 1); want.add(PotionEffectType.STRENGTH);
                 effect(p, PotionEffectType.SPEED, (int) cfg("warlord.swiftness-level", 2) - 1); want.add(PotionEffectType.SPEED);
@@ -479,11 +489,11 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         long now = tick; // server ticks (lag stretches it like the fight itself)
         Long ready = frostReady.get(victim.getUniqueId());
         if (ready != null && now < ready) return;
-        // 2.0 NERF (old defaults read as the new ones): 50% -> 12%, once every 1.5 -> 8 s a victim, Slowness II 3 s -> I 1.5 s
-        if (Math.random() >= Balance.num(plugin, "abilities.frost.chance", 0.5, 0.12)) return;
-        frostReady.put(victim.getUniqueId(), now + (long) (Balance.num(plugin, "abilities.frost.cooldown-seconds", 1.5, 8) * 20));
-        int ticks = (int) (Balance.num(plugin, "abilities.frost.seconds", 3, 1.5) * 20);
-        int amp = Math.max(0, (int) Balance.num(plugin, "abilities.frost.slowness-level", 2, 1) - 1);
+        // 2.0 BUFF (after the nerf; any older default reads as the new one): 25% a hit, once every 4 s a victim, Slowness I 2.5 s
+        if (Math.random() >= tuned("frost.chance", 0.25, 0.5, 0.12)) return;
+        frostReady.put(victim.getUniqueId(), now + (long) (tuned("frost.cooldown-seconds", 4, 1.5, 8) * 20));
+        int ticks = (int) (tuned("frost.seconds", 2.5, 3, 1.5) * 20);
+        int amp = Math.max(0, (int) cfg("frost.slowness-level", 1) - 1);
         PotionEffect cur = victim.getPotionEffect(PotionEffectType.SLOWNESS);
         if (cur == null || cur.getAmplifier() <= amp) victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, amp, false, true, true));
         try { victim.setFreezeTicks(Math.min(victim.getMaxFreezeTicks() - 1, Math.max(victim.getFreezeTicks(), 0) + ticks)); } catch (Throwable ignored) { }

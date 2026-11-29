@@ -707,12 +707,13 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     mask-skin:                     #   the black "?" skin outlaws wear. MUST be SIGNED (the game shows unsigned skins as Steve/Alex).
       value: ""                    #   set in game: /ability maskskin <account wearing it>, or paste value + signature from
       signature: ""                #   mineskin.org (upload release/outlaw_skin.png). Empty = the default skin.
-  frost:                           # Frostbite (Star): Bedrock combat + a weak chill
+  frost:                           # Frostbite: Bedrock combat + a chill + Swiftness I
     bedrock-attack-speed: 100      #   no attack cooldown (sneak + F or /ability pvp = normal combat)
-    chance: 0.12                   #   2.0 nerf (was 0.5)
-    seconds: 1.5                   #   (was 3)
-    slowness-level: 1              #   (was 2)
-    cooldown-seconds: 8            #   per victim (was 1.5)
+    chance: 0.25                   #   buffed (was 0.12; old 0.5 / 0.12 read as 0.25)
+    seconds: 2.5                   #   Slowness for 2.5 s (was 1.5)
+    slowness-level: 1
+    cooldown-seconds: 4            #   per victim (was 8)
+    speed-level: 1                 #   endless Swiftness I (0 = none)
   engineer:                        # Engineer (Lucian): secret Turret + Wooden Wall recipes
     build-speed: 2.0               #   every block placed puts down 1 more in the same line
     mine-speed: 1.25

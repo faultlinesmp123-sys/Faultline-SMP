@@ -4219,6 +4219,15 @@ Notes:
   faction and allies (`friend`, FaultlineKingdoms by reflection) within `heal-radius` 8 get +`heal-amount` 1.0, a green dust line +
   heart. Right-click = status. Index entry `outlaw_healer`. SHROUD: an outlaw whose totem a player popped is back in everyone's tab
   list (still "Outlaw ???") until they fade again (`Abilities.revealed` = `invisBackAt` running; overrides `/shroud` too).
+- **Outlaws hidden from /msg /w /tell + /list (Items, same 2.0.0, `Shroud`)**: the client fills vanilla's player argument from
+  its OWN player list (unlisted outlaws are still in it). `onSendCommands` (Paper AsyncPlayerSendCommandsEvent) swaps the
+  argument node of msg / tell / w (+ minecraft:) sent to non-admins for a copy with a server suggestion provider (= ask the
+  server; same vanilla argument type, so signed /msg still works; the old node is removed from CommandNode's children /
+  arguments maps by reflection); `onAsyncTab` (AsyncTabCompleteEvent) answers with visible online names minus outlaws
+  (`hiddenNames`, rebuilt every second on the main thread) + selectors. Non-admin `/list` prints its own list without them.
+- **THE INFERNAL (NOT BUILT YET)**: spec + the owner's files (castle.litematic, statue.litematic, infernal_music.ogg) in
+  `docs/infernal/`: Nether biome far out, outlaw base (castle + statue + path), prison under it (Pandora-style mechanics,
+  leviathan skull gate, iron+ pickaxe only, no tp out), abilities rework, Nether events removed. Read SPEC.md first.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

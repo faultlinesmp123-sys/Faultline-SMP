@@ -159,8 +159,13 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
 
     /** Every second: ability lost = shroud ends; a viewer who arrived late gets the outlaw unlisted. */
     private void tick() {
-        for (Player p : Bukkit.getOnlinePlayers()) refresh(p);
+        java.util.Set<String> h = new java.util.HashSet<>();
+        for (Player p : Bukkit.getOnlinePlayers()) { refresh(p); if (cmdHidden(p)) h.add(p.getName().toLowerCase(java.util.Locale.ROOT)); }
+        hiddenNames = h;
     }
+
+    /** Lower-case names of online outlaws hidden from commands; rebuilt every second on the main thread (read async). */
+    private volatile java.util.Set<String> hiddenNames = java.util.Set.of();
 
     void disable() {
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -260,6 +265,90 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
         if (hidden.isEmpty()) return;
         java.util.List<String> l = new java.util.ArrayList<>(e.getCompletions());
         if (l.removeIf(x -> hidden.contains(x.toLowerCase(java.util.Locale.ROOT)))) e.setCompletions(l);
+    }
+
+    // ---------------------------------------------------------------- vanilla /msg /w /tell and /list
+
+    private static final java.util.Set<String> MSG = java.util.Set.of("msg", "tell", "w", "whisper",
+            "minecraft:msg", "minecraft:tell", "minecraft:w");
+
+    /** The client fills vanilla's player argument of /msg /w /tell from its OWN player list (unlisted players are still in
+     *  it), so the outlaw showed up in suggestions. For non-admins the argument node sent to them is swapped for a copy with
+     *  a server-side suggestion provider (= "ask the server"), which {@link #onAsyncTab} answers without outlaws. The
+     *  argument TYPE stays vanilla's, so signed chat in /msg keeps working. */
+    @EventHandler
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void onSendCommands(com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent<?> e) {
+        if (!(e.isAsynchronous() || !e.hasFiredAsync())) return;
+        if (!plugin.getConfig().getBoolean("abilities.outlaws.hide-from-commands", true) || sees(e.getPlayer())) return;
+        try {
+            for (Object rootO : new java.util.ArrayList<Object>(e.getCommandNode().getChildren())) { com.mojang.brigadier.tree.CommandNode root = (com.mojang.brigadier.tree.CommandNode) rootO; {
+                if (!MSG.contains(root.getName()) || root.getRedirect() != null) continue;
+                for (Object o : new java.util.ArrayList<>(root.getChildren())) {
+                    if (!(o instanceof com.mojang.brigadier.tree.ArgumentCommandNode arg) || arg.getCustomSuggestions() != null) continue;
+                    com.mojang.brigadier.builder.RequiredArgumentBuilder b = com.mojang.brigadier.builder.RequiredArgumentBuilder
+                            .argument(arg.getName(), arg.getType());
+                    b.suggests(ASK);
+                    b.requires(arg.getRequirement());
+                    if (arg.getCommand() != null) b.executes(arg.getCommand());
+                    if (arg.getRedirect() != null) b.forward(arg.getRedirect(), arg.getRedirectModifier(), arg.isFork());
+                    com.mojang.brigadier.tree.CommandNode copy = b.build();
+                    for (Object c : arg.getChildren()) copy.addChild((com.mojang.brigadier.tree.CommandNode) c);
+                    drop(root, arg.getName());
+                    root.addChild(copy);
+                }
+            }}
+        } catch (Throwable t) {
+            if (!warnedTree) { warnedTree = true; plugin.getLogger().warning("[Shroud] couldn't change the /msg suggestions: " + t); }
+        }
+    }
+    private volatile boolean warnedTree;
+    private static final com.mojang.brigadier.suggestion.SuggestionProvider<Object> ASK = (ctx, sb) -> sb.buildFuture();
+
+    private static void drop(com.mojang.brigadier.tree.CommandNode<?> parent, String name) throws ReflectiveOperationException {
+        for (String f : new String[]{"children", "arguments", "literals"}) {
+            java.lang.reflect.Field fl = com.mojang.brigadier.tree.CommandNode.class.getDeclaredField(f);
+            fl.setAccessible(true);
+            ((java.util.Map<?, ?>) fl.get(parent)).remove(name);
+        }
+    }
+
+    /** Answers the "ask the server" request for /msg /w /tell's player: everyone online the asker can see, minus outlaws. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onAsyncTab(com.destroystokyo.paper.event.server.AsyncTabCompleteEvent e) {
+        if (!e.isCommand() || sees(e.getSender())) return;
+        String buf = e.getBuffer();
+        if (buf.startsWith("/")) buf = buf.substring(1);
+        int sp = buf.indexOf(' ');
+        if (sp < 0) return;
+        String label = buf.substring(0, sp).toLowerCase(java.util.Locale.ROOT);
+        String rest = buf.substring(sp + 1);
+        if (!MSG.contains(label) || rest.contains(" ")) return;
+        java.util.Set<String> hide = hiddenNames;
+        String pre = rest.toLowerCase(java.util.Locale.ROOT);
+        Player me = e.getSender() instanceof Player p ? p : null;
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            String n = o.getName(), low = n.toLowerCase(java.util.Locale.ROOT);
+            if (!low.startsWith(pre)) continue;
+            if (me != null && !o.equals(me) && (hide.contains(low) || !me.canSee(o))) continue;
+            out.add(n);
+        }
+        if (pre.isEmpty() || "@".startsWith(pre) || pre.startsWith("@")) for (String sel : new String[]{"@a", "@p", "@r", "@s"}) if (sel.startsWith(pre)) out.add(sel);
+        e.setCompletions(out);
+        e.setHandled(true);
+    }
+
+    /** Vanilla /list names everyone online: non-admins get the same line without outlaws. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onList(PlayerCommandPreprocessEvent e) {
+        String m = e.getMessage().trim().toLowerCase(java.util.Locale.ROOT);
+        if (!(m.equals("/list") || m.equals("/minecraft:list")) || sees(e.getPlayer())) return;
+        if (!plugin.getConfig().getBoolean("abilities.outlaws.hide-from-commands", true)) return;
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (Player o : Bukkit.getOnlinePlayers()) if (o.equals(e.getPlayer()) || (!cmdHidden(o) && e.getPlayer().canSee(o))) names.add(o.getName());
+        e.setCancelled(true);
+        e.getPlayer().sendMessage("There are " + names.size() + " of a max of " + Bukkit.getMaxPlayers() + " players online: " + String.join(", ", names));
     }
 
     // ---------------------------------------------------------------- the outlaw trim

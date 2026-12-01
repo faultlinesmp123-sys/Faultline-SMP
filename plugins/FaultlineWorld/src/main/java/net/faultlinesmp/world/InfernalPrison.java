@@ -29,7 +29,8 @@ final class InfernalPrison {
      *  when it stood under the plateau) and drawn PY lower: world y = prison y + PY. The three questions asked from outside
      *  ({@link #inside}, {@link #staffZone}, {@link #door}) take WORLD y; the lists ({@link #GATES}, {@link #CTLS}, {@link #CELLS},
      *  {@link #LAMPS}) and every constant here are prison space ({@link InfernalLife} adds PY when it touches the world). */
-    static final int PY = -140;
+    static final int PY = 0, PXS = Infernal.PRISON_DX;      // world y = prison y; world-local x = prison x + PXS
+    static final int HX = 280;                             // the stair's head (the gatehouse in the Infernal), prison space
     static final int FLOOR = Infernal.FLOOR - PY;       // the castle's ground, in prison space (the Descent starts there)
 
     // the whole place
@@ -50,7 +51,8 @@ final class InfernalPrison {
     static final int SF = 76;                         // the staff floor
     static final int[] STAFF = {-68, SF, 14, -14, SF + 6, 166};   // nobody but staff in here (x0, y0, z0, x1, y1, z1)
     static final int OWX = -30, OWZ = 2;              // the outlaws' way: a shaft down from a crypt north of the castle
-    static final int STAIR_LEN = FLOOR - DECK;
+    static final int STAIR_LEN = DECK - FLOOR;                // the stair climbs from the Infernal's floor up to the deck
+    static final boolean OUTLAW_WAY = false;                    // (it ran down from the castle when the prison lay under it)
     // the rooms behind the Pit's north, south and west walls: {wall, the middle of its doorway along the wall}
     static final int[][] SIDE = {{0, PCX - 48}, {0, PCX + 48}, {1, PCX - 48}, {1, PCX + 48}, {2, MZ - 40}, {2, MZ + 40}};
     static final String[] SIDE_NAME = {"chapel", "infirmary", "forge", "yard", "court", "solitary"};
@@ -61,16 +63,17 @@ final class InfernalPrison {
     /** True in the lake's cavern (before its ragged edge). */
     static boolean cave(int x, int z, int m) { return x > BX1 - m && x <= X1 - 4 + m && z >= Z0 + 2 - m && z <= Z1 - 2 + m && Math.hypot(x, z - RZ) <= CVR + m; }
     /** The columns the prison stands in: rock from the bottom of the world up, so nothing of the Nether opens into it. */
-    static boolean footprint(int x, int z) { return x >= X0 - 8 && x <= BX1 + 8 && z >= BZ0 - 8 && z <= BZ1 + 8 || cave(x, z, 12) || z >= MZ - 12 && z <= MZ + 12 && x > 0 && x <= HEAD_X + 12; }
+    static boolean footprint(int x, int z) { return footprint0(x - PXS, z); }
+    private static boolean footprint0(int x, int z) { return x >= X0 - 8 && x <= BX1 + 8 && z >= BZ0 - 8 && z <= BZ1 + 8 || cave(x, z, 12) || z >= MZ - 12 && z <= MZ + 12 && x > 0 && x <= HX + 12; }
 
     static boolean inside(int x, int y, int z) {
-        y -= PY;
-        if (x >= X0 - 4 && x <= X1 + 4 && z >= Z0 - 4 && z <= Z1 + 4 && y >= 5 && y <= Y1 + 6 && footprint(x, z)) return true;
-        return z >= MZ - 5 && z <= MZ + 5 && x > X1 + 4 && x <= HEAD_X - 8 && y >= stairY(x) - 2 && y <= Math.min(stairY(x) + 9, FLOOR - 2);
+        y -= PY; x -= PXS;
+        if (x >= X0 - 4 && x <= X1 + 4 && z >= Z0 - 4 && z <= Z1 + 4 && y >= 5 && y <= Y1 + 6 && footprint0(x, z)) return true;
+        return z >= MZ - 5 && z <= MZ + 5 && x > X1 + 4 && x < HX - 8 && y >= stairY(x) - 2 && y <= stairY(x) + 9;
     }
 
-    /** The stair's floor block at x (it starts inside the Descent at x = HEAD_X + 5 and drops a block a step). */
-    static int stairY(int x) { int k = HEAD_X + 5 - x; return k <= 0 ? FLOOR : k >= STAIR_LEN ? DECK : FLOOR - k; }
+    /** The stair's floor block at x (it starts inside the Descent at x = HX + 5 and drops a block a step). */
+    static int stairY(int x) { int k = HX - 8 - x; return k <= 0 ? FLOOR : k >= STAIR_LEN ? DECK : FLOOR + k; }
 
     // ------------------------------------------------------------------ the machines
 
@@ -96,8 +99,8 @@ final class InfernalPrison {
         gateX("vault", PCX + 2, MZ, MZ, DECK + 1, DECK + 2);
         gateX("armory", -63, 70, 72, DECK + 1, DECK + 3);
         // the outlaws' way: a slab over the shaft's mouth and a piece of wall in the gallery, both moved only by an outlaw's (or staff's) hand
-        GATES.put("outlaw_top", new Gate("outlaw_top", OWX, FLOOR, OWZ, OWX, FLOOR, OWZ, "crying_obsidian"));
-        GATES.put("outlaw_wall", new Gate("outlaw_wall", OWX, G + 1, 28, OWX, G + 2, 28, "polished_blackstone_bricks"));
+        if (OUTLAW_WAY) GATES.put("outlaw_top", new Gate("outlaw_top", OWX, FLOOR, OWZ, OWX, FLOOR, OWZ, "crying_obsidian"));
+        if (OUTLAW_WAY) GATES.put("outlaw_wall", new Gate("outlaw_wall", OWX, G + 1, 28, OWX, G + 2, 28, "polished_blackstone_bricks"));
         pedestal(-8, G, 29, "open:sky_n"); pedestal(-16, G, 29, "open:sky_n");
         pedestal(-8, G, 151, "open:sky_s"); pedestal(-16, G, 151, "open:sky_s");
         lever(-66, G, 82, "lockdown"); lever(-64, G, 82, "gate:vault"); lever(-64, G, 98, "gate:armory");
@@ -147,7 +150,7 @@ final class InfernalPrison {
 
     /** Staff only: the staff floor east of the Pit, and the back hallways with their rooms. */
     static boolean staffZone(int x, int y, int z) {
-        y -= PY;
+        y -= PY; x -= PXS;
         if (x >= STAFF[0] && x <= STAFF[3] && z >= STAFF[2] && z <= STAFF[5] && y >= STAFF[1] && y <= STAFF[4]) return true;
         for (int[] g : GROOMS) if (x >= g[0] && x <= g[2] && z >= g[1] && z <= g[3] && y >= DECK && y <= DECK + 8) return true;
         if (x < PX0 - 40) x -= DX;                                                 // cell block B: the same places, moved
@@ -162,7 +165,7 @@ final class InfernalPrison {
 
     /** The door of the cell a block belongs to (its two halves, or the keystone over them), in either cell block: {x, y of the lower half, z, the wall 0-3 = north south west east}, else null. */
     static int[] door(int x, int y, int z) {
-        y -= PY;                                             // (what comes back is prison space again)
+        y -= PY; x -= PXS;                                   // (what comes back is prison space again)
         int[] d = door0(x, y, z);
         if (d == null) { d = door0(x - DX, y, z); if (d != null) d[0] += DX; }
         return d;
@@ -180,7 +183,8 @@ final class InfernalPrison {
     // ------------------------------------------------------------------ painting
 
     static void paint(Buf f) {
-        if (!f.touches(X0 - 6, Z0 - 6, HEAD_X + 8, Z1 + 6)) return;
+        f.sx = PXS;
+        if (!f.touches(X0 - 6, Z0 - 6, HX + 8, Z1 + 6)) { f.sx = 0; return; }
         f.sy = PY;
         try {
             stair(f);
@@ -191,14 +195,14 @@ final class InfernalPrison {
             cores(f);
             sideRooms(f);
             backHalls(f);
-            f.sx = DX;                                       // CELL BLOCK B
+            f.sx = DX + PXS;                                 // CELL BLOCK B
             pit(f); cores(f); sideRooms(f); backHalls(f);
-            f.sx = 0;
+            f.sx = PXS;
             gallery(f);
-            f.sx = OX; f.sy = DY + PY;
+            f.sx = OX + PXS; f.sy = DY + PY;
             rooms(f);
             skull(f);
-            f.sx = 0; f.sy = PY;
+            f.sx = PXS; f.sy = PY;
             wing(f);
             staff(f);
             greatHall(f);
@@ -217,32 +221,36 @@ final class InfernalPrison {
         return r < 2 ? CPBB : r < 5 ? BLACKSTONE : r == 5 ? PBLACK : y % 8 == 3 && r == 6 ? GILDED : PBB;
     }
 
-    /** The Descent: a hundred and thirty shallow steps west and down, ribbed like a throat. */
+    /** The way in: from the gatehouse on the Infernal's floor, twenty-one steps west and UP to the deck, then a ribbed corridor to the terrace. */
     private static void stair(Buf f) {
-        for (int x = Math.max(X1 + 1, f.bx); x <= Math.min(HEAD_X + 5, f.bx + 15); x++) {
-            int k = HEAD_X + 5 - x, fy = stairY(x), top = Math.min(fy + 8, x <= HEAD_X - 8 ? FLOOR - 2 : FLOOR + 3);
-            boolean rib = Math.floorMod(x, 8) == 0, inHouse = x > HEAD_X - 8;
+        for (int x = Math.max(X1 + 1, (f.bx - f.sx)); x <= Math.min(HX - 8, (f.bx - f.sx) + 15); x++) {
+            if (x == HX - 8) {                               // the doorway in the gatehouse's west wall
+                for (int z = MZ - 2; z <= MZ + 2; z++) { f.set(x, FLOOR, z, Math.abs(z - MZ) <= 1 ? RNBRICK : PBB); for (int y = FLOOR + 1; y <= FLOOR + 4; y++) f.set(x, y, z, AIR); }
+                continue;
+            }
+            int k = HX - 8 - x, fy = stairY(x), top = fy + 8;
+            boolean rib = Math.floorMod(x, 8) == 0;
             for (int z = MZ - 4; z <= MZ + 4; z++) {
                 boolean side = Math.abs(z - MZ) == 4;
-                if (side && inHouse) { for (int y = fy; y <= FLOOR; y++) f.set(x, y, z, NBRICK); continue; }
-                for (int y = fy - 2; y <= (inHouse ? top : top + 1); y++) {
+                for (int y = FLOOR - 1; y < fy - 2; y++) f.set(x, y, z, side || rib ? PBASALT : NBRICK);        // the ramp stands on masonry, not on air
+                for (int y = fy - 2; y <= top + 1; y++) {
                     BlockData bd;
                     if (side || y > top) bd = rib ? (y % 4 == 0 ? CHISEL : PBASALT) : y == fy + 4 ? CNB : (y + x) % 7 == 0 ? CRNB : NBRICK;
                     else if (y < fy) bd = PBB;
-                    else if (y == fy) bd = k > 0 && k < STAIR_LEN ? Infernal.stair(Math.abs(z - MZ) <= 1 ? "red_nether_brick" : "polished_blackstone_brick", "east") : Math.abs(z - MZ) <= 1 ? RNBRICK : PBB;
+                    else if (y == fy) bd = k > 0 && k <= STAIR_LEN ? Infernal.stair(Math.abs(z - MZ) <= 1 ? "red_nether_brick" : "polished_blackstone_brick", "west") : Math.abs(z - MZ) <= 1 ? RNBRICK : PBB;
                     else bd = AIR;
                     f.set(x, y, z, bd);
                 }
                 if (rib && Math.abs(z - MZ) == 3) for (int y = fy + 1; y <= top; y++) f.set(x, y, z, y == top ? stairTop("nether_brick", z < MZ ? "south" : "north") : y == fy + 1 ? PBB : post("nether_brick"));
             }
-            if (Math.floorMod(x, 8) == 4 && !inHouse) { f.set(x, top, MZ, CHAIN); f.set(x, top - 1, MZ, LANTERN_HANG); }
-            if (Math.floorMod(x, 16) == 12 && !inHouse) { f.set(x, fy + 3, MZ - 4, CRYING); f.set(x, fy + 3, MZ + 4, CRYING); f.set(x, fy + 2, MZ - 4, GILDED); f.set(x, fy + 2, MZ + 4, GILDED); }
+            if (Math.floorMod(x, 8) == 4) { f.set(x, top, MZ, CHAIN); f.set(x, top - 1, MZ, LANTERN_HANG); }
+            if (Math.floorMod(x, 16) == 12) { f.set(x, fy + 3, MZ - 4, CRYING); f.set(x, fy + 3, MZ + 4, CRYING); f.set(x, fy + 2, MZ - 4, GILDED); f.set(x, fy + 2, MZ + 4, GILDED); }
         }
     }
 
     /** The lake's cavern (east of the prison's face). */
     private static void cavern(Buf f) {
-        for (int x = Math.max(BX1 - 4, f.bx); x <= Math.min(X1, f.bx + 15); x++) for (int z = Math.max(Z0 - 3, f.bz); z <= Math.min(Z1 + 3, f.bz + 15); z++) {
+        for (int x = Math.max(BX1 - 4, (f.bx - f.sx)); x <= Math.min(X1, (f.bx - f.sx) + 15); x++) for (int z = Math.max(Z0 - 3, f.bz); z <= Math.min(Z1 + 3, f.bz + 15); z++) {
             if (!open(x, z)) {
                 // the cavern's own wall: dark rock four blocks thick, not the bare netherrack behind it
                 boolean near = false;
@@ -278,7 +286,7 @@ final class InfernalPrison {
     /** The prison's solid mass, and its face over the lake. */
     private static void mass(Buf f) {
         if (!f.touches(BX0, Z0 - 2, BX1 + 3, Z1 + 2)) return;
-        for (int x = Math.max(BX0, f.bx); x <= Math.min(BX1 + 3, f.bx + 15); x++) for (int z = Math.max(Z0 - 2, f.bz); z <= Math.min(Z1 + 2, f.bz + 15); z++) {
+        for (int x = Math.max(BX0, (f.bx - f.sx)); x <= Math.min(BX1 + 3, (f.bx - f.sx) + 15); x++) for (int z = Math.max(Z0 - 2, f.bz); z <= Math.min(Z1 + 2, f.bz + 15); z++) {
             int o = x - BX1;
             boolean body = z >= BZ0 && z <= BZ1;
             if (!body && o < -5) continue;                   // beyond the prison's own body its FACE carries on, six thick, across the whole cavern: no bare rock beside it
@@ -327,7 +335,7 @@ final class InfernalPrison {
     private static void greatHall(Buf f) {
         int hx0 = PX1 + 7, hx1 = BX1;                         // (the last six blocks to the Pit are its own arch through the cells)
         if (!f.touches(hx0 - 1, MZ - 8, hx1 + 1, MZ + 8)) return;
-        for (int x = Math.max(hx0, f.bx); x <= Math.min(hx1, f.bx + 15); x++) {
+        for (int x = Math.max(hx0, (f.bx - f.sx)); x <= Math.min(hx1, (f.bx - f.sx) + 15); x++) {
             boolean rib = Math.floorMod(x, 8) == 0;
             for (int z = MZ - 7; z <= MZ + 7; z++) {
                 int az = Math.abs(z - MZ);
@@ -352,7 +360,7 @@ final class InfernalPrison {
     private static void gallery(Buf f) {
         int gx0 = PX1 + DX + 1, gx1 = PX0 - 1;               // from block B's east wall to block A's west wall
         if (!f.touches(gx0 - 2, MZ - 40, gx1 + 2, MZ + 40)) return;
-        for (int x = Math.max(gx0, f.bx); x <= Math.min(gx1, f.bx + 15); x++) {
+        for (int x = Math.max(gx0, (f.bx - f.sx)); x <= Math.min(gx1, (f.bx - f.sx) + 15); x++) {
             boolean low = x - gx0 < 8 || gx1 - x < 12;        // through the walls of cells it is only a doorway high
             int hgt = low ? 3 : 9;
             boolean rib = Math.floorMod(x, 8) == 0;
@@ -446,7 +454,7 @@ final class InfernalPrison {
 
     private static void room(Buf f, int x0, int z0, int x1, int z1, int floor, int h, BlockData tile, BlockData tile2) {
         if (!f.touches(x0, z0, x1, z1)) return;
-        for (int x = Math.max(x0, f.bx - f.sx); x <= Math.min(x1, f.bx + 15 - f.sx); x++) for (int z = Math.max(z0, f.bz); z <= Math.min(z1, f.bz + 15); z++) {
+        for (int x = Math.max(x0, (f.bx - f.sx)); x <= Math.min(x1, (f.bx - f.sx) + 15); x++) for (int z = Math.max(z0, f.bz); z <= Math.min(z1, f.bz + 15); z++) {
             f.set(x, floor, z, ((x + z) & 1) == 0 ? tile : tile2);
             for (int y = floor + 1; y <= floor + h; y++) f.set(x, y, z, AIR);
         }
@@ -457,7 +465,7 @@ final class InfernalPrison {
     private static void pit(Buf f) {
         if (!f.touches(PX0 - 7, PZ0 - 7, PX1 + 7, PZ1 + 7)) return;
         // the shaft, its lava, and the walks round every tier
-        for (int x = Math.max(PX0, f.bx - f.sx); x <= Math.min(PX1, f.bx + 15 - f.sx); x++) for (int z = Math.max(PZ0, f.bz); z <= Math.min(PZ1, f.bz + 15); z++) {
+        for (int x = Math.max(PX0, (f.bx - f.sx)); x <= Math.min(PX1, (f.bx - f.sx) + 15); x++) for (int z = Math.max(PZ0, f.bz); z <= Math.min(PZ1, f.bz + 15); z++) {
             for (int y = Y0 + 2; y <= PIT_TOP; y++) f.set(x, y, z, y <= LAKE ? LAVA_B : AIR);
             f.set(x, Y0 + 1, z, MAGMA);
             int d = Math.min(Math.min(x - PX0, PX1 - x), Math.min(z - PZ0, PZ1 - z));
@@ -525,7 +533,7 @@ final class InfernalPrison {
         for (int z = MZ - 11; z <= MZ + 11; z++) for (int y = G + 2; y <= G + 4; y++) f.set(PX1 + 1, y, z, Math.floorMod(z, 6) == 0 ? PBASALT : b("red_stained_glass"));
         // THE MIDDLE: a round platform on a pillar, four bridges out to the walls, the Vault inside the pillar
         if (f.touches(PX0, MZ - 20, PX1, MZ + 20) || f.touches(PCX - 20, PZ0, PCX + 20, PZ1)) {
-            for (int x = Math.max(PX0 + 3, f.bx - f.sx); x <= Math.min(PX1 - 3, f.bx + 15 - f.sx); x++) for (int z = Math.max(PZ0 + 3, f.bz); z <= Math.min(PZ1 - 3, f.bz + 15); z++) {
+            for (int x = Math.max(PX0 + 3, (f.bx - f.sx)); x <= Math.min(PX1 - 3, (f.bx - f.sx) + 15); x++) for (int z = Math.max(PZ0 + 3, f.bz); z <= Math.min(PZ1 - 3, f.bz + 15); z++) {
                 double d = Math.hypot(x - PCX, z - MZ), a = Math.atan2(z - MZ, x - PCX);
                 int ax = Math.abs(x - PCX), az = Math.abs(z - MZ);
                 if (d <= 17.4) {
@@ -1105,7 +1113,7 @@ final class InfernalPrison {
             }
         }
         // THE OUTLAWS' WAY: a crypt north of the castle, a ladder down through the rock, a crawl south to a false wall in the gallery
-        if (f.touches(OWX - 4, OWZ - 4, OWX + 4, 30)) {
+        if (OUTLAW_WAY && f.touches(OWX - 4, OWZ - 4, OWX + 4, 30)) {
             for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
                 boolean rim = Math.abs(dx) == 3 || Math.abs(dz) == 3, corner = Math.abs(dx) == 3 && Math.abs(dz) == 3, door = dz == -3 && dx == 0;
                 f.set(OWX + dx, FLOOR, OWZ + dz, rim ? PBB : OBSIDIAN);
@@ -1231,7 +1239,7 @@ final class InfernalPrison {
             f.set(TX + 18, DECK + 8, MZ, b("wither_skeleton_wall_skull[facing=west]"));
         }
         if (f.touches(-9, MZ - 30, TX - 1, MZ + 30)) {                      // THE LONG BRIDGE and the roundel
-            for (int x = Math.max(-9, f.bx); x <= Math.min(TX - 1, f.bx + 15); x++) for (int z = MZ - 14; z <= MZ + 14; z++) {
+            for (int x = Math.max(-9, (f.bx - f.sx)); x <= Math.min(TX - 1, (f.bx - f.sx) + 15); x++) for (int z = MZ - 14; z <= MZ + 14; z++) {
                 double rd = Math.hypot(x - 60, z - MZ);
                 int hw = x >= 48 ? 7 : x >= 40 ? 3 + (x - 40) / 2 : 3, along = z - MZ, a = Math.abs(along);
                 if (rd <= 13.3) {
@@ -1263,7 +1271,7 @@ final class InfernalPrison {
             }
             pier(f, 60, MZ - 9); pier(f, 60, MZ + 9); pier(f, 51, MZ); pier(f, 69, MZ);
             // under the deck: pointed ribs springing from every pier, a soul light on a chain at each crown, teeth along the edges
-            for (int x = Math.max(-9, f.bx); x <= Math.min(TX - 1, f.bx + 15); x++) {
+            for (int x = Math.max(-9, (f.bx - f.sx)); x <= Math.min(TX - 1, (f.bx - f.sx) + 15); x++) {
                 if (Math.abs(x - 60) <= 14) continue;
                 int e = x >= 48 ? 6 : 3;
                 int dp = Math.abs(Math.floorMod(x - 4 + 7, 15) - 7), dep = (7 - dp) * (7 - dp) / 5;

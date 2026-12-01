@@ -4438,6 +4438,20 @@ Notes:
   and none leads there (Player / EntityPortalEvent). `/fworld infernal build` covers the passes. THE PRISON NOT APPEARING = the
   Nether isn't deep yet (the datapack's `the_nether` type not loaded: restart again): `/fworld infernal`, `build`, `prison` and
   ops on join now say so in red (`SHALLOW`). `VERSION` 16.
+- **The prison is IN the Nether again + Farlands mobs buffed (World, Items; same 2.0.0)**: the owner: the prison in the Infernal,
+  y 10 to 120. `InfernalPrison.PY` 0 (world y = prison y: 10..104) and `PXS` = `Infernal.PRISON_DX` -700: the whole prison is
+  drawn 700 WEST of where it is written, beside the cavern in the Nether's own rock (`paint` sets `f.sx = PXS`; `inside` /
+  `staffZone` / `door` / `footprint` take world-local x and shift it; every `f.bx` in InfernalPrison is `(f.bx - f.sx)`;
+  `InfernalLife.QX` = CX + PXS is the prison's x origin for `at()`, cells, gates, controls). THE WAY IN: the gatehouse stands in
+  the cavern's west (`Infernal.HEAD_X` = 280 + PRISON_DX = -420, z 90; the road runs on west past the harbor, then south to it),
+  a doorway in its west wall, 21 stair blocks UP (`STAIR_LEN` = DECK - FLOOR, `stairY`) on a masonry ramp, then a ribbed corridor
+  at the deck to the terrace and the long bridge. The outlaws' way from the castle is off (`OUTLAW_WAY` false). Passes that would
+  run into the prison stop at its rock. THE DEEPER NETHER IS GONE: the datapack no longer carries `the_nether` (vanilla height),
+  `Infernal.YMIN` -1, `shallow()` is always false; nothing needs two restarts for the prison any more. `VERSION` 17. Walk test
+  2,679 / 2,679 cells from the gatehouse. Not checked against a real Nether (its lava / caves round the prison's shell).
+  FARLANDS MOBS (`FarNerf`, `n(path, old, new, older...)`): `farlands.mob-health` +50% / `mob-damage` +40% (0.25 and 0.15 read as
+  the new ones), Rim Depth back to +60% / +40% at the edge, Blood Rain +60% / +35%, Wall Crawler drops 9 again. Spawn counts
+  are unchanged.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

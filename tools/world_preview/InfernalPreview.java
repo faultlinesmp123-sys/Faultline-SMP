@@ -170,7 +170,7 @@ public class InfernalPreview {
     }
 
     static boolean gateCell(int x, int y, int z) {
-        y -= InfernalPrison.PY;
+        y -= InfernalPrison.PY; x -= InfernalPrison.PXS;
         for (InfernalPrison.Gate g : InfernalPrison.GATES.values()) if (x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1 && z >= g.z0 && z <= g.z1) return true;
         return false;
     }
@@ -202,7 +202,7 @@ public class InfernalPreview {
             int[] c = q.poll();
             for (int[] o : d) for (int dy = 1; dy >= -3; dy--) {
                 int x = c[0] + o[0], y = c[1] + dy, z = c[2] + o[1];
-                if (x < -940 || x > 940 || z < -980 || z > 900 || y < InfernalPrison.PY + 8 || y > Infernal.FLOOR + 8) continue;
+                if (x < -1300 || x > 940 || z < -980 || z > 900 || y < 6 || y > 125) continue;
                 if (!stand(x, y, z)) continue;
                 if (dy == 1 && !open(c[0], c[1] + 2, c[2])) continue;
                 if (dy < 0 && !(open(x, c[1], z) && open(x, c[1] + 1, z))) continue;
@@ -221,7 +221,7 @@ public class InfernalPreview {
         want.put("gallery", new int[]{-2 + OX, GG + 1, 80}); want.put("commander", new int[]{-66, GG + 1, 90}); want.put("barracks", new int[]{5 + OX, GG + 1, 55}); want.put("skywalk N", new int[]{20, GG + 1, 30}); want.put("skywalk S", new int[]{20, GG + 1, 150});
         want.put("storage room", new int[]{-50, D + 1, 105}); want.put("staff corridor", new int[]{-40, InfernalPrison.SF + 1, 60});
         for (int i = 0; i < 20; i++) want.put("staff room " + (i + 1), new int[]{i < 10 ? -55 : -27, InfernalPrison.SF + 1, 18 + (i % 10) * 14 + 7});
-        want.put("outlaws' way (bottom)", new int[]{InfernalPrison.OWX, GG + 1, 20}); for (int k2 = 0; k2 < 12; k2++) { double a2 = Math.PI / 12 + k2 * Math.PI / 6; want.put("pass " + k2 + " (out in the Nether)", new int[]{(int) Math.round(Math.cos(a2) * (Infernal.R + Infernal.PASS - 12)), Infernal.FLOOR + 1, Infernal.RZ + (int) Math.round(Math.sin(a2) * (Infernal.R + Infernal.PASS - 12))}); }
+        for (int k2 = 0; k2 < 12; k2++) { double a2 = Math.PI / 12 + k2 * Math.PI / 6; if (k2 == 5 || k2 == 6) continue; /* they stop at the prison */ want.put("pass " + k2 + " (out in the Nether)", new int[]{(int) Math.round(Math.cos(a2) * (Infernal.R + Infernal.PASS - 12)), Infernal.FLOOR + 1, Infernal.RZ + (int) Math.round(Math.sin(a2) * (Infernal.R + Infernal.PASS - 12))}); }
         for (int i = 0; i < InfernalPrison.SIDE.length; i++) { int w = InfernalPrison.SIDE[i][0], u = InfernalPrison.SIDE[i][1]; want.put("the " + InfernalPrison.SIDE_NAME[i], new int[]{InfernalPrison.sideX(w, u, 14), D + 1, InfernalPrison.sideZ(w, u, 14)}); }
         for (int k : InfernalPrison.HALL_TIERS) for (int w = 0; w < 3; w++) { int ty = InfernalPrison.T0 + k * InfernalPrison.PITCH, r0 = (w < 2 ? InfernalPrison.PX0 : InfernalPrison.PZ0) + 6;
             want.put("back hall " + "NSW".charAt(w) + " tier " + k, new int[]{InfernalPrison.sideX(w, r0 + 40, InfernalPrison.HD), ty + 1, InfernalPrison.sideZ(w, r0 + 40, InfernalPrison.HD)});
@@ -232,14 +232,14 @@ public class InfernalPreview {
         for (int i = 0; i < 4; i++) want.put("staff " + InfernalPrison.GROOM_NAME[i], new int[]{(InfernalPrison.GROOMS[i][0] + InfernalPrison.GROOMS[i][2]) / 2, D + 1, (InfernalPrison.GROOMS[i][1] + InfernalPrison.GROOMS[i][3]) / 2 + (i < 2 ? 4 : -4)});
         want.put("gallery back hall N", new int[]{-300, D + 1, 90 - 37}); want.put("gallery back hall S", new int[]{-300, D + 1, 90 + 37});
         want.put("tower N deck", new int[]{60, D + 1, 30}); want.put("tower N lookout", new int[]{60, 73, 33}); want.put("tower S deck", new int[]{60, D + 1, 150}); want.put("tower S lookout", new int[]{60, 73, 147});
-        for (int[] v2 : want.values()) if (v2[1] != Infernal.FLOOR + 1) v2[1] += InfernalPrison.PY;      // the prison's own places are written in prison space
+        for (int[] v2 : want.values()) if (v2[1] != Infernal.FLOOR + 1) { v2[1] += InfernalPrison.PY; v2[0] += InfernalPrison.PXS; }      // the prison's own places are written in prison space
         int bad = 0;
         for (Map.Entry<String, int[]> e : want.entrySet()) if (!seen.contains(key(e.getValue()[0], e.getValue()[1], e.getValue()[2]))) { bad++; System.out.println("CAN'T REACH " + e.getKey() + " " + Arrays.toString(e.getValue()) + " stand=" + stand(e.getValue()[0], e.getValue()[1], e.getValue()[2])); }
         int cells = 0;
-        for (int[] c : InfernalPrison.CELLS) if (seen.contains(key(c[0], c[1] + InfernalPrison.PY, c[2]))) cells++; else if (bad++ < 12) System.out.println("CAN'T REACH cell " + Arrays.toString(c));
+        for (int[] c : InfernalPrison.CELLS) if (seen.contains(key(c[0] + InfernalPrison.PXS, c[1] + InfernalPrison.PY, c[2]))) cells++; else if (bad++ < 12) System.out.println("CAN'T REACH cell " + Arrays.toString(c));
         System.out.println("walk: " + seen.size() + " standable spots reached, " + cells + " / " + InfernalPrison.CELLS.size() + " cells, " + bad + " problems");
         // every control can be clicked from somewhere you can stand
-        for (InfernalPrison.Ctl c : InfernalPrison.CTLS) { boolean ok = false; for (int dx = -2; dx <= 2 && !ok; dx++) for (int dz = -2; dz <= 2 && !ok; dz++) for (int dy = -2; dy <= 1; dy++) if (seen.contains(key(c.x + dx, c.y + InfernalPrison.PY + dy, c.z + dz))) { ok = true; break; } if (!ok) System.out.println("control out of reach: " + c.role + " " + c.x + " " + c.y + " " + c.z); }
+        for (InfernalPrison.Ctl c : InfernalPrison.CTLS) { boolean ok = false; for (int dx = -2; dx <= 2 && !ok; dx++) for (int dz = -2; dz <= 2 && !ok; dz++) for (int dy = -2; dy <= 1; dy++) if (seen.contains(key(c.x + InfernalPrison.PXS + dx, c.y + InfernalPrison.PY + dy, c.z + dz))) { ok = true; break; } if (!ok) System.out.println("control out of reach: " + c.role + " " + c.x + " " + c.y + " " + c.z); }
     }
     static long key(int x, int y, int z) { return ((long) (x + 2048) << 40) | ((long) (y + 512) << 20) | (z + 2048); }
 
@@ -248,7 +248,7 @@ public class InfernalPreview {
         // the prison: lava sources / falls with open air beside them at walking levels, floating gravity-less checks
         int leaks = 0, n = 0; Map<Material, Integer> count = new TreeMap<>();
         for (int x = InfernalPrison.X0; x <= InfernalPrison.X1; x++) for (int z = InfernalPrison.Z0; z <= InfernalPrison.Z1; z++) for (int y = 8; y <= 90; y++) {
-            BlockData b = at(x, y + InfernalPrison.PY, z); if (b == null) continue; n++;
+            BlockData b = at(x + InfernalPrison.PXS, y + InfernalPrison.PY, z); if (b == null) continue; n++;
             count.merge(b.getMaterial(), 1, Integer::sum);
             if (b.getMaterial() == Material.LAVA && y > InfernalPrison.LAKE + 1 && x >= InfernalPrison.BX0 && x <= InfernalPrison.BX1 && z >= InfernalPrison.BZ0 && z <= InfernalPrison.BZ1 && !(x >= -80 && x <= -26 && z >= 62 && z <= 118)) { leaks++; if (leaks < 10) System.out.println("lava inside the block at " + x + " " + y + " " + z); }
         }
@@ -256,8 +256,8 @@ public class InfernalPreview {
         StringBuilder sb = new StringBuilder(); count.entrySet().stream().sorted((p, q) -> q.getValue() - p.getValue()).limit(40).forEach(e -> sb.append(e.getKey()).append(':').append(e.getValue()).append(' '));
         System.out.println(sb);
         // walk test: gates' cells and controls stand where they should
-        for (InfernalPrison.Ctl c : InfernalPrison.CTLS) { BlockData b = at(c.x, c.y + InfernalPrison.PY, c.z), under = at(c.x, c.y + InfernalPrison.PY - 1, c.z); if (b == null || b.getMaterial().isAir() || (c.pedestal && (under == null || !under.getMaterial().isSolid()))) System.out.println("BAD control " + c.role + " at " + c.x + " " + c.y + " " + c.z + " = " + b); 
-            if (c.pedestal) { BlockData ab = at(c.x, c.y + InfernalPrison.PY + 1, c.z); if (ab != null && !ab.getMaterial().isAir()) System.out.println("control " + c.role + " is covered by " + ab.getMaterial()); } }
-        for (int[] c : InfernalPrison.CELLS) { BlockData f1 = at(c[0], c[1] + InfernalPrison.PY, c[2]), f2 = at(c[0], c[1] + InfernalPrison.PY + 1, c[2]), fl = at(c[0], c[1] + InfernalPrison.PY - 1, c[2]); if (f1 == null || !f1.getMaterial().isAir() || f2 == null || !f2.getMaterial().isAir() || fl == null || !fl.getMaterial().isSolid()) System.out.println("BAD cell spot " + Arrays.toString(c) + " " + f1 + " " + fl); }
+        for (InfernalPrison.Ctl c : InfernalPrison.CTLS) { BlockData b = at(c.x + InfernalPrison.PXS, c.y + InfernalPrison.PY, c.z), under = at(c.x + InfernalPrison.PXS, c.y + InfernalPrison.PY - 1, c.z); if (b == null || b.getMaterial().isAir() || (c.pedestal && (under == null || !under.getMaterial().isSolid()))) System.out.println("BAD control " + c.role + " at " + c.x + " " + c.y + " " + c.z + " = " + b); 
+            if (c.pedestal) { BlockData ab = at(c.x + InfernalPrison.PXS, c.y + InfernalPrison.PY + 1, c.z); if (ab != null && !ab.getMaterial().isAir()) System.out.println("control " + c.role + " is covered by " + ab.getMaterial()); } }
+        for (int[] c : InfernalPrison.CELLS) { BlockData f1 = at(c[0] + InfernalPrison.PXS, c[1] + InfernalPrison.PY, c[2]), f2 = at(c[0] + InfernalPrison.PXS, c[1] + InfernalPrison.PY + 1, c[2]), fl = at(c[0] + InfernalPrison.PXS, c[1] + InfernalPrison.PY - 1, c[2]); if (f1 == null || !f1.getMaterial().isAir() || f2 == null || !f2.getMaterial().isAir() || fl == null || !fl.getMaterial().isSolid()) System.out.println("BAD cell spot " + Arrays.toString(c) + " " + f1 + " " + fl); }
     }
 }

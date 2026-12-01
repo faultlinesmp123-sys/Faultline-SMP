@@ -240,12 +240,7 @@ def build():
     files["data/minecraft/dimension_type/overworld.json"] = dt
     # the Nether is deepened: its own terrain still fills y 0..127 (its noise settings are untouched), and under its bedrock floor
     # there is now empty space down to y -160, where FaultlineWorld builds the outlaw prison. (Bedrock clients can't see below y 0 there.)
-    dn = load("dimension_type_the_nether.json")
-    dn["min_y"] = -160
-    dn["height"] = 416
-    dn["logical_height"] = 288   # portals / chorus fruit use min_y + logical_height - 1 as their top: 127, as in vanilla
-                                  # (left at 128 the top would be y -33: every new portal made in the void under the bedrock)
-    files["data/minecraft/dimension_type/the_nether.json"] = dn
+    # (the Nether keeps its vanilla height: the prison is in the Nether's own rock again, not under the bedrock)
     for k, v in loot_tables().items():
         files[f"data/faultline/loot_table/{k}.json"] = v
     for k, v in diamonds().items():

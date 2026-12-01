@@ -11,7 +11,7 @@ final class FarNerf {
     private FarNerf() {}
 
     private static final Map<String, double[]> T = new HashMap<>();
-    private static void n(String path, double old, double now) { T.put(path, new double[]{old, now}); }
+    private static void n(String path, double old, double now, double... older) { double[] t = new double[2 + older.length]; t[0] = old; t[1] = now; System.arraycopy(older, 0, t, 2, older.length); T.put(path, t); }
     static {
         n("insanity.rise-per-second", 0.6, 0.3);
         n("insanity.fall-per-second", 1.5, 2.5);
@@ -27,21 +27,21 @@ final class FarNerf {
         n("farlands-dread.faceless.damage", 7, 5);
         n("farlands-dread.displace.chance", 0.05, 0.02);
         n("farlands-dread.sleep.chance", 0.35, 0.2);
-        n("outer-rim.depth.health", 0.6, 0.3);
-        n("outer-rim.depth.damage", 0.4, 0.2);
+        n("outer-rim.depth.health", 0.3, 0.6);        // BUFFED back (owner: buff the Farlands' mobs): any older default reads as the new one
+        n("outer-rim.depth.damage", 0.2, 0.4);
         n("outer-rim.storm.chance", 0.15, 0.06);
         n("outer-rim.fakes.chance", 0.08, 0.04);
         n("outer-rim.siege.chance", 0.06, 0.03);
         n("farlands-night.blood-rain.chance", 0.08, 0.04);
-        n("farlands-night.blood-rain.mob-health", 0.5, 0.3);
-        n("farlands-night.blood-rain.mob-damage", 0.3, 0.15);
+        n("farlands-night.blood-rain.mob-health", 0.3, 0.6);
+        n("farlands-night.blood-rain.mob-damage", 0.15, 0.35);
         n("farlands-night.collapse.chance", 0.04, 0.02);
-        n("farlands.mob-health", 0.25, 0.15);
-        n("farlands.mob-damage", 0.25, 0.15);
+        n("farlands.mob-health", 0.25, 0.5, 0.15);
+        n("farlands.mob-damage", 0.25, 0.4, 0.15);
         n("farlands.crawlers.spider-share", 0.3, 0.15);
         n("farlands.crawlers.pack-chance", 0.3, 0.15);
         n("farlands.crawlers.max-near", 4, 2);
-        n("farlands.crawlers.drop-damage", 9, 6);
+        n("farlands.crawlers.drop-damage", 6, 9);
         n("farlands.ghasts.chance", 0.25, 0.12);
         n("farlands.ghasts.max", 2, 1);
         n("mob-spawning.reduce", 0.5, 0.65);
@@ -52,6 +52,8 @@ final class FarNerf {
         double[] t = T.get(path);
         if (t == null) return p.getConfig().getDouble(path, def);
         double v = p.getConfig().getDouble(path, t[1]);
-        return Math.abs(v - t[0]) < 1e-9 ? t[1] : v;
+        if (Math.abs(v - t[0]) < 1e-9) return t[1];
+        for (int i = 2; i < t.length; i++) if (Math.abs(v - t[i]) < 1e-9) return t[1];
+        return v;
     }
 }

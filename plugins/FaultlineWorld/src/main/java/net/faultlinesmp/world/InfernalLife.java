@@ -38,7 +38,7 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 2;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 3;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
     private final NamespacedKey done;
     private final LinkedHashSet<Long> queue = new LinkedHashSet<>();
@@ -235,6 +235,19 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         if (r == CreatureSpawnEvent.SpawnReason.SPAWNER_EGG || r == CreatureSpawnEvent.SpawnReason.COMMAND || r == CreatureSpawnEvent.SpawnReason.CUSTOM) return;
         int x = lx(l), z = lz(l);
         if (InfernalPrison.inside(x, l.getBlockY(), z) || Infernal.out(x, z) < 1 && Infernal.baseZone(x, z)) e.setCancelled(true);
+    }
+
+    /** The castle's water is LAVA (no water in the Nether), every drop of it, and it stays exactly where the build had it:
+     *  it never flows, spreads or dries up. */
+    @EventHandler(ignoreCancelled = true)
+    public void onFlow(BlockFromToEvent e) {
+        Block b = e.getBlock();
+        if (b.getType() == Material.LAVA && ours(b.getWorld()) && Infernal.castleBox(b.getX() - CX, b.getY(), b.getZ() - CZ)) e.setCancelled(true);
+    }
+    @EventHandler(ignoreCancelled = true)
+    public void onLevel(FluidLevelChangeEvent e) {
+        Block b = e.getBlock();
+        if (b.getType() == Material.LAVA && ours(b.getWorld()) && Infernal.castleBox(b.getX() - CX, b.getY(), b.getZ() - CZ)) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true) public void onBurn(BlockBurnEvent e) { if (inDome(e.getBlock().getLocation())) e.setCancelled(true); }

@@ -141,7 +141,7 @@ public class InfernalPreview {
                     boolean airBelow = below != null && below.getMaterial().isAir();
                     if (m == Material.LAVA) {
                         boolean src = st.contains("level=0");
-                        for (int[] o : six) { if (o[1] > 0) continue; BlockData nb = at(x + o[0], y + o[1], z + o[2]); if (nb != null && nb.getMaterial().isAir()) { note(n, ex, (src ? "lava SOURCE" : "falling lava") + " beside / over air" + (prison ? " in the PRISON" : y > Infernal.FLOOR ? " above ground" : " underground"), x, y, z, b); break; } if (nb == null && y < 128) { note(n, ex, "lava touching the plain Nether", x, y, z, b); break; } }
+                        for (int[] o : six) { if (o[1] > 0) continue; BlockData nb = at(x + o[0], y + o[1], z + o[2]); if (nb != null && nb.getMaterial().isAir()) { note(n, ex, (src ? "lava SOURCE" : "falling lava") + " beside / over air" + (prison ? " in the PRISON" : Infernal.castleBox(x, y, z) ? " in the castle (held still by the plugin)" : y > Infernal.FLOOR ? " above ground" : " underground"), x, y, z, b); break; } if (nb == null && y < 128) { note(n, ex, "lava touching the plain Nether", x, y, z, b); break; } }
                         continue;
                     }
                     if ((m == Material.SAND || m == Material.RED_SAND || m == Material.GRAVEL || nm.endsWith("CONCRETE_POWDER") || nm.contains("ANVIL")) && airBelow) note(n, ex, "gravity block over air", x, y, z, b);

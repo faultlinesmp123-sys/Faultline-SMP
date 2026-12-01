@@ -4289,6 +4289,10 @@ Notes:
   `InfernalLife.VERSION` 2 repaints chunks built before. Bedrock: `FaultlineDeep.mcpack` now carries the Infernal's music (and
   the Farlands, Spider Nest and World Block tracks, which it never had). `pvp-limits.lunge-vanilla-level` 2: a spear with
   exactly Lunge II follows plain vanilla (no lunge cooldown of ours); every other level keeps the 5 s cooldown.
+- **Castle lava is real (World, same 2.0.0)**: the owner wants every drop of the castle's water to be LAVA (no magma stand-ins).
+  `paste` keeps all of it (flowing levels too) and `InfernalLife.onFlow` / `onLevel` cancel `BlockFromToEvent` and
+  `FluidLevelChangeEvent` for lava inside `Infernal.castleBox`: it never flows, spreads or dries up, so fountains and falls
+  stay as built. Lava a PLAYER pours there doesn't flow either. `InfernalLife.VERSION` 3.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -256,6 +256,9 @@ final class Infernal {
         d = Math.min(d, Math.max(0, Math.hypot(x - HARBOR_X, z - HARBOR_Z) - 36));
         return d;
     }
+    /** The castle's own ground and air: its water is lava that never flows (InfernalLife holds it still). */
+    static boolean castleBox(int x, int y, int z) { return x >= CASTLE_X0 - 2 && x <= CASTLE_X0 + 247 && z >= CASTLE_Z0 - 2 && z <= CASTLE_Z0 + 163 && y >= CASTLE_Y0 - 1; }
+
     /** No mobs, no fire, no trees: the base and 32 round it. */
     static boolean baseZone(int x, int z) { return baseDist(x, z) <= 32; }
 
@@ -837,21 +840,6 @@ final class Infernal {
                 if (y < skipBelow) continue;
                 BlockData d = pal[sc.idx[i]];
                 if (d.getMaterial().isAir()) continue;
-                if (d.getMaterial() == Material.LAVA) {
-                    // the build's water is lava down here: a pool that holds it keeps it; a source with an open side sets as
-                    // magma, and what was only flowing goes (or it would pour through the base)
-                    if (!sc.paletteNames[sc.idx[i]].endsWith("water") && !sc.paletteNames[sc.idx[i]].contains("level=0")) continue;
-                    boolean open = false;
-                    for (int[] o : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}}) {
-                        int nx = lx + o[0], ny = y + o[1], nz = lz + o[2];
-                        if (ny < 0) continue;
-                        if (nx < 0 || nz < 0 || nx >= sc.sx || nz >= sc.sz) { open = true; break; }
-                        int pi = sc.find(nx, ny, nz);
-                        if (pi < 0 || !pal[pi].getMaterial().isSolid() && pal[pi].getMaterial() != Material.LAVA) { open = true; break; }
-                        if (pal[pi].getMaterial() == Material.LAVA && !sc.paletteNames[pi].endsWith("water") && !sc.paletteNames[pi].contains("level=0")) { open = true; break; }
-                    }
-                    if (open) d = MAGMA;
-                }
                 f.set(x, oy + y, z, d);
             }
         }

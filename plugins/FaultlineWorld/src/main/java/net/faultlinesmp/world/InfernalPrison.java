@@ -69,7 +69,8 @@ final class InfernalPrison {
     static boolean inside(int x, int y, int z) {
         y -= PY; x -= PXS;
         if (x >= X0 - 4 && x <= X1 + 4 && z >= Z0 - 4 && z <= Z1 + 4 && y >= 5 && y <= Y1 + 6 && footprint0(x, z)) return true;
-        return z >= MZ - 5 && z <= MZ + 5 && x > X1 + 4 && x < HX - 8 && y >= stairY(x) - 2 && y <= stairY(x) + 9;
+        if (x > X1 + 4 && x <= X1 + 19 && Math.abs(z - MZ) <= 70 && y >= FLOOR - 2 && y <= FLOOR + 80) return true;      // the great wall, its buttresses and gate
+        return z >= MZ - 6 && z <= MZ + 6 && x > X1 + 4 && x < HX - 8 && y >= FLOOR - 1 && y <= stairY(x) + 9;
     }
 
     /** The stair's floor block at x (it starts inside the Descent at x = HX + 5 and drops a block a step). */

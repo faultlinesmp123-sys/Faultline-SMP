@@ -287,13 +287,19 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         if (!inPrison(e.getBlock().getLocation())) return;
         Player p = e.getPlayer();
         if (p.getGameMode() == GameMode.CREATIVE && staff(p)) return;
-        if (goodPick(p.getInventory().getItemInMainHand())) return;
+        // nothing in the prison can be mined (owner). `prison.breakable: true` = the old rule: an iron pickaxe or better
+        if (plugin.getConfig().getBoolean("prison.breakable", false) && goodPick(p.getInventory().getItemInMainHand())) return;
         e.setCancelled(true);
-        tell(p, ChatColor.RED + "These walls only give to an iron pickaxe or better.");
+        tell(p, ChatColor.RED + "The prison can't be mined.");
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onPlace(BlockPlaceEvent e) { if (inmates.containsKey(e.getPlayer().getUniqueId()) && inPrison(e.getBlock().getLocation())) e.setCancelled(true); }
+    public void onPlace(BlockPlaceEvent e) {
+        if (!inPrison(e.getBlock().getLocation())) return;
+        Player p = e.getPlayer();
+        if (p.getGameMode() == GameMode.CREATIVE && staff(p)) return;
+        if (inmates.containsKey(p.getUniqueId()) || !plugin.getConfig().getBoolean("prison.breakable", false)) e.setCancelled(true);      // nothing could be mined back out
+    }
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBucket(PlayerBucketEmptyEvent e) { if (inmates.containsKey(e.getPlayer().getUniqueId()) && inPrison(e.getBlock().getLocation())) e.setCancelled(true); }
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -749,7 +755,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
                 int fc = cell;
                 passing.add(t.getUniqueId());
                 w.getChunkAtAsync(to).thenAccept(c -> { t.leaveVehicle(); t.teleport(to); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(t.getUniqueId()), 5L); });
-                t.sendMessage(ChatColor.DARK_RED + "You've been locked in the prison. " + ChatColor.GRAY + "Only someone with an iron pickaxe or better gets you out.");
+                t.sendMessage(ChatColor.DARK_RED + "You've been locked in the prison. " + ChatColor.GRAY + "Nobody mines their way out of here.");
                 s.sendMessage(ChatColor.GOLD + "[Prison] " + t.getName() + " is in " + (fc < 0 ? "the Vault" : "cell " + (fc + 1)) + ".");
                 plugin.getLogger().info("[Prison] " + s.getName() + " jailed " + t.getName() + " (cell " + (fc + 1) + ")");
             }

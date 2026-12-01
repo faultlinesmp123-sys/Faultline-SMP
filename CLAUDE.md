@@ -4464,6 +4464,9 @@ Notes:
   WAY IN crosses it as an OPEN causeway on pointed arches (`openWay`: parapet, lantern posts, pier buttresses), a tunnel only
   through the wall. PILLARS TO THE CEILING both sides of the prison road every 16 (`Infernal.roadPillars`, `greatPillar`: stepped
   foot, banded shaft, soul lanterns, a head that flares into the roof). `VERSION` 18.
+- **The prison can't be mined (World; same 2.0.0)**: `prison.breakable` false (default): nobody breaks or places a block in the
+  prison (`InfernalPrison.inside`, which now also covers the great wall, its gate and the causeway's piers); staff in CREATIVE
+  still can. `true` = the old rule (an iron pickaxe or better). Explosions and pistons already spared it.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

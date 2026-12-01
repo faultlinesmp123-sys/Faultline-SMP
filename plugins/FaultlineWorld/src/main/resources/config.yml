@@ -62,6 +62,7 @@ infernal:
   world: ""               # the Nether world's name ("" = the first Nether world)
   paint-ms-per-tick: 30
 prison:
+  breakable: false        # false = nothing in the prison can be mined or built on by anyone (staff in creative can); true = an iron pickaxe or better breaks it
   scanner: true           # pickaxes, pearls, chorus fruit and explosives trip the alarm in the scanner hall
   alarm-seconds: 30
   blocked-commands: [tpa, tpahere, tpaccept, tpyes, tpask, call, home, homes, spawn, warp, warps, back, rtp, wild, tpr, den, dome, halcyon, offtp, lastdeath]

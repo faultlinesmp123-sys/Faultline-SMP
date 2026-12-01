@@ -214,7 +214,54 @@ final class InfernalPrison {
             tower(f, 60, 30); tower(f, 60, 150);
             f.sy = PY;
             machines(f);
+            f.sx = PXS; f.sy = PY;
+            finish(f);
         } finally { f.sx = 0; f.sy = 0; }
+    }
+
+    /** THE LAST PASS over everything indoors (the mass: both cell blocks, every hall, room and stair): worn and cracked floors,
+     *  lights and chains from the higher ceilings, torches and the odd banner on bare walls. It reads only what this chunk
+     *  holds and decides by position, so it comes out the same whichever chunk is drawn first. Nothing it adds can be walked into. */
+    private static void finish(Buf f) {
+        int bx0 = f.bx - f.sx;
+        if (bx0 > BX1 || bx0 + 15 < X0) return;
+        String[] face = {"east", "west", "south", "north"};
+        int[][] side = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};                     // the wall is THERE; the torch faces away from it
+        for (int x = Math.max(X0, bx0); x <= Math.min(BX1 - 1, bx0 + 15); x++) for (int z = f.bz; z <= f.bz + 15; z++) {
+            if (z < BZ0 || z > BZ1) continue;
+            for (int y = Y0 + 3; y <= Y1; y++) {
+                BlockData here = f.get(x, y, z), under = f.get(x, y - 1, z);
+                if (here == null || !here.getMaterial().isAir() || under == null || !under.getMaterial().isOccluding()) continue;
+                int h = 1; while (h < 40 && f.air(x, y + h, z)) h++;
+                if (h < 2 || h >= 40) { y += h; continue; }                    // (a crawl space; the Pit's own shaft)
+                long hs = WorldGen.hash(SEED, x * 31 + y, z * 17 - y, 400);
+                int r = (int) Math.floorMod(hs, 1000);
+                // the floor: cracked, patched, here and there a gilded stone
+                if (under.matches(PBB)) { if (r < 90) f.set(x, y - 1, z, CPBB); else if (r < 112) f.set(x, y - 1, z, BLACKSTONE); else if (r < 118) f.set(x, y - 1, z, GILDED); }
+                else if (under.matches(NBRICK) && r < 80) f.set(x, y - 1, z, CRNB);
+                // the ceiling: a light on a chain where there's the height for it
+                BlockData roof = f.get(x, y + h, z);
+                if (roof != null && roof.getMaterial().isOccluding() && plain(roof)) {
+                    int r2 = (int) Math.floorMod(hs >> 12, 1000);
+                    if (h >= 9 && r2 < 16) { int len = 2 + (int) Math.floorMod(hs >> 24, 3); for (int i = 1; i <= len; i++) f.set(x, y + h - i, z, CHAIN); f.set(x, y + h - len - 1, z, LANTERN_HANG); }
+                    else if (h >= 5 && r2 < 22) { f.set(x, y + h - 1, z, CHAIN); f.set(x, y + h - 2, z, LANTERN_HANG); }
+                    else if (h >= 4 && r2 >= 990) f.set(x, y + h - 1, z, LANTERN_HANG);
+                }
+                // the walls: a soul torch at eye height, now and then a banner higher up
+                if (h >= 3) {
+                    int r3 = (int) Math.floorMod(hs >> 34, 1000), k = (int) Math.floorMod(hs >> 44, 4);
+                    for (int t = 0; t < 4; t++) { BlockData c = f.get(x + side[(k + t) & 3][0], y + 1, z + side[(k + t) & 3][1]); if (c != null && plain(c)) { k = (k + t) & 3; break; } }      // whichever wall this spot stands against
+                    BlockData wl = f.get(x + side[k][0], y + 1, z + side[k][1]), eye = f.get(x, y + 1, z);
+                    if (r3 < 45 && eye != null && eye.getMaterial().isAir() && wl != null && plain(wl) && wl.getMaterial() != Material.CHISELED_POLISHED_BLACKSTONE)
+                        f.set(x, y + 1, z, b("soul_wall_torch[facing=" + face[k] + "]"));
+                    else if (h >= 5 && r3 >= 975) {
+                        BlockData w3 = f.get(x + side[k][0], y + 3, z + side[k][1]), a3 = f.get(x, y + 3, z);
+                        if (a3 != null && a3.getMaterial().isAir() && w3 != null && plain(w3)) f.set(x, y + 3, z, b((r3 % 2 == 0 ? "black" : "red") + "_wall_banner[facing=" + face[k] + "]"));
+                    }
+                }
+                y += h;
+            }
+        }
     }
 
     private static BlockData wall(int x, int y, int z) {
@@ -554,8 +601,8 @@ final class InfernalPrison {
                 }
                 case "records" -> {
                     for (int x = x0 + 2; x <= x1 - 2; x += 4) for (int z = z0 + 2; z <= z1 - 5; z++) for (int y = 1; y <= 4; y++) if (Math.abs(x - xm) > 1) f.set(x, DECK + y, z, shelf(x, y, z));
-                    for (int x = xm - 2; x <= xm + 2; x++) f.set(x, DECK + 1, zin - sg * 3, slab("crimson", true));
-                    f.set(xm, DECK + 2, zin - sg * 3, b("red_candle[candles=1,lit=true]")); f.set(xm - 3, DECK + 1, zin - sg * 3, b("lectern[facing=south,has_book=false]")); f.set(xm + 3, DECK + 1, zin - sg * 3, b("cartography_table"));
+                    for (int x = xm - 2; x <= xm + 2; x++) f.set(x, DECK + 1, zin + sg * 3, slab("crimson", true));
+                    f.set(xm, DECK + 2, zin + sg * 3, b("red_candle[candles=1,lit=true]")); f.set(xm - 3, DECK + 1, zin + sg * 3, b("lectern[facing=south,has_book=false]")); f.set(xm + 3, DECK + 1, zin + sg * 3, b("cartography_table"));
                     for (int z = z0; z <= z1; z += 4) { f.set(x0, DECK + 1, z, b("barrel[facing=up,open=false]")); f.set(x1, DECK + 1, z, b("barrel[facing=up,open=false]")); }
                 }
                 case "guardroom" -> {

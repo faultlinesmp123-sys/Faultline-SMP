@@ -4490,6 +4490,13 @@ Notes:
   along their walls, whatever was behind it: one stood in the middle of every door that fell on a rib. Ribs are brackets up at
   the vault now, and the hall's wall lights hang from it. RULE: nothing on the floor along a wall that has doors (a chunk can't see
   the next chunk's wall to check). `VERSION` 21.
+- **Prison finish pass + the desk in the doorway (World; same 2.0.0)**: `InfernalPrison.finish(f)` (last thing in `paint`, the
+  mass only: both cell blocks, every hall, room and stair): PBB floors under walkable air are cracked / patched / gilded by a
+  position hash, nether-brick floors cracked; a light on a chain from ceilings 5+ high (longer from 9+), a lone lantern at 4;
+  a soul wall torch at eye height on whichever plain wall a spot stands against (4.5% of spots), a black / red wall banner
+  higher up in rooms 5+ high. It reads only its own chunk and adds nothing that can be walked into. The RECORDS room's desk
+  (5 slabs, lectern, cartography table) was drawn at `zin - sg * 3` = three blocks OUTSIDE the room, across its entry hallway
+  wall to wall: `zin + sg * 3` now. `InfernalPreview stats` lists every material (was the top 40). `VERSION` 22.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

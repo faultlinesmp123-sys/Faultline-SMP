@@ -254,7 +254,7 @@ public class InfernalPreview {
             if (b.getMaterial() == Material.LAVA && y > InfernalPrison.LAKE + 1 && x >= InfernalPrison.BX0 && x <= InfernalPrison.BX1 && z >= InfernalPrison.BZ0 && z <= InfernalPrison.BZ1 && !(x >= -80 && x <= -26 && z >= 62 && z <= 118)) { leaks++; if (leaks < 10) System.out.println("lava inside the block at " + x + " " + y + " " + z); }
         }
         System.out.println("prison blocks " + n + ", lava inside the block: " + leaks);
-        StringBuilder sb = new StringBuilder(); count.entrySet().stream().sorted((p, q) -> q.getValue() - p.getValue()).limit(40).forEach(e -> sb.append(e.getKey()).append(':').append(e.getValue()).append(' '));
+        StringBuilder sb = new StringBuilder(); count.entrySet().stream().sorted((p, q) -> q.getValue() - p.getValue()).limit(400).forEach(e -> sb.append(e.getKey()).append(':').append(e.getValue()).append(' '));
         System.out.println(sb);
         // walk test: gates' cells and controls stand where they should
         for (InfernalPrison.Ctl c : InfernalPrison.CTLS) { BlockData b = at(c.x + InfernalPrison.PXS, c.y + InfernalPrison.PY, c.z), under = at(c.x + InfernalPrison.PXS, c.y + InfernalPrison.PY - 1, c.z); if (b == null || b.getMaterial().isAir() || (c.pedestal && (under == null || !under.getMaterial().isSolid()))) System.out.println("BAD control " + c.role + " at " + c.x + " " + c.y + " " + c.z + " = " + b); 

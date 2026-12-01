@@ -1087,30 +1087,36 @@ final class InfernalPrison {
 
     /** The leviathan's skull (old coordinates): the cranium on the wall, the long upper jaw over the bridge, the lower jaw alongside it. */
     static final double SK = 1.5;            // the skull is this many times its first size (it grows from the gate: the doorway in its throat stays as it was)
-    static final int SKL = 58;               // the skull's length, from the prison's face to the tips of its jaws
+    static final int SKL = 58;               // the skull's length in its own measure, from the prison's face to the tips of its jaws
+    static final double SKK = 0.68;          // ...and how big it is drawn (1 = the first, far bigger one; the owner asked for smaller)
     private static double jawUp(double u) { return 9 + 0.36 * Math.max(0, u - 8); }       // the palate's height over the deck: the upper jaw gapes upward
+    /** A jaw's half width: never narrower than the bridge it closes round (the fangs at its tip stand beside the deck, on the jaw). */
+    private static double skW(double u, boolean upper) { return upper ? Math.max(19 - 0.17 * u, 9.6 / SKK) : Math.max(18 - 0.15 * u, 10.6 / SKK); }
     private static double jawLow(double u) { return -4 - 0.12 * Math.max(0, u - 8); }     // the lower jaw's top: it sags to the lava
     /** THE LEVIATHAN'S SKULL: a long head with its jaws wide open, the way in down its throat. A horned cranium against the
      *  prison's face, three sockets a side, a long upper jaw rising to great fangs at its tip, a lower jaw sagging to the lava with
-     *  fangs of its own, a full row of teeth along both. */
+     *  fangs of its own, a full row of teeth along both. Every measure below is the skull's own; SKK scales it to blocks. */
     private static void skull(Buf f) {
-        int xe = 25 + SKL + 2, zr = 26;
+        final double K = SKK;
+        int xe = 25 + (int) Math.ceil(SKL * K) + 2, zr = (int) Math.ceil(26 * K);
         if (!f.touches(22, MZ - zr - 1, xe + 1, MZ + zr + 1)) return;
         for (int x = 25; x <= xe; x++) for (int z = Math.max(MZ - zr, f.bz); z <= Math.min(MZ + zr, f.bz + 15); z++) {
             if (!f.in(x, 60, z)) continue;
-            int a = Math.abs(z - MZ);
-            double u = x - 25, pu = jawUp(u), pl = jawLow(u), tu = 9 - 0.075 * u, wu = 19 - 0.17 * u, tl = 5.5 - 0.035 * u, wl = 18 - 0.15 * u;
-            for (int h = -20; h <= 50; h++) {
-                int y = D0 + h;
+            int ai = Math.abs(z - MZ);
+            double a = ai / K, u = (x - 25) / K, pu = jawUp(u), pl = jawLow(u), tu = 9 - 0.075 * u, wu = skW(u, true), tl = 5.5 - 0.035 * u, wl = skW(u, false);
+            for (int hi = (int) (-20 * K) - 1; hi <= (int) (50 * K) + 1; hi++) {
+                int y = D0 + hi;
+                double h = hi / K;
                 BlockData bone = ri(x * 3 + y, z + y * 5, 240, 9) == 0 ? b("calcite") : ri(x + y, z, 241, 13) == 0 ? QUARTZ : ri(x * 5 - y, z * 3 + y, 242, 23) == 0 ? b("smooth_quartz") : (x + y) % 5 == 0 ? b("bone_block[axis=x]") : BONE;
                 BlockData bd = null;
                 double e = Math.pow((u - 6) / 15.0, 2) + Math.pow((h - 13) / 19.0, 2) + Math.pow(a / 21.0, 2);
-                boolean mouth = h > pl && h < pu && u > 5, throat = a <= 3 && h >= 1 && h <= 6;
+                boolean throat = ai <= 3 && hi >= 1 && hi <= 6;                                                     // (the doorway keeps its own size)
+                boolean mouth = (h > pl && h < pu || hi >= 1 && hi <= 7 && ai <= 8) && u > 5;                       // (and the bridge its head room)
                 if (u <= 21 && e <= 1 && !mouth && !throat) bd = bone;                                             // the cranium
-                if (u >= 6 && u <= SKL && a <= wu && h >= pu && h <= pu + tu * (1 - 0.45 * Math.pow(a / wu, 2))) bd = bone;   // the upper jaw
+                if (u >= 6 && u <= SKL && a <= wu && h >= pu && h <= pu + tu * (1 - 0.45 * Math.pow(a / wu, 2)) && !(hi <= 7 && ai <= 8)) bd = bone;   // the upper jaw
                 if (u >= 8 && u <= SKL - 8 && a <= 1 && h > pu + tu * 0.55 && h <= pu + tu + 1.6) bd = bone;         // a ridge down its middle
-                if (u >= 4 && u <= SKL - 2 && a <= wl && h <= pl && h >= pl - tl * (1 - 0.4 * Math.pow(a / wl, 2))) bd = bone;   // the lower jaw
-                if (u <= 17 && a >= wu - 4 && a <= wu + 1.5 && Math.pow((u - 9) / 8.0, 2) + Math.pow((h - 2) / 10.0, 2) <= 1) bd = bone;   // the hinge
+                if (u >= 4 && u <= SKL - 2 && a <= wl && h <= pl && h >= pl - tl * (1 - 0.4 * Math.pow(a / wl, 2)) && hi < 0) bd = bone;   // the lower jaw
+                if (u <= 17 && a >= wu - 4 && a <= wu + 1.5 && Math.pow((u - 9) / 8.0, 2) + Math.pow((h - 2) / 10.0, 2) <= 1 && !(ai <= 8 && hi >= 0 && hi <= 7)) bd = bone;   // the hinge
                 // three sockets a side
                 if (bd != null && a >= 9) for (double[] so : new double[][]{{15, jawUp(15) + 5.5, 3.4}, {21.5, jawUp(21.5) + 4.5, 2.2}, {27, jawUp(27) + 3.8, 2.7}}) {
                     double d = Math.hypot(u - so[0], h - so[1]);
@@ -1119,26 +1125,26 @@ final class InfernalPrison {
                 if (bd != null) f.set(x, y, z, bd);
             }
             // the teeth: a full row along both jaws, long and short by turns
-            int iu = (int) Math.round(wu - 1), il = (int) Math.round(wl - 1);
+            int iu = (int) Math.round((wu - 1) * K), il = (int) Math.round((wl - 1) * K);
             if (u >= 10 && u <= SKL - 12 && Math.floorMod(x, 2) == 0) {
-                if (a == iu) fang(f, x, D0 + (int) pu - 1, z, false, Math.floorMod(x, 4) == 0 ? 5 : 3);
-                if (a == il && a >= 9) fang(f, x, D0 + (int) Math.ceil(pl) + 1, z, true, Math.floorMod(x, 4) == 0 ? 4 : 2);
+                if (ai == iu) fang(f, x, D0 + (int) (pu * K) - 1, z, false, Math.floorMod(x, 4) == 0 ? 4 : 2);
+                if (ai == il && ai >= 9) fang(f, x, D0 + (int) Math.ceil(pl * K) + 1, z, true, Math.floorMod(x, 4) == 0 ? 3 : 2);
             }
             // weeping vines trailing from the palate
-            if (u >= 12 && u <= SKL - 4 && a <= wu - 2 && a >= 8 && ri(x, z, 243, 9) == 0) { int y0 = D0 + (int) Math.floor(pu) - 1, len = 2 + ri(x, z, 244, 6); for (int i = 0; i < len; i++) if (f.air(x, y0 - i, z) && (i > 0 || f.solid(x, y0 + 1, z))) f.set(x, y0 - i, z, b(i == len - 1 ? "weeping_vines[age=25]" : "weeping_vines_plant")); else break; }
+            if (u >= 12 && u <= SKL - 4 && a <= wu - 2 && ai >= 9 && ri(x, z, 243, 9) == 0) { int y0 = D0 + (int) Math.floor(pu * K) - 1, len = 2 + ri(x, z, 244, 4); for (int i = 0; i < len; i++) if (f.air(x, y0 - i, z) && (i > 0 || f.solid(x, y0 + 1, z))) f.set(x, y0 - i, z, b(i == len - 1 ? "weeping_vines[age=25]" : "weeping_vines_plant")); else break; }
         }
         // the great fangs: three a side at the upper jaw's tip and a canine behind them; two a side on the lower jaw's tip
         for (int s = -1; s <= 1; s += 2) {
-            for (int[] t : new int[][]{{SKL - 2, 14}, {SKL - 6, 12}, {SKL - 11, 9}, {38, 12}}) { int u = t[0]; greatFang(f, 25 + u, D0 + (int) jawUp(u) + 1, MZ + s * ((int) Math.round(19 - 0.17 * u) - 2), false, t[1]); }
-            for (int[] t : new int[][]{{SKL - 5, 13}, {SKL - 10, 9}, {34, 7}}) { int u = t[0]; greatFang(f, 25 + u, D0 + (int) Math.floor(jawLow(u)) - 1, MZ + s * Math.max(9, (int) Math.round(18 - 0.15 * u) - 2), true, t[1]); }
+            for (int[] t : new int[][]{{SKL - 2, 14}, {SKL - 6, 12}, {SKL - 11, 9}, {38, 12}}) { int u = t[0]; greatFang(f, 25 + (int) Math.round(u * K), D0 + (int) (jawUp(u) * K) + 1, MZ + s * ((int) Math.round(skW(u, true) * K) - 1), false, (int) Math.round(t[1] * K)); }
+            for (int[] t : new int[][]{{SKL - 5, 13}, {SKL - 10, 9}, {34, 7}}) { int u = t[0]; greatFang(f, 25 + (int) Math.round(u * K), D0 + (int) Math.floor(jawLow(u) * K) - 1, MZ + s * ((int) Math.round(skW(u, false) * K) - 1), true, (int) Math.round(t[1] * K)); }
             // two horns a side, sweeping up and out from the back of the head
-            for (int[] hn : new int[][]{{7, 29, 9, 16}, {13, 25, 12, 9}}) for (int j = 0; j <= hn[3] * 3; j++) {      // (three samples a block: no step leaves a gap)
+            for (int[] hn : new int[][]{{7, 29, 9, 16}, {13, 25, 12, 9}}) { int n = (int) Math.round(hn[3] * K); for (int j = 0; j <= n * 3; j++) {      // (three samples a block: no step leaves a gap)
                 int i = j / 3;
-                double fr = j / (hn[3] * 3.0);
-                int hx = 25 + hn[0] - (int) Math.round(3 * fr), hy = D0 + hn[1] + (int) Math.round(j / 3.0 * 0.95), hz = MZ + s * (hn[2] + (int) Math.round(7 * fr * fr));
+                double fr = j / (n * 3.0);
+                int hx = 25 + (int) Math.round((hn[0] - 3 * fr) * K), hy = D0 + (int) Math.round(hn[1] * K - 1 + j / 3.0 * 0.95), hz = MZ + s * (int) Math.round((hn[2] + 7 * fr * fr) * K);
                 int r = fr < 0.45 ? 1 : 0;
                 for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) for (int dy = -1; dy <= 0; dy++) if (Math.abs(dx) + Math.abs(dz) <= 1) f.set(hx + dx, hy + dy, hz + dz, fr > 0.8 ? BLACKSTONE : i % 4 == 0 ? GILDED : PBLACK);
-            }
+            } }
         }
         for (int s = -1; s <= 1; s += 2) for (int y = D0 + 1; y <= D0 + 7; y++) f.set(24, y, MZ + s * 3, y % 3 == 0 ? CHISEL : PBASALT);
         for (int z = MZ - 3; z <= MZ + 3; z++) f.set(24, D0 + 7, z, z == MZ ? CRYING : CHISEL);

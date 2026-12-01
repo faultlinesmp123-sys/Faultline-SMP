@@ -4497,6 +4497,10 @@ Notes:
   higher up in rooms 5+ high. It reads only its own chunk and adds nothing that can be walked into. The RECORDS room's desk
   (5 slabs, lectern, cartography table) was drawn at `zin - sg * 3` = three blocks OUTSIDE the room, across its entry hallway
   wall to wall: `zin + sg * 3` now. `InfernalPreview stats` lists every material (was the top 40). `VERSION` 22.
+- **Smaller skull (World; same 2.0.0)**: `InfernalPrison.SKK` 0.68 scales the whole skull (every measure in `skull()` is the
+  skull's own and divided by K; about 40 long, 24 tall, was 58 / 36). The doorway (3 wide, 6 high) and the bridge's head room
+  (8 either side, 7 high) keep their real size whatever K is, and a jaw is never narrower than the bridge it closes round
+  (`skW`), so the tip fangs stand on bone beside the deck (at 0.68 they floated: the scan caught it). `VERSION` 23.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

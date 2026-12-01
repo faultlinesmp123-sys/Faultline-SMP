@@ -120,6 +120,13 @@ final class Realms implements Listener {
 
     private boolean realmWorld(World w) {
         if (w.getEnvironment() != World.Environment.NETHER && w.getEnvironment() != World.Environment.THE_END) return false;
+        // The Nether has no nights or events any more (the owner removed them): only `realms.nether-enabled: true` brings
+        // them back. A night that was running when the update went in is cleared.
+        if (w.getEnvironment() == World.Environment.NETHER && !pl.getConfig().getBoolean("realms.nether-enabled", false)) {
+            PersistentDataContainer pdc = w.getPersistentDataContainer();
+            if (pdc.has(NIGHT, PersistentDataType.BYTE)) { pdc.remove(NIGHT); pdc.remove(EVENT); pdc.remove(CLOCK); }
+            return false;
+        }
         return !pl.getConfig().getStringList("realms.skip-worlds").contains(w.getName());
     }
 

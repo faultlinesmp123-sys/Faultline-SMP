@@ -103,7 +103,7 @@ final class Engineer implements Listener {
 
     private double cfg(String path, double def) { return plugin.getConfig().getDouble("abilities.engineer." + path, def); }
 
-    boolean engineer(Player p) { return abilities.of(p) == Abilities.Kind.AIM; }
+    boolean engineer(Player p) { return Abilities.is(abilities.of(p), Abilities.Kind.AIM); }
     /** Who may set up turrets and walls: the Engineer, and the owner (who hands them out from /adminmenu). */
     boolean builder(Player p) { return engineer(p) || OwnerOnly.is(plugin, p, Abilities.ADMIN); }
 
@@ -605,7 +605,7 @@ final class Engineer implements Listener {
         if (placing) return;
         Player p = e.getPlayer();
         Abilities.Kind k = abilities.of(p);
-        double speed = k == Abilities.Kind.AIM ? cfg("build-speed", 2.0) : k == Abilities.Kind.SHADE ? plugin.getConfig().getDouble("abilities.shade.build-speed", 2.5) : 1;
+        double speed = Abilities.is(k, Abilities.Kind.AIM) ? cfg("build-speed", 2.0) : 1;
         if (speed <= 1) return;
         ItemStack item = e.getItemInHand();
         if (!plain(item)) return;

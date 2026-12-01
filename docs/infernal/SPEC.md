@@ -1,4 +1,4 @@
-# THE INFERNAL: outlaw base, prison, abilities (spec, not built yet)
+# THE INFERNAL: outlaw base, prison, abilities (the original spec; BUILT since: see the note in CLAUDE.md)
 
 The owner's request (2026-12-01), written down so any session/model can build it.
 The files are in this folder:
@@ -6,7 +6,7 @@ The files are in this folder:
   The region's z size is NEGATIVE (-161), so read it with the same sign handling as
   `FaultlineWorld/Schematic.java`.
 - `statue.litematic`: "Corpse Bride Statue". 116 x 123 x 61, 34k blocks, 17 states.
-- `infernal_music.ogg`: the Infernal's music. The owner sent Calamity's "The Heaven-Sent Abomination", re-encoded with
+- (the music is now in `FaultlineDeepMusic.zip` as `sounds/infernal/music.ogg`) The Infernal's music. The owner sent Calamity's "The Heaven-Sent Abomination", re-encoded with
   `-q:a 1`. It is 350.2 s long.
 - References the owner sent (in chat, not saved):
   1. A Terraria-style hell: dark red rock with purple-tinted crust, molten orange behind it, and white-hot flame plumes rising

@@ -72,16 +72,18 @@ import java.util.*;
 final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     enum Kind {
-        FROST("frost", "Frostbite", "Star", Material.PAPER, "blue_ice", ChatColor.AQUA,
-                "Bedrock combat: no cooldown, every hit a sprint hit, jump + spam = crits.", "Swiftness I. /ability pvp (or sneak + F) switches. Hits can chill (25%)."),
+        FROST("frost", "Bedrock Combat", "Star", Material.PAPER, "blue_ice", ChatColor.AQUA,
+                "Bedrock combat: a much shorter attack cooldown, sprint hits,", "air crits (x1.25). /ability pvp (or sneak + F) switches."),
+        LEAP("leap", "Leaping", "", Material.PAPER, "rabbit_foot", ChatColor.GREEN,
+                "You jump far higher and fall twice as far unhurt.", "Your mace slams hit everything round your target."),
         AIM("aim", "Engineer", "Lucian", Material.PAPER, "dispenser", ChatColor.GOLD,
-                "Secret recipes: Turrets and Wooden Walls.", "Build 2x faster, mine 1.25x faster."),
+                "Secret recipes: Turrets, Wooden Walls, a Healing Station.", "Build 2x faster, mine 1.5x faster."),
         SPEED("speed", "Swiftwind", "Voise", Material.PAPER, "feather", ChatColor.WHITE,
                 "You move 20% faster.", "Your arrows lock on, curve and bounce off walls."),
         HOPS("hops", "Warlord", "Zombie", Material.PAPER, "blaze_powder", ChatColor.RED,
                 "Strength II, Swiftness II and Fire Resistance,", "forever."),
-        SHADE("shade", "Shade", "Sin", Material.PAPER, "echo_shard", ChatColor.DARK_PURPLE,
-                "Mine 2x faster, build 2.5x faster.", "Like every outlaw: invisible and nameless.");
+        ALL("all", "Sovereign", "", Material.PAPER, "nether_star", ChatColor.LIGHT_PURPLE,
+                "EVERY outlaw ability in one: Bedrock Combat, Leaping,", "Engineer, Swiftwind and Warlord.");
 
         final String id, title, owner, model, line1, line2;
         final Material base;
@@ -89,9 +91,14 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         Kind(String id, String title, String owner, Material base, String model, ChatColor color, String line1, String line2) {
             this.id = id; this.title = title; this.owner = owner; this.base = base; this.model = model; this.color = color; this.line1 = line1; this.line2 = line2;
         }
-        static Kind of(String s) { for (Kind k : values()) if (k.id.equalsIgnoreCase(s) || k.title.equalsIgnoreCase(s) || k.owner.equalsIgnoreCase(s)) return k; return null; }
-        boolean archer() { return this == SPEED; } // 2.0: Swiftwind = the old Hawkeye arrows + the speed
+        static Kind of(String s) { if (s == null || s.isEmpty()) return null; for (Kind k : values()) if (k.id.equalsIgnoreCase(s) || k.title.equalsIgnoreCase(s) || k.owner.equalsIgnoreCase(s)) return k; return null; }
+        /** This ability, or the Sovereign (which is all of them). */
+        boolean has(Kind base) { return this == base || this == ALL; }
+        boolean archer() { return has(SPEED); } // 2.0: Swiftwind = the old Hawkeye arrows + the speed
     }
+
+    /** True when k is that ability (or the Sovereign). Null-safe. */
+    static boolean is(Kind k, Kind base) { return k != null && k.has(base); }
 
     static final String ADMIN = "items.abilities.admin";
 
@@ -278,18 +285,19 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     /** Puts this player's ability on (and nothing else). Every second. */
     void apply(Player p) {
         Kind k = of(p);
-        modifier(p, Attribute.MOVEMENT_SPEED, speedKey, k == Kind.SPEED ? Balance.num(plugin, "abilities.speed.multiplier", 2.0, 1.2) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
-        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, 0); // 2.0: Skyhop is gone (Warlord now)
-        modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, 0);
-        modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, k == Kind.AIM ? tuned("engineer.mine-speed", 1.5, 1.25) - 1 : k == Kind.SHADE ? cfg("shade.mine-speed", 2.0) - 1 : 0);
+        modifier(p, Attribute.MOVEMENT_SPEED, speedKey, is(k, Kind.SPEED) ? Balance.num(plugin, "abilities.speed.multiplier", 2.0, 1.2) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
+        // LEAPING: a far higher jump (x1.6 jump strength = about 3 blocks), twice the safe fall
+        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, is(k, Kind.LEAP) ? cfg("leap.jump", 0.6) : 0);
+        modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, is(k, Kind.LEAP) ? cfg("leap.safe-fall", 1.0) : 0);
+        modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 1.5, 1.25) - 1 : 0);
         // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
-        modifier(p, Attribute.ATTACK_SPEED, combatKey, k == Kind.FROST && !javaCombat.contains(p.getUniqueId()) ? cfg("frost.bedrock-attack-speed", 100) : 0, AttributeModifier.Operation.ADD_NUMBER);
+        modifier(p, Attribute.ATTACK_SPEED, combatKey, is(k, Kind.FROST) && !javaCombat.contains(p.getUniqueId()) ? tuned("frost.bedrock-attack-speed", 4, 100) : 0 /* NERF: a shorter cooldown, not none (an old 100 reads as 4) */, AttributeModifier.Operation.ADD_NUMBER);
         Set<PotionEffectType> want = new HashSet<>();
         if (k != null && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
-            if (k == Kind.FROST && cfg("frost.speed-level", 1) > 0) { // the buff: Swiftness I forever
+            if (is(k, Kind.FROST) && chill() && cfg("frost.speed-level", 1) > 0) { // the buff: Swiftness I forever
                 effect(p, PotionEffectType.SPEED, (int) cfg("frost.speed-level", 1) - 1); want.add(PotionEffectType.SPEED);
             }
-            if (k == Kind.HOPS) {
+            if (is(k, Kind.HOPS)) {
                 effect(p, PotionEffectType.STRENGTH, (int) cfg("warlord.strength-level", 2) - 1); want.add(PotionEffectType.STRENGTH);
                 effect(p, PotionEffectType.SPEED, (int) cfg("warlord.swiftness-level", 2) - 1); want.add(PotionEffectType.SPEED);
                 effect(p, PotionEffectType.FIRE_RESISTANCE, 0); want.add(PotionEffectType.FIRE_RESISTANCE);
@@ -313,10 +321,14 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     boolean outlaw(Kind k) {
         if (k == null) return false;
         List<String> kinds = plugin.getConfig().isList("abilities.outlaws.kinds") ? plugin.getConfig().getStringList("abilities.outlaws.kinds") : null;
-        if (kinds == null) return true;
+        if (kinds == null || kinds.contains("shade")) return true;   // the old five-kind list = everyone
         for (String s : kinds) if (k.id.equalsIgnoreCase(s)) return true;
         return false;
     }
+
+    /** The frost chill and its Swiftness are GONE (the owner removed them); `abilities.frost.chill: true` brings them back. */
+    private boolean chill() { return plugin.getConfig().getBoolean("abilities.frost.chill", false); }
+    private final Map<UUID, Integer> sprintHits = new HashMap<>();
 
     boolean anonymous(Kind k) { return outlaw(k) && plugin.getConfig().getBoolean("abilities.outlaws.anonymous", true); }
 
@@ -540,7 +552,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onSwap(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
         Player p = e.getPlayer();
-        if (!p.isSneaking() || of(p) != Kind.FROST) return;
+        if (!p.isSneaking() || !is(of(p), Kind.FROST)) return;
         e.setCancelled(true);
         togglePvp(p);
     }
@@ -569,17 +581,19 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     public void onBedrockHit(EntityDamageByEntityEvent e) {
         if (!(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || victim.equals(p)) return;
         if (e.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
-        if (of(p) != Kind.FROST || javaCombat.contains(p.getUniqueId())) return;
+        if (!is(of(p), Kind.FROST) || javaCombat.contains(p.getUniqueId())) return;
         if (victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
         boolean crit = e.isCritical();
         if (!crit && plugin.getConfig().getBoolean("abilities.frost.air-crits", true) && airborne(p)) {
-            e.setDamage(e.getDamage() * cfg("frost.crit-multiplier", 1.5));
+            e.setDamage(e.getDamage() * tuned("frost.crit-multiplier", 1.25, 1.5));
             Location at = victim.getLocation().add(0, victim.getHeight() * 0.7, 0);
             victim.getWorld().spawnParticle(Particle.CRIT, at, 14, 0.3, 0.4, 0.3, 0.25);
             victim.getWorld().playSound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);
         }
         // vanilla only gives the sprint knockback while sprinting (and the client stops sprinting after it): add it ourselves
-        if (!p.isSprinting() && plugin.getConfig().getBoolean("abilities.frost.always-sprint-hits", true)) {
+        // NERF: only every 2nd hit carries the free sprint knockback (`frost.sprint-hit-every`)
+        int every = Math.max(1, (int) cfg("frost.sprint-hit-every", 2)), n = sprintHits.merge(p.getUniqueId(), 1, Integer::sum);
+        if (!p.isSprinting() && n % every == 0 && plugin.getConfig().getBoolean("abilities.frost.always-sprint-hits", true)) {
             double kb = cfg("frost.sprint-knockback", 0.5);
             Vector dir = p.getLocation().getDirection().setY(0);
             if (dir.lengthSquared() < 1e-6) return;
@@ -597,6 +611,34 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         }
     }
 
+    private boolean slamming;
+
+    /** LEAPING: a mace slam (a mace hit after falling 1.5+ blocks) also hits everything within `leap.slam-radius` 4.5 of the
+     *  target for `leap.slam-share` 0.5 of the hit, and throws it outward. Never the slammer, their pets, or hidden hitboxes. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onLeapSlam(EntityDamageByEntityEvent e) {
+        if (slamming || !(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || !is(of(p), Kind.LEAP)) return;
+        if (e.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
+        if (p.getInventory().getItemInMainHand().getType() != Material.MACE || p.getFallDistance() < 1.5f) return;
+        double r = cfg("leap.slam-radius", 4.5), dmg = e.getDamage() * cfg("leap.slam-share", 0.5), push = cfg("leap.slam-knockback", 0.9);
+        Location at = victim.getLocation();
+        at.getWorld().spawnParticle(Particle.EXPLOSION, at.clone().add(0, 0.3, 0), 3, r * 0.3, 0.1, r * 0.3, 0);
+        at.getWorld().spawnParticle(Particle.CLOUD, at.clone().add(0, 0.2, 0), 60, r * 0.45, 0.1, r * 0.45, 0.05);
+        at.getWorld().playSound(at, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1.4f, 0.8f);
+        slamming = true;
+        try {
+            for (org.bukkit.entity.Entity o : victim.getNearbyEntities(r, r * 0.6, r)) {
+                if (!(o instanceof LivingEntity le) || le.equals(p) || le instanceof ArmorStand || le.isInvisible() && !(le instanceof Player)) continue;
+                if (le instanceof org.bukkit.entity.Tameable t && p.equals(t.getOwner())) continue;
+                if (le instanceof Player op && (op.getGameMode() == GameMode.CREATIVE || op.getGameMode() == GameMode.SPECTATOR)) continue;
+                le.damage(dmg, p);
+                Vector v = le.getLocation().toVector().subtract(at.toVector()).setY(0);
+                if (v.lengthSquared() < 1e-4) continue;
+                Safe.vel(le, v.normalize().multiply(push).setY(0.45));
+            }
+        } finally { slamming = false; }
+    }
+
     /** Off the ground in a jump / fall (not swimming, climbing, riding, flying or gliding). */
     @SuppressWarnings("deprecation")
     private static boolean airborne(Player p) {
@@ -608,7 +650,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     public void onHit(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
         Player p = shooterOf(e.getDamager());
-        if (p == null || p.equals(victim) || of(p) != Kind.FROST) return;
+        if (p == null || p.equals(victim) || !is(of(p), Kind.FROST) || !chill()) return;
         long now = tick; // server ticks (lag stretches it like the fight itself)
         Long ready = frostReady.get(victim.getUniqueId());
         if (ready != null && now < ready) return;
@@ -857,7 +899,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         }
         // /ability
         if (a.length > 0 && a[0].equalsIgnoreCase("pvp") && s instanceof Player pp) {
-            if (of(pp) != Kind.FROST) pp.sendMessage(ChatColor.GRAY + "Only Frostbite can switch combat.");
+            if (!is(of(pp), Kind.FROST)) pp.sendMessage(ChatColor.GRAY + "Only Bedrock Combat can switch combat.");
             else togglePvp(pp);
             return true;
         }
@@ -921,7 +963,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         if (!cmd.getName().equalsIgnoreCase("ability")) return List.of();
-        if (!OwnerOnly.is(plugin, s, ADMIN)) return a.length == 1 && s instanceof Player p && of(p) == Kind.FROST ? List.of("pvp") : List.of();
+        if (!OwnerOnly.is(plugin, s, ADMIN)) return a.length == 1 && s instanceof Player p && is(of(p), Kind.FROST) ? List.of("pvp") : List.of();
         List<String> out = new ArrayList<>();
         if (a.length == 1) out.addAll(List.of("list", "remove", "give", "item", "maskskin"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("remove")) out.addAll(names.values());

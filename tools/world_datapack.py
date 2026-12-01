@@ -136,7 +136,22 @@ def biomes():
         "the_smear": broken(sky="#4a3a2a", fog="#6a5a40", particles=[("minecraft:white_ash", 0.04)]),
         "upside_down": broken(sky="#0a0a14", fog="#120a14", particles=[("minecraft:falling_obsidian_tear", 0.004), ("minecraft:ash", 0.02)]),
         "debug_fields": broken(sky="#14182a", fog="#262c40", grass="#79c05a", particles=[("minecraft:end_rod", 0.002)]),
+        # THE INFERNAL (the Nether; FaultlineWorld Infernal.java paints it and sets this biome): ember fog, ash and sparks, mostly
+        # BLAZES. No biome music: FaultlineItems loops faultline:infernal.music there. No features (nothing generates with it).
+        "infernal": infernal(),
     }
+
+
+def infernal():
+    b = biome("basalt_deltas", fog="#8a2a0a", sky="#2a0a05", strip=False,
+              particles=[("minecraft:ash", 0.05), ("minecraft:lava", 0.0015), ("minecraft:crimson_spore", 0.01)],
+              spawn=spawns(monster=[("blaze", 3, 120), ("wither_skeleton", 2, 14), ("magma_cube", 2, 18), ("skeleton", 2, 8)], creature=[]))
+    a = b["attributes"]
+    a.pop("minecraft:audio/background_music", None)
+    a["minecraft:visual/ambient_particles"] = {"argument": [{"particle": {"type": p}, "probability": pr} for p, pr in
+                                                            (("minecraft:ash", 0.05), ("minecraft:lava", 0.0015), ("minecraft:crimson_spore", 0.01))], "modifier": "append"}
+    b["features"] = []
+    return b
 
 
 def broken(**kw):

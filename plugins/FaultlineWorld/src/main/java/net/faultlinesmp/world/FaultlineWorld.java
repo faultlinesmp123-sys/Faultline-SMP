@@ -42,7 +42,16 @@ public final class FaultlineWorld extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(life, this);
         rim = new Rim(this);   // the Outer Rim: lighthouses, Lost Villagers, the Citadel
         Bukkit.getPluginManager().registerEvents(rim, this);
+        // the Infernal (the Nether): after the worlds are up
+        Bukkit.getScheduler().runTask(this, () -> {
+            try {
+                infernal = new InfernalLife(this);
+                Bukkit.getPluginManager().registerEvents(infernal, this);
+                if (getCommand("prison") != null) { getCommand("prison").setExecutor(infernal); getCommand("prison").setTabCompleter(infernal); }
+            } catch (Throwable t) { getLogger().warning("[Infernal] not started: " + t); }
+        });
     }
+    InfernalLife infernal;
 
     Rim rim;
     final BaseRestore restore = new BaseRestore(this);
@@ -258,6 +267,10 @@ public final class FaultlineWorld extends JavaPlugin {
 
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
+        if (args.length >= 1 && args[0].equalsIgnoreCase("infernal")) {
+            if (infernal == null) { sender.sendMessage("The Infernal isn't running (see the console)."); return true; }
+            return infernal.infernalCommand(sender, args);
+        }
         if (args.length >= 1 && args[0].equalsIgnoreCase("restorebase")) {
             if (!sender.hasPermission("faultlineworld.admin") && !(sender instanceof org.bukkit.command.ConsoleCommandSender)) { sender.sendMessage("§cAdmins only."); return true; }
             return restore.command(sender, args);

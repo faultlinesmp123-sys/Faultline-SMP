@@ -43,6 +43,7 @@ final class MobThrottle implements Listener, CommandExecutor {
         boolean ours = CUT.contains(e.getSpawnReason())
                 || (e.getSpawnReason() == SpawnReason.CUSTOM && e.getEntity().getScoreboardTags().contains(Farlands.CRAWLER));
         if (!ours) return;
+        if (InfernalMusic.inDome(plugin, e.getLocation())) return;   // the Infernal burns everywhere: its blazes spawn in the light
         int limit = plugin.getConfig().getInt("mob-spawning.light-limit", 0);
         org.bukkit.block.Block b = e.getLocation().getBlock();
         int light = Math.max(b.getLightFromBlocks(), b.getRelative(0, 1, 0).getLightFromBlocks());
@@ -53,6 +54,7 @@ final class MobThrottle implements Listener, CommandExecutor {
     public void onSpawn(CreatureSpawnEvent e) {
         if (!(e.getEntity() instanceof Enemy) || !CUT.contains(e.getSpawnReason())) return;
         if (!plugin.getConfig().getBoolean("mob-spawning.enabled", true)) return; // off = no cut at all (the Farlands' extra one too)
+        if (InfernalMusic.inDome(plugin, e.getLocation())) return;   // the Infernal keeps all its blazes
         double r = reduce();
         // the Farlands get an extra cut on top (owner: too many mobs out there)
         if (Farlands.in(e.getLocation())) r = 1 - (1 - r) * (1 - Math.max(0, Math.min(1, plugin.getConfig().getDouble("mob-spawning.farlands-reduce", 0.5))));

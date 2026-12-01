@@ -1,0 +1,670 @@
+package net.faultlinesmp.world;
+
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Powerable;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.*;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.player.*;
+import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.*;
+
+import static net.faultlinesmp.world.Infernal.CX;
+import static net.faultlinesmp.world.Infernal.CZ;
+import static net.faultlinesmp.world.InfernalPrison.*;
+
+/**
+ * The Infernal at run time: paints its chunks into the Nether the first time each loads, keeps mobs out of the outlaw
+ * base, stops the fires spreading, and runs THE PRISON: its gates, airlock, scanner, lava curtain, the Vault's bridge,
+ * lockdown, and its rules (only an iron pickaxe or better breaks anything down there; nobody teleports out; inmates
+ * respawn in their cell until someone digs them out).
+ */
+final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
+    private static final int VERSION = 1;
+    private final FaultlineWorld plugin;
+    private final NamespacedKey done;
+    private final LinkedHashSet<Long> queue = new LinkedHashSet<>();
+    private final ArrayDeque<Long> wanted = new ArrayDeque<>();
+    private int wantedTotal;
+    private CommandSender buildFor;
+    private final Map<Long, Ctl> controls = new HashMap<>();
+    private final Set<String> open = new HashSet<>(), moving = new HashSet<>();
+    private final Map<UUID, Integer> inmates = new LinkedHashMap<>();
+    private final Map<UUID, String> inmateNames = new HashMap<>();
+    private final Map<UUID, Long> told = new HashMap<>(), scanned = new HashMap<>();
+    private final Set<UUID> passing = new HashSet<>();
+    private boolean lockdown, curtain;
+    private long alarmUntil;
+    private String lastAir = "maw_out";
+    private final File file;
+
+    InfernalLife(FaultlineWorld plugin) {
+        this.plugin = plugin;
+        this.done = new NamespacedKey(plugin, "infernal");
+        this.file = new File(plugin.getDataFolder(), "prison.yml");
+        Infernal.load(plugin.getLogger());
+        for (Ctl c : CTLS) controls.put(key(c.x, c.y, c.z), c);
+        loadData();
+        World w = world();
+        if (w != null) {
+            border(w);
+            for (Chunk ch : w.getLoadedChunks()) consider(ch);
+        }
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 2L, 1L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::second, 40L, 20L);
+    }
+
+    private static long key(int x, int y, int z) { return ((long) (x + 4096) << 40) | ((long) y << 26) | (z + 4096); }
+    private static long ck(int cx, int cz) { return ((long) cx << 32) ^ (cz & 0xffffffffL); }
+
+    World world() {
+        String name = plugin.getConfig().getString("infernal.world", "");
+        if (!name.isEmpty()) return Bukkit.getWorld(name);
+        for (World w : Bukkit.getWorlds()) if (w.getEnvironment() == World.Environment.NETHER) return w;
+        return null;
+    }
+    private boolean ours(World w) { return w != null && w.getEnvironment() == World.Environment.NETHER && w.equals(world()) && plugin.getConfig().getBoolean("infernal.enabled", true); }
+
+    private void border(World w) {
+        int size = plugin.getConfig().getInt("nether-border-size", 13000);
+        if (size <= 0) return;
+        WorldBorder b = w.getWorldBorder();
+        if (b.getSize() != size || b.getCenter().getX() != 0 || b.getCenter().getZ() != 0) { b.setCenter(0, 0); b.setSize(size); plugin.getLogger().info("[Infernal] the Nether's border is " + size + " x " + size); }
+    }
+
+    // ------------------------------------------------------------------ painting
+
+    @EventHandler
+    public void onChunk(ChunkLoadEvent e) { if (ours(e.getWorld())) consider(e.getChunk()); }
+
+    @EventHandler
+    public void onWorld(org.bukkit.event.world.WorldLoadEvent e) { if (e.getWorld().getEnvironment() == World.Environment.NETHER && e.getWorld().equals(world())) border(e.getWorld()); }
+
+    private void consider(Chunk ch) {
+        if (!Infernal.ready || !Infernal.touches((ch.getX() << 4) - CX, (ch.getZ() << 4) - CZ)) return;
+        Integer v = ch.getPersistentDataContainer().get(done, PersistentDataType.INTEGER);
+        if (v != null && v >= VERSION) return;
+        queue.add(ck(ch.getX(), ch.getZ()));
+    }
+
+    private void tick() {
+        World w = world();
+        if (w == null || !Infernal.ready) return;
+        long t0 = System.nanoTime();
+        int budget = plugin.getConfig().getInt("infernal.paint-ms-per-tick", 30);
+        while (!queue.isEmpty() && (System.nanoTime() - t0) / 1_000_000 < budget) {
+            long k = queue.iterator().next(); queue.remove(k);
+            int cx = (int) (k >> 32), cz = (int) k;
+            if (!w.isChunkLoaded(cx, cz)) continue;          // it comes back through onChunk
+            try { paint(w.getChunkAt(cx, cz)); }
+            catch (Throwable t) { plugin.getLogger().warning("[Infernal] couldn't paint chunk " + cx + ", " + cz + ": " + t); }
+        }
+        if (queue.isEmpty() && !wanted.isEmpty()) {
+            for (int i = 0; i < 2 && !wanted.isEmpty(); i++) { long k = wanted.poll(); w.getChunkAtAsync((int) (k >> 32), (int) k, true); }
+            if (buildFor != null && (wanted.size() % 200 == 0 || wanted.isEmpty()))
+                buildFor.sendMessage(ChatColor.GOLD + "[Infernal] " + (wanted.isEmpty() ? "Done: every chunk is built." : (wantedTotal - wanted.size()) + " / " + wantedTotal + " chunks"));
+        }
+    }
+
+    private void paint(Chunk ch) {
+        int bx = (ch.getX() << 4) - CX, bz = (ch.getZ() << 4) - CZ;
+        Infernal.Buf f = Infernal.paint(bx, bz);
+        World w = ch.getWorld();
+        int minY = w.getMinHeight(), maxY = w.getMaxHeight();
+        for (int y = Math.max(1, minY); y < Math.min(256, maxY); y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            BlockData d = f.a[(y * 16 + z) * 16 + x];
+            if (d == null) continue;
+            Block b = ch.getBlock(x, y, z);
+            if (b.getType() != d.getMaterial() || !b.getBlockData().matches(d)) b.setBlockData(d, false);
+        }
+        // the biome: the Infernal's own everywhere but the prison, which keeps the plain Nether's (and so its music)
+        org.bukkit.block.Biome inf = biome("faultline:infernal", "minecraft:basalt_deltas"), plain = biome("minecraft:nether_wastes", "minecraft:nether_wastes");
+        for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) {
+            int lx = bx + x + 2, lz = bz + z + 2;
+            if (Infernal.out(lx, lz) > 1.02) continue;
+            for (int y = Math.max(0, minY); y < Math.min(256, maxY); y += 4) {
+                org.bukkit.block.Biome want = InfernalPrison.inside(lx, y + 2, lz) ? plain : inf;
+                if (want != null) for (int dx = 0; dx < 4; dx += 2) w.setBiome(ch.getX() * 16 + x + dx, y, ch.getZ() * 16 + z, want);
+            }
+        }
+        ch.getPersistentDataContainer().set(done, PersistentDataType.INTEGER, VERSION);
+        if (ch.getX() == (Infernal.HARBOR_X + CX) >> 4 && ch.getZ() == (Infernal.HARBOR_Z + CZ) >> 4) Bukkit.getScheduler().runTaskLater(plugin, () -> navySpawn(w, false), 40L);
+        try { w.refreshChunk(ch.getX(), ch.getZ()); } catch (Throwable ignored) { }
+    }
+
+    private final Map<String, org.bukkit.block.Biome> biomes = new HashMap<>();
+    private org.bukkit.block.Biome biome(String key, String fallback) {
+        return biomes.computeIfAbsent(key, k -> {
+            org.bukkit.block.Biome b = lookup(k);
+            return b != null ? b : lookup(fallback);
+        });
+    }
+    private static org.bukkit.block.Biome lookup(String key) {
+        try { return Registry.BIOME.get(NamespacedKey.fromString(key)); } catch (Throwable t) { return null; }
+    }
+
+    // ------------------------------------------------------------------ the Ghast Navy
+
+    static final String NAVY = "faultline_navy";
+    private final Set<UUID> navy = new HashSet<>();
+
+    /** Six harnessed happy ghasts, one at each boom of the harbor tower. Spawned once (the tower's chunk remembers). */
+    private void navySpawn(World w, boolean again) {
+        NamespacedKey k = new NamespacedKey(plugin, "infernal_navy");
+        Chunk ch = w.getChunkAt((Infernal.HARBOR_X + CX) >> 4, (Infernal.HARBOR_Z + CZ) >> 4);
+        if (!again && ch.getPersistentDataContainer().has(k, PersistentDataType.BYTE)) return;
+        org.bukkit.entity.EntityType type;
+        try { type = org.bukkit.entity.EntityType.valueOf("HAPPY_GHAST"); } catch (IllegalArgumentException ex) { plugin.getLogger().info("[Infernal] this server has no happy ghasts: the navy's moorings stay empty."); return; }
+        if (again) for (UUID id : new ArrayList<>(navy)) { org.bukkit.entity.Entity e = Bukkit.getEntity(id); if (e != null) e.remove(); navy.remove(id); }
+        String[] harness = {"LIGHT_BLUE_HARNESS", "BLACK_HARNESS", "RED_HARNESS", "LIGHT_BLUE_HARNESS", "BLACK_HARNESS", "RED_HARNESS"};
+        for (int i = 0; i < 6; i++) {
+            int[] m = Infernal.mooring(i);
+            Location at = new Location(w, m[0] + CX + 0.5, m[1], m[2] + CZ + 0.5);
+            try {
+                org.bukkit.entity.Entity e = w.spawnEntity(at, type, false);
+                e.addScoreboardTag(NAVY); e.addScoreboardTag(NAVY + "_" + i);
+                e.setPersistent(true);
+                e.customName(net.kyori.adventure.text.Component.text("Navy Ghast " + (i + 1), net.kyori.adventure.text.format.NamedTextColor.AQUA));
+                if (e instanceof org.bukkit.entity.LivingEntity le) {
+                    le.setRemoveWhenFarAway(false);
+                    Material h = Material.matchMaterial(harness[i]);
+                    if (h != null && le.getEquipment() != null) try { le.getEquipment().setItem(EquipmentSlot.valueOf("BODY"), new ItemStack(h)); } catch (Throwable ignored) { }
+                }
+                navy.add(e.getUniqueId());
+            } catch (Throwable t) { plugin.getLogger().warning("[Infernal] couldn't spawn a navy ghast: " + t); return; }
+        }
+        ch.getPersistentDataContainer().set(k, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    @EventHandler
+    public void onEntities(org.bukkit.event.world.EntitiesLoadEvent e) {
+        if (!ours(e.getWorld())) return;
+        for (org.bukkit.entity.Entity en : e.getEntities()) if (en.getScoreboardTags().contains(NAVY)) navy.add(en.getUniqueId());
+    }
+
+    /** A riderless navy ghast that drifted more than 45 blocks from its boom goes back to it. */
+    private void navyTether(World w) {
+        for (UUID id : new ArrayList<>(navy)) {
+            org.bukkit.entity.Entity e = Bukkit.getEntity(id);
+            if (e == null) continue;
+            if (e.isDead()) { navy.remove(id); continue; }
+            if (!e.getPassengers().isEmpty()) continue;
+            int i = -1;
+            for (String t : e.getScoreboardTags()) if (t.startsWith(NAVY + "_")) try { i = Integer.parseInt(t.substring(NAVY.length() + 1)); } catch (NumberFormatException ignored) { }
+            if (i < 0) continue;
+            int[] m = Infernal.mooring(i);
+            Location home = new Location(w, m[0] + CX + 0.5, m[1], m[2] + CZ + 0.5);
+            if (!e.getWorld().equals(w) || e.getLocation().distanceSquared(home) > 45 * 45) e.teleport(home);
+        }
+    }
+
+    // ------------------------------------------------------------------ where things are
+
+    private static int lx(Location l) { return l.getBlockX() - CX; }
+    private static int lz(Location l) { return l.getBlockZ() - CZ; }
+    boolean inDome(Location l) { return ours(l.getWorld()) && Infernal.out(lx(l), lz(l)) < 1.03; }
+    boolean inPrison(Location l) { return ours(l.getWorld()) && InfernalPrison.inside(lx(l), l.getBlockY(), lz(l)); }
+    private Block at(World w, int x, int y, int z) { return w.getBlockAt(x + CX, y, z + CZ); }
+    private boolean staff(Player p) { return p.hasPermission("faultlineworld.prison"); }
+
+    // ------------------------------------------------------------------ the base: no mobs, no spreading fire
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSpawn(CreatureSpawnEvent e) {
+        Location l = e.getLocation();
+        if (!ours(l.getWorld())) return;
+        CreatureSpawnEvent.SpawnReason r = e.getSpawnReason();
+        if (r == CreatureSpawnEvent.SpawnReason.SPAWNER_EGG || r == CreatureSpawnEvent.SpawnReason.COMMAND || r == CreatureSpawnEvent.SpawnReason.CUSTOM) return;
+        int x = lx(l), z = lz(l);
+        if (InfernalPrison.inside(x, l.getBlockY(), z) || Infernal.out(x, z) < 1 && Infernal.baseZone(x, z)) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true) public void onBurn(BlockBurnEvent e) { if (inDome(e.getBlock().getLocation())) e.setCancelled(true); }
+    @EventHandler(ignoreCancelled = true) public void onIgnite(BlockIgniteEvent e) {
+        if (e.getCause() != BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL && e.getCause() != BlockIgniteEvent.IgniteCause.FIREBALL && inDome(e.getBlock().getLocation())) e.setCancelled(true);
+    }
+    @EventHandler(ignoreCancelled = true) public void onSpread(BlockSpreadEvent e) { if (e.getSource().getType() == Material.FIRE && inDome(e.getBlock().getLocation())) e.setCancelled(true); }
+
+    // ------------------------------------------------------------------ the prison's rules
+
+    private static boolean goodPick(ItemStack it) {
+        if (it == null) return false;
+        Material m = it.getType();
+        return m == Material.IRON_PICKAXE || m == Material.DIAMOND_PICKAXE || m == Material.NETHERITE_PICKAXE;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent e) {
+        if (!inPrison(e.getBlock().getLocation())) return;
+        Player p = e.getPlayer();
+        if (p.getGameMode() == GameMode.CREATIVE && staff(p)) return;
+        if (goodPick(p.getInventory().getItemInMainHand())) return;
+        e.setCancelled(true);
+        tell(p, ChatColor.RED + "These walls only give to an iron pickaxe or better.");
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent e) { if (inmates.containsKey(e.getPlayer().getUniqueId()) && inPrison(e.getBlock().getLocation())) e.setCancelled(true); }
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBucket(PlayerBucketEmptyEvent e) { if (inmates.containsKey(e.getPlayer().getUniqueId()) && inPrison(e.getBlock().getLocation())) e.setCancelled(true); }
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBucketFill(PlayerBucketFillEvent e) { if (inmates.containsKey(e.getPlayer().getUniqueId()) && inPrison(e.getBlock().getLocation())) e.setCancelled(true); }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onExplode(EntityExplodeEvent e) { if (ours(e.getLocation().getWorld())) e.blockList().removeIf(b -> InfernalPrison.inside(b.getX() - CX, b.getY(), b.getZ() - CZ)); }
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent e) { if (ours(e.getBlock().getWorld())) e.blockList().removeIf(b -> InfernalPrison.inside(b.getX() - CX, b.getY(), b.getZ() - CZ)); }
+    @EventHandler(ignoreCancelled = true)
+    public void onPiston(BlockPistonExtendEvent e) { for (Block b : e.getBlocks()) if (inPrison(b.getLocation())) { e.setCancelled(true); return; } }
+    @EventHandler(ignoreCancelled = true)
+    public void onPistonBack(BlockPistonRetractEvent e) { for (Block b : e.getBlocks()) if (inPrison(b.getLocation())) { e.setCancelled(true); return; } }
+
+    /** Nobody teleports out of the prison (commands, plugins, pearls, chorus fruit, portals): you walk out, or you're dug out. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        Player p = e.getPlayer();
+        if (passing.contains(p.getUniqueId()) || e.getTo() == null || !inPrison(e.getFrom())) return;
+        if (staff(p) && !inmates.containsKey(p.getUniqueId())) return;
+        if (inPrison(e.getTo())) {
+            // a pearl or fruit can't carry an inmate through their own cell's walls either
+            if (inmates.containsKey(p.getUniqueId()) && (e.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL || e.getCause() == PlayerTeleportEvent.TeleportCause.CONSUMABLE_EFFECT)) { e.setCancelled(true); tell(p, ChatColor.RED + "Nothing carries you out of here."); }
+            return;
+        }
+        e.setCancelled(true);
+        tell(p, ChatColor.RED + "You can't teleport out of the prison.");
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onCommandLine(PlayerCommandPreprocessEvent e) {
+        Player p = e.getPlayer();
+        if (!inPrison(p.getLocation()) || staff(p) && !inmates.containsKey(p.getUniqueId())) return;
+        String label = e.getMessage().substring(1).split("\\s+")[0].toLowerCase(Locale.ROOT);
+        if (label.contains(":")) label = label.substring(label.indexOf(':') + 1);
+        List<String> blocked = plugin.getConfig().getStringList("prison.blocked-commands");
+        if (blocked.isEmpty()) blocked = List.of("tpa", "tpahere", "tpaccept", "tpyes", "tpask", "call", "home", "homes", "spawn", "warp", "warps", "back", "rtp", "wild", "tpr", "den", "dome", "halcyon", "offtp", "lastdeath");
+        if (!blocked.contains(label)) return;
+        e.setCancelled(true);
+        p.sendMessage(ChatColor.RED + "You can't use that in the prison.");
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRespawn(PlayerRespawnEvent e) {
+        Integer cell = inmates.get(e.getPlayer().getUniqueId());
+        World w = world();
+        if (cell == null || w == null) return;
+        e.setRespawnLocation(cellSpot(w, cell));
+    }
+
+    private Location cellSpot(World w, int cell) {
+        int[] c = CELLS.get(Math.max(0, Math.min(CELLS.size() - 1, cell)));
+        return new Location(w, c[0] + CX + 0.5, c[1], c[2] + CZ + 0.5);
+    }
+
+    private void tell(Player p, String msg) {
+        long now = System.currentTimeMillis();
+        Long last = told.get(p.getUniqueId());
+        if (last != null && now - last < 1500) return;
+        told.put(p.getUniqueId(), now);
+        p.sendActionBar(net.kyori.adventure.text.Component.text(ChatColor.stripColor(msg), net.kyori.adventure.text.format.NamedTextColor.RED));
+    }
+
+    // ------------------------------------------------------------------ the machines
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onUse(PlayerInteractEvent e) {
+        if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND || e.getClickedBlock() == null) return;
+        Block b = e.getClickedBlock();
+        if (!ours(b.getWorld())) return;
+        Ctl c = controls.get(key(b.getX() - CX, b.getY(), b.getZ() - CZ));
+        Player p = e.getPlayer();
+        if (c == null) { if ((b.getType() == Material.IRON_BARS || b.getType() == Material.CHISELED_POLISHED_BLACKSTONE) && cellDoor(p, b)) e.setCancelled(true); return; }
+        boolean isLever = b.getType() == Material.LEVER;
+        if (inmates.containsKey(p.getUniqueId())) { e.setCancelled(true); tell(p, ChatColor.RED + "Inmates don't touch the controls."); return; }
+        String role = c.role;
+        if ((lockdown || alarm()) && !role.equals("lockdown") && !(staff(p) && p.getGameMode() == GameMode.CREATIVE)) {
+            e.setCancelled(true);
+            tell(p, ChatColor.RED + (lockdown ? "LOCKDOWN: every control is dead." : "ALARM: the gates are sealed."));
+            b.getWorld().playSound(b.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 0.8f, 0.5f);
+            return;
+        }
+        World w = b.getWorld();
+        if (!isLever) {
+            if (role.startsWith("open:")) { gate(w, role.substring(5), true, 160); return; }
+            switch (role) {
+                case "air:out" -> airlock(w, "maw_out", p);
+                case "air:in" -> airlock(w, "maw_in", p);
+                case "air:mid" -> airlock(w, open.contains("maw_out") ? "maw_in" : open.contains("maw_in") ? "maw_out" : lastAir.equals("maw_out") ? "maw_in" : "maw_out", p);
+                default -> { }
+            }
+            return;
+        }
+        // a lever: read it once the game has thrown it
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            boolean on = b.getBlockData() instanceof Powerable pw && pw.isPowered();
+            if (role.startsWith("gate:")) gate(w, role.substring(5), on, 0);
+            else if (role.equals("curtain")) curtain(w, on);
+            else if (role.equals("lockdown")) lockdown(w, on, p.getName());
+        });
+    }
+
+    private boolean alarm() { return System.currentTimeMillis() < alarmUntil; }
+
+    /** The Maw: the two gates never stand open together. */
+    private void airlock(World w, String want, Player p) {
+        String other = want.equals("maw_out") ? "maw_in" : "maw_out";
+        lastAir = want;
+        if (open.contains(other) || moving.contains(other)) {
+            tell(p, ChatColor.YELLOW + "The other gate is closing first...");
+            gate(w, other, false, 0);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (!lockdown && !alarm()) gate(w, want, true, 160); }, 24L);
+        } else gate(w, want, true, 160);
+    }
+
+    /** Raises (opens) or drops a gate, a row every 2 ticks. {@code autoClose} > 0 = it drops again after that many ticks. */
+    private void gate(World w, String id, boolean wantOpen, int autoClose) {
+        Gate g = GATES.get(id);
+        if (g == null || moving.contains(id) || open.contains(id) == wantOpen) return;
+        moving.add(id);
+        BlockData bars = Infernal.b(g.bars), air = Material.AIR.createBlockData();
+        int rows = g.y1 - g.y0 + 1;
+        Location mid = new Location(w, (g.x0 + g.x1) / 2.0 + CX + 0.5, g.y0, (g.z0 + g.z1) / 2.0 + CZ + 0.5);
+        w.playSound(mid, wantOpen ? Sound.BLOCK_IRON_DOOR_OPEN : Sound.BLOCK_IRON_DOOR_CLOSE, 1.2f, 0.5f);
+        for (int i = 0; i < rows; i++) {
+            int row = i;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                int y = wantOpen ? g.y0 + row : g.y1 - row;
+                for (int x = g.x0; x <= g.x1; x++) for (int z = g.z0; z <= g.z1; z++) {
+                    Block b = at(w, x, y, z);
+                    if (b.getChunk().isLoaded()) b.setBlockData(wantOpen ? air : bars, false);
+                }
+                w.playSound(mid, Sound.BLOCK_CHAIN_PLACE, 0.9f, wantOpen ? 0.7f : 0.5f);
+                if (row == rows - 1) {
+                    moving.remove(id);
+                    if (wantOpen) open.add(id); else { open.remove(id); w.playSound(mid, Sound.BLOCK_ANVIL_LAND, 0.4f, 0.5f); }
+                    if (wantOpen && autoClose > 0) Bukkit.getScheduler().runTaskLater(plugin, () -> gate(w, id, false, 0), autoClose);
+                }
+            }, 2L * i + 1);
+        }
+    }
+
+    /** The corridor's lava curtain: the drain's grate slides away, then lava drops out of the roof. */
+    private void curtain(World w, boolean on) {
+        if (curtain == on) return;
+        curtain = on; saveData();
+        Location mid = new Location(w, CUR_X + CX + 0.5, DECK + 2, MZ + CZ + 0.5);
+        if (on) {
+            w.playSound(mid, Sound.BLOCK_PISTON_CONTRACT, 1f, 0.6f);
+            for (int z = MZ - 2; z <= MZ + 2; z++) at(w, CUR_X, DECK, z).setType(Material.AIR, false);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (!curtain) return; for (int z = MZ - 2; z <= MZ + 2; z++) at(w, CUR_X, CUR_Y, z).setType(Material.LAVA, true); w.playSound(mid, Sound.ITEM_BUCKET_EMPTY_LAVA, 1.2f, 0.6f); }, 12L);
+        } else {
+            for (int z = MZ - 2; z <= MZ + 2; z++) at(w, CUR_X, CUR_Y, z).setType(Material.AIR, true);
+            w.playSound(mid, Sound.BLOCK_LAVA_EXTINGUISH, 1f, 0.7f);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (curtain) return;
+                for (int z = MZ - 2; z <= MZ + 2; z++) { for (int y = DECK - 3; y < CUR_Y; y++) { Block b = at(w, CUR_X, y, z); if (b.getType() == Material.LAVA) b.setType(Material.AIR, false); } at(w, CUR_X, DECK, z).setBlockData(Infernal.GRATE, false); }
+                w.playSound(mid, Sound.BLOCK_PISTON_EXTEND, 1f, 0.6f);
+            }, 100L);
+        }
+    }
+
+    private final Set<Long> openCells = new HashSet<>();
+
+    /** A cell's door: its two bars, or the keystone over them, clicked = the bars lift / drop. */
+    private boolean cellDoor(Player p, Block b) {
+        int[] d = InfernalPrison.door(b.getX() - CX, b.getY(), b.getZ() - CZ);
+        if (d == null) return false;
+        if (inmates.containsKey(p.getUniqueId())) { tell(p, ChatColor.RED + "Inmates don't touch the doors."); return true; }
+        if ((lockdown || alarm()) && !(staff(p) && p.getGameMode() == GameMode.CREATIVE)) { tell(p, ChatColor.RED + (lockdown ? "LOCKDOWN: every door is sealed." : "ALARM: the doors are sealed.")); return true; }
+        long k = key(d[0], d[1], d[2]);
+        World w = b.getWorld();
+        Block lower = at(w, d[0], d[1], d[2]);
+        boolean open = lower.getType() != Material.IRON_BARS;
+        setCell(w, d, open);
+        if (open) openCells.remove(k); else openCells.add(k);
+        w.playSound(lower.getLocation(), open ? Sound.BLOCK_IRON_DOOR_CLOSE : Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.7f);
+        return true;
+    }
+    private void setCell(World w, int[] d, boolean shut) {
+        BlockData bd = shut ? Infernal.b(d[3] == 0 ? BARS_Z : BARS_X) : Material.AIR.createBlockData();
+        for (int y = d[1]; y <= d[1] + 1; y++) { Block c = at(w, d[0], y, d[2]); if (c.getWorld().isChunkLoaded(c.getX() >> 4, c.getZ() >> 4)) c.setBlockData(bd, false); }
+    }
+
+    private void lockdown(World w, boolean on, String by) {
+        if (lockdown == on) return;
+        lockdown = on; saveData();
+        lamps(w, on);
+        if (on) {
+            for (String id : new ArrayList<>(open)) gate(w, id, false, 0);
+            curtain(w, true);
+            for (Long k : new ArrayList<>(openCells)) { int x = (int) (k >> 40) - 4096, y = (int) ((k >> 26) & 0x3FFF), z = (int) (k & 0x3FFFFFF) - 4096; int[] d = InfernalPrison.door(x, y, z); if (d != null) setCell(w, d, true); }
+            openCells.clear();
+            // the levers that no longer match what they drive are thrown back
+            for (Ctl c : CTLS) if (c.role.startsWith("gate:")) lever(w, c, false); else if (c.role.equals("curtain")) lever(w, c, true);
+        }
+        for (Ctl c : CTLS) if (c.role.equals("lockdown")) lever(w, c, on);
+        for (Player p : w.getPlayers()) if (inPrison(p.getLocation())) {
+            p.sendTitle(on ? ChatColor.DARK_RED + "LOCKDOWN" : ChatColor.GRAY + "Lockdown lifted", "", 5, 50, 15);
+            p.playSound(p.getLocation(), on ? Sound.BLOCK_BELL_RESONATE : Sound.BLOCK_BEACON_DEACTIVATE, 1.5f, 0.5f);
+        }
+        plugin.getLogger().info("[Prison] lockdown " + (on ? "ON" : "off") + " by " + by);
+    }
+
+    private void lever(World w, Ctl c, boolean on) {
+        Block b = at(w, c.x, c.y, c.z);
+        if (b.getChunk().isLoaded() && b.getBlockData() instanceof Powerable pw && b.getType() == Material.LEVER && pw.isPowered() != on) { pw.setPowered(on); b.setBlockData((BlockData) pw, false); }
+    }
+
+    private void lamps(World w, boolean lit) {
+        BlockData d = Infernal.b("redstone_lamp[lit=" + lit + "]");
+        for (int[] l : LAMPS) { Block b = at(w, l[0], l[1], l[2]); if (b.getWorld().isChunkLoaded(b.getX() >> 4, b.getZ() >> 4) && b.getType() == Material.REDSTONE_LAMP) b.setBlockData(d, false); }
+        for (int x = SCAN[0] + 1; x <= SCAN[0] + 2; x++) for (int z = MZ - 2; z <= MZ + 2; z++) for (int y = DECK + 6; y <= DECK + 7; y++) { Block b = at(w, x, y, z); if (b.getWorld().isChunkLoaded(b.getX() >> 4, b.getZ() >> 4) && b.getType() == Material.REDSTONE_LAMP) b.setBlockData(d, false); }
+    }
+
+    private static final Set<Material> CONTRABAND = EnumSet.of(Material.ENDER_PEARL, Material.CHORUS_FRUIT, Material.TNT, Material.END_CRYSTAL, Material.TNT_MINECART, Material.WIND_CHARGE);
+
+    /** The scanner: anyone walking through the detector with a pickaxe, pearls, chorus fruit or explosives trips the alarm. */
+    @EventHandler(ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent e) {
+        Location t = e.getTo();
+        if (t == null || t.getBlockX() == e.getFrom().getBlockX() && t.getBlockZ() == e.getFrom().getBlockZ()) return;
+        if (!ours(t.getWorld())) return;
+        int x = lx(t), z = lz(t), y = t.getBlockY();
+        if (x < SCAN[0] || x > SCAN[3] || z < SCAN[2] || z > SCAN[5] || y < SCAN[1] || y > SCAN[4]) return;
+        Player p = e.getPlayer();
+        if (staff(p) || p.getGameMode() == GameMode.SPECTATOR || !plugin.getConfig().getBoolean("prison.scanner", true)) return;
+        long now = System.currentTimeMillis();
+        Long last = scanned.get(p.getUniqueId());
+        if (last != null && now - last < 5000) return;
+        scanned.put(p.getUniqueId(), now);
+        String found = null;
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (it == null) continue;
+            Material m = it.getType();
+            if (m.name().endsWith("_PICKAXE") || CONTRABAND.contains(m)) { found = m.name().toLowerCase(Locale.ROOT).replace('_', ' '); break; }
+        }
+        World w = t.getWorld();
+        if (found == null) { w.playSound(t, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.6f); return; }
+        alarmUntil = now + plugin.getConfig().getInt("prison.alarm-seconds", 30) * 1000L;
+        for (String id : new String[]{"maw_in", "maw_out", "hall", "pit"}) gate(w, id, false, 0);
+        for (Ctl c : CTLS) if (c.role.equals("gate:hall")) lever(w, c, false);
+        p.sendTitle(ChatColor.DARK_RED + "CONTRABAND", ChatColor.RED + found + " detected", 5, 50, 15);
+        plugin.getLogger().info("[Prison] ALARM: " + p.getName() + " walked into the scanner carrying " + found);
+        for (Player o : Bukkit.getOnlinePlayers()) if (staff(o)) o.sendMessage(ChatColor.DARK_RED + "[Prison] " + ChatColor.RED + "ALARM: " + p.getName() + " carried " + found + " into the scanner.");
+    }
+
+    private boolean flash;
+    private int secs;
+    private void second() {
+        World w = world();
+        if (w == null) return;
+        if (++secs % 10 == 0) navyTether(w);
+        // the alarm: lamps flashing, a bell
+        if (alarm() || flash) {
+            flash = alarm() && !flash;
+            if (!lockdown) lamps(w, flash);
+            if (alarm()) w.playSound(new Location(w, SCAN[0] + CX, DECK + 3, MZ + CZ), Sound.BLOCK_BELL_USE, 3f, 0.6f);
+        }
+        // an inmate who got out of the prison alive is free
+        for (UUID id : new ArrayList<>(inmates.keySet())) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || p.isDead() || passing.contains(id)) continue;
+            if (inPrison(p.getLocation())) continue;
+            inmates.remove(id); saveData();
+            p.sendMessage(ChatColor.GOLD + "You're out of the prison. You're free.");
+            plugin.getLogger().info("[Prison] " + p.getName() + " ESCAPED the prison at " + p.getLocation().getBlockX() + " " + p.getLocation().getBlockY() + " " + p.getLocation().getBlockZ());
+            for (Player o : Bukkit.getOnlinePlayers()) if (staff(o)) o.sendMessage(ChatColor.DARK_RED + "[Prison] " + ChatColor.RED + p.getName() + " escaped the prison.");
+        }
+    }
+
+    @EventHandler public void onQuit(PlayerQuitEvent e) { told.remove(e.getPlayer().getUniqueId()); scanned.remove(e.getPlayer().getUniqueId()); }
+
+    // ------------------------------------------------------------------ data
+
+    private void loadData() {
+        if (!file.exists()) return;
+        YamlConfiguration y = new YamlConfiguration();
+        try { y.load(file); } catch (Exception ex) { plugin.getLogger().warning("[Prison] prison.yml couldn't be read (" + ex.getMessage() + "); it's kept as prison.yml.broken"); file.renameTo(new File(file.getParentFile(), "prison.yml.broken-" + System.currentTimeMillis())); return; }
+        lockdown = y.getBoolean("lockdown"); curtain = y.getBoolean("curtain");
+        var s = y.getConfigurationSection("inmates");
+        if (s != null) for (String k : s.getKeys(false)) try { UUID id = UUID.fromString(k); inmates.put(id, s.getInt(k + ".cell")); inmateNames.put(id, s.getString(k + ".name", "?")); } catch (IllegalArgumentException ignored) { }
+    }
+
+    private void saveData() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.set("lockdown", lockdown); y.set("curtain", curtain);
+        for (Map.Entry<UUID, Integer> e : inmates.entrySet()) { y.set("inmates." + e.getKey() + ".cell", e.getValue()); y.set("inmates." + e.getKey() + ".name", inmateNames.getOrDefault(e.getKey(), "?")); }
+        try {
+            file.getParentFile().mkdirs();
+            File tmp = new File(file.getParentFile(), "prison.yml.tmp");
+            Files.writeString(tmp.toPath(), y.saveToString());
+            try { Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+            catch (Exception ex) { Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING); }
+        } catch (Exception ex) { plugin.getLogger().warning("[Prison] couldn't save prison.yml: " + ex.getMessage()); }
+    }
+
+    // ------------------------------------------------------------------ commands
+
+    /** /fworld infernal ... */
+    boolean infernalCommand(CommandSender s, String[] a) {
+        World w = world();
+        if (w == null) { s.sendMessage(ChatColor.RED + "There's no Nether world loaded."); return true; }
+        String sub = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "status";
+        switch (sub) {
+            case "tp", "prison", "castle", "statue" -> {
+                if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
+                int x, y, z;
+                if (sub.equals("prison")) { x = 140; y = DECK + 1; z = MZ; }
+                else if (sub.equals("castle")) { x = Infernal.PX; y = Infernal.FLOOR + 1; z = Infernal.CASTLE_Z0 - 6; }
+                else if (sub.equals("statue")) { x = Infernal.PX; y = Infernal.FLOOR + 1; z = Infernal.STATUE_Z - 74; }
+                else { x = Infernal.PX; y = Infernal.FLOOR + 1; z = Infernal.RZ - Infernal.R + 40; }
+                Location to = new Location(w, x + CX + 0.5, y, z + CZ + 0.5, sub.equals("prison") ? 90 : 0, 0);
+                passing.add(p.getUniqueId());
+                w.getChunkAtAsync(to).thenAccept(c -> { p.teleport(to); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(p.getUniqueId()), 5L); });
+                p.sendMessage(ChatColor.GOLD + "[Infernal] " + sub + ": " + to.getBlockX() + " " + to.getBlockY() + " " + to.getBlockZ() + " (chunks you reach before they're built finish a moment later)");
+            }
+            case "build" -> {
+                wanted.clear();
+                int c0x = (CX - Infernal.R - 48) >> 4, c1x = (CX + Infernal.R + 48) >> 4, c0z = (CZ + Infernal.RZ - Infernal.R - 80) >> 4, c1z = (CZ + Infernal.RZ + Infernal.R + 48) >> 4;
+                for (int cx = c0x; cx <= c1x; cx++) for (int cz = c0z; cz <= c1z; cz++) if (Infernal.touches((cx << 4) - CX, (cz << 4) - CZ)) wanted.add(ck(cx, cz));
+                wantedTotal = wanted.size(); buildFor = s;
+                s.sendMessage(ChatColor.GOLD + "[Infernal] building " + wantedTotal + " chunks round " + CX + ", " + CZ + " in " + w.getName() + " (a few minutes; chunks already built are skipped).");
+            }
+            case "navy" -> { navySpawn(w, true); s.sendMessage(ChatColor.GOLD + "[Infernal] the navy's six ghasts are at their booms (" + (Infernal.HARBOR_X + CX) + ", " + (Infernal.HARBOR_Z + CZ) + ")."); }
+            case "harbor" -> {
+                if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
+                Location to = new Location(w, Infernal.HARBOR_X + 20 + CX + 0.5, Infernal.FLOOR + 1, Infernal.HARBOR_Z + CZ + 0.5, 90, 0);
+                w.getChunkAtAsync(to).thenAccept(c -> p.teleport(to));
+            }
+            case "rebuild" -> {
+                if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
+                Chunk ch = p.getLocation().getChunk();
+                ch.getPersistentDataContainer().remove(done); consider(ch);
+                s.sendMessage(ChatColor.GOLD + "[Infernal] this chunk is being painted again.");
+            }
+            default -> s.sendMessage(ChatColor.GOLD + "[Infernal] " + (Infernal.ready ? "ready" : "NOT loaded (see the console)") + " in " + w.getName() + " at " + CX + ", " + CZ + " (floor y " + Infernal.FLOOR + "). "
+                    + queue.size() + " chunks waiting to be painted. /fworld infernal <tp|statue|castle|harbor|prison|build|rebuild|navy>. Biome: "
+                    + (lookup("faultline:infernal") != null ? "faultline:infernal" : "the datapack's biome isn't loaded yet (restart once more)"));
+        }
+        return true;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
+        World w = world();
+        if (w == null) { s.sendMessage(ChatColor.RED + "There's no Nether world loaded."); return true; }
+        String sub = a.length > 0 ? a[0].toLowerCase(Locale.ROOT) : "list";
+        switch (sub) {
+            case "jail" -> {
+                Player t = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : null;
+                if (t == null) { s.sendMessage(ChatColor.RED + "/prison jail <online player> [cell 1-" + (CELLS.size() - 1) + "|vault]"); return true; }
+                int cell;
+                if (a.length > 2 && a[2].equalsIgnoreCase("vault")) cell = CELLS.size() - 1;
+                else if (a.length > 2) { try { cell = Math.max(1, Math.min(CELLS.size() - 1, Integer.parseInt(a[2]))) - 1; } catch (NumberFormatException ex) { s.sendMessage(ChatColor.RED + "That's not a cell number."); return true; } }
+                else { cell = 0; Set<Integer> used = new HashSet<>(inmates.values()); while (used.contains(cell) && cell < CELLS.size() - 2) cell++; }
+                inmates.put(t.getUniqueId(), cell); inmateNames.put(t.getUniqueId(), t.getName()); saveData();
+                Location to = cellSpot(w, cell);
+                int fc = cell;
+                passing.add(t.getUniqueId());
+                w.getChunkAtAsync(to).thenAccept(c -> { t.leaveVehicle(); t.teleport(to); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(t.getUniqueId()), 5L); });
+                t.sendMessage(ChatColor.DARK_RED + "You've been locked in the prison. " + ChatColor.GRAY + "Only someone with an iron pickaxe or better gets you out.");
+                s.sendMessage(ChatColor.GOLD + "[Prison] " + t.getName() + " is in " + (fc == CELLS.size() - 1 ? "the Vault" : "cell " + (fc + 1)) + ".");
+                plugin.getLogger().info("[Prison] " + s.getName() + " jailed " + t.getName() + " (cell " + (fc + 1) + ")");
+            }
+            case "release", "free" -> {
+                if (a.length < 2) { s.sendMessage(ChatColor.RED + "/prison release <player>"); return true; }
+                UUID id = null;
+                for (Map.Entry<UUID, String> e : inmateNames.entrySet()) if (e.getValue().equalsIgnoreCase(a[1]) && inmates.containsKey(e.getKey())) id = e.getKey();
+                if (id == null) { s.sendMessage(ChatColor.RED + a[1] + " isn't an inmate."); return true; }
+                inmates.remove(id); saveData();
+                Player t = Bukkit.getPlayer(id);
+                if (t != null) {
+                    Location out = new Location(w, Infernal.HEAD_X + CX + 0.5, Infernal.FLOOR + 1, Infernal.HEAD_Z - 12 + CZ + 0.5);
+                    passing.add(id);
+                    UUID fid = id;
+                    w.getChunkAtAsync(out).thenAccept(c -> { t.teleport(out); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(fid), 5L); });
+                    t.sendMessage(ChatColor.GOLD + "You've been released.");
+                }
+                s.sendMessage(ChatColor.GOLD + "[Prison] " + a[1] + " is released.");
+                plugin.getLogger().info("[Prison] " + s.getName() + " released " + a[1]);
+            }
+            case "lockdown" -> {
+                boolean on = a.length > 1 ? a[1].equalsIgnoreCase("on") : !lockdown;
+                lockdown(w, on, s.getName());
+                s.sendMessage(ChatColor.GOLD + "[Prison] lockdown " + (on ? "ON" : "off") + ".");
+            }
+            case "alarm" -> { alarmUntil = a.length > 1 && a[1].equalsIgnoreCase("off") ? 0 : System.currentTimeMillis() + 30000; s.sendMessage(ChatColor.GOLD + "[Prison] alarm " + (alarm() ? "ringing for 30 s" : "off") + "."); }
+            default -> {
+                s.sendMessage(ChatColor.GOLD + "[Prison] " + inmates.size() + " inmate(s)" + (lockdown ? ChatColor.DARK_RED + " · LOCKDOWN" : "") + ChatColor.GOLD + " · curtain " + (curtain ? "on" : "off") + " · " + (CELLS.size() - 1) + " cells + the Vault");
+                for (Map.Entry<UUID, Integer> e : inmates.entrySet()) s.sendMessage(ChatColor.GRAY + " - " + inmateNames.getOrDefault(e.getKey(), "?") + ": " + (e.getValue() == CELLS.size() - 1 ? "the Vault" : "cell " + (e.getValue() + 1)) + (Bukkit.getPlayer(e.getKey()) == null ? " (offline)" : ""));
+                s.sendMessage(ChatColor.GRAY + "/prison jail <player> [cell|vault] · release <player> · lockdown [on|off] · alarm [off]");
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
+        if (a.length == 1) return List.of("jail", "release", "list", "lockdown", "alarm");
+        if (a.length == 2 && a[0].equalsIgnoreCase("release")) return new ArrayList<>(inmateNames.values());
+        if (a.length == 3 && a[0].equalsIgnoreCase("jail")) return List.of("vault");
+        return null;
+    }
+}

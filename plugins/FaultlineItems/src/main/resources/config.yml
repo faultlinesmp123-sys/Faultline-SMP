@@ -398,7 +398,7 @@ item-textures:
   hash: "16b6296c8c68c71de32b30dc79570373a99ea0a0"
   # The Dark Ocean's music, a second pack sent beside the main one (empty url = not sent)
   music-url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineDeepMusic.zip"
-  music-hash: "7cabbbf7399b157d7891b6267dea51233152225e"
+  music-hash: "4811347b03b0b660c71a626754a373e3ec638678"
   # 1.2.72: the bendy emote body (core shader + body part models), only sent to 26.2 games (emotes.rig-protocols)
   emotes-url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineEmotes.zip"
   emotes-hash: ""             # empty = worked out from the file (auto-hash)
@@ -706,7 +706,7 @@ owner-only:                        # 2.0: /adminmenu, /itemsmenu and /ability li
 abilities:                         # 2.0: the OUTLAW abilities. Only the owner gets the items (/adminmenu). Right-clicking one = yours forever
   enabled: true
   outlaws:                         # every ability holder is an outlaw:
-    kinds: [frost, aim, speed, hops, shade]
+    kinds: [frost, leap, aim, speed, hops, all]
     invisible: true                #   invisible until ANOTHER PLAYER pops their totem (a fall / mob pop keeps them hidden)
     visible-after-pop-seconds: 300 #   then visible this long (or until they respawn)
     head-on-death: true          # killed by a player (or combat logging) with no totem = their real head drops, 100% (a dupe kick never)
@@ -720,8 +720,17 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     hide-from-commands: true       #   a non-admin naming an outlaw in a command (/tpa, /msg, /tp...) = "No player was found"
   shroud:                          # /shroud (or sneak + F looking straight up), outlaws only: chat as ???, no join / leave /
     enabled: true                  #   death lines, nothing on Discord (the Index bridge writes ??? for their name)
+  leap:                            # Leaping: higher jumps, a bigger mace slam
+    jump: 0.6                      #   +60% jump strength (about 3 blocks)
+    safe-fall: 1.0                 #   +100% safe fall distance
+    slam-radius: 4.5               #   a mace slam also hits everything this close to the target
+    slam-share: 0.5                #   ... for this share of the hit
+    slam-knockback: 0.9
   frost:                           # Frostbite: Bedrock combat + a chill + Swiftness I
-    bedrock-attack-speed: 100      #   no attack cooldown (sneak + F or /ability pvp = normal combat)
+    bedrock-attack-speed: 4        #   NERFED: a much shorter attack cooldown, not none (an old 100 reads as 4)
+    crit-multiplier: 1.25          #   air crits (was 1.5)
+    sprint-hit-every: 2            #   the free sprint knockback only on every 2nd hit
+    chill: false                   #   the frost chill + Swiftness I were removed (true = back)
     chance: 0.25                   #   buffed (was 0.12; old 0.5 / 0.12 read as 0.25)
     seconds: 2.5                   #   Slowness for 2.5 s (was 1.5)
     slowness-level: 1
@@ -1306,3 +1315,9 @@ mob-spawning:
 # (over this many seconds; 0 = it starts and stops at once). Bedrock players always get it straight on / off.
 world-block:
   fade-seconds: 3
+
+# THE INFERNAL (the Nether biome FaultlineWorld paints round 4900, -4900): its music loops for everyone inside the dome,
+# never in the prison under the castle (down there it's the plain Nether's own music).
+infernal:
+  music: true
+  music-seconds: 350.2

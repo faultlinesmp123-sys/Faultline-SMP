@@ -83,6 +83,7 @@ windy:
 # /fevent realm <nether|end> <day|night|event>.
 realms:
   enabled: true
+  nether-enabled: false      # the Nether has no nights / events any more (true = back)
   skip-worlds: []            # Nether / End worlds that should have no cycle
   sleep-percent: 0.5         # share of the survival players there who must be asleep
   sleep-seconds: 5

@@ -497,6 +497,7 @@ public final class FaultlineItems extends JavaPlugin {
         chromeRunner = new ChromeRunner(this);
         getServer().getPluginManager().registerEvents(chromeRunner, this);
         if (getCommand("chromerunner") != null) { getCommand("chromerunner").setExecutor(chromeRunner); getCommand("chromerunner").setTabCompleter(chromeRunner); }
+        new InfernalMusic(this); // the Infernal (the Nether): its music, never in the prison
         farlands = new Farlands(this); // 2.0 round 10: harder mobs, Wall Crawlers, Echoes, ghasts, the Rim Trader, chest loot
         farlandsNight = new FarlandsNight(this, farlands); // 2.0: Blood Rain (the Rim Sigil), collapsing walls, Watchers
         outerRim = new OuterRim(this); // 2.0: Rim depth, static storms, fake players, gravity anomalies, Rim Shards, the Rim Chart, Rim Sieges

@@ -4225,9 +4225,57 @@ Notes:
   server; same vanilla argument type, so signed /msg still works; the old node is removed from CommandNode's children /
   arguments maps by reflection); `onAsyncTab` (AsyncTabCompleteEvent) answers with visible online names minus outlaws
   (`hiddenNames`, rebuilt every second on the main thread) + selectors. Non-admin `/list` prints its own list without them.
-- **THE INFERNAL (NOT BUILT YET)**: spec + the owner's files (castle.litematic, statue.litematic, infernal_music.ogg) in
-  `docs/infernal/`: Nether biome far out, outlaw base (castle + statue + path), prison under it (Pandora-style mechanics,
-  leviathan skull gate, iron+ pickaxe only, no tp out), abilities rework, Nether events removed. Read SPEC.md first.
+- **THE INFERNAL (World, Items, Events, Index; same 2.0.0; FaultlineDeepMusic.zip; the owner's files + previews in `docs/infernal/`)**:
+  a burning biome far out in the NETHER holding the OUTLAW BASE. `World/Infernal.java` (pure, LOCAL coordinates = world minus
+  `CX, CZ` = 4900, -4900): a dome (middle local 0,-40, R 360, floor `FLOOR` y 120, roof to y 251: the Nether's bedrock roof is
+  cut away inside it), lava lakes, purple crust veins, fire on every netherrack, burning dead trees (`tree`), flame plumes, SEVEN
+  pillar kinds one per 74-block cell (`helix`, `rings` with lava pouring through, `obelisk` under a skull, a snapped `colossus`
+  whose drums float, a `hanging` fang on chains, `crystals`, a `stairTower`), an arch + tunnel out through the north wall. The
+  base: the owner's CASTLE (`resources/infernal/castle.litematic`, corner local -122,10, its gate faces NORTH) and the winged
+  STATUE (`statue.litematic`, turned half way round = `turn()`, on a dais in a moated plaza at local 6,-120), both re-themed by
+  name tables (`THEME`, `STATUE_THEME`: stone -> blackstone, deepslate -> nether brick, woods -> crimson, pink trees -> nether
+  wart, water -> lava, valuables / chests / hoppers -> harmless blocks: NO LOOT anywhere), the grand road between them (lava
+  under copper grates, braziers, ribbed arches, shrines, fallen columns), a causeway north, a road east to THE DESCENT (a
+  gatehouse at `HEAD_X, HEAD_Z` = 280, 90) and one west to THE GHAST NAVY's harbor (`harbor`: a quay, a mooring tower with a
+  ladder, a ring deck 30 up with six booms; `mooring(i)`). `Buf` = one chunk of blocks (null = leave the Nether's own);
+  `Buf.sx/sy` shift a piece drawn in old coordinates.
+  `World/InfernalPrison.java` = THE PRISON under the castle (x -240..154, z 4..176, y 10..104): the Descent's 130 shallow steps
+  (`stairY`) -> a terrace -> a 140-block bridge lined with spires and arches (roundel at x 60; bridges left / right to two
+  WATCHTOWERS, each with a skywalk into the prison) -> between two horned gate towers (`pylons`) into the jaws of a LEVIATHAN
+  SKULL (`skull`, dripstone fangs) -> the Maw (airlock) -> scanner hall (guard booth, visiting + interrogation rooms) -> the
+  lava curtain -> the Walk -> THE PIT (`PX0..PX1`, `PZ0..PZ1` = 145 x 133, y 12..100): 16 tiers (`T0` 20, pitch 5) of cells in
+  all four walls (`kind(w, u, ty)`: 0 solid / 1 cell / 2 a sealed lava light; 1,721 cells, `CELLS`), a 3-wide walk round every
+  tier, two stair cores behind the north and south walls (`cores`: flights that turn back, a way out at each tier), a round
+  platform in the middle on a pillar with four bridges (the VAULT is a room inside the pillar, down a ladder from a hut on the
+  platform). Off the Walk: the LIBRARY (two storeys, a lava window), the ARMORY (own gate), the MESS HALL; a floor up (`G`): the
+  gallery, barracks and the COMMANDER'S ROOM (war table, the levers, a window over the Pit).
+  `World/InfernalLife.java` (started a tick after the worlds; `infernal:` / `prison:` / `nether-border-size` 13000 in World's
+  config): paints each chunk the first time it loads (queue, `paint-ms-per-tick` 30, chunk PDC `faultlineworld:infernal`;
+  `/fworld infernal build` loads them all, `rebuild` = this chunk again, `tp|statue|castle|harbor|prison`, `navy` = respawn the
+  ghasts), sets the biome `faultline:infernal` (datapack: ember fog, ash, mostly BLAZES; fallback basalt deltas) everywhere but
+  the prison (nether_wastes = the plain Nether's own music there), no mob spawns in the base (+32) or the prison, no fire
+  spread / burning in the dome, six harnessed HAPPY GHASTS at the booms (tag `faultline_navy`, pulled back when they drift 45+
+  with no rider). PRISON RULES: blocks there only break with an IRON / DIAMOND / NETHERITE PICKAXE (anyone; the base above is
+  NOT protected), explosions and pistons spare it, nobody teleports out (commands in `prison.blocked-commands`, plugin / command
+  teleports, pearls, chorus fruit, portals; `faultlineworld.prison` (op) passes), `/prison jail <player> [cell|vault]`,
+  `release`, `list`, `lockdown [on|off]`, `alarm`: inmates respawn in their cell, can't place / bucket / use controls, and are
+  FREE the moment they get out of the prison alive (logged, staff told). MACHINES are plugin-driven with real levers / buttons
+  as the controls (reliable across chunk borders, unlike generated redstone): gates = boxes of iron bars raised row by row
+  (`GATES`, `CTLS` roles `open:<id>` button / `gate:<id>` lever / `air:out|mid|in` / `curtain` / `lockdown`), the Maw's two
+  gates never open together, the SCANNER (anyone not staff walking through with a pickaxe, pearls, chorus fruit, TNT, crystals,
+  wind charges = ALARM 30 s: gates drop and lock, lamps flash, a bell, staff told), the LAVA CURTAIN (the drain's grate slides
+  away, lava sources drop from the roof slot), CELL DOORS (right-click a cell's bars or the chiseled keystone over them:
+  `InfernalPrison.door`), LOCKDOWN (everything shut, curtain on, controls dead, lamps lit; saved in `prison.yml`).
+  Items: `InfernalMusic` loops `faultline:infernal.music` (Calamity's "Heaven-Sent Abomination", 350.2 s, in
+  FaultlineDeepMusic.zip) in the dome, never in the prison; MobThrottle leaves the Infernal's spawns alone. Events: the NETHER
+  has no nights / events any more (`realms.nether-enabled` false; the End keeps its own).
+  ABILITIES REWORK (`Abilities.Kind`): `frost` = "Bedrock Combat" NERFED (attack speed +4 not +100, air crits x1.25, the free
+  sprint knockback every 2nd hit; the chill + Swiftness are gone, `frost.chill`), NEW `leap` "Leaping" (jump +60%, safe fall
+  x2, a mace slam also hits everything within 4.5 of the target for half: `onLeapSlam`), `aim` Engineer, `speed` Swiftwind
+  (x1.2 + arrows), `hops` Warlord kept, `shade` DELETED (its holders simply have nothing), NEW `all` "Sovereign" = every one of
+  them (`Kind.has`, `Abilities.is`). Checked with `tools/world_preview/InfernalPreview.java` (renders + `stats`: a walk from
+  the Descent reaches every room, tier, tower and all 1,721 cells; every control is in reach). NOT RUN ON A REAL SERVER
+  (FaultlineWorld can't load in MockBukkit). FaultlineWorld isn't reloaded by /faultline reload: RESTART (twice for the biome).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

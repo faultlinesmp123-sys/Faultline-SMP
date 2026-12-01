@@ -302,6 +302,7 @@ final class Infernal {
         plaza(f);
         paste(f, statue, statuePal, STATUE_X - statue.sx / 2, STATUE_Y, STATUE_Z - statue.sz / 2, true, 0);
         paste(f, castle, castlePal, CASTLE_X0, CASTLE_Y0, CASTLE_Z0, false, 0);
+        castlePolish(f);
         InfernalPrison.paint(f);
         settle(f);
         return f;
@@ -852,6 +853,46 @@ final class Infernal {
     // ------------------------------------------------------------------ pasting a build
 
     /** Puts a schematic's blocks in; {@code turned} = rotated half way round. Layers under {@code skipBelow} are left out. */
+    private static boolean free(Buf f, int x, int y, int z) { BlockData d = f.get(x, y, z); return d != null && d.getMaterial().isAir(); }
+    private static void put(Buf f, int x, int y, int z, BlockData d) { if (free(f, x, y, z)) f.set(x, y, z, d); }
+
+    /** The castle after the paste: lights that stuck out under a ceiling become chandeliers, and the great hall (bare in the build) is furnished. */
+    private static void castlePolish(Buf f) {
+        if (castle == null || !f.touches(CASTLE_X0, CASTLE_Z0, CASTLE_X0 + castle.sx - 1, CASTLE_Z0 + castle.sz - 1)) return;
+        for (int x = f.bx; x < f.bx + 16; x++) for (int z = f.bz; z < f.bz + 16; z++) for (int y = CASTLE_Y0 + 2; y < CASTLE_Y0 + castle.sy; y++) {
+            BlockData d = f.get(x, y, z);
+            if (d == null || d.getMaterial() != Material.SHROOMLIGHT || !free(f, x, y - 1, z) || !f.solid(x, y + 1, z)) continue;
+            BlockData up = f.get(x, y + 1, z);
+            if (up.getMaterial() == Material.SHROOMLIGHT || !up.getMaterial().isOccluding()) continue;
+            if (f.solid(x + 1, y, z) || f.solid(x - 1, y, z) || f.solid(x, y, z + 1) || f.solid(x, y, z - 1)) continue;
+            f.set(x, y + 1, z, SHROOM);                                    // the light goes up into the ceiling, a lantern hangs where it was
+            if (free(f, x, y - 2, z) && free(f, x, y - 3, z)) { f.set(x, y, z, CHAIN); f.set(x, y - 1, z, LANTERN_HANG); } else f.set(x, y, z, LANTERN_HANG);
+        }
+        // THE GREAT HALL (schematic x 103..154, z 93..117, floor y 20)
+        int x0 = CASTLE_X0 + 103, x1 = CASTLE_X0 + 154, z0 = CASTLE_Z0 + 93, z1 = CASTLE_Z0 + 117, fy = CASTLE_Y0 + 20, zm = (z0 + z1) / 2;
+        if (!f.touches(x0, z0, x1, z1)) return;
+        for (int x = Math.max(x0, f.bx); x <= Math.min(x1, f.bx + 15); x++) for (int z = Math.max(z0, f.bz); z <= Math.min(z1, f.bz + 15); z++) {
+            if (!free(f, x, fy + 1, z) || !f.solid(x, fy, z)) continue;
+            int az = Math.abs(z - zm), u = x - x0;
+            boolean edge = !free(f, x + 1, fy + 1, z) && f.get(x + 1, fy + 1, z) != null || !free(f, x - 1, fy + 1, z) && f.get(x - 1, fy + 1, z) != null;
+            // the floor: a red lane down the middle between gilded lines, dark tiles either side
+            f.set(x, fy, z, az <= 1 ? RNBRICK : az == 2 ? (u % 6 == 0 ? GILDED : PBB) : az == 11 ? PBB : ((x + z) & 1) == 0 ? PBLACK : NBRICK);
+            if (edge) continue;
+            if (az <= 1 && u >= 4 && u <= 44) f.set(x, fy + 1, z, b("red_carpet"));
+            // two rows of columns
+            if (az == 9 && u % 8 == 4 && u >= 4 && u <= 48) { for (int y = fy + 1; y <= fy + 6; y++) put(f, x, y, z, y == fy + 1 || y == fy + 5 ? CHISEL : PBASALT); put(f, x, fy + 3, z + (z < zm ? 1 : -1), b((u % 16 == 4 ? "red" : "black") + "_wall_banner[facing=" + (z < zm ? "south" : "north") + "]")); continue; }
+            // two long tables, benches both sides, candles
+            boolean table = (az == 5 || az == 6) && u >= 8 && u <= 40 && u % 17 != 7;
+            if (table) { f.set(x, fy + 1, z, slab("crimson", true)); if (az == 5 && u % 4 == 0) f.set(x, fy + 2, z, b((u % 8 == 0 ? "red" : "black") + "_candle[candles=3,lit=true]")); continue; }
+            if ((az == 4 || az == 7) && u >= 8 && u <= 40 && u % 17 != 7 && u % 5 != 4) { f.set(x, fy + 1, z, stair("crimson", (z < zm) == (az == 7) ? "north" : "south")); continue; }
+            // the high seat at the east end
+            if (u >= 46 && az <= 4) {
+                if (u == 46) f.set(x, fy + 1, z, slab("polished_blackstone_brick", false));
+                else { f.set(x, fy + 1, z, az == 4 ? CHISEL : PBB); if (az == 4 && u == 47) { put(f, x, fy + 2, z, NETHERRACK); put(f, x, fy + 3, z, FIRE); } if (u == 49 && az == 0) { put(f, x, fy + 2, z, stair("red_nether_brick", "east")); } if (u == 50 && az <= 1) for (int y = fy + 2; y <= fy + 4; y++) put(f, x, y, z, az == 0 && y == fy + 4 ? GILDED : PBASALT); }
+            }
+        }
+    }
+
     static void paste(Buf f, Schematic sc, BlockData[] pal, int ox, int oy, int oz, boolean turned, int skipBelow) {
         if (!f.touches(ox, oz, ox + sc.sx - 1, oz + sc.sz - 1)) return;
         for (int x = Math.max(ox, f.bx); x <= Math.min(ox + sc.sx - 1, f.bx + 15); x++) for (int z = Math.max(oz, f.bz); z <= Math.min(oz + sc.sz - 1, f.bz + 15); z++) {

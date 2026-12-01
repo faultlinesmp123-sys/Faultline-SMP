@@ -4321,6 +4321,12 @@ Notes:
   OUTLAWS ARE PRISON STAFF (`InfernalLife.staff` = the permission, or an outlaw who isn't an inmate, cached 5 s): staff floor,
   controls, scanner, teleporting out, `/prison` (its plugin.yml permission line is gone; the handler checks). `VERSION` 7.
   The hall gate opens from the lever in the guard booth (red glass, south side of the scanner hall).
+- **Castle polish (World; same 2.0.0)**: `Infernal.castlePolish` (after the castle paste): a shroomlight sticking out under a
+  ceiling (the build's glowstone / sea lanterns) moves up INTO the ceiling and a soul lantern hangs on a chain where it was; THE
+  GREAT HALL (schematic x 103..154, z 93..117, floor y 20; bare in the build) gets a red lane between gilded lines, two rows of
+  basalt columns with banners, two long tables with benches and candles, a high seat on a dais at the east end (only into air:
+  the owner's chests and walls stay). `VERSION` 8. A step-high wall across the Descent = old and new chunks side by side
+  (the layout moved in round 3): `/fworld infernal build` repaints every chunk at once.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

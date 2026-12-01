@@ -4424,6 +4424,11 @@ Notes:
   no structures / caves / decorations / mobs, border size 5000 (x and z to +-2500), spawn 0 65 0. ONLY `faultlineworld.flat` (op)
   may be there: a teleport in is cancelled, anyone found there (world change, login) goes to the main world's spawn.
   `/fworld flat [player]`. It uses the overworld's dimension type (so it is as tall as the main world).
+- **Infernal audit 3 (World datapack; same 2.0.0)**: the deeper Nether (`min_y` -160) kept vanilla's `logical_height` 128, and
+  portals / chorus fruit take `min_y + logical_height - 1` as their top = y -33: every NEW Nether portal would have been made in
+  the void under the bedrock. `logical_height` is 288 now (top y 127, as vanilla). RULE: when a dimension's `min_y` moves, move
+  `logical_height` with it. Checked and fine: `Faultline_flat` is never treated as the main world (`Life.ours` = generator is
+  `WorldGen`; Rim works on the main world only), walk test 2,679 / 2,679 cells, audit = only intended lava.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

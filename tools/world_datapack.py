@@ -243,6 +243,8 @@ def build():
     dn = load("dimension_type_the_nether.json")
     dn["min_y"] = -160
     dn["height"] = 416
+    dn["logical_height"] = 288   # portals / chorus fruit use min_y + logical_height - 1 as their top: 127, as in vanilla
+                                  # (left at 128 the top would be y -33: every new portal made in the void under the bedrock)
     files["data/minecraft/dimension_type/the_nether.json"] = dn
     for k, v in loot_tables().items():
         files[f"data/faultline/loot_table/{k}.json"] = v

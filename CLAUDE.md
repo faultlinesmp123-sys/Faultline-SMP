@@ -4327,6 +4327,15 @@ Notes:
   basalt columns with banners, two long tables with benches and candles, a high seat on a dais at the east end (only into air:
   the owner's chests and walls stay). `VERSION` 8. A step-high wall across the Descent = old and new chunks side by side
   (the layout moved in round 3): `/fworld infernal build` repaints every chunk at once.
+- **Infernal audit 2 (World; same 2.0.0)**: `/fworld infernal build` never repainted chunks that were ALREADY LOADED (no load
+  event fires for them: now `thenAccept(consider)`), which left old and new layouts side by side (a step across the Descent).
+  Old versions gave whole columns the Infernal's biome: paint now sets it back to nether_wastes below the crust. `inside()`
+  also needs `footprint(x, z)` (the box alone reached plain Nether outside the dome: prison rules applied there). The Vault is
+  cell -1 (it was "the last index", which moved when the Pit grew). A JAILED outlaw could open the outlaws' way from inside:
+  the gates only ask `staff(p)` (never true for an inmate). `VERSION` 9. A REPAINT PUTS BACK EVERYTHING THE GENERATOR DRAWS
+  (blocks players broke come back, blocks they placed where it draws air go; a chest it still finds keeps its items): once
+  players live in the base set `infernal.repaint-on-update: false` in FaultlineWorld's config (`/fworld infernal rebuild`
+  still redraws one chunk by hand).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

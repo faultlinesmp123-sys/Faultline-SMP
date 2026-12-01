@@ -38,7 +38,7 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 8;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 9;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
     private final NamespacedKey done;
     private final LinkedHashSet<Long> queue = new LinkedHashSet<>();
@@ -102,6 +102,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         if (!Infernal.ready || !Infernal.touches((ch.getX() << 4) - CX, (ch.getZ() << 4) - CZ)) return;
         Integer v = ch.getPersistentDataContainer().get(done, PersistentDataType.INTEGER);
         if (v != null && v >= VERSION) return;
+        if (v != null && !plugin.getConfig().getBoolean("infernal.repaint-on-update", true)) return;   // players live here now: an update never redraws what is built
         queue.add(ck(ch.getX(), ch.getZ()));
     }
 
@@ -118,7 +119,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             catch (Throwable t) { plugin.getLogger().warning("[Infernal] couldn't paint chunk " + cx + ", " + cz + ": " + t); }
         }
         if (queue.isEmpty() && !wanted.isEmpty()) {
-            for (int i = 0; i < 2 && !wanted.isEmpty(); i++) { long k = wanted.poll(); w.getChunkAtAsync((int) (k >> 32), (int) k, true); }
+            for (int i = 0; i < 2 && !wanted.isEmpty(); i++) { long k = wanted.poll(); w.getChunkAtAsync((int) (k >> 32), (int) k, true).thenAccept(this::consider); }   // a chunk that was already loaded fires no load event
             if (buildFor != null && (wanted.size() % 200 == 0 || wanted.isEmpty()))
                 buildFor.sendMessage(ChatColor.GOLD + "[Infernal] " + (wanted.isEmpty() ? "Done: every chunk is built." : (wantedTotal - wanted.size()) + " / " + wantedTotal + " chunks"));
         }
@@ -145,6 +146,9 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
                 org.bukkit.block.Biome want = inf;
                 if (want != null) for (int dx = 0; dx < 4; dx += 2) w.setBiome(ch.getX() * 16 + x + dx, y, ch.getZ() * 16 + z, want);
             }
+            // older versions gave the whole column the Infernal's biome: below the crust it goes back to the plain Nether's
+            if (inf != null && plain != null && biome("faultline:infernal", "faultline:infernal") != null) for (int y = Math.max(minY, 0); y < Infernal.CRUST - 2; y += 4)
+                if (w.getBiome(ch.getX() * 16 + x, y, ch.getZ() * 16 + z) == inf) for (int dx = 0; dx < 4; dx += 2) w.setBiome(ch.getX() * 16 + x + dx, y, ch.getZ() * 16 + z, plain);
         }
         ch.getPersistentDataContainer().set(done, PersistentDataType.INTEGER, VERSION);
         if (ch.getX() == (Infernal.HARBOR_X + CX) >> 4 && ch.getZ() == (Infernal.HARBOR_Z + CZ) >> 4) Bukkit.getScheduler().runTaskLater(plugin, () -> navySpawn(w, false), 40L);
@@ -337,7 +341,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
     }
 
     private Location cellSpot(World w, int cell) {
-        int[] c = CELLS.get(Math.max(0, Math.min(CELLS.size() - 1, cell)));
+        int[] c = CELLS.get(cell < 0 ? CELLS.size() - 1 : Math.max(0, Math.min(CELLS.size() - 2, cell)));   // -1 = the Vault (always the last one)
         return new Location(w, c[0] + CX + 0.5, c[1], c[2] + CZ + 0.5);
     }
 
@@ -365,7 +369,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
                 Gate g = GATES.get(id);
                 int x = b.getX() - CX, z = b.getZ() - CZ, y = b.getY();
                 if (x < g.x0 || x > g.x1 || z < g.z0 || z > g.z1 || y < g.y0 || y > g.y1) continue;
-                if (staff(p) || outlaw(p)) { gate(b.getWorld(), id, true, 100); e.setCancelled(true); }
+                if (staff(p)) { gate(b.getWorld(), id, true, 100); e.setCancelled(true); }   // staff() counts free outlaws, never a jailed one
                 return;
             }
             return;
@@ -677,7 +681,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
                 Player t = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : null;
                 if (t == null) { s.sendMessage(ChatColor.RED + "/prison jail <online player> [cell 1-" + (CELLS.size() - 1) + "|vault]"); return true; }
                 int cell;
-                if (a.length > 2 && a[2].equalsIgnoreCase("vault")) cell = CELLS.size() - 1;
+                if (a.length > 2 && a[2].equalsIgnoreCase("vault")) cell = -1;
                 else if (a.length > 2) { try { cell = Math.max(1, Math.min(CELLS.size() - 1, Integer.parseInt(a[2]))) - 1; } catch (NumberFormatException ex) { s.sendMessage(ChatColor.RED + "That's not a cell number."); return true; } }
                 else { cell = 0; Set<Integer> used = new HashSet<>(inmates.values()); while (used.contains(cell) && cell < CELLS.size() - 2) cell++; }
                 inmates.put(t.getUniqueId(), cell); inmateNames.put(t.getUniqueId(), t.getName()); saveData();
@@ -686,7 +690,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
                 passing.add(t.getUniqueId());
                 w.getChunkAtAsync(to).thenAccept(c -> { t.leaveVehicle(); t.teleport(to); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(t.getUniqueId()), 5L); });
                 t.sendMessage(ChatColor.DARK_RED + "You've been locked in the prison. " + ChatColor.GRAY + "Only someone with an iron pickaxe or better gets you out.");
-                s.sendMessage(ChatColor.GOLD + "[Prison] " + t.getName() + " is in " + (fc == CELLS.size() - 1 ? "the Vault" : "cell " + (fc + 1)) + ".");
+                s.sendMessage(ChatColor.GOLD + "[Prison] " + t.getName() + " is in " + (fc < 0 ? "the Vault" : "cell " + (fc + 1)) + ".");
                 plugin.getLogger().info("[Prison] " + s.getName() + " jailed " + t.getName() + " (cell " + (fc + 1) + ")");
             }
             case "release", "free" -> {
@@ -714,7 +718,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             case "alarm" -> { alarmUntil = a.length > 1 && a[1].equalsIgnoreCase("off") ? 0 : System.currentTimeMillis() + 30000; s.sendMessage(ChatColor.GOLD + "[Prison] alarm " + (alarm() ? "ringing for 30 s" : "off") + "."); }
             default -> {
                 s.sendMessage(ChatColor.GOLD + "[Prison] " + inmates.size() + " inmate(s)" + (lockdown ? ChatColor.DARK_RED + " · LOCKDOWN" : "") + ChatColor.GOLD + " · curtain " + (curtain ? "on" : "off") + " · " + (CELLS.size() - 1) + " cells + the Vault");
-                for (Map.Entry<UUID, Integer> e : inmates.entrySet()) s.sendMessage(ChatColor.GRAY + " - " + inmateNames.getOrDefault(e.getKey(), "?") + ": " + (e.getValue() == CELLS.size() - 1 ? "the Vault" : "cell " + (e.getValue() + 1)) + (Bukkit.getPlayer(e.getKey()) == null ? " (offline)" : ""));
+                for (Map.Entry<UUID, Integer> e : inmates.entrySet()) s.sendMessage(ChatColor.GRAY + " - " + inmateNames.getOrDefault(e.getKey(), "?") + ": " + (e.getValue() < 0 ? "the Vault" : "cell " + (e.getValue() + 1)) + (Bukkit.getPlayer(e.getKey()) == null ? " (offline)" : ""));
                 s.sendMessage(ChatColor.GRAY + "/prison jail <player> [cell|vault] · release <player> · lockdown [on|off] · alarm [off]");
             }
         }

@@ -50,7 +50,7 @@ final class InfernalPrison {
     static boolean footprint(int x, int z) { return x >= X0 - 8 && x <= BX1 + 8 && z >= BZ0 - 8 && z <= BZ1 + 8 || cave(x, z, 12) || z >= MZ - 12 && z <= MZ + 12 && x > 0 && x <= HEAD_X + 12; }
 
     static boolean inside(int x, int y, int z) {
-        if (x >= X0 - 4 && x <= X1 + 4 && z >= Z0 - 4 && z <= Z1 + 4 && y >= 5 && y <= Y1 + 6) return true;
+        if (x >= X0 - 4 && x <= X1 + 4 && z >= Z0 - 4 && z <= Z1 + 4 && y >= 5 && y <= Y1 + 6 && footprint(x, z)) return true;
         return z >= MZ - 5 && z <= MZ + 5 && x > X1 + 4 && x <= HEAD_X - 8 && y >= stairY(x) - 2 && y <= Math.min(stairY(x) + 9, FLOOR - 2);
     }
 

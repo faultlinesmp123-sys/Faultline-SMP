@@ -38,7 +38,7 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 3;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 6;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
     private final NamespacedKey done;
     private final LinkedHashSet<Long> queue = new LinkedHashSet<>();
@@ -140,8 +140,9 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) {
             int lx = bx + x + 2, lz = bz + z + 2;
             if (Infernal.out(lx, lz) > 1.02) continue;
-            for (int y = Math.max(0, minY); y < Math.min(256, maxY); y += 4) {
-                org.bukkit.block.Biome want = InfernalPrison.inside(lx, y + 2, lz) ? plain : inf;
+            // the Infernal's biome only from its crust up: under it the Nether (and the prison) keep their own
+            for (int y = Math.max(Infernal.CRUST - 2, minY); y < Math.min(256, maxY); y += 4) {
+                org.bukkit.block.Biome want = inf;
                 if (want != null) for (int dx = 0; dx < 4; dx += 2) w.setBiome(ch.getX() * 16 + x + dx, y, ch.getZ() * 16 + z, want);
             }
         }
@@ -220,7 +221,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
 
     private static int lx(Location l) { return l.getBlockX() - CX; }
     private static int lz(Location l) { return l.getBlockZ() - CZ; }
-    boolean inDome(Location l) { return ours(l.getWorld()) && Infernal.out(lx(l), lz(l)) < 1.03; }
+    boolean inDome(Location l) { return ours(l.getWorld()) && (l.getBlockY() >= Infernal.CRUST - 2 || InfernalPrison.inside(lx(l), l.getBlockY(), lz(l))) && Infernal.out(lx(l), lz(l)) < 1.03; }
     boolean inPrison(Location l) { return ours(l.getWorld()) && InfernalPrison.inside(lx(l), l.getBlockY(), lz(l)); }
     private Block at(World w, int x, int y, int z) { return w.getBlockAt(x + CX, y, z + CZ); }
     private boolean staff(Player p) { return p.hasPermission("faultlineworld.prison"); }
@@ -234,7 +235,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         CreatureSpawnEvent.SpawnReason r = e.getSpawnReason();
         if (r == CreatureSpawnEvent.SpawnReason.SPAWNER_EGG || r == CreatureSpawnEvent.SpawnReason.COMMAND || r == CreatureSpawnEvent.SpawnReason.CUSTOM) return;
         int x = lx(l), z = lz(l);
-        if (InfernalPrison.inside(x, l.getBlockY(), z) || Infernal.out(x, z) < 1 && Infernal.baseZone(x, z)) e.setCancelled(true);
+        if (InfernalPrison.inside(x, l.getBlockY(), z) || l.getBlockY() >= Infernal.CRUST && Infernal.out(x, z) < 1 && Infernal.baseZone(x, z)) e.setCancelled(true);
     }
 
     /** The castle's water is LAVA (no water in the Nether), every drop of it, and it stays exactly where the build had it:
@@ -348,7 +349,18 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         if (!ours(b.getWorld())) return;
         Ctl c = controls.get(key(b.getX() - CX, b.getY(), b.getZ() - CZ));
         Player p = e.getPlayer();
-        if (c == null) { if ((b.getType() == Material.IRON_BARS || b.getType() == Material.CHISELED_POLISHED_BLACKSTONE) && cellDoor(p, b)) e.setCancelled(true); return; }
+        if (c == null) {
+            if ((b.getType() == Material.IRON_DOOR || b.getType() == Material.IRON_BARS || b.getType() == Material.CHISELED_POLISHED_BLACKSTONE) && cellDoor(p, b)) { e.setCancelled(true); return; }
+            // the outlaws' way: the slab over the shaft and the false wall move for an outlaw's hand (and staff's)
+            for (String id : new String[]{"outlaw_top", "outlaw_wall"}) {
+                Gate g = GATES.get(id);
+                int x = b.getX() - CX, z = b.getZ() - CZ, y = b.getY();
+                if (x < g.x0 || x > g.x1 || z < g.z0 || z > g.z1 || y < g.y0 || y > g.y1) continue;
+                if (staff(p) || outlaw(p)) { gate(b.getWorld(), id, true, 100); e.setCancelled(true); }
+                return;
+            }
+            return;
+        }
         boolean isLever = b.getType() == Material.LEVER;
         if (inmates.containsKey(p.getUniqueId())) { e.setCancelled(true); tell(p, ChatColor.RED + "Inmates don't touch the controls."); return; }
         String role = c.role;
@@ -376,6 +388,22 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             else if (role.equals("curtain")) curtain(w, on);
             else if (role.equals("lockdown")) lockdown(w, on, p.getName());
         });
+    }
+
+    /** An outlaw = an ability holder (FaultlineItems' Abilities, asked by reflection: the two plugins don't link). */
+    private boolean outlaw(Player p) {
+        try {
+            org.bukkit.plugin.Plugin items = Bukkit.getPluginManager().getPlugin("FaultlineItems");
+            if (items == null) return false;
+            java.lang.reflect.Field fa = items.getClass().getDeclaredField("abilities"); fa.setAccessible(true);
+            Object ab = fa.get(items);
+            if (ab == null) return false;
+            java.lang.reflect.Method of = ab.getClass().getDeclaredMethod("of", Player.class); of.setAccessible(true);
+            Object kind = of.invoke(ab, p);
+            if (kind == null) return false;
+            for (java.lang.reflect.Method m : ab.getClass().getDeclaredMethods()) if (m.getName().equals("outlaw") && m.getParameterCount() == 1 && m.getParameterTypes()[0].isInstance(kind)) { m.setAccessible(true); return Boolean.TRUE.equals(m.invoke(ab, kind)); }
+            return true;
+        } catch (Throwable t) { return false; }
     }
 
     private boolean alarm() { return System.currentTimeMillis() < alarmUntil; }
@@ -449,15 +477,20 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         long k = key(d[0], d[1], d[2]);
         World w = b.getWorld();
         Block lower = at(w, d[0], d[1], d[2]);
-        boolean open = lower.getType() != Material.IRON_BARS;
+        boolean open = !(lower.getBlockData() instanceof org.bukkit.block.data.Openable op) || op.isOpen();
         setCell(w, d, open);
         if (open) openCells.remove(k); else openCells.add(k);
         w.playSound(lower.getLocation(), open ? Sound.BLOCK_IRON_DOOR_CLOSE : Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.7f);
         return true;
     }
     private void setCell(World w, int[] d, boolean shut) {
-        BlockData bd = shut ? Infernal.b(d[3] == 0 ? BARS_Z : BARS_X) : Material.AIR.createBlockData();
-        for (int y = d[1]; y <= d[1] + 1; y++) { Block c = at(w, d[0], y, d[2]); if (c.getWorld().isChunkLoaded(c.getX() >> 4, c.getZ() >> 4)) c.setBlockData(bd, false); }
+        String face = d[2] == PZ0 - 1 ? DOOR_FACE[0] : d[2] == PZ1 + 1 ? DOOR_FACE[1] : d[0] == PX0 - 1 ? DOOR_FACE[2] : DOOR_FACE[3];
+        for (int y = d[1]; y <= d[1] + 1; y++) {
+            Block c = at(w, d[0], y, d[2]);
+            if (!c.getWorld().isChunkLoaded(c.getX() >> 4, c.getZ() >> 4)) continue;
+            // an old cell (bars) or a door someone mined: a fresh iron door either way
+            c.setBlockData(Infernal.b("iron_door[facing=" + face + ",half=" + (y == d[1] ? "lower" : "upper") + ",hinge=left,open=" + !shut + ",powered=false]"), false);
+        }
     }
 
     private void lockdown(World w, boolean on, String by) {
@@ -500,6 +533,11 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         if (t == null || t.getBlockX() == e.getFrom().getBlockX() && t.getBlockZ() == e.getFrom().getBlockZ()) return;
         if (!ours(t.getWorld())) return;
         int x = lx(t), z = lz(t), y = t.getBlockY();
+        if (x >= STAFF[0] && x <= STAFF[3] && z >= STAFF[2] && z <= STAFF[5] && y >= STAFF[1] && y <= STAFF[4] && !staff(e.getPlayer()) && e.getPlayer().getGameMode() != GameMode.SPECTATOR) {
+            Location f = e.getFrom(); int fx = lx(f), fz = lz(f), fy = f.getBlockY();
+            boolean wasIn = fx >= STAFF[0] && fx <= STAFF[3] && fz >= STAFF[2] && fz <= STAFF[5] && fy >= STAFF[1] && fy <= STAFF[4];
+            if (!wasIn) { e.setTo(f); tell(e.getPlayer(), ChatColor.RED + "Staff only."); return; }
+        }
         if (x < SCAN[0] || x > SCAN[3] || z < SCAN[2] || z > SCAN[5] || y < SCAN[1] || y > SCAN[4]) return;
         Player p = e.getPlayer();
         if (staff(p) || p.getGameMode() == GameMode.SPECTATOR || !plugin.getConfig().getBoolean("prison.scanner", true)) return;

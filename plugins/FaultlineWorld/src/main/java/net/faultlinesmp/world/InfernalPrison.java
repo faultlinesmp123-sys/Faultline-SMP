@@ -1,5 +1,6 @@
 package net.faultlinesmp.world;
 
+import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
 
 import java.util.ArrayList;
@@ -36,6 +37,9 @@ final class InfernalPrison {
     static final int PCX = -150;                      // the middle platform
     // pieces designed at the old place (x + 34, y - 3) are drawn through this shift
     static final int OX = -34, DY = 3, D0 = 52;
+    static final int SF = 76;                         // the staff floor
+    static final int[] STAFF = {-68, SF, 14, -14, SF + 6, 166};   // nobody but staff in here (x0, y0, z0, x1, y1, z1)
+    static final int OWX = -30, OWZ = 2;              // the outlaws' way: a shaft down from a crypt north of the castle
     static final int STAIR_LEN = 2 * (FLOOR - DECK);
 
     static boolean inside(int x, int y, int z) {
@@ -71,6 +75,9 @@ final class InfernalPrison {
         gateX("sky_s", -12, 149, 151, G + 1, G + 3);
         gateX("vault", PCX + 2, MZ, MZ, DECK + 1, DECK + 2);
         gateX("armory", -63, 70, 72, DECK + 1, DECK + 3);
+        // the outlaws' way: a slab over the shaft's mouth and a piece of wall in the gallery, both moved only by an outlaw's (or staff's) hand
+        GATES.put("outlaw_top", new Gate("outlaw_top", OWX, FLOOR, OWZ, OWX, FLOOR, OWZ, "crying_obsidian"));
+        GATES.put("outlaw_wall", new Gate("outlaw_wall", OWX, G + 1, 28, OWX, G + 2, 28, "polished_blackstone_bricks"));
         pedestal(27 + OX, DECK, MZ - 3, "air:out"); pedestal(17 + OX, DECK, MZ - 3, "air:mid"); pedestal(9 + OX, DECK, MZ - 3, "air:in");
         pedestal(-19 + OX, DECK, MZ - 3, "open:pit"); pedestal(-14 + OX, DECK, MZ - 3, "open:pit");
         pedestal(-8, G, 29, "open:sky_n"); pedestal(-16, G, 29, "open:sky_n");
@@ -111,6 +118,8 @@ final class InfernalPrison {
         return Math.floorMod(i, 11) == 5 ? 2 : 1;
     }
 
+    static final String[] DOOR_FACE = {"north", "south", "west", "east"};      // a shut door stands on the cell's side of its block
+
     /** The door of the cell a block belongs to (the two bars of the door, or the keystone over them): {x, y of the lower bar, z, 0 = bars run east-west / 1 = north-south}, else null. */
     static int[] door(int x, int y, int z) {
         int k = Math.floorDiv(y - T0, PITCH), ty = T0 + k * PITCH, dy = y - ty;
@@ -137,6 +146,7 @@ final class InfernalPrison {
         skull(f);
         f.sx = 0; f.sy = 0;
         wing(f);
+        staff(f);
         pylons(f);
         bridges(f);
         f.sy = DY;
@@ -178,14 +188,14 @@ final class InfernalPrison {
         for (int x = Math.max(BX1 + 1, f.bx); x <= Math.min(X1 - 4, f.bx + 15); x++) for (int z = Math.max(Z0 + 2, f.bz); z <= Math.min(Z1 - 2, f.bz + 15); z++) {
             int jx = (int) (4 * vn(z / 9.0, x / 31.0, 210)), jz = (int) (4 * vn(x / 9.0, z / 31.0, 211));
             if (x > X1 - 4 - jx || z < Z0 + 2 + jz || z > Z1 - 2 - jz) continue;
-            int top = Y1 - (int) (7 * vn(x / 13.0, z / 13.0, 212));
+            int top = Y1 - (int) (3 * vn(x / 13.0, z / 13.0, 212));
             double st = vn(x / 4.0, z / 4.0, 213);
             for (int y = Y0; y <= top; y++) f.set(x, y, z, y <= LAKE ? LAVA_B : AIR);
             f.set(x, Y0 - 1, z, MAGMA);
-            if (st > 0.76) { int len = (int) ((st - 0.76) * 110); for (int y = top; y >= top - len; y--) f.set(x, y, z, y < top - len + 2 ? BASALT : BLACKSTONE); }
+            if (st > 0.9) { int len = (int) ((st - 0.9) * 90); for (int y = top; y >= top - len; y--) f.set(x, y, z, y < top - len + 2 ? BASALT : BLACKSTONE); }
             if (ri(x, z, 214, 1100) == 0 && Math.abs(z - MZ) > 12 && x > 16) { f.set(x, top + 1, z, LAVA_B); for (int y = top; y > LAKE; y--) if (f.air(x, y, z)) f.set(x, y, z, b("lava[level=8]")); }
             double bs = vn(x / 6.0, z / 6.0, 215);
-            if (bs > 0.84 && Math.abs(z - MZ) > 8) for (int y = Y0; y <= LAKE + (int) ((bs - 0.84) * 120); y++) f.set(x, y, z, (x + z) % 2 == 0 ? BASALT : PBASALT);
+            if (bs > 0.9 && Math.abs(z - MZ) > 8) for (int y = Y0; y <= LAKE + (int) ((bs - 0.9) * 120); y++) f.set(x, y, z, (x + z) % 2 == 0 ? BASALT : PBASALT);
         }
     }
 
@@ -200,6 +210,32 @@ final class InfernalPrison {
                 else if (butt && o <= (y < 34 ? 3 : y < 62 ? 2 : 1) && y <= 92) f.set(x, y, z, y % 6 == 0 ? CHISEL : PBASALT);
             }
         }
+    }
+
+    /** Finishes a plain room: pilasters, a plinth course and a cornice in its walls, a border in its floor, beams in its ceiling. Only solid wall is touched, so doors stay doors. */
+    private static void dress(Buf f, int x0, int z0, int x1, int z1, int floor, int h) {
+        if (!f.touches(x0 - 1, z0 - 1, x1 + 1, z1 + 1)) return;
+        for (int x = x0 - 1; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
+            boolean wx = x < x0 || x > x1, wz = z < z0 || z > z1;
+            if (wx || wz) {
+                int t = wx ? z - z0 : x - x0;
+                boolean pil = (wx && wz) || Math.floorMod(t, 4) == 0;
+                for (int y = 1; y <= h; y++) {
+                    if (!plain(f.get(x, floor + y, z))) continue;
+                    f.set(x, floor + y, z, pil ? (y == h ? CHISEL : y == 3 && Math.floorMod(t, 8) == 4 ? SHROOM : PBASALT) : y == 1 ? PBB : y == h ? RNBRICK : y == 2 && Math.floorMod(t, 4) == 2 ? CNB : wall(x, floor + y, z));
+                }
+            } else {
+                boolean edge = x == x0 || x == x1 || z == z0 || z == z1, corner = (x == x0 || x == x1) && (z == z0 || z == z1);
+                if (edge && plain(f.get(x, floor, z))) f.set(x, floor, z, corner ? GILDED : PBB);
+                if (Math.floorMod(z - z0, 4) == 0 && plain(f.get(x, floor + h + 1, z))) f.set(x, floor + h + 1, z, b("stripped_crimson_hyphae[axis=x]"));
+            }
+        }
+    }
+
+    private static boolean plain(BlockData d) {
+        if (d == null) return false;
+        Material m = d.getMaterial();
+        return m.isOccluding() && m != Material.REDSTONE_LAMP && m != Material.REDSTONE_BLOCK && m != Material.MAGMA_BLOCK && m != Material.SHROOMLIGHT && m != Material.CHEST && m != Material.BARREL;
     }
 
     private static void room(Buf f, int x0, int z0, int x1, int z1, int floor, int h, BlockData tile, BlockData tile2) {
@@ -250,7 +286,7 @@ final class InfernalPrison {
                             BlockData rock = ri(x * 5 + y, z * 3 + y, 230, 7) == 0 ? CRYING : OBSIDIAN;
                             if (kd == 2) bd = m == 0 ? PBASALT : d == 0 ? b("red_stained_glass") : d == 1 ? LAVA_B : d == 2 ? MAGMA : null;   // a lava light, sealed
                             else if (m == 0 || dy == 0 || dy == 4 || d == 5) bd = d == 0 && m == 0 ? (dy == 2 ? GILDED : PBASALT) : rock;
-                            else if (d == 0) bd = m == 2 ? (dy == 3 ? CHISEL : b(w < 2 ? BARS_Z : BARS_X)) : dy == 2 ? b(w < 2 ? BARS_Z : BARS_X) : rock;
+                            else if (d == 0) bd = m == 2 ? (dy == 3 ? CHISEL : b("iron_door[facing=" + DOOR_FACE[w] + ",half=" + (dy == 1 ? "lower" : "upper") + ",hinge=left,open=false,powered=false]")) : dy == 2 ? b(w < 2 ? BARS_Z : BARS_X) : rock;
                             else if (d == 4 && dy == 1 && m == 1) bd = slab("crimson", false);          // the bunk
                             else if (d == 4 && dy == 3 && m == 3) bd = LANTERN_HANG;
                             else bd = AIR;
@@ -376,6 +412,21 @@ final class InfernalPrison {
         f.set(1, D0 + 1, 110, Infernal.stair("crimson", "south")); f.set(1, D0 + 6, 110, b("redstone_block")); f.set(1, D0 + 5, 110, b("redstone_lamp[lit=true]"));
         for (int x = -3; x <= 6; x += 9) for (int z = 105; z <= 114; z += 3) f.set(x, D0 + 2, z, CHAIN);
         f.set(4, D0 + 1, 108, CHISEL); f.set(4, D0 + 2, 108, b("black_candle[candles=1,lit=true]"));
+        dress(f, -3, 105, 6, 114, D0, 5); dress(f, -3, 64, 10, 75, D0, 5);
+        if (f.touches(-3, 105, 6, 114)) {
+            for (int x = 0; x <= 2; x++) for (int z = 109; z <= 111; z++) if (!(x == 1 && z == 110)) f.set(x, D0 + 1, z, b("red_carpet"));
+            for (int x = 0; x <= 2; x++) f.set(x, D0 + 1, 108, slab("crimson", true));                 // the table, and the questioner's seat
+            f.set(1, D0 + 2, 108, b("red_candle[candles=2,lit=true]")); f.set(1, D0 + 1, 106, Infernal.stair("crimson", "north"));
+            f.set(4, D0, 112, GRATE); f.set(4, D0 - 1, 112, MAGMA);                                    // a drain
+            for (int y = D0 + 1; y <= D0 + 3; y++) { f.set(4, y, 113, b(BARS_X)); f.set(4, y, 114, b(BARS_X)); f.set(5, y, 112, b(BARS_Z)); f.set(6, y, 112, b(BARS_Z)); }
+            for (int x = 4; x <= 6; x++) for (int z = 112; z <= 114; z++) f.set(x, D0 + 4, z, slab("nether_brick", false));
+            f.set(5, D0 + 1, 114, BONE); f.set(6, D0 + 1, 113, b("skeleton_skull[rotation=6]"));
+            for (int z : new int[]{107, 112}) { f.set(-1, D0 + 5, z, CHAIN); f.set(-1, D0 + 4, z, CHAIN); f.set(-1, D0 + 3, z, b("soul_lantern[hanging=true,waterlogged=false]")); }
+            f.set(-3, D0 + 1, 114, b("lava_cauldron")); f.set(-3, D0 + 1, 105, b("grindstone[face=floor,facing=east]")); f.set(6, D0 + 1, 105, b("barrel[facing=up,open=false]"));
+            f.set(6, D0 + 2, 105, b("black_candle[candles=3,lit=true]")); f.set(5, D0 + 1, 105, b("lectern[facing=south,has_book=false]"));
+            f.set(1, D0 + 3, 114, b("wither_skeleton_wall_skull[facing=north]")); f.set(-3, D0 + 1, 109, b("smithing_table")); f.set(-3, D0 + 1, 110, b("cauldron"));
+            for (int x = -2; x <= 5; x += 7) f.set(x, D0 + 3, 114, b("black_wall_banner[facing=north]"));
+        }
         // THE LAVA CURTAIN's corridor
         room(f, -16, MZ - 3, -5, MZ + 3, D0, 5, RNBRICK, PBLACK);
         for (int z = MZ - 2; z <= MZ + 2; z++) {
@@ -553,6 +604,95 @@ final class InfernalPrison {
         room(f, -59, 97, -57, 99, G, 4, NBRICK, RNBRICK);       // the gallery reaches the Commander's door
     }
 
+    private static final String[] ROOMS = {"office", "bunks", "lounge", "stores", "shrine"};
+
+    /** The storage room, the staff floor (a long corridor, twenty rooms off it, a stair up from the gallery) and the outlaws' way. */
+    private static void staff(Buf f) {
+        // THE STORAGE ROOM (off the south service corridor): racks of empty chests and barrels
+        room(f, -62, 96, -44, 115, DECK, 5, PBLACK, NBRICK); dress(f, -62, 96, -44, 115, DECK, 5);
+        for (int z = 104; z <= 106; z++) for (int y = DECK + 1; y <= DECK + 3; y++) f.set(-63, y, z, AIR);
+        if (f.touches(-62, 96, -44, 115)) {
+            for (int x = -60; x <= -46; x += 4) for (int z = 97; z <= 114; z++) {
+                if (z >= 103 && z <= 107) continue;                        // the aisle from the door
+                for (int lv = 0; lv < 3; lv++) {
+                    int y = DECK + 1 + lv * 2;
+                    if (lv > 0) f.set(x, y - 1, z, slab("crimson", true));
+                    f.set(x, y, z, (z + lv) % 3 == 0 ? b("barrel[facing=east,open=false]") : b("chest[facing=east,type=single,waterlogged=false]"));
+                }
+                f.set(x, DECK + 5, z, AIR);
+            }
+            for (int z = 99; z <= 113; z += 7) for (int x = -58; x <= -48; x += 4) f.set(x, DECK + 5, z, LANTERN_HANG);
+        }
+        // THE STAFF FLOOR
+        if (f.touches(STAFF[0] - 2, STAFF[2] - 2, STAFF[3] + 2, STAFF[5] + 2)) {
+            room(f, -43, 16, -39, 164, SF, 4, NBRICK, RNBRICK);
+            for (int z = 20; z <= 160; z += 7) f.set(-41, SF + 4, z, z % 14 == 6 ? SHROOM : LANTERN_HANG);
+            // the stair up from the gallery (two wide, climbing south beside the corridor)
+            for (int j = 0; j < 12; j++) for (int x = -43; x <= -42; x++) {
+                int z = 100 + j, y = G + 1 + j;
+                f.set(x, y, z, Infernal.stair("nether_brick", "south")); f.set(x, y - 1, z, PBB);
+                for (int yy = y + 1; yy <= SF + 4; yy++) f.set(x, yy, z, AIR);
+            }
+            for (int z = 100; z <= 111; z++) f.set(-41, SF + 1, z, wallZ("nether_brick"));
+            for (int i = 0; i < 20; i++) {
+                boolean west = i < 10;
+                int k = i % 10, z0 = 18 + k * 14, z1 = z0 + 12, x0 = west ? -66 : -37, x1 = west ? -45 : -16, zm = z0 + 6;
+                room(f, x0, z0, x1, z1, SF, 4, i % 2 == 0 ? b("crimson_planks") : PBLACK, i % 3 == 0 ? RNBRICK : b("crimson_planks")); dress(f, x0, z0, x1, z1, SF, 4);
+                int dx = west ? -44 : -38, dz0 = i == 6 ? 112 : zm;        // the doorway (room 7's is past the stair's head)
+                for (int z = dz0; z <= dz0 + 1; z++) { for (int y = SF + 1; y <= SF + 3; y++) f.set(dx, y, z, AIR); f.set(dx, SF, z, RNBRICK); f.set(dx, SF + 4, z, CHISEL); }
+                if (!f.touches(x0, z0, x1, z1)) continue;
+                int back = west ? x0 : x1, in = west ? 1 : -1;             // the far wall, and the way back toward the door
+                String faceIn = west ? "east" : "west";
+                f.set((x0 + x1) / 2, SF + 4, zm, LANTERN_HANG); f.set((x0 + x1) / 2 - 5, SF + 4, zm, LANTERN_HANG); f.set((x0 + x1) / 2 + 5, SF + 4, zm, LANTERN_HANG);
+                f.set(back, SF + 3, zm, b((i % 2 == 0 ? "red" : "black") + "_wall_banner[facing=" + faceIn + "]"));
+                switch (ROOMS[(i + i / 10) % 5]) {
+                    case "office" -> {
+                        for (int z = zm - 2; z <= zm + 2; z++) { f.set(back + in * 4, SF + 1, z, Math.abs(z - zm) == 2 ? post("nether_brick") : AIR); f.set(back + in * 4, SF + 2, z, b("crimson_pressure_plate")); if (Math.abs(z - zm) < 2) f.set(back + in * 4, SF + 1, z, slab("crimson", true)); }
+                        for (int z = zm - 2; z <= zm + 2; z++) f.set(back + in * 4, SF + 2, z, Math.abs(z - zm) == 2 ? b("crimson_pressure_plate") : AIR);
+                        f.set(back + in * 2, SF + 1, zm, Infernal.stair("crimson", west ? "west" : "east"));
+                        f.set(back + in * 4, SF + 2, zm, b("red_candle[candles=2,lit=true]"));
+                        for (int z = z0; z <= z1; z++) for (int y = SF + 1; y <= SF + 3; y++) if (z != zm) f.set(back, y, z, shelf(back, y, z));
+                        f.set(back + in * 8, SF + 1, z0, b("lectern[facing=south,has_book=false]")); f.set(back + in * 8, SF + 1, z1, b("cartography_table"));
+                    }
+                    case "bunks" -> {
+                        for (int z = z0; z <= z1; z += 3) for (int lv = 0; lv < 2; lv++) for (int d = 0; d < 2; d++) f.set(back + in * d, SF + 1 + lv * 2, z, slab("crimson", lv == 1));
+                        for (int z = z0 + 1; z <= z1; z += 3) { f.set(back + in * 2, SF + 1, z, b("barrel[facing=up,open=false]")); }
+                        f.set(back + in * 10, SF + 1, z0, b("cauldron")); f.set(back + in * 10, SF + 1, z1, CHISEL); f.set(back + in * 10, SF + 2, z1, b("black_candle[candles=1,lit=true]"));
+                    }
+                    case "lounge" -> {
+                        for (int z = zm - 3; z <= zm + 3; z++) { f.set(back + in * 3, SF + 1, z, Infernal.stair("crimson", west ? "west" : "east")); f.set(back + in * 9, SF + 1, z, Infernal.stair("crimson", west ? "east" : "west")); }
+                        for (int z = zm - 2; z <= zm + 2; z++) f.set(back + in * 6, SF + 1, z, slab("crimson", true));
+                        f.set(back + in * 6, SF + 2, zm, b("red_candle[candles=4,lit=true]"));
+                        f.set(back + in, SF + 1, z0 + 1, b("soul_campfire[lit=true]")); f.set(back + in, SF + 1, z1 - 1, b("soul_campfire[lit=true]"));
+                        for (int x = x0 + 4; x <= x1 - 4; x++) for (int z = zm - 4; z <= zm + 4; z++) if ((x + z) % 2 == 0) f.set(x, SF, z, RNBRICK);
+                    }
+                    case "stores" -> {
+                        for (int d = 0; d < 12; d += 3) for (int z = z0; z <= z1; z++) { if (Math.abs(z - zm) <= 1 || z == zm + 2) continue; for (int lv = 0; lv < 2; lv++) { if (lv > 0) f.set(back + in * d, SF + 2, z, slab("crimson", true)); f.set(back + in * d, SF + 1 + lv * 2, z, (z + d) % 2 == 0 ? b("barrel[facing=" + faceIn + ",open=false]") : b("chest[facing=" + faceIn + ",type=single,waterlogged=false]")); } }
+                    }
+                    default -> {
+                        f.set(back + in, SF + 1, zm, CRYING); f.set(back + in, SF + 2, zm, b("wither_skeleton_skull[rotation=" + (west ? 4 : 12) + "]"));
+                        for (int z = zm - 2; z <= zm + 2; z++) if (z != zm) { f.set(back + in, SF + 1, z, CHISEL); f.set(back + in, SF + 2, z, b((z % 2 == 0 ? "red" : "black") + "_candle[candles=3,lit=true]")); }
+                        for (int d = 5; d <= 14; d += 3) for (int z = zm - 3; z <= zm + 3; z += 6) f.set(back + in * d, SF + 1, z, Infernal.stair("crimson", west ? "west" : "east"));
+                        for (int x = x0 + 2; x <= x1 - 2; x++) f.set(x, SF, zm, RNBRICK);
+                        for (int z = z0; z <= z1; z += 12) for (int y = SF + 1; y <= SF + 3; y++) { f.set(x0 + 5, y, z, PBASALT); f.set(x1 - 5, y, z, PBASALT); }
+                    }
+                }
+            }
+        }
+        // THE OUTLAWS' WAY: a crypt north of the castle, a ladder down through the rock, a crawl south to a false wall in the gallery
+        if (f.touches(OWX - 4, OWZ - 4, OWX + 4, 30)) {
+            for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+                boolean rim = Math.abs(dx) == 3 || Math.abs(dz) == 3, corner = Math.abs(dx) == 3 && Math.abs(dz) == 3, door = dz == -3 && dx == 0;
+                f.set(OWX + dx, FLOOR, OWZ + dz, rim ? PBB : OBSIDIAN);
+                for (int y = FLOOR + 1; y <= FLOOR + 5; y++) f.set(OWX + dx, y, OWZ + dz, corner ? PBASALT : y == FLOOR + 5 ? (Math.abs(dx) + Math.abs(dz) <= 1 ? CRYING : OBSIDIAN) : rim && !(door && y <= FLOOR + 2) ? (y == FLOOR + 3 && !corner && (dx + dz) % 2 == 0 ? CRYING : OBSIDIAN) : AIR);
+            }
+            f.set(OWX, FLOOR + 4, OWZ - 4, b("wither_skeleton_wall_skull[facing=north]")); f.set(OWX + 2, FLOOR + 1, OWZ + 2, CHISEL); f.set(OWX + 2, FLOOR + 2, OWZ + 2, b("black_candle[candles=3,lit=true]"));
+            for (int y = G + 1; y < FLOOR; y++) { f.set(OWX, y, OWZ, b("ladder[facing=south]")); f.set(OWX, y, OWZ - 1, OBSIDIAN); for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}}) if (y > G + 3 || o[1] == 0) f.set(OWX + o[0], y, OWZ + o[1], OBSIDIAN); }
+            for (int z = OWZ + 1; z <= 27; z++) { f.set(OWX, G, z, PBB); for (int y = G + 1; y <= G + 2; y++) f.set(OWX, y, z, AIR); f.set(OWX, G + 3, z, z % 6 == 0 ? CRYING : PBB); f.set(OWX - 1, G + 1, z, PBB); f.set(OWX + 1, G + 1, z, PBB); f.set(OWX - 1, G + 2, z, PBB); f.set(OWX + 1, G + 2, z, PBB); }
+            f.set(OWX, G, OWZ, PBB);
+        }
+    }
+
     // ------------------------------------------------------------------ outside: gate towers, bridges, spires
 
     /** The two horned gate towers either side of the skull. */
@@ -678,11 +818,10 @@ final class InfernalPrison {
             for (int z = zc - 1; z <= zc + 1; z++) for (int y = G + 1; y <= G + 4; y++) f.set(-10, y, z, AIR);
         }
         // the spires: a row either side of the bridge, a taller row beyond, a scatter past that
-        for (int x = 22; x <= 122; x += 14) for (int s = -1; s <= 1; s += 2) {
-            if (Math.abs(x - 60) < 12) continue;
-            spire(f, x, MZ + s * 18, 60 + ri(x, s, 260, 12));
-            if (Math.abs(x + 7 - 60) > 12) spire(f, x + 7, MZ + s * 42, 68 + ri(x, s, 261, 22));
-            if (ri(x, s, 262, 2) == 0) spire(f, x + 3, MZ + s * 68, 56 + ri(x, s, 263, 30));
+        for (int x = 24; x <= 120; x += 24) for (int s = -1; s <= 1; s += 2) {
+            if (Math.abs(x - 60) < 14) continue;
+            spire(f, x, MZ + s * 22, 60 + ri(x, s, 260, 8));
+            if (x % 48 == 0) spire(f, x + 10, MZ + s * 62, 66 + ri(x, s, 261, 12));
         }
     }
 
@@ -712,7 +851,7 @@ final class InfernalPrison {
         for (int dz = -1; dz <= 1; dz++) for (int y = D0 + 10; y <= D0 + 13; y++) for (int k = 6; k <= 9; k++) f.set(cx - k, y, cz + dz, AIR);
         for (int dx = -1; dx <= 1; dx++) for (int k = 7; k <= 9; k++) f.set(cx + dx, D0, cz + toBridge * k, PBB);
         for (int dz = -1; dz <= 1; dz++) for (int k = 7; k <= 9; k++) f.set(cx - k, D0 + 9, cz + dz, PBB);
-        f.set(cx - 4, D0 + 5, cz, LANTERN_HANG); f.set(cx, D0 + 14, cz + 4, LANTERN_HANG); f.set(cx - 3, D0 + 1, cz + 3, Infernal.stair("crimson", "north")); f.set(cx + 3, D0 + 10, cz + 3, Infernal.stair("crimson", "north"));
+        f.set(cx - 4, D0 + 8, cz, LANTERN_HANG); f.set(cx, D0 + 16, cz + 4, LANTERN_HANG); f.set(cx - 3, D0 + 1, cz + 3, Infernal.stair("crimson", "north")); f.set(cx + 3, D0 + 10, cz + 3, Infernal.stair("crimson", "north"));
     }
 
     /** Every gate shut, every control on its pedestal, every lamp dark. */

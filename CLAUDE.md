@@ -4293,6 +4293,23 @@ Notes:
   `paste` keeps all of it (flowing levels too) and `InfernalLife.onFlow` / `onLevel` cancel `BlockFromToEvent` and
   `FluidLevelChangeEvent` for lava inside `Infernal.castleBox`: it never flows, spreads or dries up, so fountains and falls
   stay as built. Lava a PLAYER pours there doesn't flow either. `InfernalLife.VERSION` 3.
+- **Infernal round 2 (World, Items; same 2.0.0)**: THE INFERNAL IS ONLY THE TOP: rock is painted from `Infernal.CRUST` (FLOOR - 14)
+  up; below it the plain Nether is left alone, except the columns over the prison (netherrack down to y 5). Biome from CRUST - 2
+  up, `InfernalMusic` only at y >= 104 (`min-y`). Chunks painted before keep the old rock to bedrock: delete the Nether's region
+  files there (server stopped) to get the plain Nether back underneath. The gate tunnel's side walls are full height, and a
+  64-step stair leads north and down from it into the Nether. NO AMETHYST (crust veins = crimson hyphae + crying obsidian +
+  gilded blackstone; the crystal pillars = obsidian / crying obsidian / respawn anchors, red glass tips; crimson fungus round them).
+  ROADS: where two meet, each road runs to the other's middle line and a spot takes the pattern of the road whose middle is
+  nearest (`road`: `best`), so patterns turn into each other and no kerb crosses a junction. PRISON: a more open cavern (far fewer
+  stalactites / stacks / spires); every cell has an IRON DOOR (right-click the door or the keystone; `setCell` also swaps old
+  bars for a door); THE STORAGE ROOM (x -62..-44, z 96..115 at DECK: racks of empty chests / barrels); THE STAFF FLOOR
+  (`SF` 76, box `STAFF`: a corridor x -43..-39, z 16..164 with 20 rooms off it: office / bunks / lounge / stores / shrine, a
+  stair up from the gallery at z 100..111; room 7's door is at z 112 past the stair's head; non-staff are stopped at the
+  edge, "Staff only."); THE OUTLAWS' WAY (a crypt at `OWX, OWZ` = -30, 2 north of the castle, a ladder down, a crawl south
+  to a false wall in the gallery: gates `outlaw_top` / `outlaw_wall` open 5 s only for an outlaw's or staff's click;
+  `InfernalLife.outlaw` asks FaultlineItems' Abilities by reflection). `dress(...)` finishes plain rooms (pilasters, plinth,
+  cornice, floor border, ceiling beams; only solid wall is touched): interrogation (also a table, cage, drain, chains, carpet),
+  visiting, storage and staff rooms. `InfernalLife.VERSION` 6 (repaints). Walk test 1,735 / 1,735 cells + every new room.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

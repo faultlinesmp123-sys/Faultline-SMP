@@ -35,12 +35,13 @@ final class InfernalMusic {
         if (l.getWorld() == null || l.getWorld().getEnvironment() != World.Environment.NETHER) return false;
         double dx = l.getX() - cfg(pl, "x", 4900), dz = l.getZ() - cfg(pl, "z", -4940);
         double r = cfg(pl, "radius", 366);
-        return dx * dx + dz * dz < r * r;
+        // the Infernal is only the top of the Nether there (from y 104 up): under it is the plain Nether, and the prison
+        return l.getY() >= cfg(pl, "min-y", 104) && dx * dx + dz * dz < r * r;
     }
 
     /** The prison: everything under the castle's ground, and the stair down to it. */
     static boolean inPrison(FaultlineItems pl, Location l) {
-        if (!inDome(pl, l) || l.getY() >= cfg(pl, "prison-top-y", 113)) return false;
+        if (l.getY() >= cfg(pl, "prison-top-y", 113)) return false;
         double x = l.getX() - cfg(pl, "x", 4900), z = l.getZ() - (cfg(pl, "z", -4940) + 40);
         return x > -246 && x < 296 && z > 0 && z < 180;
     }

@@ -4389,6 +4389,36 @@ Notes:
   under it); the gate towers moved out to MZ +- 38; the grand deck, its piers, ribs, arches and the tusks start beyond the
   snout (x 48+). ROAD ARCHES on the plateau: every course reaches the one inside it and the horns sit on their piers (they
   hung by corners). `VERSION` 13.
+- **THE INFERNAL, FINAL SHAPE (World, Raids, Items; same 2.0.0)**: the owner's rules: the Infernal is a real biome AT THE NETHER'S OWN
+  LEVEL (y 29-50), the castle and statue stand IN it (no stair, no dome, no entrance), and the prison lies UNDER THE BEDROCK.
+  `Infernal.FLOOR` 34, `LAVA` 31 (its lakes level with the Nether's sea), `R` 480. It is GENERATED terrain again (the lowland
+  re-skin `InfernalLow` is deleted: on basalt deltas it looked like two biomes overlapping): a cavern cut into the Nether, its
+  ceiling a vault (`roof()`: FLOOR + 12 at the rim, up to y 121 at the middle; three blocks of our rock under the Nether's own, seams,
+  teeth), its rim open into whatever the Nether has there, plus EIGHT PASSES (`passes`: 11-wide ways out from the rim, 150 long, a
+  causeway where they cross lava). `skyCut(x, z)` (the castle's box + 12, 54 round the statue): cut up through the bedrock roof to
+  the open sky (both are taller than the Nether), the shaft lined. Pillars: cell 62, two tower slots in seven, each on the LOWEST
+  ground under its foot (they floated over hollows), up to the ceiling. Plaza braziers stand on the kerb (they hung over the moat).
+  THE PRISON IS UNDER THE BEDROCK: datapack `dimension_type/the_nether.json` (vendored 26.3 file) with `min_y` -160, `height` 416;
+  the Nether's own terrain still fills y 0..127. `InfernalPrison` is written in PRISON SPACE (deck y 55) and drawn `PY` -140 lower
+  (`Buf.sy`; `Buf` holds y -160..255, `Buf.idx`); `inside` / `staffZone` / `door` take WORLD y, the lists and constants are prison
+  space, `InfernalLife.at()` adds PY. The Descent is 119 steps from the castle's ground down through the bedrock (a sealed tube
+  through the void); the cavern's bed is 3 thick and its cliff runs right up to the prison's face (nothing else holds the lake in).
+  A world whose Nether isn't deep yet (datapack just installed) logs a SEVERE line and leaves the chunk unversioned: restart, then
+  build. NOBODY DIES UNDER IT: anyone below the prison (y < -136) is set back on its terrace (an inmate: in their cell) every second.
+  BEDROCK CLIENTS CAN'T SEE BELOW y 0 IN THE NETHER (a Bedrock limit): the prison is for Java players.
+  PRISON: CELL BLOCK B (`DX` -268: the Pit drawn again west, with its own side rooms, back hallways and staff rooms) joined to
+  block A by THE GALLERY (`gallery`: a vaulted hallway through both walls of cells) with four big STAFF ROOMS off it (`GROOMS`:
+  kitchen, records, guardroom, laundry) on their own hallways + a back hallway round each pair; 2,678 cells + the Vault; a LEVER
+  beside every cell door (anyone can throw it; it stays open until thrown back). The prison's FACE runs across the whole cavern
+  (lit slits between the buttresses) with four built BANNERS (a black piglin's face on red, gold tusks: `PIGLIN`, `banners`).
+  NO CHECKPOINTS (`CHECKPOINTS` false: the airlock, scanner, lava curtain, their gates and controls are gone; `gate()` ignores
+  unknown ids): THE GREAT HALL (`greatHall`, 13 wide, vaulted) runs from the skull's throat to the Pit. THE EYE (`pit`): four legs
+  from the middle platform to a horned crown holding a great burning eye, in both cell blocks. The skull has a full row of teeth
+  (lower ones only beyond the bridge); no pillar stands in front of a hall door. SPAWNS: the biome's list is piglins, blazes,
+  a few brutes and magma cubes; Raids makes a natural Piglin / Brute in `faultline:infernal` an Elite at
+  `elites.infernal-piglin-chance` 0.6. `VERSION` 15 (chunks painted before have everything above y 128 that the new paint leaves
+  alone cleared, but the OLD plateau / prison blocks between y 5 and 127 stay where the new cavern doesn't cut: DELETE the
+  Nether's region files there for a clean result).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

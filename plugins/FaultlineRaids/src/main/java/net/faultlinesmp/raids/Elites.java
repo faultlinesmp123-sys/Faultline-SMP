@@ -213,7 +213,9 @@ final class Elites implements Listener {
             for (String t : m.getScoreboardTags()) if (t.startsWith("faultline")) return;
             // 2.0.0: Elites only spawn naturally in the Farlands (a lot of them) and, rarely, in the Fibers
             String biome = biomeKey(m.getLocation());
-            double elite = farlands(biome) ? cfg("farlands-chance", 0.35)
+            // the Infernal (the Nether): its piglins are mostly Elites
+            boolean infernalPiglin = biome.equals("faultline:infernal") && (m.getType() == org.bukkit.entity.EntityType.PIGLIN || m.getType() == org.bukkit.entity.EntityType.PIGLIN_BRUTE);
+            double elite = farlands(biome) ? cfg("farlands-chance", 0.35) : infernalPiglin ? cfg("infernal-piglin-chance", 0.6)
                     : biome.equals("faultline:fibers") ? cfg("fibers-chance", 0.04) : elsewhere();
             roll(m, elite, cfg("mutation-chance", 0.02));
         });

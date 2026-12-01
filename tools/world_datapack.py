@@ -145,7 +145,7 @@ def biomes():
 def infernal():
     b = biome("basalt_deltas", fog="#8a2a0a", sky="#2a0a05", strip=False,
               particles=[("minecraft:ash", 0.05), ("minecraft:lava", 0.0015), ("minecraft:crimson_spore", 0.01)],
-              spawn=spawns(monster=[("blaze", 3, 120), ("wither_skeleton", 2, 14), ("magma_cube", 2, 18), ("skeleton", 2, 8)], creature=[]))
+              spawn=spawns(monster=[("piglin", 4, 130), ("blaze", 3, 110), ("piglin_brute", 1, 14), ("magma_cube", 2, 8)], creature=[]))
     a = b["attributes"]
     a.pop("minecraft:audio/background_music", None)
     a["minecraft:visual/ambient_particles"] = {"argument": [{"particle": {"type": p}, "probability": pr} for p, pr in
@@ -238,6 +238,12 @@ def build():
     dt["attributes"]["minecraft:visual/cloud_height"] = 500.0
     ns["noise"]["height"] = 592
     files["data/minecraft/dimension_type/overworld.json"] = dt
+    # the Nether is deepened: its own terrain still fills y 0..127 (its noise settings are untouched), and under its bedrock floor
+    # there is now empty space down to y -160, where FaultlineWorld builds the outlaw prison. (Bedrock clients can't see below y 0 there.)
+    dn = load("dimension_type_the_nether.json")
+    dn["min_y"] = -160
+    dn["height"] = 416
+    files["data/minecraft/dimension_type/the_nether.json"] = dn
     for k, v in loot_tables().items():
         files[f"data/faultline/loot_table/{k}.json"] = v
     for k, v in diamonds().items():

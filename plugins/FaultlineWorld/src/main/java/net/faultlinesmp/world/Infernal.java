@@ -120,7 +120,7 @@ final class Infernal {
             {"=small_dripleaf", "air"}, {"=big_dripleaf", "air"}, {"=big_dripleaf_stem", "air"}, {"=flowering_azalea", "crimson_fungus"},
             {"=kelp", "air"}, {"=kelp_plant", "air"}, {"=sea_pickle", "air"}, {"=pumpkin", "shroomlight"},
             {"=red_mushroom", "crimson_fungus"}, {"=brown_mushroom", "warped_fungus"},
-            {"=water", "lava"}, {"=water_cauldron", "cauldron"},
+            {"=water", "lava"}, {"=water_cauldron", "cauldron"}, {"=lit_furnace", "furnace"},
             {"=pink_wool", "nether_wart_block"}, {"=pink_stained_glass", "red_stained_glass"}, {"=pink_stained_glass_pane", "red_stained_glass_pane"},
             {"=pink_carpet", "red_carpet"}, {"=white_stained_glass", "orange_stained_glass"}, {"=glass", "tinted_glass"}, {"=glass_pane", "black_stained_glass_pane"},
             {"=sea_lantern", "shroomlight"}, {"=glowstone", "shroomlight"}, {"=lantern", "soul_lantern"}, {"=campfire", "soul_campfire"},
@@ -128,8 +128,7 @@ final class Infernal {
             {"=netherite_block", "obsidian"}, {"=iron_block", "chiseled_polished_blackstone"}, {"=beacon", "shroomlight"}, {"=conduit", "soul_lantern"},
             {"=ender_chest", "crying_obsidian"}, {"=enchanting_table", "chiseled_nether_bricks"}, {"=tnt", "red_nether_bricks"}, {"=redstone_block", "red_nether_bricks"},
             {"=dragon_head", "wither_skeleton_skull"}, {"=creeper_head", "wither_skeleton_skull"}, {"=zombie_head", "wither_skeleton_skull"}, {"=skeleton_skull", "wither_skeleton_skull"},
-            {"=chest", "air"}, {"=barrel", "crimson_planks"}, {"=hopper", "air"}, {"=furnace", "polished_blackstone_bricks"}, {"=blast_furnace", "polished_blackstone_bricks"},
-            {"=smoker", "polished_blackstone_bricks"}, {"=brewing_stand", "air"}, {"=bookshelf", "chiseled_nether_bricks"}, {"=sticky_piston", "polished_blackstone"},
+            {"=bookshelf", "chiseled_nether_bricks"}, {"=sticky_piston", "polished_blackstone"},
             {"=light_blue_terracotta", "red_terracotta"}, {"=gray_terracotta", "black_terracotta"}, {"=light_gray_terracotta", "gray_terracotta"},
             {"=cut_sandstone", "quartz_bricks"}, {"smooth_sandstone", "quartz"}, {"=bricks", "red_nether_bricks"}, {"brick_s", "red_nether_brick_s"},
             {"=light_gray_wool", "gray_concrete"}, {"=white_wool", "black_concrete"}, {"=blue_wool", "red_concrete"}, {"=lime_wool", "red_concrete"},
@@ -267,7 +266,10 @@ final class Infernal {
         double h = (fbm(x / 75.0, z / 75.0, 1) - 0.47) * 44 + (vn(x / 17.0, z / 17.0, 5) - 0.5) * 7;
         double o = out(x, z);
         if (o > 0.86) h += (o - 0.86) / 0.14 * 16;          // the ground climbs to the wall
-        return FLOOR + (int) Math.round(m * h);
+        int g = FLOOR + (int) Math.round(m * h);
+        // nothing deep (no lava lake) over the prison's roof or the stair down to it
+        if (g <= LAVA && z >= InfernalPrison.Z0 - 14 && z <= InfernalPrison.Z1 + 14 && x >= InfernalPrison.X0 - 14 && x <= HEAD_X + 14) g = LAVA + 1;
+        return g;
     }
 
     static BlockData rock(int x, int y, int z) {
@@ -297,19 +299,59 @@ final class Infernal {
         paste(f, statue, statuePal, STATUE_X - statue.sx / 2, STATUE_Y, STATUE_Z - statue.sz / 2, true, 0);
         paste(f, castle, castlePal, CASTLE_X0, CASTLE_Y0, CASTLE_Z0, false, 0);
         InfernalPrison.paint(f);
+        settle(f);
         return f;
+    }
+
+    private static boolean needsFloor(Material m) {
+        String n = m.name();
+        return n.endsWith("_ROOTS") || n.endsWith("_FUNGUS") || m == Material.NETHER_SPROUTS || m == Material.NETHER_WART || n.endsWith("_CARPET") || n.endsWith("CANDLE") || n.contains("FLOWER_POT")
+                || n.endsWith("RAIL") || n.endsWith("PRESSURE_PLATE") || m == Material.REDSTONE_WIRE || m == Material.TORCH || m == Material.SOUL_TORCH || m == Material.REDSTONE_TORCH
+                || n.contains("AMETHYST_BUD") || m == Material.AMETHYST_CLUSTER || m == Material.REPEATER || m == Material.COMPARATOR || n.endsWith("_DOOR") || n.endsWith("_BED");
+    }
+
+    /** The last pass over a chunk: whatever would go out, pop off, drip or pour once the game touches it is made safe. */
+    private static void settle(Buf f) {
+        for (int x = f.bx; x < f.bx + 16; x++) for (int z = f.bz; z < f.bz + 16; z++) {
+            for (int y = 2; y <= 254; y++) {
+                BlockData d = f.get(x, y, z);
+                if (d == null) continue;
+                Material m = d.getMaterial();
+                if (m.isAir()) continue;
+                BlockData below = f.get(x, y - 1, z);
+                Material bm = below == null ? Material.NETHERRACK : below.getMaterial();
+                if (m == Material.FIRE) { if (bm != Material.NETHERRACK && bm != Material.MAGMA_BLOCK) f.set(x, y, z, AIR); }
+                else if (m == Material.SOUL_FIRE) { if (bm != Material.SOUL_SOIL && bm != Material.SOUL_SAND) { if (bm.isSolid()) f.set(x, y - 1, z, SOUL_SOIL); else f.set(x, y, z, AIR); } }
+                else if (needsFloor(m)) { if (!bm.isSolid() && !(m.name().endsWith("_DOOR") && bm == m) && !(m.name().endsWith("_BED"))) f.set(x, y, z, AIR); }
+                else if (m == Material.POINTED_DRIPSTONE && d instanceof org.bukkit.block.data.type.PointedDripstone pd && pd.getVerticalDirection() == org.bukkit.block.BlockFace.UP) { if (bm.isAir()) f.set(x, y, z, AIR); }
+            }
+            for (int y = 253; y >= 2; y--) {                        // things that hang: from the top down
+                BlockData d = f.get(x, y, z);
+                if (d == null) continue;
+                Material m = d.getMaterial();
+                BlockData above = f.get(x, y + 1, z);
+                boolean nothing = above != null && above.getMaterial().isAir();
+                if ((m == Material.WEEPING_VINES || m == Material.WEEPING_VINES_PLANT) && nothing) f.set(x, y, z, AIR);
+                else if (m == Material.POINTED_DRIPSTONE && d instanceof org.bukkit.block.data.type.PointedDripstone pd && pd.getVerticalDirection() == org.bukkit.block.BlockFace.DOWN && nothing) f.set(x, y, z, AIR);
+                else if (d instanceof org.bukkit.block.data.type.Lantern ln && ln.isHanging() && nothing) f.set(x, y, z, AIR);
+            }
+        }
     }
 
     private static void terrain(Buf f) {
         for (int x = f.bx; x < f.bx + 16; x++) for (int z = f.bz; z < f.bz + 16; z++) {
             double o = out(x, z), e = edge(x, z), d = o * e;
-            if (d > e + 7) continue;
+            if (d > e + 10) continue;
             if (o >= 1) {                                    // the wall
-                int top = FLOOR + 24 + ri(x, z, 20, 3);
+                int top = FLOOR + 58 + ri(x, z, 20, 3);          // well over where the roof's shell comes down to meet it
                 for (int y = 5; y <= top; y++) f.set(x, y, z, y % 9 == 0 || ri(x + y, z, 21, 6) == 0 ? BLACKSTONE : ri(x, z + y, 22, 9) == 0 ? BASALT : NETHERRACK);
                 continue;
             }
             int g = ground(x, z), c = roof(x, z);
+            if (c <= g + 3) {                                 // where the ground climbs into the roof it's simply wall
+                for (int y = 5; y <= FLOOR + 58; y++) f.set(x, y, z, y % 9 == 0 ? BLACKSTONE : NETHERRACK);
+                continue;
+            }
             for (int y = 5; y < g; y++) f.set(x, y, z, rock(x, y, z));
             double bd = baseDist(x, z);
             // the surface
@@ -325,7 +367,8 @@ final class Infernal {
             if (g < LAVA) for (int y = g + 1; y <= LAVA; y++) f.set(x, y, z, LAVA_B);
             for (int y = Math.max(g, LAVA) + 1; y < c; y++) f.set(x, y, z, AIR);
             // the roof: a crust with glowing seams, and teeth hanging from it
-            for (int y = c; y <= Math.min(253, c + 5); y++) f.set(x, y, z, y == c && ri(x, z, 34, 41) == 0 ? SHROOM : y == c && ridge < 0.02 ? MAGMA : (y + x + z) % 11 == 0 ? BASALT : y > c + 3 ? BLACKSTONE : NETHERRACK);
+            int shellTop = Math.max(c + 5, Math.max(Math.max(roof(x + 1, z), roof(x - 1, z)), Math.max(roof(x, z + 1), roof(x, z - 1))) + 1);
+            for (int y = c; y <= Math.min(253, shellTop); y++) f.set(x, y, z, y == c && ri(x, z, 34, 41) == 0 ? SHROOM : y == c && ridge < 0.02 ? MAGMA : (y + x + z) % 11 == 0 ? BASALT : y > c + 3 ? BLACKSTONE : NETHERRACK);
             double st = vn(x / 5.0, z / 5.0, 35);
             if (st > 0.74 && c > FLOOR + 40) { int len = (int) ((st - 0.74) * 70); for (int y = c - 1; y >= c - len; y--) f.set(x, y, z, y < c - len + 2 ? BASALT : NETHERRACK); }
             // what burns on the ground
@@ -661,7 +704,7 @@ final class Infernal {
         for (int z = STATUE_Z + 90; z <= CASTLE_Z0 - 6; z += 24) {
             for (int dx = -9; dx <= 9; dx++) {
                 int ax = Math.abs(dx), top = FLOOR + 13 - (ax * ax) / 8;
-                if (ax >= 8) { for (int y = FLOOR + 1; y <= top + 2; y++) f.box(PX + dx, y, z - 1, PX + dx, y, z + 1, y % 4 == 0 ? CHISEL : NBRICK); }
+                if (ax >= 8) { for (int y = FLOOR + 1; y <= FLOOR + 14; y++) f.box(PX + dx, y, z - 1, PX + dx, y, z + 1, y % 4 == 0 ? CHISEL : NBRICK); }
                 else { f.set(PX + dx, top + 1, z, ax % 3 == 0 ? RNBRICK : NBRICK); f.set(PX + dx, top + 2, z, ax < 2 ? CNB : NBRICK); if (ax % 4 == 2) f.set(PX + dx, top, z, stairTop("nether_brick", dx > 0 ? "west" : "east")); }
             }
             f.set(PX, FLOOR + 13, z, CHAIN); f.set(PX, FLOOR + 12, z, CHAIN); f.set(PX, FLOOR + 11, z, LANTERN_HANG);
@@ -749,8 +792,7 @@ final class Infernal {
         for (int y = FLOOR + 1; y <= HARBOR_DECK + 1; y++) { f.set(HARBOR_X - 2, y, HARBOR_Z, b("ladder[facing=east]")); }
         f.set(HARBOR_X - 1, HARBOR_DECK, HARBOR_Z, AIR); f.set(HARBOR_X - 2, HARBOR_DECK, HARBOR_Z, b("ladder[facing=east]")); f.set(HARBOR_X, HARBOR_DECK, HARBOR_Z, PBB); f.set(HARBOR_X + 1, HARBOR_DECK, HARBOR_Z, PBB); f.set(HARBOR_X + 2, HARBOR_DECK, HARBOR_Z, PBB);
         f.set(HARBOR_X, HARBOR_DECK + 17, HARBOR_Z, SOUL_SOIL); f.set(HARBOR_X, HARBOR_DECK + 18, HARBOR_Z, SOUL_FIRE);
-        f.set(HARBOR_X + 7, FLOOR + 5, HARBOR_Z - 2, b("light_blue_wall_banner[facing=east]")); f.set(HARBOR_X + 7, FLOOR + 5, HARBOR_Z + 2, b("black_wall_banner[facing=east]"));
-        f.set(HARBOR_X + 6, HARBOR_DECK + 5, HARBOR_Z, b("light_blue_wall_banner[facing=east]"));
+        f.set(HARBOR_X + 5, FLOOR + 6, HARBOR_Z - 2, b("light_blue_wall_banner[facing=east]")); f.set(HARBOR_X + 5, FLOOR + 6, HARBOR_Z + 2, b("black_wall_banner[facing=east]"));
     }
 
     // ------------------------------------------------------------------ the statue's plaza
@@ -795,6 +837,21 @@ final class Infernal {
                 if (y < skipBelow) continue;
                 BlockData d = pal[sc.idx[i]];
                 if (d.getMaterial().isAir()) continue;
+                if (d.getMaterial() == Material.LAVA) {
+                    // the build's water is lava down here: a pool that holds it keeps it; a source with an open side sets as
+                    // magma, and what was only flowing goes (or it would pour through the base)
+                    if (!sc.paletteNames[sc.idx[i]].endsWith("water") && !sc.paletteNames[sc.idx[i]].contains("level=0")) continue;
+                    boolean open = false;
+                    for (int[] o : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}}) {
+                        int nx = lx + o[0], ny = y + o[1], nz = lz + o[2];
+                        if (ny < 0) continue;
+                        if (nx < 0 || nz < 0 || nx >= sc.sx || nz >= sc.sz) { open = true; break; }
+                        int pi = sc.find(nx, ny, nz);
+                        if (pi < 0 || !pal[pi].getMaterial().isSolid() && pal[pi].getMaterial() != Material.LAVA) { open = true; break; }
+                        if (pal[pi].getMaterial() == Material.LAVA && !sc.paletteNames[pi].endsWith("water") && !sc.paletteNames[pi].contains("level=0")) { open = true; break; }
+                    }
+                    if (open) d = MAGMA;
+                }
                 f.set(x, oy + y, z, d);
             }
         }

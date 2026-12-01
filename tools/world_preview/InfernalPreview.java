@@ -63,6 +63,7 @@ public class InfernalPreview {
         if (!Infernal.ready) { System.out.println("NOT READY"); return; }
         String mode = a[0];
         if (mode.equals("stats")) { stats(); return; }
+        if (mode.equals("audit")) { audit(); return; }
         int[] v = new int[6]; for (int i = 0; i < 6 && i + 1 < a.length && !a[i + 1].endsWith(".png"); i++) v[i] = Integer.parseInt(a[i + 1]);
         String out = a[a.length - 2].endsWith(".png") ? a[a.length - 2] : a[a.length - 1];
         int sc = a[a.length - 2].endsWith(".png") ? Integer.parseInt(a[a.length - 1]) : 2;
@@ -101,6 +102,73 @@ public class InfernalPreview {
         javax.imageio.ImageIO.write(im, "png", new java.io.File(out));
         System.out.println("wrote " + out);
     }
+    static final IdentityHashMap<BlockData, String> ASKED = new IdentityHashMap<>();
+    @SuppressWarnings("unchecked") static void asked() {
+        try {
+            for (Class<?> c : new Class<?>[]{Infernal.class, WorldGen.Blocks.class}) for (java.lang.reflect.Field fl : c.getDeclaredFields()) {
+                if (!Map.class.isAssignableFrom(fl.getType()) || !java.lang.reflect.Modifier.isStatic(fl.getModifiers())) continue;
+                fl.setAccessible(true);
+                for (Map.Entry<?, ?> e : ((Map<?, ?>) fl.get(null)).entrySet()) if (e.getKey() instanceof String k && e.getValue() instanceof BlockData v) ASKED.putIfAbsent(v, k);
+            }
+        } catch (Exception ex) { System.out.println("asked(): " + ex); }
+    }
+    static String str(BlockData b) { String k = ASKED.get(b); if (k == null) { asked(); k = ASKED.get(b); } return k == null ? b.getAsString() : k; }
+    static void note(Map<String, Integer> n, Map<String, String> ex, String what, int x, int y, int z, BlockData b) {
+        n.merge(what, 1, Integer::sum);
+        String e = ex.getOrDefault(what, ""); if (e.length() < 200) ex.put(what, e + " [" + x + " " + y + " " + z + " " + b.getMaterial().name().toLowerCase() + "]");
+    }
+    static boolean solidAt(int x, int y, int z) { BlockData b = at(x, y, z); return b != null && b.getMaterial().isSolid(); }
+    /** Scans every block of the Infernal for things that would break, leak, fall or float once the game touches them. */
+    static void audit() {
+        Map<String, Integer> n = new TreeMap<>(); Map<String, String> ex = new HashMap<>();
+        int[][] six = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
+        int x0 = -Infernal.R - 40, x1 = Infernal.R + 40, z0 = Infernal.RZ - Infernal.R - 40, z1 = Infernal.RZ + Infernal.R + 40;
+        long cells = 0;
+        for (int cx = Math.floorDiv(x0, 16); cx <= Math.floorDiv(x1, 16); cx++) for (int cz = Math.floorDiv(z0, 16); cz <= Math.floorDiv(z1, 16); cz++)
+            for (int x = cx * 16; x < cx * 16 + 16; x++) for (int z = cz * 16; z < cz * 16 + 16; z++) {
+                if (at(x, 60, z) == null && at(x, 130, z) == null) continue;
+                boolean prisonCol = x >= InfernalPrison.X0 - 4 && x <= Infernal.HEAD_X + 8 && z >= InfernalPrison.Z0 - 4 && z <= InfernalPrison.Z1 + 4;
+                boolean gate = Math.abs(x - Infernal.PX) <= 10 && z < Infernal.RZ - Infernal.R + 30;
+                for (int y = 2; y <= 254; y++) {
+                    BlockData b = at(x, y, z); if (b == null) continue; cells++;
+                    Material m = b.getMaterial(); String nm = m.name(), st = str(b);
+                    boolean prison = prisonCol && y < Infernal.FLOOR - 4;
+                    if (m.isAir()) {
+                        if (!gate) for (int[] o : six) { int yy = y + o[1]; if (yy < 2 || yy > 254) continue; if (at(x + o[0], yy, z + o[2]) == null) { note(n, ex, (yy >= 128 ? "air open to the void above the Nether" : "air open to the plain Nether") + (prison ? " (prison)" : ""), x, y, z, b); break; } }
+                        continue;
+                    }
+                    BlockData below = at(x, y - 1, z), above = at(x, y + 1, z);
+                    boolean airBelow = below != null && below.getMaterial().isAir();
+                    if (m == Material.LAVA) {
+                        boolean src = st.contains("level=0");
+                        for (int[] o : six) { if (o[1] > 0) continue; BlockData nb = at(x + o[0], y + o[1], z + o[2]); if (nb != null && nb.getMaterial().isAir()) { note(n, ex, (src ? "lava SOURCE" : "falling lava") + " beside / over air" + (prison ? " in the PRISON" : y > Infernal.FLOOR ? " above ground" : " underground"), x, y, z, b); break; } if (nb == null && y < 128) { note(n, ex, "lava touching the plain Nether", x, y, z, b); break; } }
+                        continue;
+                    }
+                    if ((m == Material.SAND || m == Material.RED_SAND || m == Material.GRAVEL || nm.endsWith("CONCRETE_POWDER") || nm.contains("ANVIL")) && airBelow) note(n, ex, "gravity block over air", x, y, z, b);
+                    if (m == Material.FIRE && !(below != null && (below.getMaterial() == Material.NETHERRACK || below.getMaterial() == Material.MAGMA_BLOCK))) note(n, ex, "fire not on netherrack (burns out)", x, y, z, b);
+                    if (m == Material.SOUL_FIRE && !(below != null && (below.getMaterial() == Material.SOUL_SOIL || below.getMaterial() == Material.SOUL_SAND))) note(n, ex, "soul fire not on soul soil", x, y, z, b);
+                    if (st.contains("hanging=true") && !(above != null && !above.getMaterial().isAir())) note(n, ex, "hanging lantern with nothing above", x, y, z, b);
+                    if (nm.contains("LANTERN") && st.contains("hanging=false") && !solidAt(x, y - 1, z)) note(n, ex, "standing lantern on nothing", x, y, z, b);
+                    if (nm.contains("WALL_BANNER") || nm.contains("WALL_SKULL") || nm.contains("WALL_TORCH") || m == Material.LADDER || nm.contains("WALL_SIGN")) {
+                        int fx = st.contains("facing=east") ? -1 : st.contains("facing=west") ? 1 : 0, fz = st.contains("facing=south") ? -1 : st.contains("facing=north") ? 1 : 0;
+                        if (!solidAt(x + fx, y, z + fz)) note(n, ex, nm.toLowerCase() + " with no block behind it", x, y, z, b);
+                    }
+                    boolean needsFloor = nm.contains("CANDLE") || nm.contains("ROOTS") || nm.contains("FUNGUS") || nm.contains("SPROUTS") || nm.contains("CARPET") || nm.contains("PRESSURE_PLATE") || nm.endsWith("_SKULL") && !nm.contains("WALL") || nm.contains("NETHER_WART") && !nm.contains("BLOCK")
+                            || (m == Material.LEVER || nm.contains("BUTTON")) && st.contains("face=floor") || nm.contains("AMETHYST_CLUSTER") || nm.contains("AMETHYST_BUD") || nm.endsWith("_BANNER") && !nm.contains("WALL") || nm.contains("FLOWER_POT") || nm.endsWith("_DOOR") || nm.contains("RAIL") || nm.contains("REDSTONE_WIRE") || nm.contains("TORCH") && !nm.contains("WALL");
+                    if (needsFloor && !solidAt(x, y - 1, z) && !(nm.endsWith("_DOOR") && st.contains("half=upper"))) note(n, ex, nm.toLowerCase() + " on nothing", x, y, z, b);
+                    if (m == Material.WEEPING_VINES || m == Material.WEEPING_VINES_PLANT) { if (above == null || above.getMaterial().isAir()) note(n, ex, "weeping vines hanging from nothing", x, y, z, b); }
+                    if (m == Material.POINTED_DRIPSTONE) { boolean up = st.contains("vertical_direction=up"); BlockData s2 = up ? below : above; if (s2 == null || s2.getMaterial().isAir()) note(n, ex, "pointed dripstone on nothing", x, y, z, b); }
+                    if (m == Material.WATER || st.contains("waterlogged=true")) note(n, ex, "water in the Nether", x, y, z, b);
+                    if (m == Material.DIAMOND_BLOCK || m == Material.GOLD_BLOCK || m == Material.EMERALD_BLOCK || m == Material.NETHERITE_BLOCK || m == Material.BEACON || m == Material.IRON_BLOCK || m == Material.ANCIENT_DEBRIS || m == Material.TNT || nm.contains("DIAMOND_ORE") || m == Material.ENCHANTING_TABLE || m == Material.ENDER_CHEST || m == Material.DRAGON_HEAD || m == Material.CONDUIT || m == Material.RAW_GOLD_BLOCK || m == Material.LAPIS_BLOCK || m == Material.REDSTONE_BLOCK && y > Infernal.FLOOR)
+                        note(n, ex, "a valuable block", x, y, z, b);
+                    if (m == Material.STONE || m == Material.DIRT || m == Material.GRASS_BLOCK || nm.endsWith("_LEAVES") || m == Material.COBBLESTONE || m == Material.STONE_BRICKS || nm.startsWith("OAK_") || nm.startsWith("SPRUCE_") || nm.startsWith("DARK_OAK") || nm.contains("WOOL") || nm.startsWith("PINK_"))
+                        note(n, ex, "not re-themed: " + nm.toLowerCase(), x, y, z, b);
+                }
+            }
+        System.out.println("audited " + cells + " blocks");
+        for (Map.Entry<String, Integer> e : n.entrySet()) System.out.println(String.format("%8d  %s   e.g.%s", e.getValue(), e.getKey(), ex.get(e.getKey())));
+    }
+
     static boolean gateCell(int x, int y, int z) {
         for (InfernalPrison.Gate g : InfernalPrison.GATES.values()) if (x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1 && z >= g.z0 && z <= g.z1) return true;
         return false;

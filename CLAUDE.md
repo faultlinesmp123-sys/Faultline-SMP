@@ -4276,6 +4276,19 @@ Notes:
   them (`Kind.has`, `Abilities.is`). Checked with `tools/world_preview/InfernalPreview.java` (renders + `stats`: a walk from
   the Descent reaches every room, tier, tower and all 1,721 cells; every control is in reach). NOT RUN ON A REAL SERVER
   (FaultlineWorld can't load in MockBukkit). FaultlineWorld isn't reloaded by /faultline reload: RESTART (twice for the biome).
+- **Infernal audit (World, Items; same 2.0.0; FaultlineDeep.mcpack)**: `InfernalPreview audit` scans every block of the dome
+  (air touching unpainted space, lava beside air, fire / soul fire / plants / lanterns / banners / ladders / dripstone without
+  support, water, valuables, blocks the re-theme missed; it reads the block-state STRINGS that were asked for, since MockBukkit
+  drops states it can't parse). Found and fixed: the dome's wall stopped ~30 blocks under where the roof comes down (a ring
+  open to the void above the Nether: the wall is 58 tall now, each roof column's shell reaches its neighbours' roofs, ground
+  that climbs into the roof is wall); no lava lake over the prison or its stair (`ground` clamp); the castle's water = LAVA
+  only in pools that hold it (decided from the schematic in `paste`: a chunk can't see its neighbour), an open source sets as
+  magma, flowing water goes; `settle` (last pass: fire off netherrack, soul fire off soul soil, floor things with no floor,
+  hanging things with nothing above); no lava lights beside the rooms cut into the Pit's east wall; banners moved onto real
+  walls. CHESTS, hoppers, barrels, furnaces, brewing stands are BACK in the castle (empty: block entities aren't read).
+  `InfernalLife.VERSION` 2 repaints chunks built before. Bedrock: `FaultlineDeep.mcpack` now carries the Infernal's music (and
+  the Farlands, Spider Nest and World Block tracks, which it never had). `pvp-limits.lunge-vanilla-level` 2: a spear with
+  exactly Lunge II follows plain vanilla (no lunge cooldown of ours); every other level keeps the 5 s cooldown.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -57,6 +57,13 @@ final class PvpLimits implements Listener {
 
     /** May this player lunge now? (true starts the cooldown) */
     boolean lunge(Player p) {
+        // Lunge II exactly: plain vanilla, no cooldown of ours (`pvp-limits.lunge-vanilla-level` 2; 0 = no exception)
+        int vanillaLevel = plugin.getConfig().getInt("pvp-limits.lunge-vanilla-level", 2);
+        if (vanillaLevel > 0) for (org.bukkit.inventory.ItemStack it : new org.bukkit.inventory.ItemStack[]{p.getInventory().getItemInMainHand(), p.getInventory().getItemInOffHand()}) {
+            if (it == null || it.getType().isAir()) continue;
+            for (java.util.Map.Entry<org.bukkit.enchantments.Enchantment, Integer> en : it.getEnchantments().entrySet())
+                if (en.getKey().getKey().getKey().equals("lunge") && en.getValue() == vanillaLevel) return true;
+        }
         if (!limited(p)) return true;
         long now = System.currentTimeMillis(), cd = (long) (plugin.getConfig().getDouble("pvp-limits.lunge-cooldown-seconds", 5) * 1000);
         if (cd <= 0) return true;

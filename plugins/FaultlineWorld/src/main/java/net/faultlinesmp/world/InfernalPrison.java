@@ -107,6 +107,7 @@ final class InfernalPrison {
             if (ty == DECK && u >= MZ - 6 && u <= MZ + 6) return 0;                // the Walk comes through here
             if (ty == DECK + 10 && u >= MZ - 14 && u <= MZ + 14) return 0;         // the Commander's window
         }
+        if (w == 3 && u >= MZ - 16 && u <= MZ + 16) return 1;                      // no lava lights beside the rooms cut into this wall
         return Math.floorMod(i, 11) == 5 ? 2 : 1;
     }
 
@@ -498,7 +499,7 @@ final class InfernalPrison {
         if (f.touches(-62, 62, -42, 82)) {
             for (int x = -60; x <= -44; x += 4) for (int z : new int[]{63, 81}) {
                 f.set(x, DECK + 1, z, CHISEL); f.set(x, DECK + 2, z, b(z == 63 ? "wither_skeleton_skull[rotation=0]" : "wither_skeleton_skull[rotation=8]"));
-                f.set(x + 2, DECK + 1, z, PBB); f.set(x + 2, DECK + 2, z, post("nether_brick")); f.set(x + 2, DECK + 3, z, post("nether_brick")); f.set(x + 2, DECK + 4, z, b(z == 63 ? "red_wall_banner[facing=south]" : "black_wall_banner[facing=north]"));
+                f.set(x + 2, DECK + 1, z, PBB); f.set(x + 2, DECK + 2, z, post("nether_brick")); f.set(x + 2, DECK + 3, z, post("nether_brick")); f.set(x + 2, DECK + 4, z == 63 ? 62 : 82, b(z == 63 ? "red_wall_banner[facing=south]" : "black_wall_banner[facing=north]"));
             }
             for (int z = 64; z <= 80; z += 4) { f.set(-43, DECK + 1, z, b("grindstone[face=floor,facing=west]")); f.set(-43, DECK + 1, z + 2, b("smithing_table")); }
             for (int x = -54; x <= -50; x++) for (int z = 74; z <= 78; z++) { boolean rim = x == -54 || x == -50 || z == 74 || z == 78; f.set(x, DECK + 1, z, rim ? PBB : x == -52 && z == 76 ? LAVA_B : MAGMA); }
@@ -529,7 +530,7 @@ final class InfernalPrison {
             if (x == mx1 - 3 && z >= mz0 + 6 && z <= mz1 - 6 && Math.floorMod(z, 5) == 0) { f.set(x, DECK + 1, z, b("soul_campfire[lit=true]")); f.set(x, DECK + 3, z, b("cauldron")); f.set(x, DECK + 4, z, CHAIN); for (int y = DECK + 5; y <= DECK + 8; y++) f.set(x, y, z, CHAIN); }
         }
         for (int x = mx0 + 8; x <= mx1 - 12; x += 9) for (int z = mz0 + 10; z <= mz1 - 6; z += 10) { f.set(x + 5, DECK + 8, z, CHAIN); f.set(x + 5, DECK + 7, z, LANTERN_HANG); }
-        for (int z = mz0 + 6; z <= mz1 - 6; z += 12) { f.set(mx0 + 1, DECK + 5, z, b("red_wall_banner[facing=east]")); f.set(mx0 + 1, DECK + 5, z + 4, b("black_wall_banner[facing=east]")); }
+        for (int z = mz0 + 6; z <= mz1 - 6; z += 12) { f.set(mx0, DECK + 5, z, b("red_wall_banner[facing=east]")); f.set(mx0, DECK + 5, z + 4, b("black_wall_banner[facing=east]")); }
 
         // THE COMMANDER'S ROOM (over the Walk): the whole Pit through its window, a war table, a high seat, the prison's levers
         room(f, -76, MZ - 12, -60, MZ + 12, G, 5, b("crimson_planks"), RNBRICK);
@@ -577,7 +578,7 @@ final class InfernalPrison {
                     if (bd != null) f.set(x, y, z, bd);
                 }
             }
-            f.set(14, 58, zc, b("red_wall_banner[facing=east]")); f.set(14, 58, zc - 3, b("black_wall_banner[facing=east]")); f.set(14, 58, zc + 3, b("black_wall_banner[facing=east]"));
+            f.set(12, 58, zc, b("red_wall_banner[facing=east]")); f.set(12, 58, zc - 3, b("black_wall_banner[facing=east]")); f.set(12, 58, zc + 3, b("black_wall_banner[facing=east]"));
         }
     }
 

@@ -4419,6 +4419,11 @@ Notes:
   `elites.infernal-piglin-chance` 0.6. `VERSION` 15 (chunks painted before have everything above y 128 that the new paint leaves
   alone cleared, but the OLD plateau / prison blocks between y 5 and 127 stay where the new cavern doesn't cut: DELETE the
   Nether's region files there for a clean result).
+- **Faultline_flat, the builders' world (World `FlatWorld.java`, `flat-world.enabled` / `border-size`; same 2.0.0)**: made a tick
+  after the server is up (a STARTUP plugin can't create worlds earlier): flat grass at y 64 (bedrock, stone, 3 dirt, grass), plains,
+  no structures / caves / decorations / mobs, border size 5000 (x and z to +-2500), spawn 0 65 0. ONLY `faultlineworld.flat` (op)
+  may be there: a teleport in is cancelled, anyone found there (world change, login) goes to the main world's spawn.
+  `/fworld flat [player]`. It uses the overworld's dimension type (so it is as tall as the main world).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

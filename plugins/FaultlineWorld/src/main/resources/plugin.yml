@@ -9,7 +9,7 @@ softdepend: [FaultlineItems, FaultlineRaids, FaultlineBosses, FaultlineDeep, Fau
 commands:
   fworld:
     description: Faultline world admin tools (where am I, teleport to a site).
-    usage: /fworld [where|giant|restorebase <faction|all|build> [confirm]|regen [radius] [confirm]|resetfarlands [confirm|cancel] [from <blocks>]|rim [citadel|village|lighthouse|glitch|list [kind]|build [kind]]|tp <site|pyramid1-3|hole1-3>|infernal [tp|statue|castle|harbor|prison|build|rebuild|navy]]
+    usage: /fworld [where|giant|restorebase <faction|all|build> [confirm]|regen [radius] [confirm]|resetfarlands [confirm|cancel] [from <blocks>]|rim [citadel|village|lighthouse|glitch|list [kind]|build [kind]]|tp <site|pyramid1-3|hole1-3>|infernal [tp|statue|castle|harbor|prison|build|rebuild|navy]|flat [player]]
     permission: faultlineworld.admin
   prison:
     description: The outlaw prison under the Infernal's castle (jail, release, lockdown).
@@ -19,6 +19,9 @@ permissions:
     description: Run the prison, pass its scanner, teleport out of it.
     default: op
   faultlineworld.admin:
+    default: op
+  faultlineworld.flat:
+    description: Be in the builders' flat world (Faultline_flat).
     default: op
   faultlineworld.build:
     description: Break / place in protected places (pyramids, faction cores).

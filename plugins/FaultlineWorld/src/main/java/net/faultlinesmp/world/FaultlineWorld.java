@@ -49,9 +49,13 @@ public final class FaultlineWorld extends JavaPlugin {
                 Bukkit.getPluginManager().registerEvents(infernal, this);
                 if (getCommand("prison") != null) { getCommand("prison").setExecutor(infernal); getCommand("prison").setTabCompleter(infernal); }
             } catch (Throwable t) { getLogger().warning("[Infernal] not started: " + t); }
+            // the builders' flat world (a world can't be made while the server is still starting: here it is up)
+            try { flat = new FlatWorld(this); Bukkit.getPluginManager().registerEvents(flat, this); }
+            catch (Throwable t) { getLogger().warning("[Flat] not started: " + t); }
         });
     }
     InfernalLife infernal;
+    FlatWorld flat;
 
     Rim rim;
     final BaseRestore restore = new BaseRestore(this);
@@ -267,6 +271,15 @@ public final class FaultlineWorld extends JavaPlugin {
 
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
+        if (args.length >= 1 && args[0].equalsIgnoreCase("flat")) {
+            if (flat == null || flat.world() == null) { sender.sendMessage(org.bukkit.ChatColor.RED + "The flat world isn't loaded (flat-world.enabled in the config?)."); return true; }
+            org.bukkit.entity.Player who = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : sender instanceof org.bukkit.entity.Player pl ? pl : null;
+            if (who == null) { sender.sendMessage(org.bukkit.ChatColor.RED + "/fworld flat [player]"); return true; }
+            if (!FlatWorld.allowed(who)) { sender.sendMessage(org.bukkit.ChatColor.RED + who.getName() + " isn't allowed there (permission faultlineworld.flat)."); return true; }
+            who.teleport(flat.spawn());
+            sender.sendMessage(org.bukkit.ChatColor.GOLD + "[Flat] " + who.getName() + " is in " + FlatWorld.NAME + " (0, " + (FlatWorld.GROUND + 1) + ", 0).");
+            return true;
+        }
         if (args.length >= 1 && args[0].equalsIgnoreCase("infernal")) {
             if (infernal == null) { sender.sendMessage("The Infernal isn't running (see the console)."); return true; }
             return infernal.infernalCommand(sender, args);

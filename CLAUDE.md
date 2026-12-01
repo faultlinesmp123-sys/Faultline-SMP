@@ -4452,6 +4452,18 @@ Notes:
   FARLANDS MOBS (`FarNerf`, `n(path, old, new, older...)`): `farlands.mob-health` +50% / `mob-damage` +40% (0.25 and 0.15 read as
   the new ones), Rim Depth back to +60% / +40% at the edge, Blood Rain +60% / +35%, Wall Crawler drops 9 again. Spawn counts
   are unchanged.
+- **Prison exterior, road pillars, nothing floats (World; same 2.0.0)**: `tools/world_preview/Floaters.java` (`InfernalPreview
+  float x0 z0 x1 z1 y0 y1`): every solid cluster not joined (26 ways) to the ground / the box's edge. RULE: run it over the base
+  and the prison after touching either. It found and these are fixed: the skull's TEETH (`fang` now moves its root until it
+  touches the jaw, or isn't drawn), the Eye's horns (gaps between steps), the laundry's chain lines (hung from the ceiling), the
+  old checkpoint lamps in the great hall's air, burning trees' branches (they left the trunk where the trunk wasn't: `txs/tzs`),
+  flame plumes (a tendril never jumps a block), the bone ribs under the long bridge. THE FORECOURT + THE GREAT WALL
+  (`InfernalPrison.forecourt`, `WALL_X` = X1 + 11, `COURT_W` 66, `COURT_L` 74): the rock between the cavern and the prison is a
+  vaulted hall, and the prison's east face is built: battered plinth, buttresses every 14 crowned with horns and a fire at each
+  foot, two tiers of lit red lancets, chiseled / red brick courses, a gate with two great horns, a bone skull and banners. THE
+  WAY IN crosses it as an OPEN causeway on pointed arches (`openWay`: parapet, lantern posts, pier buttresses), a tunnel only
+  through the wall. PILLARS TO THE CEILING both sides of the prison road every 16 (`Infernal.roadPillars`, `greatPillar`: stepped
+  foot, banded shaft, soul lanterns, a head that flares into the roof). `VERSION` 18.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

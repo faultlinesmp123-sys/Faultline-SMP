@@ -115,7 +115,7 @@ final class InfernalPrison {
         CELLS.add(new int[]{PCX + 2, 41, MZ});
         int[][] lamps = {{18 + OX, DECK + 7, MZ}, {8 + OX, DECK + 8, MZ}, {-13 + OX, DECK + 6, MZ}, {-68, G + 6, 90}, {-58, DECK + 5, MZ}, {-70, DECK + 5, MZ},
                 {-65, DECK + 5, 75}, {-65, DECK + 5, 105}, {40 + OX, DECK + 10, MZ}, {-44, DECK + 9, 130}, {-44, DECK + 9, 158}, {-57, DECK + 13, 30}};
-        for (int[] l : lamps) LAMPS.add(l);
+        for (int[] l : lamps) if (CHECKPOINTS || !(l[2] == MZ && l[1] <= DECK + 7 && l[0] != 8 + OX)) LAMPS.add(l);      // (the checkpoints' lamps hung in the great hall's air)
     }
     private static void gateX(String id, int x, int z0, int z1, int y0, int y1) { GATES.put(id, new Gate(id, x, y0, z0, x, y1, z1, BARS_X)); }
     private static void pedestal(int x, int y, int z, String role) { CTLS.add(new Ctl(x, y + 2, z, "polished_blackstone_button[face=floor,facing=north,powered=false]", role, true)); }
@@ -187,6 +187,7 @@ final class InfernalPrison {
         if (!f.touches(X0 - 6, Z0 - 6, HX + 8, Z1 + 6)) { f.sx = 0; return; }
         f.sy = PY;
         try {
+            forecourt(f);
             stair(f);
             if (!f.touches(X0 - 6, Z0 - 6, X1 + 6, Z1 + 6)) return;
             cavern(f);
@@ -221,6 +222,109 @@ final class InfernalPrison {
         return r < 2 ? CPBB : r < 5 ? BLACKSTONE : r == 5 ? PBLACK : y % 8 == 3 && r == 6 ? GILDED : PBB;
     }
 
+    // ------------------------------------------------------------------ the outside: the forecourt and the great wall
+
+    static final int WALL_X = X1 + 11;                 // the great wall's face (it looks east, at the Infernal)
+    static final int COURT_W = 66, COURT_L = 74;      // the forecourt: half its width along the wall, how far it reaches out to the cavern
+    private static int courtRoof(int x, int z) {
+        double a = (z - MZ) / (double) COURT_W, b2 = (x - WALL_X) / (double) COURT_L;
+        return FLOOR + 44 - (int) Math.round(12 * a * a + 6 * b2 * b2);
+    }
+    private static boolean inCourt(int x, int z) {
+        double a = (z - MZ) / (double) COURT_W, b2 = (x - WALL_X) / (double) COURT_L;
+        return x > WALL_X && a * a * a * a + b2 * b2 < 1;
+    }
+
+    /** THE FORECOURT AND THE GREAT WALL: the rock between the cavern and the prison is opened into a hall, and the prison shows
+     *  it a built face: a battered plinth, buttresses crowned with horns, lit lancets, courses of chiseled stone, a horned gate. */
+    private static void forecourt(Buf f) {
+        if (!f.touches(WALL_X - 3, MZ - COURT_W - 4, WALL_X + COURT_L + 2, MZ + COURT_W + 4)) return;
+        // the hall (left alone where the cavern or its fringe is already open)
+        for (int x = Math.max(WALL_X + 1, (f.bx - f.sx)); x <= Math.min(WALL_X + COURT_L, (f.bx - f.sx) + 15); x++) for (int z = Math.max(MZ - COURT_W, f.bz); z <= Math.min(MZ + COURT_W, f.bz + 15); z++) {
+            if (!inCourt(x, z)) continue;
+            int c = courtRoof(x, z);
+            if (!f.air(x, FLOOR + 4, z)) {
+                f.set(x, FLOOR - 2, z, BLACKSTONE); f.set(x, FLOOR - 1, z, BLACKSTONE);
+                int dz = Math.abs(z - MZ), r = ri(x, z, 300, 12);
+                f.set(x, FLOOR, z, dz <= 9 ? ((x + z) % 2 == 0 ? PBB : PBLACK) : r == 0 ? GILDED : r < 3 ? CPBB : r < 7 ? BLACKSTONE : Infernal.NETHERRACK);
+                for (int y = FLOOR + 1; y < c; y++) f.set(x, y, z, AIR);
+                if (dz > 12 && r == 11 && ri(x, z, 301, 3) == 0) f.set(x, FLOOR + 1, z, Infernal.FIRE);
+            }
+            if (!f.air(x, c, z) || f.get(x, c, z) == null) for (int y = c; y <= c + 2; y++) if (f.get(x, y, z) == null || !f.air(x, y, z)) f.set(x, y, z, (x + y + z) % 7 == 0 ? PBASALT : y == c && ri(x, z, 302, 31) == 0 ? Infernal.SHROOM : BLACKSTONE);
+            // fangs of basalt from the roof, lights on chains
+            int h3 = ri(x, z, 303, 90);
+            if (h3 < 3 && Math.abs(z - MZ) > 6) for (int i = 1; i <= 2 + h3 * 2; i++) f.soft(x, c - i, z, PBASALT);
+            else if (h3 == 5 && Math.abs(z - MZ) > 6) { int len = 3 + ri(x, z, 304, 6); for (int i = 1; i <= len; i++) f.soft(x, c - i, z, CHAIN); f.soft(x, c - len - 1, z, LANTERN_HANG); }
+        }
+        // the wall
+        for (int z = Math.max(MZ - COURT_W - 2, f.bz); z <= Math.min(MZ + COURT_W + 2, f.bz + 15); z++) {
+            int dz = Math.abs(z - MZ), c = courtRoof(WALL_X + 1, Math.max(MZ - COURT_W, Math.min(MZ + COURT_W, z)));
+            int bay = Math.floorMod(z - MZ + 7, 14) - 7;                     // -7..6 across a bay; a buttress stands on 0
+            boolean butt = Math.abs(bay) <= 1 && dz > 10, gate = dz <= 8;
+            for (int y = FLOOR - 2; y <= c + 2; y++) {
+                int up = y - FLOOR;
+                for (int x = WALL_X - 2; x <= WALL_X; x++) f.set(x, y, z, up % 9 == 8 ? (z % 2 == 0 ? CHISEL : PBB) : up % 9 == 0 ? RNBRICK : wall(x, y, z));
+                // the battered plinth and the buttresses stand out of it
+                int out = up <= 2 ? 2 : up <= 5 ? 1 : 0;
+                if (butt) out = Math.max(out, up <= c - FLOOR - 12 ? (Math.abs(bay) == 0 ? 3 : 2) : up <= c - FLOOR - 6 ? (Math.abs(bay) == 0 ? 2 : 1) : Math.abs(bay) == 0 ? 1 : 0);
+                if (gate) out = Math.max(out, dz >= 6 ? 2 : 0);
+                for (int o = 1; o <= out; o++) if (y < c) f.set(WALL_X + o, y, z, butt && Math.abs(bay) == 0 && o == out ? (up % 6 == 5 ? GILDED : PBASALT) : up <= 2 ? PBLACK : butt ? (up % 9 == 8 ? CHISEL : PBB) : NBRICK);
+            }
+            // lancets between the buttresses: red glass with a light behind, two tiers
+            if (!butt && !gate && Math.abs(bay) >= 3 && Math.abs(bay) <= 4) for (int tier = 0; tier < 2; tier++) {
+                int y0 = FLOOR + 9 + tier * 13;
+                if (y0 + 7 >= c - 2) continue;
+                for (int y = y0; y <= y0 + 6; y++) { f.set(WALL_X, y, z, b("red_stained_glass")); f.set(WALL_X - 1, y, z, y % 3 == 0 ? Infernal.SHROOM : MAGMA); }
+                f.set(WALL_X + 1, y0 - 1, z, Infernal.stairTop("nether_brick", "west")); f.set(WALL_X, y0 + 7, z, CHISEL);
+            }
+            // a horn on every buttress, curling out over the court
+            if (butt && bay == 0) {
+                int hy = c - 10;
+                for (int i = 0; i <= 7; i++) { int ox = 2 + (int) Math.round(5 * Math.sin(i / 7.0 * 1.3)), oy = hy + (i * i) / 8; for (int xx = WALL_X + 1; xx <= WALL_X + ox; xx++) if (i < 2) f.set(xx, oy, z, PBLACK); f.set(WALL_X + ox, oy, z, i >= 6 ? BONE : i % 3 == 0 ? GILDED : PBLACK); if (i > 0) f.set(WALL_X + ox, oy - 1, z, i >= 6 ? BONE : PBLACK); }
+                f.set(WALL_X + 3, FLOOR + 3, z, Infernal.NETHERRACK); f.set(WALL_X + 3, FLOOR + 4, z, Infernal.FIRE);      // and a fire at its foot
+            }
+        }
+        // THE GATE: a horned arch round the way in, a skull over it, banners either side
+        if (f.touches(WALL_X - 1, MZ - 16, WALL_X + 8, MZ + 16)) {
+            int gy = DECK;
+            for (int s = -1; s <= 1; s += 2) {
+                for (int y = FLOOR + 1; y <= gy + 14; y++) for (int x = WALL_X + 1; x <= WALL_X + 3; x++) for (int dz = 6; dz <= 8; dz++) f.set(x, y, MZ + s * dz, y % 5 == 0 ? CHISEL : dz == 7 && x == WALL_X + 3 ? (y % 5 == 2 ? GILDED : PBASALT) : PBB);
+                for (int i = 0; i <= 12; i++) {                              // the gate's two great horns
+                    int dz = 7 + (int) Math.round(7 * Math.sin(i / 12.0 * 1.45)), y = gy + 14 + i - (i > 8 ? (i - 8) : 0) / 2;
+                    for (int x = WALL_X + 1; x <= WALL_X + (i < 9 ? 3 : 2); x++) { f.set(x, y, MZ + s * dz, i >= 10 ? BONE : i % 4 == 0 ? GILDED : PBLACK); f.set(x, y - 1, MZ + s * dz, i >= 10 ? BONE : PBLACK); f.set(x, y, MZ + s * (dz - 1), i >= 10 ? BONE : PBLACK); }
+                }
+                for (int y = gy + 4; y <= gy + 9; y++) f.set(WALL_X + 4, y, MZ + s * 7, b("black_wall_banner[facing=east]"));
+                f.set(WALL_X + 4, gy + 2, MZ + s * 7, b("soul_wall_torch[facing=east]"));
+            }
+            for (int dz = -8; dz <= 8; dz++) for (int y = gy + 10; y <= gy + 14; y++) for (int x = WALL_X + 1; x <= WALL_X + 3; x++) f.set(x, y, MZ + dz, y == gy + 12 ? (Math.abs(dz) % 2 == 0 ? CHISEL : GILDED) : y == gy + 10 && Math.abs(dz) <= 4 ? RNBRICK : PBB);
+            for (int dz = -2; dz <= 2; dz++) for (int y = gy + 15; y <= gy + 19; y++) { boolean eye = Math.abs(dz) == 1 && y == gy + 17, on = Math.abs(dz) <= 1 || y <= gy + 18 && y >= gy + 16; if (on) for (int x = WALL_X + 1; x <= WALL_X + 2; x++) f.set(x, y, MZ + dz, eye && x == WALL_X + 2 ? Infernal.SHROOM : BONE); }
+            for (int dz = -1; dz <= 1; dz++) f.set(WALL_X + 3, gy + 14, MZ + dz, b("pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]"));
+        }
+    }
+
+    /** One slice of the causeway across the forecourt: a paved deck with a parapet, lights on posts, piers with pointed arches between. */
+    private static void openWay(Buf f, int x, int k, int fy, boolean rib) {
+        int m8 = Math.floorMod(x, 8), near = Math.min(m8, 8 - m8);                  // 0 on a pier
+        for (int z = MZ - 4; z <= MZ + 4; z++) {
+            boolean side = Math.abs(z - MZ) == 4;
+            int low = rib ? FLOOR - 1 : fy - 2 - Math.max(0, 3 - near) * 2;       // the arch: deep by the pier, shallow at its crown
+            if (side) low = Math.min(low, rib ? FLOOR - 1 : fy - 3 - Math.max(0, 3 - near) * 2);
+            for (int y = Math.min(low, fy - 2); y < fy; y++) f.set(x, y, z, rib ? (side ? (y % 4 == 0 ? CHISEL : PBASALT) : NBRICK) : y >= fy - 2 ? PBB : NBRICK);
+            f.set(x, fy, z, !side && k > 0 && k <= STAIR_LEN ? Infernal.stair(Math.abs(z - MZ) <= 1 ? "red_nether_brick" : "polished_blackstone_brick", "west") : Math.abs(z - MZ) <= 1 ? RNBRICK : side ? PBLACK : PBB);
+            for (int y = fy + 1; y <= fy + 9; y++) f.set(x, y, z, AIR);
+            if (side) {
+                f.set(x, fy + 1, z, rib ? CHISEL : NBRICK);
+                if (rib) { f.set(x, fy + 2, z, post("nether_brick")); f.set(x, fy + 3, z, post("nether_brick")); f.set(x, fy + 4, z, b("soul_lantern[hanging=false,waterlogged=false]")); }
+                else if (m8 == 4) f.set(x, fy + 2, z, Infernal.slab("nether_brick", false));
+            }
+        }
+        if (rib) for (int s = -1; s <= 1; s += 2) {                                // each pier's buttress, with a tooth of bone
+            for (int y = FLOOR - 1; y <= fy - 1; y++) f.set(x, y, MZ + s * 5, y >= fy - 3 ? PBB : PBASALT);
+            f.set(x, fy, MZ + s * 5, Infernal.slab("polished_blackstone_brick", false));
+            for (int y = FLOOR - 1; y <= FLOOR + 2; y++) f.set(x, y, MZ + s * 6, PBLACK);
+        }
+    }
+
     /** The way in: from the gatehouse on the Infernal's floor, twenty-one steps west and UP to the deck, then a ribbed corridor to the terrace. */
     private static void stair(Buf f) {
         for (int x = Math.max(X1 + 1, (f.bx - f.sx)); x <= Math.min(HX - 8, (f.bx - f.sx) + 15); x++) {
@@ -230,6 +334,7 @@ final class InfernalPrison {
             }
             int k = HX - 8 - x, fy = stairY(x), top = fy + 8;
             boolean rib = Math.floorMod(x, 8) == 0;
+            if (x > WALL_X + 2) { openWay(f, x, k, fy, rib); continue; }      // across the forecourt it's an open causeway on arches; only through the wall is it a tunnel
             for (int z = MZ - 4; z <= MZ + 4; z++) {
                 boolean side = Math.abs(z - MZ) == 4;
                 for (int y = FLOOR - 1; y < fy - 2; y++) f.set(x, y, z, side || rib ? PBASALT : NBRICK);        // the ramp stands on masonry, not on air
@@ -412,6 +517,7 @@ final class InfernalPrison {
                     for (int x = x0 + 2; x <= x1 - 2; x += 3) for (int z = z0 + 2; z <= z1 - 2; z += 4) { if (Math.abs(x - xm) <= 1) continue; f.set(x, DECK + 1, z, b("cauldron")); f.set(x, DECK + 1, z + 1, b("barrel[facing=up,open=false]")); }
                     for (int z = z0 + 3; z <= z1 - 3; z += 6) for (int x = x0 + 1; x <= x1 - 1; x++) if (Math.abs(x - xm) > 1) f.set(x, DECK + 6, z, b("iron_chain[axis=x]"));
                     for (int z = z0 + 3; z <= z1 - 3; z += 6) for (int x = x0 + 3; x <= x1 - 3; x += 4) if (Math.abs(x - xm) > 1) f.set(x, DECK + 5, z, LANTERN_HANG);
+                    for (int z = z0 + 3; z <= z1 - 3; z += 6) for (int x : new int[]{x0 + 1, xm - 2, xm + 2, x1 - 1}) for (int y = DECK + 7; y <= DECK + 12 && !f.solid(x, y, z); y++) f.set(x, y, z, CHAIN);      // each line hangs from the ceiling
                     f.set(x0, DECK + 1, zback, b("soul_campfire[lit=true]")); f.set(x1, DECK + 1, zback, b("soul_campfire[lit=true]"));
                 }
             }
@@ -584,8 +690,12 @@ final class InfernalPrison {
                 f.set(lx, y, lz, y % 6 == 0 ? CHISEL : y % 6 == 3 ? GILDED : PBASALT);
             }
             for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) for (int y = ey - 8; y <= ey - 6; y++) if (Math.abs(dx) == 3 || Math.abs(dz) == 3 || y == ey - 6) f.set(PCX + dx, y, MZ + dz, y == ey - 7 ? CHISEL : PBB);
-            for (int t = -1; t <= 1; t += 2) for (int i = 0; i <= 16; i++) {          // the two horns that hold it
+            for (int t = -1; t <= 1; t += 2) for (int i = 0, phy = ey - 7, phz = MZ + t * 3; i <= 16; i++) {          // the two horns that hold it
                 int hz2 = MZ + t * (3 + (int) Math.round(8 * Math.sin(i / 16.0 * Math.PI * 0.62))), hy = ey - 6 + i + (i > 10 ? i - 10 : 0) / 2;
+                for (int y = phy + 1; y < hy; y++) f.set(PCX, y, hz2, i > 13 ? BONE : PBLACK);                          // no step of the horn leaves a gap
+                for (int z = Math.min(phz, hz2) + 1; z < Math.max(phz, hz2); z++) f.set(PCX, hy, z, i > 13 ? BONE : PBLACK);
+                if (hz2 != phz && hy != phy) f.set(PCX, hy, phz, i > 13 ? BONE : PBLACK);
+                phy = hy; phz = hz2;
                 for (int dx = -1; dx <= 1; dx++) if (i < 12 || dx == 0) f.set(PCX + dx, hy, hz2, i > 13 ? BONE : i % 4 == 0 ? GILDED : PBLACK);
                 if (i < 12) for (int dx = -1; dx <= 1; dx++) f.set(PCX + dx, hy, hz2 - t, BLACKSTONE);
             }
@@ -925,6 +1035,12 @@ final class InfernalPrison {
 
     private static void fang(Buf f, int x, int y, int z, boolean up, int len) {
         String dir = up ? "up" : "down";
+        // a tooth grows out of the bone: its root is moved until it touches the jaw (a tooth with no jaw over / under it isn't drawn)
+        int step = up ? -1 : 1, tries = 0;
+        while (f.solid(x, y, z) && tries++ < 8) y -= step;
+        tries = 0;
+        while (!f.solid(x, y + step, z) && tries++ < 10) y += step;
+        if (!f.solid(x, y + step, z)) return;
         f.set(x, y, z, b("dripstone_block"));
         for (int i = 1; i <= len; i++) {
             String th = i == len ? "tip" : i == len - 1 ? "frustum" : i == 1 ? "base" : "middle";
@@ -1281,7 +1397,7 @@ final class InfernalPrison {
                 if (x > 50 && Math.floorMod(x, 12) == 6) for (int sd = -1; sd <= 1; sd += 2) horn(f, x, MZ + sd * 8, DECK + 1, sd, 3, 6);      // little horns along the parapet
                 if (x >= 50) {
                     // a rib cage under the deck: a bone rib every five blocks, drooping at its ends
-                    if (Math.floorMod(x, 5) == 0 && dp > 1) for (int sd = -7; sd <= 7; sd++) { int a7 = Math.abs(sd); if (a7 != 6 && a7 != 0 && a7 != 3) f.set(x, DECK - 3 - (a7 == 7 ? 2 : a7 >= 5 ? 1 : 0), MZ + sd, BONE); if (a7 == 7) f.set(x, DECK - 6, MZ + sd, b("pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]")); }
+                    if (Math.floorMod(x, 5) == 0 && dp > 1) for (int sd = -7; sd <= 7; sd++) { int a7 = Math.abs(sd); if (a7 != 0 && a7 != 3) f.set(x, DECK - 3 - (a7 == 7 ? 2 : a7 >= 5 ? 1 : 0), MZ + sd, BONE); if (a7 == 7) f.set(x, DECK - 6, MZ + sd, b("pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]")); }
                     // at each row of piers: a cross-beam tying the three together, lanterns hanging from it
                     if (dp == 0) {
                         for (int sd = -5; sd <= 5; sd++) { f.set(x, DECK - 9, MZ + sd, sd % 5 == 0 ? CHISEL : NBRICK); if (Math.abs(sd) == 1 || Math.abs(sd) == 4) f.set(x, DECK - 10, MZ + sd, stairTop("nether_brick", sd > 0 ? (Math.abs(sd) == 1 ? "north" : "south") : (Math.abs(sd) == 1 ? "south" : "north"))); }

@@ -317,6 +317,7 @@ final class Infernal {
         features(f);
         passes(f);
         road(f);
+        roadPillars(f);
         harbor(f);
         plaza(f);
         paste(f, statue, statuePal, STATUE_X - statue.sx / 2, STATUE_Y, STATUE_Z - statue.sz / 2, true, 0);
@@ -487,16 +488,18 @@ final class Infernal {
         int hgt = 6 + (int) Math.floorMod(h, 9), kind = (int) Math.floorMod(h >> 8, 3);
         BlockData trunk = kind == 0 ? STEM : kind == 1 ? PBASALT : b("stripped_crimson_stem[axis=y]");
         int tx = x, tz = z;
+        int[] txs = new int[hgt + 2], tzs = new int[hgt + 2];
         for (int y = 1; y <= hgt; y++) {
             if (y > 3 && Math.floorMod(h >> (y * 3), 5) == 0) { int dir = (int) Math.floorMod(h >> (y * 2), 4); f.set(tx, g + y, tz, trunk); tx += dir == 0 ? 1 : dir == 1 ? -1 : 0; tz += dir == 2 ? 1 : dir == 3 ? -1 : 0; }
             f.set(tx, g + y, tz, trunk);
+            txs[y] = tx; tzs[y] = tz;
         }
         f.set(x + 1, g + 1, z, kind == 1 ? BLACKSTONE : HYPHAE); f.set(x, g + 1, z - 1, kind == 1 ? BLACKSTONE : HYPHAE);
         int branches = 2 + (int) Math.floorMod(h >> 20, 3);
         for (int i = 0; i <= branches; i++) {
             int by = g + hgt - (i == 0 ? 0 : 1 + (int) Math.floorMod(h >> (24 + i * 3), Math.max(1, hgt - 4)));
             int dir = (int) Math.floorMod((h >> (30 + i * 2)) + i, 4), len = i == 0 ? 0 : 2 + (int) Math.floorMod(h >> (36 + i), 3);
-            int ax = tx, az = tz, ay = by;
+            int ax = txs[Math.max(1, Math.min(hgt, by - g))], az = tzs[Math.max(1, Math.min(hgt, by - g))], ay = by;       // a branch leaves the trunk where the trunk IS at that height
             for (int s = 0; s < len; s++) {
                 ax += dir == 0 ? 1 : dir == 1 ? -1 : 0; az += dir == 2 ? 1 : dir == 3 ? -1 : 0;
                 f.soft(ax, ay, az, b((kind == 1 ? "polished_basalt" : "crimson_stem") + "[axis=" + (dir < 2 ? "x" : "z") + "]"));
@@ -530,9 +533,13 @@ final class Infernal {
         for (int i = 0; i < n; i++) {
             double a = i * 2.3 + (h & 7), px = x + Math.cos(a) * 1.6, pz = z + Math.sin(a) * 1.6;
             int len = 9 + (int) Math.floorMod(h >> (i * 5), 13);
+            int lbx = (int) Math.round(px), lbz = (int) Math.round(pz);
             for (int y = 1; y <= len; y++) {
                 double sway = Math.sin(y * 0.45 + i * 1.7) * (y * 0.16);
                 int bx = (int) Math.round(px + Math.cos(a + 1.3) * sway), bz = (int) Math.round(pz + Math.sin(a + 1.3) * sway);
+                if (Math.abs(bx - lbx) > 1) bx = lbx + Integer.signum(bx - lbx);        // a tendril never jumps a block: it stays one piece
+                if (Math.abs(bz - lbz) > 1) bz = lbz + Integer.signum(bz - lbz);
+                lbx = bx; lbz = bz;
                 f.set(bx, g + y, bz, y > len - 2 ? b("pearlescent_froglight[axis=y]") : y > len * 0.55 ? b("ochre_froglight[axis=y]") : y > 2 ? SHROOM : MAGMA);
             }
         }
@@ -757,6 +764,36 @@ final class Infernal {
         }
         descentRoad(f);
     }
+
+    /** PILLARS TO THE CEILING down both sides of the prison road (west past the harbor, then south to the gatehouse), every 16. */
+    private static void roadPillars(Buf f) {
+        for (int x = HEAD_X + 8; x <= PX - 24; x += 16) for (int s = -1; s <= 1; s += 2) {
+            if (Math.hypot(x - HARBOR_X, 0) < 46) continue;                 // not through the harbor's quay
+            greatPillar(f, x, HARBOR_Z + s * 8, x);
+        }
+        for (int z = HARBOR_Z + 20; z <= HEAD_Z - 16; z += 16) for (int s = -1; s <= 1; s += 2) greatPillar(f, HEAD_X + s * 8, z, z);
+    }
+    /** One of them: a stepped foot, a banded shaft, a light on each face, a flared head that meets the ceiling. */
+    static void greatPillar(Buf f, int x, int z, int n) {
+        if (!f.touches(x - 3, z - 3, x + 3, z + 3)) return;
+        int g = ground(x, z), c = roof(x, z);
+        if (c - g < 10 || skyCut(x, z)) return;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            int m = Math.abs(dx) + Math.abs(dz), cheb = Math.max(Math.abs(dx), Math.abs(dz));
+            for (int y = g - 2; y <= c + 2; y++) {
+                int up = y - g, down = c - y;
+                boolean on = m <= 1                                               // the shaft: a plus
+                        || up <= 1 && cheb <= 2 || up <= 3 && cheb <= 1 && m <= 2 || up <= 5 && cheb <= 1      // the foot steps in
+                        || down <= 1 && cheb <= 2 || down <= 4 && cheb <= 1;                                  // the head flares out
+                if (!on) continue;
+                BlockData bd = m == 0 ? (up % 16 == 8 ? SHROOM : PBASALT)
+                        : up <= 1 || down <= 1 ? PBB : up % 8 == 6 ? CHISEL : up % 8 == 7 ? GILDED : (up + n) % 11 == 0 ? CPBB : m == 1 ? PBASALT : PBLACK;
+                f.set(x + dx, y, z + dz, bd);
+            }
+        }
+        for (int[] o : new int[][]{{2, 0}, {-2, 0}, {0, 2}, {0, -2}}) { f.set(x + o[0], g + 6, z + o[1], CHISEL); f.soft(x + o[0], g + 5, z + o[1], SOUL_LANTERN_HANG()); }
+    }
+    private static BlockData SOUL_LANTERN_HANG() { return b("soul_lantern[hanging=true,waterlogged=false]"); }
 
     /** The Descent: a gatehouse east of the castle over the stair that goes down to the prison. */
     private static void descentRoad(Buf f) {

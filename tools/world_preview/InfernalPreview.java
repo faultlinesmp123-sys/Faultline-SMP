@@ -62,6 +62,7 @@ public class InfernalPreview {
         Infernal.load(java.util.logging.Logger.getLogger("i"));
         if (!Infernal.ready) { System.out.println("NOT READY"); return; }
         String mode = a[0];
+        if (mode.equals("float")) { Floaters.run(java.util.Arrays.copyOfRange(a, 1, a.length)); return; }
         if (mode.equals("stats")) { stats(); return; }
         if (mode.equals("audit")) { audit(); return; }
         int[] v = new int[6]; for (int i = 0; i < 6 && i + 1 < a.length && !a[i + 1].endsWith(".png"); i++) v[i] = Integer.parseInt(a[i + 1]);

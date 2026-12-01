@@ -365,7 +365,7 @@ final class InfernalPrison {
                 // Infernal's cavern is: the two are one open space there
                 boolean near = false;
                 for (int dx = -4; dx <= 4 && !near; dx += 2) for (int dz = -4; dz <= 4; dz += 2) if (open(x + dx, z + dz)) { near = true; break; }
-                if (near && x > BX1 && (x <= CE || Infernal.out(x + PXS, z) >= 0.95)) for (int y = Y0 - 2; y <= Y1 + 3; y++) f.set(x, y, z, cliff(x, y, z));
+                if (near && x > BX1 && (x <= CE || Infernal.out(x + PXS, z) >= 1)) for (int y = Y0 - 2; y <= Y1 + 3; y++) f.set(x, y, z, cliff(x, y, z));
                 continue;
             }
             int top = Y1 - (int) (3 * vn(x / 13.0, z / 13.0, 212));

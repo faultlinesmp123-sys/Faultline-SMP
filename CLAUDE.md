@@ -4483,6 +4483,9 @@ Notes:
   (`jawLow`), a full row of teeth on both, great fangs at the tips and a canine behind (`greatFang`), weeping vines from the
   palate; the way in is still down its throat. `prison.breakable` covers the shore too. The fringe never cuts into the
   prison's rock. The audit (`InfernalPreview audit`) covers the moved prison again. `VERSION` 19.
+- **Wall across the prison path (World; same 2.0.0)**: at the join the lake cavern's east cliff was drawn wherever
+  `Infernal.out >= 0.95`, and on the path's own line out is 0.952 (I had guessed 0.93): a wall of cliff stood across the road
+  inside the open cavern. It's drawn only where the Infernal really is rock (`out >= 1`). `VERSION` 20.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

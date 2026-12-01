@@ -4336,6 +4336,10 @@ Notes:
   (blocks players broke come back, blocks they placed where it draws air go; a chest it still finds keeps its items): once
   players live in the base set `infernal.repaint-on-update: false` in FaultlineWorld's config (`/fworld infernal rebuild`
   still redraws one chunk by hand).
+- **The dome's bedrock skin (World; same 2.0.0)**: the dome stands out over the Nether's bedrock roof, so from up there
+  players saw (and could dig into) its outside. `Infernal.terrain`: the wall's outer two columns from y 118 and its top two
+  blocks, and every roof-shell block that shows on the outside (`hard` = above the lowest neighbour's roof + 5, never the
+  inner two blocks), are BEDROCK. The gate still cuts through (painted after). `VERSION` 10.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

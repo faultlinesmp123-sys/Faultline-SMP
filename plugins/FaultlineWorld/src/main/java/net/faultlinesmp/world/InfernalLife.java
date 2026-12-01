@@ -38,7 +38,7 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 9;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 10;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
     private final NamespacedKey done;
     private final LinkedHashSet<Long> queue = new LinkedHashSet<>();

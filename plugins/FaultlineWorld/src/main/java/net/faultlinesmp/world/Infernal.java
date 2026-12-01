@@ -69,14 +69,14 @@ final class Infernal {
     static synchronized BlockData b(String s) {
         return BD.computeIfAbsent(s, k -> WorldGen.Blocks.bd(k.contains(":") ? k : "minecraft:" + k));
     }
-    static BlockData AIR, NETHERRACK, BLACKSTONE, BASALT, PBASALT, MAGMA, LAVA_B, NYLIUM, SOUL_SOIL, FIRE, SOUL_FIRE, OBSIDIAN, CRYING,
+    static BlockData BEDROCK, AIR, NETHERRACK, BLACKSTONE, BASALT, PBASALT, MAGMA, LAVA_B, NYLIUM, SOUL_SOIL, FIRE, SOUL_FIRE, OBSIDIAN, CRYING,
             NBRICK, RNBRICK, PBB, CPBB, CHISEL, PBLACK, GILDED, SHROOM, BONE, QUARTZ, CHAIN, WART, STEM, HYPHAE, PURPLE, AMETHYST,
             GRATE, SOUL_LANTERN, LANTERN_HANG, GLOW, SMOOTH_BASALT, CNB, CRNB;
 
     static void blocks() {
         AIR = b("air"); NETHERRACK = b("netherrack"); BLACKSTONE = b("blackstone"); BASALT = b("basalt[axis=y]"); PBASALT = b("polished_basalt[axis=y]");
         MAGMA = b("magma_block"); LAVA_B = b("lava[level=0]"); NYLIUM = b("crimson_nylium"); SOUL_SOIL = b("soul_soil"); FIRE = b("fire");
-        SOUL_FIRE = b("soul_fire"); OBSIDIAN = b("obsidian"); CRYING = b("crying_obsidian"); NBRICK = b("nether_bricks"); RNBRICK = b("red_nether_bricks");
+        SOUL_FIRE = b("soul_fire"); BEDROCK = b("bedrock"); OBSIDIAN = b("obsidian"); CRYING = b("crying_obsidian"); NBRICK = b("nether_bricks"); RNBRICK = b("red_nether_bricks");
         PBB = b("polished_blackstone_bricks"); CPBB = b("cracked_polished_blackstone_bricks"); CHISEL = b("chiseled_polished_blackstone");
         PBLACK = b("polished_blackstone"); GILDED = b("gilded_blackstone"); SHROOM = b("shroomlight"); BONE = b("bone_block[axis=y]");
         QUARTZ = b("quartz_block"); CHAIN = b("iron_chain[axis=y]"); WART = b("nether_wart_block"); STEM = b("crimson_stem[axis=y]");
@@ -349,12 +349,14 @@ final class Infernal {
             if (d > e + 10) continue;
             if (o >= 1) {                                    // the wall
                 int top = FLOOR + 58 + ri(x, z, 20, 3);          // well over where the roof's shell comes down to meet it
-                for (int y = CRUST; y <= top; y++) f.set(x, y, z, y % 9 == 0 || ri(x + y, z, 21, 6) == 0 ? BLACKSTONE : ri(x, z + y, 22, 9) == 0 ? BASALT : NETHERRACK);
+                // its outer two blocks and its top are BEDROCK from the Nether's roof up: the dome stands out over the roof, and nobody digs in from there
+                boolean skin = d > e + 8;
+                for (int y = CRUST; y <= top; y++) f.set(x, y, z, y >= 118 && (skin || y >= top - 1) ? BEDROCK : y % 9 == 0 || ri(x + y, z, 21, 6) == 0 ? BLACKSTONE : ri(x, z + y, 22, 9) == 0 ? BASALT : NETHERRACK);
                 continue;
             }
             int g = ground(x, z), c = roof(x, z);
             if (c <= g + 3) {                                 // where the ground climbs into the roof it's simply wall
-                for (int y = CRUST; y <= FLOOR + 58; y++) f.set(x, y, z, y % 9 == 0 ? BLACKSTONE : NETHERRACK);
+                for (int y = CRUST; y <= FLOOR + 58; y++) f.set(x, y, z, y >= FLOOR + 57 ? BEDROCK : y % 9 == 0 ? BLACKSTONE : NETHERRACK);
                 continue;
             }
             // the prison's own rock (plain netherrack: from the Nether's side it looks like any cliff) goes down to the bedrock;
@@ -375,8 +377,10 @@ final class Infernal {
             if (g < LAVA) for (int y = g + 1; y <= LAVA; y++) f.set(x, y, z, LAVA_B);
             for (int y = Math.max(g, LAVA) + 1; y < c; y++) f.set(x, y, z, AIR);
             // the roof: a crust with glowing seams, and teeth hanging from it
-            int shellTop = Math.max(c + 5, Math.max(Math.max(roof(x + 1, z), roof(x - 1, z)), Math.max(roof(x, z + 1), roof(x, z - 1))) + 1);
-            for (int y = c; y <= Math.min(253, shellTop); y++) f.set(x, y, z, y == c && ri(x, z, 34, 41) == 0 ? SHROOM : y == c && ridge < 0.02 ? MAGMA : (y + x + z) % 11 == 0 ? BASALT : y > c + 3 ? BLACKSTONE : NETHERRACK);
+            int r1 = roof(x + 1, z), r2 = roof(x - 1, z), r3 = roof(x, z + 1), r4 = roof(x, z - 1);
+            int shellTop = Math.min(253, Math.max(c + 5, Math.max(Math.max(r1, r2), Math.max(r3, r4)) + 1));
+            int hard = Math.max(c + 2, Math.min(shellTop, Math.min(Math.min(r1, r2), Math.min(r3, r4)) + 5));     // from here up the shell shows on the outside: bedrock
+            for (int y = c; y <= shellTop; y++) f.set(x, y, z, y >= hard ? BEDROCK : y == c && ri(x, z, 34, 41) == 0 ? SHROOM : y == c && ridge < 0.02 ? MAGMA : (y + x + z) % 11 == 0 ? BASALT : y > c + 3 ? BLACKSTONE : NETHERRACK);
             double st = vn(x / 5.0, z / 5.0, 35);
             if (st > 0.74 && c > FLOOR + 40) { int len = (int) ((st - 0.74) * 70); for (int y = c - 1; y >= c - len; y--) f.set(x, y, z, y < c - len + 2 ? BASALT : NETHERRACK); }
             // what burns on the ground

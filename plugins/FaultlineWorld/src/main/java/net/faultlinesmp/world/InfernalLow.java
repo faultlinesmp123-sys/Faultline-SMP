@@ -26,7 +26,7 @@ final class InfernalLow {
             Material.NETHER_SPROUTS, Material.CRIMSON_FUNGUS, Material.WARPED_FUNGUS, Material.TWISTING_VINES, Material.TWISTING_VINES_PLANT);
 
     /** @return how many blocks were changed */
-    static int apply(Chunk ch, int bx, int bz) {
+    static int apply(Chunk ch, int bx, int bz, int yLo, int yHi) {
         int changed = 0;
         Material[] col = new Material[128];
         // up to three things stand in a chunk: where, decided by its place in the world
@@ -37,10 +37,11 @@ final class InfernalLow {
             double lo = lowOut(lx, lz);
             if (lo >= 1 || InfernalPrison.footprint(lx, lz)) continue;
             if (lo > 0.88 && ri(lx, lz, 310, 100) < (lo - 0.88) * 830) continue;        // a ragged edge: it thins out into its neighbours
-            if (Math.abs(lx - PX) <= 9 && lz <= ASC_Z0 + 2 && lz >= FOOT_Z - 52) continue;   // the Ascent and its hall are their own
-            int top = out(lx, lz) < 1 ? CRUST - 1 : 122;                                // under the plateau only up to its crust
-            for (int y = 31; y <= Math.min(127, top + 3); y++) col[y] = ch.getBlock(x, y, z).getType();
-            for (int y = top; y >= 32; y--) {
+            if (Math.abs(lx - PX) <= 9 && lz <= ASC_Z0 + 2 && lz >= FOOT_Z) continue;         // the Ascent is its own
+            if (Math.hypot(lx - PX, lz - (FOOT_Z - 24)) <= 30) continue;                       // and the rotunda at its foot
+            int top = Math.min(yHi, out(lx, lz) < 1 ? CRUST - 1 : 122);                 // under the plateau only up to its crust
+            for (int y = Math.max(4, yLo - 6); y <= Math.min(127, top + 3); y++) col[y] = ch.getBlock(x, y, z).getType();
+            for (int y = top; y >= yLo; y--) {
                 Material m = col[y];
                 // warped things turn crimson: one biome, one colour
                 BlockData swap = switch (m) {
@@ -60,7 +61,7 @@ final class InfernalLow {
                     BlockData deco = topB == NETHERRACK && r < 22 ? FIRE : topB == SOUL_SOIL && r < 6 ? SOUL_FIRE
                             : topB == NYLIUM && r < 14 ? b(r < 8 ? "crimson_roots" : r < 12 ? "nether_sprouts" : "crimson_fungus") : AIR;
                     // something standing here?
-                    int head = 0; while (head < 26 && y + 1 + head < 127 && (head < 2 || ch.getBlock(x, y + 1 + head, z).getType().isAir())) head++;
+                    int head = 0; while (head < 26 && y + 1 + head < 127 && (head < 2 || ch.getBlock(x, y + 1 + head, z).getType().isAir())) head++;      // 26 = no ceiling in reach
                     boolean built = false;
                     for (int i = 0; i < 3 && !built; i++) if (!used[i] && fx[i] == x && fz[i] == z && head >= 8 && ri(bx + i, bz - i, 322, 100) < 55) {
                         used[i] = true; built = true;
@@ -70,7 +71,7 @@ final class InfernalLow {
                 } else if (m.isAir() && (a1 == Material.NETHERRACK || a1 == Material.BASALT || a1 == Material.BLACKSTONE) && ri(lx * 7 + y, lz, 311, 26) == 0) {
                     // a tooth from the ceiling, where there's room to walk under it
                     int len = 1 + ri(lx, lz * 3 + y, 312, 4);
-                    boolean room = y - len - 3 >= 31;
+                    boolean room = y - len - 3 >= Math.max(4, yLo - 6);
                     for (int i = 1; room && i <= len + 3; i++) if (!col[y - i].isAir()) room = false;
                     if (room) for (int i = 0; i < len; i++) { ch.getBlock(x, y - i, z).setBlockData(i == len - 1 ? BASALT : ri(lx + i, lz, 313, 3) == 0 ? BLACKSTONE : NETHERRACK, false); col[y - i] = Material.BASALT; changed++; }
                 }
@@ -80,7 +81,7 @@ final class InfernalLow {
     }
 
     private static int put(Chunk ch, int x, int y, int z, BlockData d) {
-        if (x < 0 || x > 15 || z < 0 || z > 15 || y < 32 || y > 126) return 0;
+        if (x < 0 || x > 15 || z < 0 || z > 15 || y < 6 || y > 126) return 0;
         Block b = ch.getBlock(x, y, z);
         if (!b.getType().isAir() && !SOFT.contains(b.getType())) return 0;
         b.setBlockData(d, false);
@@ -111,7 +112,19 @@ final class InfernalLow {
                     else { n += put(ch, x + dx, y + 1, z + dz, d == 2 ? NETHERRACK : AIR); if (d == 2) n += put(ch, x + dx, y + 2, z + dz, FIRE); }
                 }
             }
-            case 6, 7 -> {                                             // an obelisk: a stepped foot, a basalt shaft, a skull or a soul light
+            case 7 -> {                                                // a pillar from the floor to the ceiling (an obelisk where there is no ceiling in reach)
+                if (head >= 26) { n += feature(ch, x, y, z, head, 6); break; }
+                for (int i = 1; i <= head + 1; i++) {
+                    boolean end = i <= 2 || i >= head - 1, ring = i % 6 == 0;
+                    for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                        int d = Math.abs(dx) + Math.abs(dz);
+                        if (d == 2 && !end) continue;
+                        if (d == 1 && !end && !ring && i % 6 != 3) { n += put(ch, x + dx, y + i, z + dz, PBLACK); continue; }
+                        n += put(ch, x + dx, y + i, z + dz, d == 0 ? (i % 4 == 0 ? MAGMA : BLACKSTONE) : end ? (d == 2 ? PBB : CHISEL) : ring ? GILDED : PBASALT);
+                    }
+                }
+            }
+            case 6 -> {                                                // an obelisk: a stepped foot, a basalt shaft, a skull or a soul light
                 int h = Math.min(max, 7 + ri(x, z + y, 332, 8));
                 for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) n += put(ch, x + dx, y + 1, z + dz, dx == 0 && dz == 0 ? PBASALT : Math.abs(dx) + Math.abs(dz) == 1 ? PBB : slab("polished_blackstone_brick", false));
                 for (int i = 2; i <= h; i++) n += put(ch, x, y + i, z, i % 5 == 0 ? CHISEL : i == h ? GILDED : PBASALT);

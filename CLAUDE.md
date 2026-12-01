@@ -4366,6 +4366,29 @@ Notes:
   a bone rib cage and caged embers under the deck, arches that meet their posts, two tusks out of the lake by the gate. `horn()`
   is round, tapered, ringed, bone-tipped. 2,155 cells. `VERSION` 11. Walk test + audit clean; the lowland pass and the stale-dome
   clearing only run on a real server (never tested there).
+- **Prison cells v2 + back hallways (World; same 2.0.0)**: CELLS are rooms now: `CW` 6 along the wall (5 wide inside), `CDEPTH`
+  {7, 7, 7, 4} deep behind the north / south / west / east walls (rooms lie close behind the east's), 3 high: a bunk over a bunk,
+  a table with a candle, a cauldron, a barrel, hanging chains, a lantern, a drain in a tiled floor, barred slits either side of
+  the door, and a slit of lava sealed in the back wall (not where a side room lies behind). `kind()` works per CELL (its middle
+  `cc`). 1,342 cells + the Vault (`CELLS`). Each has an IRON DOOR and a REAL BUTTON beside it on the walk (polished blackstone,
+  on the solid block at m 4: it powers that block and vanilla opens the door for a second; staff still toggle a door for good by
+  right-clicking it or its keystone). The side rooms start at depth 10 (the cells' back wall is at 8). BACK HALLWAYS
+  (`backHalls`, `HALL_TIERS` 3 / 11 / 14 = y 35 / 75 / 90, depth `HD` 13..14 behind the north, south and west cells, joined round
+  the west corners, reached from both stair cores' landings) with a staff room every 11 blocks (9 x 9 x 4: office / bunk room /
+  lounge / store / shrine): 135 more staff rooms. `InfernalPrison.staffZone(x, y, z)` (the old staff floor's box + those
+  tiers behind depth 13) is what `InfernalLife` keeps non-staff out of. The plateau's colossus pillar is one unbroken column
+  (it was snapped with floating drums); the lowland has a floor-to-ceiling pillar (`InfernalLow.feature` 7). `VERSION` 12.
+- **Infernal fixes after the owner's test (World; same 2.0.0)**: THE FOOT of the Ascent is at `FOOT_Y` 34, on the Nether's own
+  floor (the owner stood at y 29 beside it and found no way up: it was a sealed hall at y 52). It is an OPEN rotunda now
+  (r 29, no walls, a plinth 3 deep so it stands over lava) with FIVE causeways (N, NW, NE, W, E; 9 wide, 124 long, a bridge
+  where they cross lava). The stair is 86 steps. `InfernalLow.apply(ch, bx, bz, yLo, yHi)` re-skins from y 6 (was 32: floors
+  at y 29..31 were missed); chunk PDC `infernal_low` 1 = the old pass (gets only y 6..31 now), 2 = done. THE DESCENT'S 4-BLOCK
+  WALL was a real bug: the terrace's loop ran to `X1 + 5` and flattened the stair's last three steps (now `X1 + 2`); the walk
+  test now also has to reach the Descent's gatehouse, the castle gate and the statue's plaza. THE SKULL is `SK` 1.5 times its
+  size (drawn through a scale from the gate; glowing eyes; its lower jaw's bars stand outside the bridge and the chin passes
+  under it); the gate towers moved out to MZ +- 38; the grand deck, its piers, ribs, arches and the tusks start beyond the
+  snout (x 48+). ROAD ARCHES on the plateau: every course reaches the one inside it and the horns sit on their piers (they
+  hung by corners). `VERSION` 13.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

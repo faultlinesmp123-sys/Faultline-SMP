@@ -38,7 +38,7 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 11;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 13;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
     private final NamespacedKey done, lowDone;
     private final LinkedHashSet<Long> queue = new LinkedHashSet<>();
@@ -156,9 +156,11 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             else if (plateau && real && plain != null) for (int y = Math.max(minY, 0); y < Infernal.CRUST - 2; y += 4) if (w.getBiome(wx, y, wz) == inf) w.setBiome(wx, y, wz, plain);
         }
         // the lowland: once per chunk, ever (it re-skins what is there, so a second pass would plant everything twice)
-        if (Infernal.touchesLow(bx, bz) && !ch.getPersistentDataContainer().has(lowDone, PersistentDataType.BYTE)) {
-            try { InfernalLow.apply(ch, bx, bz); } catch (Throwable t) { plugin.getLogger().warning("[Infernal] lowland pass failed in chunk " + ch.getX() + ", " + ch.getZ() + ": " + t); }
-            ch.getPersistentDataContainer().set(lowDone, PersistentDataType.BYTE, (byte) 1);
+        // (a chunk done by the first version, which started at y 32, gets only the floor of the Nether below that: y 6..31)
+        Byte lowV = ch.getPersistentDataContainer().get(lowDone, PersistentDataType.BYTE);
+        if (Infernal.touchesLow(bx, bz) && (lowV == null || lowV < 2)) {
+            try { InfernalLow.apply(ch, bx, bz, 6, lowV == null ? 122 : 31); } catch (Throwable t) { plugin.getLogger().warning("[Infernal] lowland pass failed in chunk " + ch.getX() + ", " + ch.getZ() + ": " + t); }
+            ch.getPersistentDataContainer().set(lowDone, PersistentDataType.BYTE, (byte) 2);
         }
         ch.getPersistentDataContainer().set(done, PersistentDataType.INTEGER, VERSION);
         if (ch.getX() == (Infernal.HARBOR_X + CX) >> 4 && ch.getZ() == (Infernal.HARBOR_Z + CZ) >> 4) Bukkit.getScheduler().runTaskLater(plugin, () -> navySpawn(w, false), 40L);
@@ -564,9 +566,9 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         if (t == null || t.getBlockX() == e.getFrom().getBlockX() && t.getBlockZ() == e.getFrom().getBlockZ()) return;
         if (!ours(t.getWorld())) return;
         int x = lx(t), z = lz(t), y = t.getBlockY();
-        if (x >= STAFF[0] && x <= STAFF[3] && z >= STAFF[2] && z <= STAFF[5] && y >= STAFF[1] && y <= STAFF[4] && !staff(e.getPlayer()) && e.getPlayer().getGameMode() != GameMode.SPECTATOR) {
+        if (InfernalPrison.staffZone(x, y, z) && !staff(e.getPlayer()) && e.getPlayer().getGameMode() != GameMode.SPECTATOR) {
             Location f = e.getFrom(); int fx = lx(f), fz = lz(f), fy = f.getBlockY();
-            boolean wasIn = fx >= STAFF[0] && fx <= STAFF[3] && fz >= STAFF[2] && fz <= STAFF[5] && fy >= STAFF[1] && fy <= STAFF[4];
+            boolean wasIn = InfernalPrison.staffZone(fx, fy, fz);
             if (!wasIn) { e.setTo(f); tell(e.getPlayer(), ChatColor.RED + "Staff only."); return; }
         }
         if (x < SCAN[0] || x > SCAN[3] || z < SCAN[2] || z > SCAN[5] || y < SCAN[1] || y > SCAN[4]) return;

@@ -245,7 +245,7 @@ final class Infernal {
     static boolean touchesLow(int bx, int bz) { return Math.hypot(bx + 8 - LCX, bz + 8 - LCZ) < LR * 1.22 + 16; }
 
     // THE ASCENT: the way up out of the Nether to the plateau's north road
-    static final int ASC_Z0 = RZ - R + 24, FOOT_Y = 52, ASC_LEN = FLOOR - FOOT_Y, FOOT_Z = ASC_Z0 - ASC_LEN;
+    static final int ASC_Z0 = RZ - R + 24, FOOT_Y = 34, ASC_LEN = FLOOR - FOOT_Y, FOOT_Z = ASC_Z0 - ASC_LEN;
     static int ascentY(int z) { int k = ASC_Z0 - z; return k <= 0 ? FLOOR : k >= ASC_LEN ? FOOT_Y : FLOOR - k; }
 
     private static double rectDist(int x, int z, int x0, int z0, int x1, int z1) {
@@ -294,7 +294,7 @@ final class Infernal {
 
     /** True when the chunk (local corner) has anything of ours in it. */
     static boolean touches(int bx, int bz) {
-        int nx = Math.max(-R - 40, Math.min(bx + 8, R + 40)), nz = Math.max(RZ - R - 210, Math.min(bz + 8, RZ + R + 40));
+        int nx = Math.max(-R - 40, Math.min(bx + 8, R + 40)), nz = Math.max(RZ - R - 270, Math.min(bz + 8, RZ + R + 40));
         return Math.abs(nx - (bx + 8)) <= 8 && Math.abs(nz - (bz + 8)) <= 8;
     }
 
@@ -384,7 +384,7 @@ final class Infernal {
 
     /** THE ASCENT: a broad stair from a hall down in the Nether (y FOOT_Y) up to the plateau's north road; three tunnels lead out of the hall. */
     private static void ascent(Buf f) {
-        if (!f.touches(PX - 80, FOOT_Z - 120, PX + 80, ASC_Z0 + 2)) return;
+        if (!f.touches(PX - 190, FOOT_Z - 190, PX + 190, ASC_Z0 + 2)) return;
         for (int z = Math.max(FOOT_Z, f.bz); z <= Math.min(ASC_Z0, f.bz + 15); z++) {
             int k = ASC_Z0 - z, fy = ascentY(z);
             boolean rib = Math.floorMod(z, 8) == 0, open = fy + 13 > 122;          // near the top it's a cutting, open to the sky
@@ -403,34 +403,35 @@ final class Infernal {
                 if (!open && ax == 0 && Math.floorMod(z, 8) == 4) { f.set(x, fy + 12, z, CHAIN); f.set(x, fy + 11, z, LANTERN_HANG); }
             }
         }
-        // THE FOOT: a round hall where the stair lands, and three ways out into the Nether
+        // THE FOOT: where the stair lands, down on the Nether's own floor (just over its lava sea). An open rotunda, no walls:
+        // whatever cave or lava sea is there, it opens straight into it; where it's rock, three broad causeways run on out.
         int hz = FOOT_Z - 24;
-        for (int x = Math.max(PX - 26, f.bx); x <= Math.min(PX + 26, f.bx + 15); x++) for (int z = Math.max(hz - 26, f.bz); z <= Math.min(hz + 26, f.bz + 15); z++) {
-            double d = Math.hypot(x - PX, z - hz);
-            if (d > 25.5) continue;
-            boolean mouth = Math.abs(x - PX) <= 5 && z > hz;                    // where the stair comes in
-            if (d > 23.5 && !mouth) { for (int y = FOOT_Y - 2; y <= FOOT_Y + 16; y++) f.set(x, y, z, Math.floorMod((int) (Math.atan2(z - hz, x - PX) * 12), 3) == 0 ? PBASALT : y % 5 == 0 ? CHISEL : NBRICK); continue; }
-            int top = FOOT_Y + 15 - (int) (d * d / 60);
-            f.set(x, FOOT_Y - 1, z, PBB);
-            f.set(x, FOOT_Y, z, d < 2 ? CRYING : Math.abs(Math.sin(Math.atan2(z - hz, x - PX) * 4)) < 0.18 ? GILDED : ((int) d & 1) == 0 ? RNBRICK : PBLACK);
+        for (int x = Math.max(PX - 30, f.bx); x <= Math.min(PX + 30, f.bx + 15); x++) for (int z = Math.max(hz - 30, f.bz); z <= Math.min(hz + 30, f.bz + 15); z++) {
+            double d = Math.hypot(x - PX, z - hz), ang = Math.atan2(z - hz, x - PX);
+            if (d > 29.5 || Math.abs(x - PX) <= 7 && z >= FOOT_Z) continue;       // (the stair's own last steps come in here)
+            int top = FOOT_Y + 20 - (int) (d * d / 55);
+            for (int y = FOOT_Y - 3; y < FOOT_Y; y++) f.set(x, y, z, d > 27 ? BLACKSTONE : PBB);          // a plinth: it stands over lava if lava is there
+            f.set(x, FOOT_Y, z, d > 28 ? CHISEL : d < 2 ? CRYING : Math.abs(Math.sin(ang * 4)) < 0.16 ? GILDED : d > 18.5 && d < 19.6 ? RNBRICK : ((int) d & 1) == 0 ? RNBRICK : PBLACK);
             for (int y = FOOT_Y + 1; y <= top; y++) f.set(x, y, z, AIR);
-            f.set(x, top + 1, z, d < 1.5 ? SHROOM : NBRICK); f.set(x, top + 2, z, NBRICK);
-            if (d > 9.5 && d < 10.5 && Math.floorMod((int) Math.round(Math.atan2(z - hz, x - PX) * 8 / Math.PI), 2) == 0 && !mouth) { f.set(x, FOOT_Y + 1, z, PBB); f.set(x, FOOT_Y + 2, z, NETHERRACK); f.set(x, FOOT_Y + 3, z, FIRE); }
+            boolean pillar = d > 22.6 && d < 24.4 && Math.abs(((Math.toDegrees(ang) + 382.5) % 45) - 22.5) < 3.2 && !(Math.abs(x - PX) <= 6 && z > hz);
+            if (pillar) { for (int y = FOOT_Y + 1; y <= top; y++) f.set(x, y, z, y == FOOT_Y + 1 || y == top ? CHISEL : y % 5 == 0 ? GILDED : PBASALT); f.set(x, top + 1, z, PBB); }
+            if (d > 9.5 && d < 10.5 && Math.floorMod((int) Math.round(ang * 8 / Math.PI), 2) == 0) { f.set(x, FOOT_Y + 1, z, PBB); f.set(x, FOOT_Y + 2, z, NETHERRACK); f.set(x, FOOT_Y + 3, z, FIRE); }
         }
-        int[][] ways = {{0, -1}, {-1, -1}, {1, -1}};                             // north, north-west, north-east
-        for (int[] wv : ways) for (int t = 20; t <= 84; t++) {
-            int cx = PX + wv[0] * t * (wv[0] == 0 ? 1 : 7) / 10, cz = hz + wv[1] * t * (wv[0] == 0 ? 10 : 7) / 10;
-            if (!f.touches(cx - 4, cz - 4, cx + 4, cz + 4)) continue;
-            for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
-                if (Math.hypot(dx, dz) > 3.4 || Math.hypot(cx + dx - PX, cz + dz - hz) <= 23.5) continue;
-                f.set(cx + dx, FOOT_Y, cz + dz, Math.abs(dx) + Math.abs(dz) <= 1 ? (t % 6 == 0 ? CPBB : PBB) : BLACKSTONE);
-                for (int y = FOOT_Y + 1; y <= FOOT_Y + 5 - (Math.abs(dx) + Math.abs(dz)) / 3; y++) f.set(cx + dx, y, cz + dz, AIR);
+        int[][] ways = {{0, -1}, {-1, -1}, {1, -1}, {-1, 0}, {1, 0}};          // north, north-west, north-east, west, east
+        for (int[] wv : ways) for (int t = 26; t <= 150; t++) {
+            boolean diag = wv[0] != 0 && wv[1] != 0;
+            int cx = PX + wv[0] * (diag ? t * 7 / 10 : t), cz = hz + wv[1] * (diag ? t * 7 / 10 : t);
+            if (!f.touches(cx - 5, cz - 5, cx + 5, cz + 5)) continue;
+            for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+                double dd = Math.hypot(dx, dz);
+                if (dd > 4.3 || Math.hypot(cx + dx - PX, cz + dz - hz) <= 29.5) continue;
+                f.set(cx + dx, FOOT_Y - 1, cz + dz, BLACKSTONE);
+                f.set(cx + dx, FOOT_Y, cz + dz, dd <= 1.2 ? (t % 6 == 0 ? CHISEL : RNBRICK) : dd > 3.3 ? CPBB : PBB);                    // a causeway: a bridge where it crosses lava
+                for (int y = FOOT_Y + 1; y <= FOOT_Y + 7 - (int) dd; y++) f.set(cx + dx, y, cz + dz, AIR);
             }
-            if (t % 12 == 0) { f.set(cx, FOOT_Y + 5, cz, SHROOM); }
+            if (t % 14 == 0) { f.set(cx, FOOT_Y + 1, cz, AIR); for (int s2 = -1; s2 <= 1; s2 += 2) { int lx2 = cx + (wv[0] == 0 ? s2 * 4 : 0), lz2 = cz + (wv[0] == 0 ? 0 : s2 * 4); f.set(lx2, FOOT_Y + 1, lz2, PBB); f.set(lx2, FOOT_Y + 2, lz2, NETHERRACK); f.set(lx2, FOOT_Y + 3, lz2, FIRE); } }
         }
     }
-
-    // ------------------------------------------------------------------ trees, plumes, pillars
 
     private static void features(Buf f) {
         // burning trees (cell 13) and flame plumes (cell 41)
@@ -600,26 +601,20 @@ final class Infernal {
 
     // --- pillar 3: a colossal fluted column, snapped: its upper drums hang in the air, chained to the stump
     private static void colossus(Buf f, int x, int g, int z, int c, long h) {
-        int brk = g + 22 + (int) Math.floorMod(h, 14), top = Math.min(c - 3, brk + 50);
-        int ox = 0, oz = 0;
+        // one unbroken column, foot to capital (it used to be snapped, its drums floating on chains: the owner wanted it whole)
+        int top = Math.min(c - 3, g + 58 + (int) Math.floorMod(h, 14));
         for (int y = g - 3; y <= top; y++) {
-            boolean base = y < g + 3, floating = y > brk;
-            if (floating) {
-                int seg = (y - brk) / 9;
-                if ((y - brk) % 9 > 5) continue;                // the gaps between the drums
-                ox = (int) Math.round(Math.sin(seg * 1.9 + (h & 7)) * (1 + seg)); oz = (int) Math.round(Math.cos(seg * 1.3 + (h & 3)) * (1 + seg));
-            }
-            double r = base ? 8 : 6;
-            int tilt = floating ? 0 : (int) ((y - g) * 0.0);
-            for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) {
+            boolean base = y < g + 3, cap = y > top - 4, band = !base && !cap && (y - g) % 9 == 0;
+            double r = base ? 8 : cap ? 6 + (y - (top - 4)) * 0.7 : band ? 6.6 : 6;
+            for (int dx = -9; dx <= 9; dx++) for (int dz = -9; dz <= 9; dz++) {
                 double d = Math.hypot(dx, dz), a = Math.atan2(dz, dx);
-                double rr = r - (base ? 0 : 0.9 * (0.5 + 0.5 * Math.cos(a * 10)));       // the flutes
+                double rr = r - (base || cap || band ? 0 : 0.9 * (0.5 + 0.5 * Math.cos(a * 10)));       // the flutes
                 if (d > rr) continue;
-                if (!floating && y > brk - 6 && y - (brk - 6) > 3 + dx * 0.5 + 3) continue; // the slanted break
-                f.set(x + ox + dx + tilt, y, z + oz + dz, base ? (y == g + 2 ? CHISEL : PBB) : d > rr - 1.2 ? ((y + dx) % 13 == 0 ? CPBB : PBLACK) : d < 1.5 && y % 4 == 0 ? MAGMA : BLACKSTONE);
+                f.set(x + dx, y, z + dz, base ? (y == g + 2 ? CHISEL : PBB) : cap ? (y == top ? CHISEL : d > rr - 1.2 ? PBB : BLACKSTONE) : band ? (d > rr - 1.2 ? (Math.floorMod((int) Math.round(Math.toDegrees(a) / 18), 2) == 0 ? GILDED : CHISEL) : BLACKSTONE)
+                        : d > rr - 1.2 ? ((y + dx) % 13 == 0 ? CPBB : PBLACK) : d < 1.5 && y % 4 == 0 ? MAGMA : BLACKSTONE);
             }
-            if (floating && (y - brk) % 9 == 0) for (int cy = y - 1; cy >= y - 4; cy--) { f.soft(x + ox + 5, cy, z + oz, CHAIN); f.soft(x + ox - 5, cy, z + oz, CHAIN); }
         }
+        f.set(x, top + 1, z, NETHERRACK); f.set(x, top + 2, z, FIRE);
         for (int i = 0; i < 7; i++) {                           // the rubble it shed
             int rx = x + (int) Math.floorMod(h >> (i * 4), 23) - 11, rz = z + (int) Math.floorMod(h >> (i * 4 + 9), 23) - 11;
             f.soft(rx, ground(rx, rz) + 1, rz, i % 2 == 0 ? PBLACK : CPBB);
@@ -732,11 +727,16 @@ final class Infernal {
         for (int z = STATUE_Z + 90; z <= CASTLE_Z0 - 6; z += 24) {
             for (int dx = -9; dx <= 9; dx++) {
                 int ax = Math.abs(dx), top = FLOOR + 13 - (ax * ax) / 8;
-                if (ax >= 8) { for (int y = FLOOR + 1; y <= FLOOR + 14; y++) f.box(PX + dx, y, z - 1, PX + dx, y, z + 1, y % 4 == 0 ? CHISEL : NBRICK); }
-                else { f.set(PX + dx, top + 1, z, ax % 3 == 0 ? RNBRICK : NBRICK); f.set(PX + dx, top + 2, z, ax < 2 ? CNB : NBRICK); if (ax % 4 == 2) f.set(PX + dx, top, z, stairTop("nether_brick", dx > 0 ? "west" : "east")); }
+                if (ax >= 8) { for (int y = FLOOR + 1; y <= FLOOR + 16; y++) f.box(PX + dx, y, z - 1, PX + dx, y, z + 1, y % 4 == 0 ? CHISEL : y == FLOOR + 16 ? PBB : NBRICK); }
+                else {
+                    // every course of the arch reaches up to the one inside it: no block hangs by a corner
+                    int inner = ax == 0 ? top : FLOOR + 13 - ((ax - 1) * (ax - 1)) / 8;
+                    for (int y = top + 1; y <= Math.max(top + 2, inner + 1); y++) f.set(PX + dx, y, z, y == top + 1 && ax % 3 == 0 ? RNBRICK : y >= top + 2 && ax < 2 ? CNB : NBRICK);
+                    if (ax % 4 == 2) f.set(PX + dx, top, z, stairTop("nether_brick", dx > 0 ? "west" : "east"));
+                }
             }
             f.set(PX, FLOOR + 13, z, CHAIN); f.set(PX, FLOOR + 12, z, CHAIN); f.set(PX, FLOOR + 11, z, LANTERN_HANG);
-            f.set(PX - 9, FLOOR + 17, z, BONE); f.set(PX + 9, FLOOR + 17, z, BONE); f.set(PX - 10, FLOOR + 18, z, BONE); f.set(PX + 10, FLOOR + 18, z, BONE);
+            for (int s2 = -1; s2 <= 1; s2 += 2) { f.set(PX + s2 * 9, FLOOR + 17, z, PBLACK); f.set(PX + s2 * 9, FLOOR + 18, z, PBLACK); f.set(PX + s2 * 10, FLOOR + 18, z, BLACKSTONE); f.set(PX + s2 * 10, FLOOR + 19, z, BLACKSTONE); f.set(PX + s2 * 10, FLOOR + 20, z, BONE); f.set(PX + s2 * 10, FLOOR + 21, z, BONE); }      // horns, joined to their piers
             for (int s = -1; s <= 1; s += 2) { f.set(PX + s * 9, FLOOR + 8, z + 2, b("red_wall_banner[facing=south]")); f.set(PX + s * 9, FLOOR + 8, z - 2, b("red_wall_banner[facing=north]")); }
         }
         // shrines set back from the road, and columns that fell long ago

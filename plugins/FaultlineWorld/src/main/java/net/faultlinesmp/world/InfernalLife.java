@@ -38,7 +38,7 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 15;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 16;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
     private final NamespacedKey done, lowDone;
     private boolean shallowWarned;
@@ -306,6 +306,29 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
     public void onPiston(BlockPistonExtendEvent e) { for (Block b : e.getBlocks()) if (inPrison(b.getLocation())) { e.setCancelled(true); return; } }
     @EventHandler(ignoreCancelled = true)
     public void onPistonBack(BlockPistonRetractEvent e) { for (Block b : e.getBlocks()) if (inPrison(b.getLocation())) { e.setCancelled(true); return; } }
+
+    /** No Nether portal in the Infernal, its fringe, the base or the prison: none can be lit there, and none leads there. */
+    boolean noPortal(Location l) {
+        if (l == null || !ours(l.getWorld())) return false;
+        int x = l.getBlockX() - CX, z = l.getBlockZ() - CZ;
+        return Infernal.out(x, z) < Infernal.FRINGE + 0.08 || InfernalPrison.footprint(x, z) || l.getBlockY() < 0;
+    }
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPortalMade(org.bukkit.event.world.PortalCreateEvent e) {
+        for (org.bukkit.block.BlockState b : e.getBlocks()) if (noPortal(b.getLocation())) {
+            e.setCancelled(true);
+            if (e.getEntity() instanceof Player p) tell(p, ChatColor.RED + "Portals don't open in the Infernal.");
+            return;
+        }
+    }
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPortalTrip(PlayerPortalEvent e) {
+        if (!noPortal(e.getTo())) return;
+        e.setCancelled(true);
+        tell(e.getPlayer(), ChatColor.RED + "This portal would open in the Infernal. It leads nowhere.");
+    }
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPortalTripEntity(org.bukkit.event.entity.EntityPortalEvent e) { if (noPortal(e.getTo())) e.setCancelled(true); }
 
     /** Nobody teleports out of the prison (commands, plugins, pearls, chorus fruit, portals): you walk out, or you're dug out. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -622,6 +645,10 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         }
     }
 
+    @EventHandler public void onOpJoin(PlayerJoinEvent e) {
+        World w = world();
+        if (e.getPlayer().isOp() && ours(w) && shallow(w)) Bukkit.getScheduler().runTaskLater(plugin, () -> e.getPlayer().sendMessage(SHALLOW.replace("{y}", String.valueOf(w.getMinHeight()))), 100L);
+    }
     @EventHandler public void onQuit(PlayerQuitEvent e) { told.remove(e.getPlayer().getUniqueId()); scanned.remove(e.getPlayer().getUniqueId()); }
 
     // ------------------------------------------------------------------ data
@@ -650,6 +677,9 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
 
     // ------------------------------------------------------------------ commands
 
+    static final String SHALLOW = ChatColor.RED + "" + ChatColor.BOLD + "[Infernal] THE PRISON CAN'T BE BUILT YET: " + ChatColor.RED + "this Nether only goes down to y {y}, and the prison is under the bedrock (down to y -160). The datapack that deepens the Nether isn't loaded: stop the server and start it again (twice after a new jar), then /fworld infernal build.";
+    boolean shallow(World w) { return w != null && w.getMinHeight() > Infernal.YMIN; }
+
     /** /fworld infernal ... */
     boolean infernalCommand(CommandSender s, String[] a) {
         World w = world();
@@ -658,6 +688,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         switch (sub) {
             case "tp", "prison", "castle", "statue" -> {
                 if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
+                if (sub.equals("prison") && shallow(w)) { s.sendMessage(SHALLOW.replace("{y}", String.valueOf(w.getMinHeight()))); return true; }
                 int x, y, z;
                 if (sub.equals("prison")) { x = InfernalPrison.TX + 8; y = DECK + 1 + PY; z = MZ; }
                 else if (sub.equals("castle")) { x = Infernal.PX; y = Infernal.FLOOR + 1; z = Infernal.CASTLE_Z0 - 6; }
@@ -670,10 +701,12 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             }
             case "build" -> {
                 wanted.clear();
-                int c0x = (CX - Infernal.R - 48) >> 4, c1x = (CX + Infernal.R + 48) >> 4, c0z = (CZ + Infernal.RZ - Infernal.R - 80) >> 4, c1z = (CZ + Infernal.RZ + Infernal.R + 48) >> 4;
+                int far = Infernal.R + Infernal.PASS + 16;
+                int c0x = (CX - far) >> 4, c1x = (CX + far) >> 4, c0z = (CZ + Infernal.RZ - far) >> 4, c1z = (CZ + Infernal.RZ + far) >> 4;
                 c0x = Math.min(c0x, (CX + InfernalPrison.X0 - 16) >> 4); c0x -= 8; c1x += 8; c0z -= 8; c1z += 8;
                 for (int cx = c0x; cx <= c1x; cx++) for (int cz = c0z; cz <= c1z; cz++) if (Infernal.touches((cx << 4) - CX, (cz << 4) - CZ)) wanted.add(ck(cx, cz));
                 wantedTotal = wanted.size(); buildFor = s;
+                if (shallow(w)) s.sendMessage(SHALLOW.replace("{y}", String.valueOf(w.getMinHeight())));
                 s.sendMessage(ChatColor.GOLD + "[Infernal] building " + wantedTotal + " chunks round " + CX + ", " + CZ + " in " + w.getName() + " (a few minutes; chunks already built are skipped).");
             }
             case "navy" -> { navySpawn(w, true); s.sendMessage(ChatColor.GOLD + "[Infernal] the navy's six ghasts are at their booms (" + (Infernal.HARBOR_X + CX) + ", " + (Infernal.HARBOR_Z + CZ) + ")."); }
@@ -688,9 +721,9 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
                 ch.getPersistentDataContainer().remove(done); consider(ch);
                 s.sendMessage(ChatColor.GOLD + "[Infernal] this chunk is being painted again.");
             }
-            default -> s.sendMessage(ChatColor.GOLD + "[Infernal] " + (Infernal.ready ? "ready" : "NOT loaded (see the console)") + " in " + w.getName() + " at " + CX + ", " + CZ + " (floor y " + Infernal.FLOOR + "). "
+            default -> { if (shallow(w)) s.sendMessage(SHALLOW.replace("{y}", String.valueOf(w.getMinHeight()))); s.sendMessage(ChatColor.GOLD + "[Infernal] " + (Infernal.ready ? "ready" : "NOT loaded (see the console)") + " in " + w.getName() + " at " + CX + ", " + CZ + " (floor y " + Infernal.FLOOR + "). "
                     + queue.size() + " chunks waiting to be painted. /fworld infernal <tp|statue|castle|harbor|prison|build|rebuild|navy>. Biome: "
-                    + (lookup("faultline:infernal") != null ? "faultline:infernal" : "the datapack's biome isn't loaded yet (restart once more)"));
+                    + (lookup("faultline:infernal") != null ? "faultline:infernal" : "the datapack's biome isn't loaded yet (restart once more)")); }
         }
         return true;
     }

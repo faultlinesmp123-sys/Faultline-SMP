@@ -4429,6 +4429,15 @@ Notes:
   the void under the bedrock. `logical_height` is 288 now (top y 127, as vanilla). RULE: when a dimension's `min_y` moves, move
   `logical_height` with it. Checked and fine: `Faultline_flat` is never treated as the main world (`Life.ours` = generator is
   `WorldGen`; Rim works on the main world only), walk test 2,679 / 2,679 cells, audit = only intended lava.
+- **Infernal: lids, the fringe, no portals (World; same 2.0.0)**: the sky cuts over the castle and the statue are CLOSED with a
+  two-thick BEDROCK lid (`Infernal.capY`: statue FLOOR + 136, castle CASTLE_Y0 + 114; the shaft's bedrock wall runs up to it), so
+  nobody drops into the base off the Nether's roof; the statue's cut is r 74 (54 sliced its 116-wide wings, which stuck out
+  through the bedrock). THE FRINGE (`Infernal.fringe`, rim .. `FRINGE` 1.3 x the rim): ragged halls by noise run out from the rim
+  into the Nether's own caves (floor at FLOOR, no wall), and the PASSES are 12 now, `PASS` 420 long, so the biome is found like
+  any other. No Nether portal can be lit in the Infernal / its fringe / the prison (`InfernalLife.noPortal`, PortalCreateEvent)
+  and none leads there (Player / EntityPortalEvent). `/fworld infernal build` covers the passes. THE PRISON NOT APPEARING = the
+  Nether isn't deep yet (the datapack's `the_nether` type not loaded: restart again): `/fworld infernal`, `build`, `prison` and
+  ops on join now say so in red (`SHALLOW`). `VERSION` 16.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

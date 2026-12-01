@@ -202,7 +202,7 @@ public class InfernalPreview {
             int[] c = q.poll();
             for (int[] o : d) for (int dy = 1; dy >= -3; dy--) {
                 int x = c[0] + o[0], y = c[1] + dy, z = c[2] + o[1];
-                if (x < -720 || x > 720 || z < -760 || z > 700 || y < InfernalPrison.PY + 8 || y > Infernal.FLOOR + 8) continue;
+                if (x < -940 || x > 940 || z < -980 || z > 900 || y < InfernalPrison.PY + 8 || y > Infernal.FLOOR + 8) continue;
                 if (!stand(x, y, z)) continue;
                 if (dy == 1 && !open(c[0], c[1] + 2, c[2])) continue;
                 if (dy < 0 && !(open(x, c[1], z) && open(x, c[1] + 1, z))) continue;
@@ -221,7 +221,7 @@ public class InfernalPreview {
         want.put("gallery", new int[]{-2 + OX, GG + 1, 80}); want.put("commander", new int[]{-66, GG + 1, 90}); want.put("barracks", new int[]{5 + OX, GG + 1, 55}); want.put("skywalk N", new int[]{20, GG + 1, 30}); want.put("skywalk S", new int[]{20, GG + 1, 150});
         want.put("storage room", new int[]{-50, D + 1, 105}); want.put("staff corridor", new int[]{-40, InfernalPrison.SF + 1, 60});
         for (int i = 0; i < 20; i++) want.put("staff room " + (i + 1), new int[]{i < 10 ? -55 : -27, InfernalPrison.SF + 1, 18 + (i % 10) * 14 + 7});
-        want.put("outlaws' way (bottom)", new int[]{InfernalPrison.OWX, GG + 1, 20}); for (int k2 = 0; k2 < 8; k2++) { double a2 = Math.PI / 8 + k2 * Math.PI / 4; want.put("pass " + k2 + " (out in the Nether)", new int[]{(int) Math.round(Math.cos(a2) * (Infernal.R + 120)), Infernal.FLOOR + 1, Infernal.RZ + (int) Math.round(Math.sin(a2) * (Infernal.R + 120))}); }
+        want.put("outlaws' way (bottom)", new int[]{InfernalPrison.OWX, GG + 1, 20}); for (int k2 = 0; k2 < 12; k2++) { double a2 = Math.PI / 12 + k2 * Math.PI / 6; want.put("pass " + k2 + " (out in the Nether)", new int[]{(int) Math.round(Math.cos(a2) * (Infernal.R + Infernal.PASS - 12)), Infernal.FLOOR + 1, Infernal.RZ + (int) Math.round(Math.sin(a2) * (Infernal.R + Infernal.PASS - 12))}); }
         for (int i = 0; i < InfernalPrison.SIDE.length; i++) { int w = InfernalPrison.SIDE[i][0], u = InfernalPrison.SIDE[i][1]; want.put("the " + InfernalPrison.SIDE_NAME[i], new int[]{InfernalPrison.sideX(w, u, 14), D + 1, InfernalPrison.sideZ(w, u, 14)}); }
         for (int k : InfernalPrison.HALL_TIERS) for (int w = 0; w < 3; w++) { int ty = InfernalPrison.T0 + k * InfernalPrison.PITCH, r0 = (w < 2 ? InfernalPrison.PX0 : InfernalPrison.PZ0) + 6;
             want.put("back hall " + "NSW".charAt(w) + " tier " + k, new int[]{InfernalPrison.sideX(w, r0 + 40, InfernalPrison.HD), ty + 1, InfernalPrison.sideZ(w, r0 + 40, InfernalPrison.HD)});

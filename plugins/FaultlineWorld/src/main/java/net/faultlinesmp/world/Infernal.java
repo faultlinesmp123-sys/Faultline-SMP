@@ -239,13 +239,25 @@ final class Infernal {
 
     /** True where the cavern is cut right up through the Nether's roof to the open sky: over the castle and round the statue (both stand taller than the Nether). */
     static boolean skyCut(int x, int z) {
-        return x >= CASTLE_X0 - 12 && x <= CASTLE_X0 + 256 && z >= CASTLE_Z0 - 12 && z <= CASTLE_Z0 + 172 || Math.hypot(x - STATUE_X, z - STATUE_Z) < 54;
+        return x >= CASTLE_X0 - 12 && x <= CASTLE_X0 + 256 && z >= CASTLE_Z0 - 12 && z <= CASTLE_Z0 + 172 || Math.hypot(x - STATUE_X, z - STATUE_Z) < 74;      // 74: the wings are 116 across (54 cut through them)
+    }
+    /** The bedrock lid over a sky cut (two thick, from this y): nobody walks in off the Nether's roof. Statue 123 tall, castle 105. */
+    static int capY(int x, int z) { return Math.hypot(x - STATUE_X, z - STATUE_Z) < 74 ? Math.min(250, FLOOR + 136) : Math.min(250, CASTLE_Y0 + 114); }
+    static final double FRINGE = 1.3;
+    /** THE FRINGE (rim .. 1.3 x the rim): ragged halls running out into the Nether's own caves, so the biome is found like any
+     *  other and has no wall round it. The ceiling's height there, or 0 where the Nether's rock is left standing. */
+    static int fringe(int x, int z, double o) {
+        if (o >= FRINGE) return 0;
+        double t = (o - 1) / (FRINGE - 1);
+        double m = fbm(x / 70.0, z / 70.0, 70);
+        if (m < 0.36 + 0.26 * t) return 0;
+        return FLOOR + 5 + (int) Math.round((1 - t) * 7 + 6 * (m - 0.36) + 3 * (vn(x / 11.0, z / 11.0, 71) - 0.5));
     }
     /** The cavern's ceiling over a column: a vault, low at the rim (where it opens into the Nether), under the Nether's bedrock at its middle. */
     static int roof(int x, int z) {
-        if (skyCut(x, z)) return 200;
+        if (skyCut(x, z)) return capY(x, z);
         double o = out(x, z);
-        if (o >= 1) return FLOOR + 12;
+        if (o >= 1) return fringe(x, z, o);
         return Math.min(TOP, FLOOR + 12 + (int) (78 * Math.sqrt(1 - o * o) + 5 * (vn(x / 23.0, z / 23.0, 40) - 0.5)));
     }
 
@@ -294,7 +306,7 @@ final class Infernal {
 
     /** True when the chunk (local corner) has anything of ours in it. */
     static boolean touches(int bx, int bz) {
-        int nx = Math.max(Math.min(-R - 170, InfernalPrison.X0 - 12), Math.min(bx + 8, R + 170)), nz = Math.max(RZ - R - 170, Math.min(bz + 8, RZ + R + 170));
+        int nx = Math.max(Math.min(-R - PASS - 10, InfernalPrison.X0 - 12), Math.min(bx + 8, R + PASS + 10)), nz = Math.max(RZ - R - PASS - 10, Math.min(bz + 8, RZ + R + PASS + 10));
         return Math.abs(nx - (bx + 8)) <= 8 && Math.abs(nz - (bz + 8)) <= 8;
     }
 
@@ -352,7 +364,16 @@ final class Infernal {
     private static void terrain(Buf f) {
         for (int x = f.bx; x < f.bx + 16; x++) for (int z = f.bz; z < f.bz + 16; z++) {
             double o = out(x, z);
-            if (o >= 1) continue;                            // no wall, no dome: past the rim it's the Nether's own roof
+            if (o >= 1) {                                    // no wall, no dome: past the rim the fringe's halls run out into the Nether
+                int fc = fringe(x, z, o);
+                if (fc == 0) continue;
+                for (int y = FLOOR - 2; y < FLOOR; y++) f.set(x, y, z, rock(x, y, z));
+                double fn = vn(x / 9.0, z / 9.0, 30);
+                f.set(x, FLOOR, z, fn > 0.72 ? BLACKSTONE : fn < 0.2 ? SOUL_SOIL : ri(x, z, 33, 3) == 0 ? NETHERRACK : NYLIUM);
+                for (int y = FLOOR + 1; y < fc; y++) f.set(x, y, z, AIR);
+                if (ri(x, z, 36, 100) < 6) { f.set(x, FLOOR, z, NETHERRACK); f.set(x, FLOOR + 1, z, FIRE); }
+                continue;
+            }
             int g = ground(x, z);
             for (int y = CRUST; y < g; y++) f.set(x, y, z, rock(x, y, z));
             double bd = baseDist(x, z);
@@ -368,7 +389,7 @@ final class Infernal {
             f.set(x, g, z, top);
             if (g < LAVA) for (int y = g + 1; y <= LAVA; y++) f.set(x, y, z, LAVA_B);
             int c = roof(x, z);
-            boolean sky = c >= 200;
+            boolean sky = skyCut(x, z);
             for (int y = Math.max(g, LAVA) + 1; y < c; y++) f.set(x, y, z, AIR);
             if (!sky && c > Math.max(g, LAVA) + 2) {
                 // the ceiling: three blocks of our own rock under the Nether's (so its lava pockets stay shut), glowing seams, teeth
@@ -377,8 +398,9 @@ final class Infernal {
                 if (st > 0.74 && c > FLOOR + 36) { int len = (int) ((st - 0.74) * 70); for (int y = c - 1; y >= c - len; y--) f.set(x, y, z, y < c - len + 2 ? BASALT : NETHERRACK); }
             } else if (sky && (!skyCut(x + 2, z) || !skyCut(x - 2, z) || !skyCut(x, z + 2) || !skyCut(x, z - 2))) {
                 int nc = Math.min(Math.min(roof(x + 2, z), roof(x - 2, z)), Math.min(roof(x, z + 2), roof(x, z - 2)));      // the shaft's lining, from the vault up through the bedrock
-                for (int y = nc; y <= 130; y++) f.set(x, y, z, y >= 123 ? BEDROCK : (y + x + z) % 9 == 0 ? BASALT : BLACKSTONE);
+                for (int y = nc; y <= c + 1; y++) f.set(x, y, z, y >= 123 ? BEDROCK : (y + x + z) % 9 == 0 ? BASALT : BLACKSTONE);
             }
+            if (sky) { f.set(x, c, z, BEDROCK); f.set(x, c + 1, z, BEDROCK); }      // the lid
             // what burns on the ground
             if (g > LAVA && bd > 32) {
                 int r = ri(x, z, 36, 100);
@@ -391,10 +413,11 @@ final class Infernal {
     }
 
     /** THE PASSES: eight broad ways out through whatever rock stands at the rim, level with the Nether's floor (a causeway where they cross lava). */
+    static final int PASS = 420;       // long enough that each one runs into the Nether's own caves
     private static void passes(Buf f) {
-        for (int k = 0; k < 8; k++) {
-            double a = Math.PI / 8 + k * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
-            for (int t = R - 60; t <= R + 150; t++) {
+        for (int k = 0; k < 12; k++) {
+            double a = Math.PI / 12 + k * Math.PI / 6, ca = Math.cos(a), sa = Math.sin(a);
+            for (int t = R - 60; t <= R + PASS; t++) {
                 int cx = (int) Math.round(ca * t), cz = RZ + (int) Math.round(sa * t);
                 if (!f.touches(cx - 6, cz - 6, cx + 6, cz + 6)) continue;
                 boolean inside = out(cx, cz) < 0.97;

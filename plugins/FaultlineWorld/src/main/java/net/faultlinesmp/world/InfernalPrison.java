@@ -34,9 +34,12 @@ final class InfernalPrison {
     static final int FLOOR = Infernal.FLOOR - PY;       // the castle's ground, in prison space (the Descent starts there)
 
     // the whole place
-    static final int X0 = -532, X1 = 164, Z0 = -170, Z1 = 282, Y0 = 10, Y1 = 104, LAKE = 14;
+    static final int X0 = -532, X1 = 164, Z0 = -170, Z1 = 282, Y0 = 10, Y1 = 104, LAKE = 44;
     static final int CVR = 334;                       // the lake's cavern is this box cut by a circle round the dome's middle
-    static final int TX = X1 - 26;                    // the terrace's west edge = the long bridge's east end
+    static final int TX0 = 164 - 26, TX = X1 - 26;                    // the terrace's west edge = the long bridge's east end
+    static final int PIT_LAKE = 14;                   // the Pit's own lava, far below its lowest tier (the lake outside is higher)
+    static final int CE = 262;                        // the lake cavern's east end: there it runs straight out into the Infernal's own cavern (no wall, no gate, no building)
+    static final int SHORE = TX0 + 19;                // the lava ends here; east of it the land falls from the deck's height to the Infernal's floor
     static final int DECK = 55;                       // the bridge / entry level (the block; you stand on top of it)
     static final int G = DECK + 9;                    // the gallery's floor
     static final int MZ = 90;                         // everything's axis
@@ -61,16 +64,14 @@ final class InfernalPrison {
     static int sideZ(int w, int u, int d) { return w == 0 ? PZ0 - 1 - d : w == 1 ? PZ1 + 1 + d : u; }
 
     /** True in the lake's cavern (before its ragged edge). */
-    static boolean cave(int x, int z, int m) { return x > BX1 - m && x <= X1 - 4 + m && z >= Z0 + 2 - m && z <= Z1 - 2 + m && Math.hypot(x, z - RZ) <= CVR + m; }
+    static boolean cave(int x, int z, int m) { return x > BX1 - m && x <= CE + m && z >= Z0 + 2 - m && z <= Z1 - 2 + m && Math.hypot(x, z - RZ) <= CVR + m; }
     /** The columns the prison stands in: rock from the bottom of the world up, so nothing of the Nether opens into it. */
     static boolean footprint(int x, int z) { return footprint0(x - PXS, z); }
-    private static boolean footprint0(int x, int z) { return x >= X0 - 8 && x <= BX1 + 8 && z >= BZ0 - 8 && z <= BZ1 + 8 || cave(x, z, 12) || z >= MZ - 12 && z <= MZ + 12 && x > 0 && x <= HX + 12; }
+    private static boolean footprint0(int x, int z) { return x >= X0 - 8 && x <= BX1 + 8 && z >= BZ0 - 8 && z <= BZ1 + 8 || cave(x, z, 12); }
 
     static boolean inside(int x, int y, int z) {
         y -= PY; x -= PXS;
-        if (x >= X0 - 4 && x <= X1 + 4 && z >= Z0 - 4 && z <= Z1 + 4 && y >= 5 && y <= Y1 + 6 && footprint0(x, z)) return true;
-        if (x > X1 + 4 && x <= X1 + 19 && Math.abs(z - MZ) <= 70 && y >= FLOOR - 2 && y <= FLOOR + 80) return true;      // the great wall, its buttresses and gate
-        return z >= MZ - 6 && z <= MZ + 6 && x > X1 + 4 && x < HX - 8 && y >= FLOOR - 1 && y <= stairY(x) + 9;
+        return x >= X0 - 4 && x <= CE + 4 && z >= Z0 - 4 && z <= Z1 + 4 && y >= 5 && y <= Y1 + 6 && footprint0(x, z);
     }
 
     /** The stair's floor block at x (it starts inside the Descent at x = HX + 5 and drops a block a step). */
@@ -116,7 +117,7 @@ final class InfernalPrison {
         CELLS.add(new int[]{PCX + 2, 41, MZ});
         int[][] lamps = {{18 + OX, DECK + 7, MZ}, {8 + OX, DECK + 8, MZ}, {-13 + OX, DECK + 6, MZ}, {-68, G + 6, 90}, {-58, DECK + 5, MZ}, {-70, DECK + 5, MZ},
                 {-65, DECK + 5, 75}, {-65, DECK + 5, 105}, {40 + OX, DECK + 10, MZ}, {-44, DECK + 9, 130}, {-44, DECK + 9, 158}, {-57, DECK + 13, 30}};
-        for (int[] l : lamps) if (CHECKPOINTS || !(l[2] == MZ && l[1] <= DECK + 7 && l[0] != 8 + OX)) LAMPS.add(l);      // (the checkpoints' lamps hung in the great hall's air)
+        for (int[] l : lamps) if (CHECKPOINTS || !(l[2] == MZ && (l[1] <= DECK + 7 && l[0] != 8 + OX || l[0] == 40 + OX))) LAMPS.add(l);      // (the checkpoints' lamps hung in the great hall's air)
     }
     private static void gateX(String id, int x, int z0, int z1, int y0, int y1) { GATES.put(id, new Gate(id, x, y0, z0, x, y1, z1, BARS_X)); }
     private static void pedestal(int x, int y, int z, String role) { CTLS.add(new Ctl(x, y + 2, z, "polished_blackstone_button[face=floor,facing=north,powered=false]", role, true)); }
@@ -188,9 +189,7 @@ final class InfernalPrison {
         if (!f.touches(X0 - 6, Z0 - 6, HX + 8, Z1 + 6)) { f.sx = 0; return; }
         f.sy = PY;
         try {
-            forecourt(f);
-            stair(f);
-            if (!f.touches(X0 - 6, Z0 - 6, X1 + 6, Z1 + 6)) return;
+            if (!f.touches(X0 - 6, Z0 - 6, CE + 8, Z1 + 6)) return;
             cavern(f);
             mass(f);
             pit(f);
@@ -355,37 +354,87 @@ final class InfernalPrison {
     }
 
     /** The lake's cavern (east of the prison's face). */
+    /** The land's height east of the lava: the deck's level by the terrace, falling in one long slope to the Infernal's floor. */
+    static double landY(int x) { double t = Math.max(0, Math.min(1, (x - 172) / 78.0)); t = t * t * (3 - 2 * t); return DECK - (DECK - FLOOR) * t; }
+    static int shoreX(int z) { return Math.abs(z - MZ) <= 22 ? SHORE : SHORE - 4 + (int) (12 * vn(z / 19.0, 3.3, 220)); }
+
     private static void cavern(Buf f) {
-        for (int x = Math.max(BX1 - 4, (f.bx - f.sx)); x <= Math.min(X1, (f.bx - f.sx) + 15); x++) for (int z = Math.max(Z0 - 3, f.bz); z <= Math.min(Z1 + 3, f.bz + 15); z++) {
+        for (int x = Math.max(BX1 - 4, (f.bx - f.sx)); x <= Math.min(CE + 5, (f.bx - f.sx) + 15); x++) for (int z = Math.max(Z0 - 3, f.bz); z <= Math.min(Z1 + 3, f.bz + 15); z++) {
             if (!open(x, z)) {
-                // the cavern's own wall: dark rock four blocks thick, not the bare netherrack behind it
+                // the cavern's own wall: dark rock four blocks thick, not the bare netherrack behind it. NONE at the east end where the
+                // Infernal's cavern is: the two are one open space there
                 boolean near = false;
                 for (int dx = -4; dx <= 4 && !near; dx += 2) for (int dz = -4; dz <= 4; dz += 2) if (open(x + dx, z + dz)) { near = true; break; }
-                if (near && x > BX1) for (int y = Y0 - 2; y <= Y1 + 3; y++) f.set(x, y, z, cliff(x, y, z));      // (right up to the prison's face: under the bedrock there is nothing else to hold the lake in)
+                if (near && x > BX1 && (x <= CE || Infernal.out(x + PXS, z) >= 0.95)) for (int y = Y0 - 2; y <= Y1 + 3; y++) f.set(x, y, z, cliff(x, y, z));
                 continue;
             }
             int top = Y1 - (int) (3 * vn(x / 13.0, z / 13.0, 212));
             for (int y = top + 1; y <= Y1 + 3; y++) f.set(x, y, z, cliff(x, y, z));
             double st = vn(x / 4.0, z / 4.0, 213);
-            for (int y = Y0; y <= top; y++) f.set(x, y, z, y <= LAKE ? LAVA_B : AIR);
-            f.set(x, Y0 - 1, z, MAGMA); f.set(x, Y0 - 2, z, BLACKSTONE); f.set(x, Y0 - 3, z, BLACKSTONE);      // the lake's bed, three thick over the void
+            int dzm = Math.abs(z - MZ);
+            if (x >= shoreX(z)) {
+                // THE SHORE: land, and the path down its middle
+                double hr = landY(x) + (dzm > 7 && x > 176 && x < CE - 14 ? (vn(x / 9.0, z / 9.0, 221) - 0.5) * 3.2 : 0);
+                int g = (int) Math.floor(hr + 1e-6);
+                for (int y = Y0 - 3; y < g; y++) f.set(x, y, z, cliff(x, y, z));
+                boolean path = dzm <= 4;
+                int r = ri(x, z, 222, 12);
+                f.set(x, g, z, path ? (dzm <= 1 ? RNBRICK : dzm == 4 ? PBLACK : (x + z) % 5 == 0 ? CPBB : PBB) : r == 0 ? GILDED : r < 3 ? BLACKSTONE : r < 5 ? SOUL_SOIL : r < 8 ? NETHERRACK : NYLIUM);
+                for (int y = g + 1; y <= top; y++) f.set(x, y, z, AIR);
+                if (path && dzm <= 3 && hr - g >= 0.5) f.set(x, g + 1, z, Infernal.slab(dzm <= 1 ? "red_nether_brick" : "polished_blackstone_brick", false));      // half steps: the slope is walked, never jumped
+                if (!path && dzm > 9) { if (r == 7 && ri(x, z, 223, 3) == 0) f.set(x, g + 1, z, FIRE); else if (r == 4 && ri(x, z, 223, 4) == 0) f.set(x, g + 1, z, SOUL_FIRE); }
+                // what lies about the shore: broken columns, braziers, bones, the dead's heads on stakes
+                if (dzm > 11 && x > SHORE + 2) {
+                    int d2 = ri(x, z, 230, 260);
+                    if (d2 == 0) { int hh = 3 + ri(x, z, 231, 8); for (int i = 1; i <= hh; i++) f.set(x, g + i, z, i == hh && hh % 2 == 0 ? CHISEL : i % 4 == 0 ? GILDED : PBASALT); }
+                    else if (d2 == 1) { f.set(x, g + 1, z, PBB); f.set(x, g + 2, z, NETHERRACK); f.set(x, g + 3, z, FIRE); }
+                    else if (d2 == 2) { int hh = 2 + ri(x, z, 232, 5); for (int i = 1; i <= hh; i++) f.set(x, g + i, z, BONE); f.set(x, g + hh + 1, z, b("pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]")); }
+                    else if (d2 == 3) { f.set(x, g + 1, z, post("nether_brick")); f.set(x, g + 2, z, post("nether_brick")); f.set(x, g + 3, z, b("wither_skeleton_skull[rotation=" + ri(x, z, 233, 16) + "]")); }
+                    else if (d2 == 4) { f.set(x, g + 1, z, b("bone_block[axis=x]")); }
+                    else if (d2 == 5) { f.set(x, g, z, MAGMA); }
+                }
+                if (x == shoreX(z) && dzm > 22) { f.set(x, g, z, PBLACK); if (Math.floorMod(z, 9) == 0) { f.set(x, g + 1, z, PBASALT); f.set(x, g + 2, z, CHISEL); f.set(x, g + 3, z, b("soul_lantern[hanging=false,waterlogged=false]")); } }
+                // lights on chains over the path
+                if (dzm == 0 && Math.floorMod(x, 12) == 6) { int len = 8 + ri(x, z, 234, 10); for (int i = 0; i < len; i++) f.set(x, top - i, z, CHAIN); f.set(x, top - len, z, LANTERN_HANG); }
+                if (dzm == 6 && Math.floorMod(x, 8) == 0) { f.set(x, g + 1, z, PBB); f.set(x, g + 2, z, post("nether_brick")); f.set(x, g + 3, z, b("soul_lantern[hanging=false,waterlogged=false]")); }
+                // pillars to the ceiling down both sides of the path
+            } else {
+                for (int y = Y0; y <= top; y++) f.set(x, y, z, y <= LAKE ? LAVA_B : AIR);
+                f.set(x, Y0 - 1, z, MAGMA); f.set(x, Y0 - 2, z, BLACKSTONE); f.set(x, Y0 - 3, z, BLACKSTONE);      // the lake's bed
+                double bs = vn(x / 6.0, z / 6.0, 215);
+                if (bs > 0.9 && dzm > 8) for (int y = Y0; y <= LAKE + (int) ((bs - 0.9) * 120); y++) f.set(x, y, z, (x + z) % 2 == 0 ? BASALT : PBASALT);
+                if (ri(x, z, 214, 1100) == 0 && dzm > (x < 48 ? 32 : 12) && x > 16 && cave(x, z, -8)) { f.set(x, top + 1, z, LAVA_B); for (int y = top; y > LAKE; y--) if (f.air(x, y, z)) f.set(x, y, z, b("lava[level=8]")); }
+            }
             if (st > 0.9) { int len = (int) ((st - 0.9) * 90); for (int y = top; y >= top - len; y--) f.set(x, y, z, y < top - len + 2 ? BASALT : BLACKSTONE); }
-            if (ri(x, z, 214, 1100) == 0 && Math.abs(z - MZ) > (x < 48 ? 32 : 12) && x > 16 && cave(x, z, -8)) { f.set(x, top + 1, z, LAVA_B); for (int y = top; y > LAKE; y--) if (f.air(x, y, z)) f.set(x, y, z, b("lava[level=8]")); }
-            double bs = vn(x / 6.0, z / 6.0, 215);
-            if (bs > 0.9 && Math.abs(z - MZ) > 8) for (int y = Y0; y <= LAKE + (int) ((bs - 0.9) * 120); y++) f.set(x, y, z, (x + z) % 2 == 0 ? BASALT : PBASALT);
+        }
+        // the path's pillars: a stepped foot, a banded shaft, a head that meets the roof
+        for (int px = SHORE + 13; px <= CE - 6; px += 16) for (int s = -1; s <= 1; s += 2) {
+            int pz = MZ + s * 9;
+            if (!f.touches(px - 2, pz - 2, px + 2, pz + 2) || !open(px, pz)) continue;
+            int g = (int) Math.floor(landY(px)) - 2, top = Y1 + 1;
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                int m = Math.abs(dx) + Math.abs(dz), cheb = Math.max(Math.abs(dx), Math.abs(dz));
+                for (int y = g; y <= top; y++) {
+                    int up = y - g - 2, down = top - y;
+                    boolean on = m <= 1 || up <= 2 && cheb <= 2 || up <= 4 && cheb <= 1 || down <= 3 && cheb <= 2 || down <= 6 && cheb <= 1;
+                    if (on) f.set(px + dx, y, pz + dz, m == 0 ? (up % 16 == 9 ? Infernal.SHROOM : PBASALT) : up <= 2 || down <= 3 ? PBB : up % 8 == 6 ? CHISEL : up % 8 == 7 ? GILDED : m == 1 ? PBASALT : PBLACK);
+                }
+            }
         }
     }
 
     private static boolean open(int x, int z) {
-        if (x <= BX1 || x > X1 - 4 || z < Z0 + 2 || z > Z1 - 2) return false;
+        if (x <= BX1 || x > CE || z < Z0 + 2 || z > Z1 - 2) return false;
         int jx = (int) (4 * vn(z / 9.0, x / 31.0, 210)), jz = (int) (4 * vn(x / 9.0, z / 31.0, 211));
-        return !(x > X1 - 4 - jx || z < Z0 + 2 + jz || z > Z1 - 2 - jz || Math.hypot(x, z - RZ) > CVR - jx - jz);
+        return !(z < Z0 + 2 + jz || z > Z1 - 2 - jz || Math.hypot(x, z - RZ) > CVR - jx - jz);
     }
 
     /** The cavern's rock: blackstone in drifts of basalt, a seam of netherrack here and there. */
     private static BlockData cliff(int x, int y, int z) {
         double n = vn(x / 7.0 + y / 9.0, z / 7.0 - y / 11.0, 216);
         int r = ri(x * 3 + y, z * 5 - y, 217, 12);
+        double v = vn(x / 5.0 + y / 23.0, z / 5.0 - y / 19.0, 218);                    // seams of fire running through the rock
+        if (Math.abs(v - 0.5) < 0.011) return r == 0 ? CRYING : r == 1 ? Infernal.SHROOM : MAGMA;
         return n > 0.8 ? NETHERRACK : n < 0.3 ? (r == 0 ? PBASALT : BASALT) : r == 0 ? GILDED : r < 3 ? BASALT : BLACKSTONE;
     }
 
@@ -573,7 +622,7 @@ final class InfernalPrison {
         if (!f.touches(PX0 - 7, PZ0 - 7, PX1 + 7, PZ1 + 7)) return;
         // the shaft, its lava, and the walks round every tier
         for (int x = Math.max(PX0, (f.bx - f.sx)); x <= Math.min(PX1, (f.bx - f.sx) + 15); x++) for (int z = Math.max(PZ0, f.bz); z <= Math.min(PZ1, f.bz + 15); z++) {
-            for (int y = Y0 + 2; y <= PIT_TOP; y++) f.set(x, y, z, y <= LAKE ? LAVA_B : AIR);
+            for (int y = Y0 + 2; y <= PIT_TOP; y++) f.set(x, y, z, y <= PIT_LAKE ? LAVA_B : AIR);
             f.set(x, Y0 + 1, z, MAGMA);
             int d = Math.min(Math.min(x - PX0, PX1 - x), Math.min(z - PZ0, PZ1 - z));
             if (d > 2) { if (ri(x, z, 232, 260) == 0) for (int y = PIT_TOP; y > PIT_TOP - 3 - ri(x, z, 233, 9); y--) f.set(x, y, z, y % 2 == 0 ? BASALT : BLACKSTONE); continue; }
@@ -652,7 +701,7 @@ final class InfernalPrison {
                     if (d > 15.4 && (fa < 5 || fa > 40)) for (int i = 1; i <= 9; i++) { int ox = (int) Math.round(Math.cos(a) * i * i * 0.035), oz = (int) Math.round(Math.sin(a) * i * i * 0.035); if (d > 16.4 - (i > 5 ? 0.9 : 0) || i <= 5) f.set(x + ox, DECK + i, z + oz, i >= 8 ? BONE : i % 4 == 0 ? GILDED : PBLACK); }
                     if (d > 9.5 && ri(x, z, 234, 9) == 0) for (int y = DECK - 1; y > DECK - 3 - ri(x, z, 235, 6); y--) f.set(x, y, z, BASALT);   // spikes under it
                     if (d <= 9.4) for (int y = Y0; y < DECK - 3; y++) {
-                        double r = y < LAKE + 6 ? 9.4 : y > DECK - 12 ? 6.5 + (y - (DECK - 12)) * 0.25 : 6.5;
+                        double r = y < PIT_LAKE + 6 ? 9.4 : y > DECK - 12 ? 6.5 + (y - (DECK - 12)) * 0.25 : 6.5;
                         if (d <= r) f.set(x, y, z, d > r - 1.2 ? (Math.abs(Math.sin(a * 6)) < 0.25 ? PBASALT : y % 7 == 0 ? CHISEL : wall(x, y, z)) : OBSIDIAN);
                     }
                 } else if (az <= 2 || ax <= 2) {                            // the four bridges
@@ -990,48 +1039,73 @@ final class InfernalPrison {
 
     /** The leviathan's skull (old coordinates): the cranium on the wall, the long upper jaw over the bridge, the lower jaw alongside it. */
     static final double SK = 1.5;            // the skull is this many times its first size (it grows from the gate: the doorway in its throat stays as it was)
+    static final int SKL = 58;               // the skull's length, from the prison's face to the tips of its jaws
+    private static double jawUp(double u) { return 9 + 0.36 * Math.max(0, u - 8); }       // the palate's height over the deck: the upper jaw gapes upward
+    private static double jawLow(double u) { return -4 - 0.12 * Math.max(0, u - 8); }     // the lower jaw's top: it sags to the lava
+    /** THE LEVIATHAN'S SKULL: a long head with its jaws wide open, the way in down its throat. A horned cranium against the
+     *  prison's face, three sockets a side, a long upper jaw rising to great fangs at its tip, a lower jaw sagging to the lava with
+     *  fangs of its own, a full row of teeth along both. */
     private static void skull(Buf f) {
-        int xe = 25 + (int) Math.ceil(31 * SK), zr = (int) Math.ceil(17 * SK);
+        int xe = 25 + SKL + 2, zr = 26;
         if (!f.touches(22, MZ - zr - 1, xe + 1, MZ + zr + 1)) return;
         for (int x = 25; x <= xe; x++) for (int z = Math.max(MZ - zr, f.bz); z <= Math.min(MZ + zr, f.bz + 15); z++) {
             if (!f.in(x, 60, z)) continue;
-            int azi = Math.abs(z - MZ);
-            double az = azi / SK, sx = 25 + (x - 25) / SK;
-            double t = (sx - 25) / 30.0;
-            double hw = 11.5 - t * 8.5, lw = 13 - t * 9;
-            for (int y = D0 - (int) (9 * SK); y <= D0 + (int) (29 * SK); y++) {
-                double sy = D0 + (y - D0) / SK;
+            int a = Math.abs(z - MZ);
+            double u = x - 25, pu = jawUp(u), pl = jawLow(u), tu = 9 - 0.075 * u, wu = 19 - 0.17 * u, tl = 5.5 - 0.035 * u, wl = 18 - 0.15 * u;
+            for (int h = -20; h <= 50; h++) {
+                int y = D0 + h;
+                BlockData bone = ri(x * 3 + y, z + y * 5, 240, 9) == 0 ? b("calcite") : ri(x + y, z, 241, 13) == 0 ? QUARTZ : ri(x * 5 - y, z * 3 + y, 242, 23) == 0 ? b("smooth_quartz") : (x + y) % 5 == 0 ? b("bone_block[axis=x]") : BONE;
                 BlockData bd = null;
-                BlockData bone = ri(x * 3 + y, z + y * 5, 240, 9) == 0 ? b("calcite") : ri(x + y, z, 241, 13) == 0 ? QUARTZ : (x + y) % 5 == 0 ? b("bone_block[axis=x]") : BONE;
-                if (sx <= 36) {
-                    double e = Math.pow((sx - 25) / 12.5, 2) + Math.pow((sy - 64) / 13.0, 2) + Math.pow(az / 15.5, 2);
-                    boolean basin = sy > 71 && Math.hypot(sx - 31, az) < 6 - (76 - sy) * 0.2;
-                    double sock = Math.hypot(sx - 32, sy - 63);
-                    boolean socket = az >= 11 && sock < 3.2;
-                    boolean throat = azi <= 3 && y >= D0 + 1 && y <= D0 + 6;
-                    boolean mouth = sy > D0 && sy <= 59 && az <= 9 - (36 - sx) * 0.1 && sx > 28;
-                    if (e <= 1 && !basin && !throat && !mouth) bd = socket ? (sock < 1.1 && az < 12.5 ? SHROOM : AIR) : bone;      // a glow deep in each eye
+                double e = Math.pow((u - 6) / 15.0, 2) + Math.pow((h - 13) / 19.0, 2) + Math.pow(a / 21.0, 2);
+                boolean mouth = h > pl && h < pu && u > 5, throat = a <= 3 && h >= 1 && h <= 6;
+                if (u <= 21 && e <= 1 && !mouth && !throat) bd = bone;                                             // the cranium
+                if (u >= 6 && u <= SKL && a <= wu && h >= pu && h <= pu + tu * (1 - 0.45 * Math.pow(a / wu, 2))) bd = bone;   // the upper jaw
+                if (u >= 8 && u <= SKL - 8 && a <= 1 && h > pu + tu * 0.55 && h <= pu + tu + 1.6) bd = bone;         // a ridge down its middle
+                if (u >= 4 && u <= SKL - 2 && a <= wl && h <= pl && h >= pl - tl * (1 - 0.4 * Math.pow(a / wl, 2))) bd = bone;   // the lower jaw
+                if (u <= 17 && a >= wu - 4 && a <= wu + 1.5 && Math.pow((u - 9) / 8.0, 2) + Math.pow((h - 2) / 10.0, 2) <= 1) bd = bone;   // the hinge
+                // three sockets a side
+                if (bd != null && a >= 9) for (double[] so : new double[][]{{15, jawUp(15) + 5.5, 3.4}, {21.5, jawUp(21.5) + 4.5, 2.2}, {27, jawUp(27) + 3.8, 2.7}}) {
+                    double d = Math.hypot(u - so[0], h - so[1]);
+                    if (d < so[2]) { bd = a >= 11 ? AIR : d < 1.3 ? SHROOM : bd; break; }
                 }
-                double under = 60 + Math.max(0, 2 - az * 0.25) - t * 1.5, over = 67 - t * 3.5 - az * 0.15;
-                if (sx > 30 && az <= hw && sy >= under && sy <= over) bd = az > hw - 1.3 && sy < under + 1.5 ? b("bone_block[axis=x]") : bone;
-                if (sx > 36 && az <= 1 && sy > over - 1 && sy <= over + 1.5 - t) bd = bone;
-                // the lower jaw: two bars well outside the bridge, joined by a chin that passes under it
-                double ly = 46 + (sx < 31 ? (31 - sx) * 1.8 : 0) + (t > 0.85 ? (t - 0.85) * 8 : 0);
-                boolean bar = Math.abs(az - lw) <= 1.3 && sy >= ly && sy <= ly + 4.2 && azi > 5, chin = sx >= 50 && az <= lw && sy >= ly && sy <= ly + 2.2;
-                if (bar || chin) bd = bone;
                 if (bd != null) f.set(x, y, z, bd);
             }
-            // the teeth: a full row along both jaws (every other block, long and short by turns); the lower ones only out beyond the bridge
-            if (sx >= 32 && sx <= 54 && Math.floorMod(x, 2) == 0) {
-                if (Math.abs(az - (hw - 0.8)) < 0.5) fang(f, x, D0 + (int) ((7 - t * 1.5) * SK), z, false, Math.floorMod(x, 4) == 0 ? 7 : 4);
-                if (Math.abs(az - lw) < 0.5 && sx <= 49 && azi > 7) fang(f, x, D0 + (int) ((46 + 4.2 - 52) * SK) + 1, z, true, Math.floorMod(x, 4) == 0 ? 5 : 3);
+            // the teeth: a full row along both jaws, long and short by turns
+            int iu = (int) Math.round(wu - 1), il = (int) Math.round(wl - 1);
+            if (u >= 10 && u <= SKL - 12 && Math.floorMod(x, 2) == 0) {
+                if (a == iu) fang(f, x, D0 + (int) pu - 1, z, false, Math.floorMod(x, 4) == 0 ? 5 : 3);
+                if (a == il && a >= 9) fang(f, x, D0 + (int) Math.ceil(pl) + 1, z, true, Math.floorMod(x, 4) == 0 ? 4 : 2);
             }
-            if (sx > 53.2 && sx <= 54.2 && az <= hw && Math.floorMod(z, 2) == 0 && azi > 4) fang(f, x, D0 + (int) ((7 - t * 1.5) * SK), z, false, 5);      // across the snout's tip, either side of the way in
+            // weeping vines trailing from the palate
+            if (u >= 12 && u <= SKL - 4 && a <= wu - 2 && a >= 8 && ri(x, z, 243, 9) == 0) { int y0 = D0 + (int) Math.floor(pu) - 1, len = 2 + ri(x, z, 244, 6); for (int i = 0; i < len; i++) if (f.air(x, y0 - i, z) && (i > 0 || f.solid(x, y0 + 1, z))) f.set(x, y0 - i, z, b(i == len - 1 ? "weeping_vines[age=25]" : "weeping_vines_plant")); else break; }
+        }
+        // the great fangs: three a side at the upper jaw's tip and a canine behind them; two a side on the lower jaw's tip
+        for (int s = -1; s <= 1; s += 2) {
+            for (int[] t : new int[][]{{SKL - 2, 14}, {SKL - 6, 12}, {SKL - 11, 9}, {38, 12}}) { int u = t[0]; greatFang(f, 25 + u, D0 + (int) jawUp(u) + 1, MZ + s * ((int) Math.round(19 - 0.17 * u) - 2), false, t[1]); }
+            for (int[] t : new int[][]{{SKL - 5, 13}, {SKL - 10, 9}, {34, 7}}) { int u = t[0]; greatFang(f, 25 + u, D0 + (int) Math.floor(jawLow(u)) - 1, MZ + s * Math.max(9, (int) Math.round(18 - 0.15 * u) - 2), true, t[1]); }
+            // two horns a side, sweeping up and out from the back of the head
+            for (int[] hn : new int[][]{{7, 29, 9, 16}, {13, 25, 12, 9}}) for (int j = 0; j <= hn[3] * 3; j++) {      // (three samples a block: no step leaves a gap)
+                int i = j / 3;
+                double fr = j / (hn[3] * 3.0);
+                int hx = 25 + hn[0] - (int) Math.round(3 * fr), hy = D0 + hn[1] + (int) Math.round(j / 3.0 * 0.95), hz = MZ + s * (hn[2] + (int) Math.round(7 * fr * fr));
+                int r = fr < 0.45 ? 1 : 0;
+                for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) for (int dy = -1; dy <= 0; dy++) if (Math.abs(dx) + Math.abs(dz) <= 1) f.set(hx + dx, hy + dy, hz + dz, fr > 0.8 ? BLACKSTONE : i % 4 == 0 ? GILDED : PBLACK);
+            }
         }
         for (int s = -1; s <= 1; s += 2) for (int y = D0 + 1; y <= D0 + 7; y++) f.set(24, y, MZ + s * 3, y % 3 == 0 ? CHISEL : PBASALT);
         for (int z = MZ - 3; z <= MZ + 3; z++) f.set(24, D0 + 7, z, z == MZ ? CRYING : CHISEL);
         for (int z = MZ - 2; z <= MZ + 2; z++) for (int y = D0 + 1; y <= D0 + 6; y++) f.set(24, y, z, AIR);
         f.set(26, D0 + 6, MZ - 3, LANTERN_HANG); f.set(26, D0 + 6, MZ + 3, LANTERN_HANG);
+    }
+
+    /** A great tooth: a cone of bone three wide at its root, a point of dripstone. */
+    private static void greatFang(Buf f, int x, int y, int z, boolean up, int len) {
+        int st = up ? 1 : -1;
+        for (int i = -2; i < len; i++) {
+            int r = i < len * 0.45 ? 1 : 0, yy = y + st * i;
+            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) if (Math.abs(dx) + Math.abs(dz) <= 1) f.set(x + dx, yy, z + dz, i > len * 0.7 ? b("calcite") : BONE);
+        }
+        f.set(x, y + st * len, z, b("pointed_dripstone[thickness=tip,vertical_direction=" + (up ? "up" : "down") + ",waterlogged=false]"));
     }
 
     private static void fang(Buf f, int x, int y, int z, boolean up, int len) {
@@ -1341,8 +1415,8 @@ final class InfernalPrison {
     /** The terrace under the stair's mouth, the long bridge, its roundel, the two bridges out to the towers, the skywalks, the spires. */
     private static void bridges(Buf f) {
         if (f.touches(TX, 68, X1 + 6, 112)) {                           // the vestibule through the wall, and the terrace
-            for (int x = TX; x <= X1 + 2; x++) for (int z = 70; z <= 110; z++) {      // (to X1 + 2: beyond it the Descent's own steps begin)
-                boolean tunnel = x > TX + 18;
+            for (int x = TX; x <= TX + 18; x++) for (int z = 70; z <= 110; z++) {      // (east of it: the shore)
+                boolean tunnel = false;
                 if (tunnel && Math.abs(z - MZ) > 3) continue;
                 boolean rim = !tunnel && (x == TX || z == 70 || z == 110) && !(x == TX && Math.abs(z - MZ) <= 7);
                 f.set(x, DECK, z, rim ? CHISEL : Math.abs(z - MZ) <= 1 ? RNBRICK : Math.floorMod(x + z, 4) == 0 ? CPBB : PBB);
@@ -1351,9 +1425,7 @@ final class InfernalPrison {
                 if (rim) { boolean p = Math.floorMod(x + z, 6) == 0; f.set(x, DECK + 1, z, p ? PBB : x == TX ? wallZ("nether_brick") : wallX("nether_brick")); if (p) { f.set(x, DECK + 2, z, NETHERRACK); f.set(x, DECK + 3, z, FIRE); } }
             }
             pier(f, TX + 2, 73); pier(f, TX + 2, 107); pier(f, TX + 14, 73); pier(f, TX + 14, 107); pier(f, TX + 2, MZ);
-            for (int s = -1; s <= 1; s += 2) { for (int y = DECK + 1; y <= DECK + 9; y++) f.box(TX + 19, y, MZ + s * 5 - 1, TX + 20, y, MZ + s * 5 + 1, y % 4 == 0 ? CHISEL : PBASALT); f.set(TX + 18, DECK + 6, MZ + s * 5, b("black_wall_banner[facing=west]")); }
-            for (int z = MZ - 4; z <= MZ + 4; z++) f.box(TX + 19, DECK + 8, z, TX + 20, DECK + 9, z, Math.abs(z - MZ) <= 3 ? NBRICK : PBASALT);
-            f.set(TX + 18, DECK + 8, MZ, b("wither_skeleton_wall_skull[facing=west]"));
+
         }
         if (f.touches(-9, MZ - 30, TX - 1, MZ + 30)) {                      // THE LONG BRIDGE and the roundel
             for (int x = Math.max(-9, (f.bx - f.sx)); x <= Math.min(TX - 1, (f.bx - f.sx) + 15); x++) for (int z = MZ - 14; z <= MZ + 14; z++) {

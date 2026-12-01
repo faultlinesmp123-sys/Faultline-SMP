@@ -38,7 +38,7 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 18;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 19;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
     private final NamespacedKey done, lowDone;
     private boolean shallowWarned;
@@ -148,7 +148,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         org.bukkit.block.Biome inf = biome("faultline:infernal", "minecraft:basalt_deltas"), plain = biome("minecraft:nether_wastes", "minecraft:nether_wastes");
         for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) {
             int lx = bx + x + 2, lz = bz + z + 2, wx = ch.getX() * 16 + x, wz = ch.getZ() * 16 + z;
-            if (inf == null || Infernal.out(lx, lz) >= 1.02) continue;
+            if (inf == null || Infernal.out(lx, lz) >= 1.02 && !InfernalPrison.cave(lx - InfernalPrison.PXS, lz, 14)) continue;      // the lake cavern too: one space, one biome
             for (int y = Math.max(Infernal.CRUST - 2, minY); y < Math.min(256, maxY); y += 4) w.setBiome(wx, y, wz, inf);      // from its crust up; under it (and the prison under the bedrock) the Nether's own
         }
         if (false) return;                    // not deep enough yet: this chunk is painted again after the restart

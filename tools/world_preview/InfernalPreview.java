@@ -116,26 +116,26 @@ public class InfernalPreview {
     static String str(BlockData b) { String k = ASKED.get(b); if (k == null) { asked(); k = ASKED.get(b); } return k == null ? b.getAsString() : k; }
     static void note(Map<String, Integer> n, Map<String, String> ex, String what, int x, int y, int z, BlockData b) {
         n.merge(what, 1, Integer::sum);
-        String e = ex.getOrDefault(what, ""); if (e.length() < 200) ex.put(what, e + " [" + x + " " + y + " " + z + " " + b.getMaterial().name().toLowerCase() + "]");
+        String e = ex.getOrDefault(what, ""); if (e.length() < (what.startsWith("lava SOURCE beside / over air in the PRISON") ? 2600 : 200)) ex.put(what, e + " [" + x + " " + y + " " + z + " " + b.getMaterial().name().toLowerCase() + "]");
     }
     static boolean solidAt(int x, int y, int z) { BlockData b = at(x, y, z); return b != null && b.getMaterial().isSolid(); }
     /** Scans every block of the Infernal for things that would break, leak, fall or float once the game touches them. */
     static void audit() {
         Map<String, Integer> n = new TreeMap<>(); Map<String, String> ex = new HashMap<>();
         int[][] six = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
-        int x0 = -Infernal.R - 40, x1 = Infernal.R + 40, z0 = Infernal.RZ - Infernal.R - 40, z1 = Infernal.RZ + Infernal.R + 40;
+        int x0 = Math.min(-Infernal.R - 40, InfernalPrison.X0 + InfernalPrison.PXS - 12), x1 = Infernal.R + 40, z0 = Infernal.RZ - Infernal.R - 40, z1 = Infernal.RZ + Infernal.R + 40;
         long cells = 0;
         for (int cx = Math.floorDiv(x0, 16); cx <= Math.floorDiv(x1, 16); cx++) for (int cz = Math.floorDiv(z0, 16); cz <= Math.floorDiv(z1, 16); cz++)
             for (int x = cx * 16; x < cx * 16 + 16; x++) for (int z = cz * 16; z < cz * 16 + 16; z++) {
                 if (at(x, 40, z) == null && at(x, 130, z) == null && at(x, InfernalPrison.DECK + InfernalPrison.PY, z) == null && at(x, InfernalPrison.DECK + InfernalPrison.PY + 30, z) == null && at(x, 10, z) == null) continue;
-                boolean prisonCol = x >= InfernalPrison.X0 - 4 && x <= Infernal.HEAD_X + 8 && z >= InfernalPrison.Z0 - 4 && z <= InfernalPrison.Z1 + 4;
+                boolean prisonCol = InfernalPrison.footprint(x, z);
                 boolean gate = Math.abs(x - Infernal.PX) <= 10 && z < Infernal.RZ - Infernal.R + 30;
                 for (int y = Infernal.YMIN + 2; y <= 254; y++) {
                     BlockData b = at(x, y, z); if (b == null) continue; cells++;
                     Material m = b.getMaterial(); String nm = m.name(), st = str(b);
-                    boolean prison = prisonCol && y < 2;
+                    boolean prison = prisonCol && InfernalPrison.inside(x, y, z);
                     if (m.isAir()) {
-                        if (!gate) for (int[] o : six) { int yy = y + o[1]; if (yy < 2 || yy > 254) continue; if (yy >= 128 || !prison && yy >= 1) continue; /* the cavern opens into the Nether at its rim and passes, and to the sky over the castle: only the prison (under the bedrock, over the void) must be sealed */ if (at(x + o[0], yy, z + o[2]) == null) { note(n, ex, (yy >= 128 ? "air open to the void above the Nether" : "air open to the plain Nether") + (prison ? " (prison)" : ""), x, y, z, b); break; } }
+                        if (!gate) for (int[] o : six) { int yy = y + o[1]; if (yy < 2 || yy > 254) continue; if (yy >= 128 || !prison) continue; /* the cavern opens into the Nether at its rim and passes, and to the sky over the castle: only the prison (under the bedrock, over the void) must be sealed */ if (at(x + o[0], yy, z + o[2]) == null) { note(n, ex, (yy >= 128 ? "air open to the void above the Nether" : "air open to the plain Nether") + (prison ? " (prison)" : ""), x, y, z, b); break; } }
                         continue;
                     }
                     BlockData below = at(x, y - 1, z), above = at(x, y + 1, z);

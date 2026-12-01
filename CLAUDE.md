@@ -4467,6 +4467,22 @@ Notes:
 - **The prison can't be mined (World; same 2.0.0)**: `prison.breakable` false (default): nobody breaks or places a block in the
   prison (`InfernalPrison.inside`, which now also covers the great wall, its gate and the causeway's piers); staff in CREATIVE
   still can. `true` = the old rule (an iron pickaxe or better). Explosions and pistons already spared it.
+- **The open approach + the new skull (World; same 2.0.0)**: the owner: NO buildings on the way to the prison; a path, a BIG POOL
+  OF LAVA, the long bridge, one open space, one biome. GONE: the gatehouse (`descentRoad` no longer called), the stair tunnel,
+  the causeway, the forecourt and the great wall (`forecourt` / `stair` / `openWay` are dead code), the terrace's vestibule.
+  The prison's lake cavern runs east to `InfernalPrison.CE` 262 (= `Infernal.JOIN_X` -438 world-local), INTO the Infernal's own
+  cavern: `open()` has no east wall, `cavern()` draws no cliff past CE where `Infernal.out < 0.95`, and `Infernal.roof` rises to
+  103 toward the join (falling 0.55 a block east), so there is no lintel. East of `shoreX(z)` (`SHORE` = TX + 19) the cavern is
+  LAND (`landY(x)`: the deck's height 55 by the terrace, one long slope down to the Infernal's floor 34 by x 250) with the PATH
+  down its middle (z MZ +- 4, half-step slabs so it's walked, lantern posts, pillars to the roof every 16 at +-9, lights on
+  chains), and broken columns, braziers, bones, skulls on stakes about it; west of it the lake, `LAKE` 44 (11 under the deck;
+  THE PIT KEEPS ITS OWN `PIT_LAKE` 14: sharing LAKE drowned its bottom five tiers, caught by the audit). The Infernal's road ends
+  at the join (`lastOn`: west along z 90 from HEAD_X). The lake cavern gets the Infernal's biome. `cliff()` has seams of magma /
+  shroomlight / crying obsidian. THE SKULL (`skull`, `SKL` 58, after the owner's reference): a cranium against the prison's face
+  with two horns a side and three sockets a side, a long upper jaw gaping UP (`jawUp`), a lower jaw sagging to the lava
+  (`jawLow`), a full row of teeth on both, great fangs at the tips and a canine behind (`greatFang`), weeping vines from the
+  palate; the way in is still down its throat. `prison.breakable` covers the shore too. The fringe never cuts into the
+  prison's rock. The audit (`InfernalPreview audit`) covers the moved prison again. `VERSION` 19.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

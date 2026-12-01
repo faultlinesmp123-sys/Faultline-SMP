@@ -28,7 +28,8 @@ final class Infernal {
     static final int CASTLE_X0 = -122, CASTLE_Z0 = 10, CASTLE_Y0 = FLOOR - 4;   // the castle's corner (its 4 soil layers sink in)
     static final int STATUE_X = PX, STATUE_Z = -120, STATUE_Y = FLOOR + 3;
     static final int PRISON_DX = -700;                // the prison stands this far WEST of where it is written: beside the cavern, in the Nether's own rock (y 10..104)
-    static final int HEAD_X = 280 + PRISON_DX, HEAD_Z = 90;       // the Descent (the prison stair's head)
+    static final int HEAD_X = 280 + PRISON_DX, HEAD_Z = 90;
+    static final int JOIN_X = 262 + PRISON_DX;         // where the prison's lake cavern runs out into this one (InfernalPrison.CE)       // the Descent (the prison stair's head)
     static final int HARBOR_X = -170, HARBOR_Z = -20, HARBOR_DECK = FLOOR + 30;   // the Ghast Navy's mooring tower
     static final long SEED = 0x1F3A7C5DL;
 
@@ -259,7 +260,10 @@ final class Infernal {
         if (skyCut(x, z)) return capY(x, z);
         double o = out(x, z);
         if (o >= 1) return fringe(x, z, o);
-        return Math.min(TOP, FLOOR + 12 + (int) (78 * Math.sqrt(1 - o * o) + 5 * (vn(x / 23.0, z / 23.0, 40) - 0.5)));
+        int r = Math.min(TOP, FLOOR + 12 + (int) (78 * Math.sqrt(1 - o * o) + 5 * (vn(x / 23.0, z / 23.0, 40) - 0.5)));
+        // toward the prison the vault rises to meet the lake cavern's roof: one open space, no lintel between them
+        if (x >= JOIN_X - 6 && x < JOIN_X + 130 && z > -230 && z < 250) r = Math.max(r, Math.min(TOP, 103 - (int) (0.55 * Math.max(0, x - JOIN_X)) - Math.max(0, Math.max(-175 - z, z - 175)) * 2));
+        return r;
     }
 
     private static double rectDist(int x, int z, int x0, int z0, int x1, int z1) {
@@ -273,6 +277,7 @@ final class Infernal {
         d = Math.min(d, Math.max(0, Math.hypot(x - STATUE_X, z - STATUE_Z) - 84));
         d = Math.min(d, rectDist(x, z, HEAD_X - 12, HARBOR_Z - 8, HARBOR_X, HARBOR_Z + 8));
         d = Math.min(d, rectDist(x, z, HEAD_X - 12, HARBOR_Z - 8, HEAD_X + 12, HEAD_Z + 12));
+        d = Math.min(d, rectDist(x, z, JOIN_X - 2, HEAD_Z - 10, HEAD_X + 12, HEAD_Z + 10));
         d = Math.min(d, rectDist(x, z, HARBOR_X, HARBOR_Z - 6, PX, HARBOR_Z + 6));
         d = Math.min(d, Math.max(0, Math.hypot(x - HARBOR_X, z - HARBOR_Z) - 36));
         return d;
@@ -368,7 +373,7 @@ final class Infernal {
             double o = out(x, z);
             if (o >= 1) {                                    // no wall, no dome: past the rim the fringe's halls run out into the Nether
                 int fc = fringe(x, z, o);
-                if (fc == 0) continue;
+                if (fc == 0 || InfernalPrison.footprint(x, z)) continue;       // (never into the prison's rock)
                 for (int y = FLOOR - 2; y < FLOOR; y++) f.set(x, y, z, rock(x, y, z));
                 double fn = vn(x / 9.0, z / 9.0, 30);
                 f.set(x, FLOOR, z, fn > 0.72 ? BLACKSTONE : fn < 0.2 ? SOUL_SOIL : ri(x, z, 33, 3) == 0 ? NETHERRACK : NYLIUM);
@@ -700,21 +705,22 @@ final class Infernal {
     /** True on the paved road (statue to castle gate, the causeway north, and the branch east to the Descent). */
     static boolean onRoad(int x, int z) {
         return Math.abs(x - PX) <= 7 && z <= CASTLE_Z0 + 4 && z >= RZ - R + 26 && Math.hypot(x - STATUE_X, z - STATUE_Z) > 78
-                || Math.abs(z - HARBOR_Z) <= 4 && x < HARBOR_X - 30 && x >= HEAD_X - 4 || Math.abs(x - HEAD_X) <= 4 && z > HARBOR_Z + 4 && z < HEAD_Z - 8;
+                || Math.abs(z - HARBOR_Z) <= 4 && x < HARBOR_X - 30 && x >= HEAD_X - 4 || Math.abs(x - HEAD_X) <= 4 && z > HARBOR_Z + 4 && z <= HEAD_Z + 4 || Math.abs(z - HEAD_Z) <= 4 && x <= HEAD_X + 4 && x >= JOIN_X - 2;
     }
 
     private static void road(Buf f) {
         for (int x = f.bx; x < f.bx + 16; x++) for (int z = f.bz; z < f.bz + 16; z++) {
             boolean mainOn = Math.abs(x - PX) <= 7 && z <= CASTLE_Z0 + 4 && z >= RZ - R + 26 && Math.hypot(x - STATUE_X, z - STATUE_Z) > 78;
-            boolean eastOn = Math.abs(z - HARBOR_Z) <= 4 && x < HARBOR_X - 30 && x >= HEAD_X - 4, southOn = Math.abs(x - HEAD_X) <= 4 && z >= HARBOR_Z - 4 && z < HEAD_Z - 8;      // "east" = the prison road: on west past the harbor, then south to the gatehouse
+            boolean eastOn = Math.abs(z - HARBOR_Z) <= 4 && x < HARBOR_X - 30 && x >= HEAD_X - 4, southOn = Math.abs(x - HEAD_X) <= 4 && z >= HARBOR_Z - 4 && z <= HEAD_Z + 4, lastOn = Math.abs(z - HEAD_Z) <= 4 && x <= HEAD_X + 4 && x >= JOIN_X - 2;      // "east" = the prison road: on west past the harbor, then south to the gatehouse
             boolean westOn = Math.abs(z - HARBOR_Z) <= 4 && x <= PX && x > HARBOR_X + 30;
-            if (!mainOn && !eastOn && !southOn && !westOn) continue;
+            if (!mainOn && !eastOn && !southOn && !westOn && !lastOn) continue;
             // where roads meet, a spot belongs to the road whose middle line is nearest: the patterns turn into each other, no kerb across a junction
             int u = 0, v = 0, best = 99; boolean main = false;
             if (mainOn) { best = Math.abs(x - PX); u = x - PX; v = z; main = true; }
             if (eastOn && Math.abs(z - HARBOR_Z) < best) { best = Math.abs(z - HARBOR_Z); u = z - HARBOR_Z; v = x; main = false; }
             if (westOn && Math.abs(z - HARBOR_Z) < best) { best = Math.abs(z - HARBOR_Z); u = z - HARBOR_Z; v = x; main = false; }
             if (southOn && Math.abs(x - HEAD_X) < best) { best = Math.abs(x - HEAD_X); u = x - HEAD_X; v = z; main = false; }
+            if (lastOn && Math.abs(z - HEAD_Z) < best) { best = Math.abs(z - HEAD_Z); u = z - HEAD_Z; v = x; main = false; }
             int au = best;
             BlockData bd;
             boolean near = main && z > STATUE_Z + 78;                      // the grand stretch between the statue and the gate
@@ -733,7 +739,7 @@ final class Infernal {
                 else f.set(x, FLOOR + 1, z, slab("polished_blackstone_brick", false));
             }
         }
-        if (!f.touches(PX - 16, STATUE_Z + 70, PX + 16, CASTLE_Z0 + 6)) { descentRoad(f); return; }
+        if (!f.touches(PX - 16, STATUE_Z + 70, PX + 16, CASTLE_Z0 + 6)) return;
         // ribbed arches over the grand stretch, a hanging fire under each keystone
         for (int z = STATUE_Z + 90; z <= CASTLE_Z0 - 6; z += 24) {
             for (int dx = -9; dx <= 9; dx++) {
@@ -762,7 +768,6 @@ final class Infernal {
             for (int i = 0; i < 9; i++) { if (i == 5) continue; for (int d = 0; d < 2; d++) f.set(fx + d, FLOOR + 1, z - 4 + i + (i > 5 ? 1 : 0), b("polished_basalt[axis=z]")); }
             f.set(fx, FLOOR + 2, z - 4, b("polished_basalt[axis=z]")); f.set(fx - 1, FLOOR + 1, z + 2, CPBB);
         }
-        descentRoad(f);
     }
 
     /** PILLARS TO THE CEILING down both sides of the prison road (west past the harbor, then south to the gatehouse), every 16. */

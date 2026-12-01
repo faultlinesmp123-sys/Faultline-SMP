@@ -4310,6 +4310,17 @@ Notes:
   `InfernalLife.outlaw` asks FaultlineItems' Abilities by reflection). `dress(...)` finishes plain rooms (pilasters, plinth,
   cornice, floor border, ceiling beams; only solid wall is touched): interrogation (also a table, cage, drain, chains, carpet),
   visiting, storage and staff rooms. `InfernalLife.VERSION` 6 (repaints). Walk test 1,735 / 1,735 cells + every new room.
+- **Infernal round 3 (World; same 2.0.0)**: THE PRISON IS FAR BIGGER. The lake's cavern = the box x -10..214, z -168..280
+  cut by a circle `CVR` 334 round the dome's middle (`InfernalPrison.cave/open`; was 160 x 170), its walls and roof clad 4 thick
+  in dark rock (`cliff`: blackstone / basalt / netherrack seams) instead of bare netherrack; `footprint(x, z)` = the columns
+  Infernal fills with rock from y 5 (the mass, the cavern + 12, the stair). THE DESCENT is 65 real stair blocks (a block a
+  step, x 285..220), so the terrace sits at `TX` 192 and THE LONG BRIDGE runs x -9..191 (200 blocks): pointed ribs under the deck
+  from every pier, a soul lantern on a chain at each crown, basalt teeth, DEVIL'S HORNS (`horn`: on every other pier, on every
+  arch, small ones along the rails), spires scattered across the whole lake. THE PIT is 145 x 193 (`PZ0` -6, `PZ1` 186; mass
+  z -24..204): 2,165 cells; its four bridges have ribs, piers down to the lava every 24 and hanging lights; 8 hanging fires.
+  OUTLAWS ARE PRISON STAFF (`InfernalLife.staff` = the permission, or an outlaw who isn't an inmate, cached 5 s): staff floor,
+  controls, scanner, teleporting out, `/prison` (its plugin.yml permission line is gone; the handler checks). `VERSION` 7.
+  The hall gate opens from the lever in the guard booth (red glass, south side of the scanner hall).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

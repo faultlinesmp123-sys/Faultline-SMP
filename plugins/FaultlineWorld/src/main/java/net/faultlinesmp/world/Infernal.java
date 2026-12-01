@@ -272,7 +272,7 @@ final class Infernal {
         if (o > 0.86) h += (o - 0.86) / 0.14 * 16;          // the ground climbs to the wall
         int g = Math.max(FLOOR - 9, FLOOR + (int) Math.round(m * h));     // never through the crust
         // nothing deep (no lava lake) over the prison's roof or the stair down to it
-        if (g <= LAVA && z >= InfernalPrison.Z0 - 14 && z <= InfernalPrison.Z1 + 14 && x >= InfernalPrison.X0 - 14 && x <= HEAD_X + 14) g = LAVA + 1;
+        if (g <= LAVA && InfernalPrison.footprint(x, z)) g = LAVA + 1;
         return g;
     }
 
@@ -358,7 +358,7 @@ final class Infernal {
             }
             // the prison's own rock (plain netherrack: from the Nether's side it looks like any cliff) goes down to the bedrock;
             // everywhere else the Infernal is a crust and the Nether under it is untouched
-            boolean overPrison = x >= InfernalPrison.X0 - 8 && x <= InfernalPrison.X1 + 8 && z >= InfernalPrison.Z0 - 8 && z <= InfernalPrison.Z1 + 8;
+            boolean overPrison = InfernalPrison.footprint(x, z);
             for (int y = overPrison ? 5 : CRUST; y < g; y++) f.set(x, y, z, y < CRUST ? NETHERRACK : rock(x, y, z));
             double bd = baseDist(x, z);
             // the surface

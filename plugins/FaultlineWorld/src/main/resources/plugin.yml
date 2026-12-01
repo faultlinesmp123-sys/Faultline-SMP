@@ -14,7 +14,6 @@ commands:
   prison:
     description: The outlaw prison under the Infernal's castle (jail, release, lockdown).
     usage: /prison [jail <player> [cell|vault]|release <player>|list|lockdown [on|off]|alarm [off]]
-    permission: faultlineworld.prison
 permissions:
   faultlineworld.prison:
     description: Run the prison, pass its scanner, teleport out of it.

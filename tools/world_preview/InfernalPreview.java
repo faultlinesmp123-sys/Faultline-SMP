@@ -201,7 +201,7 @@ public class InfernalPreview {
             int[] c = q.poll();
             for (int[] o : d) for (int dy = 1; dy >= -3; dy--) {
                 int x = c[0] + o[0], y = c[1] + dy, z = c[2] + o[1];
-                if (x < -245 || x > 300 || z < -520 || z > 180 || y < 12 || y > Infernal.FLOOR + 6) continue;
+                if (x < -245 || x > 300 || z < -520 || z > 300 || y < 12 || y > Infernal.FLOOR + 6) continue;
                 if (!stand(x, y, z)) continue;
                 if (dy == 1 && !open(c[0], c[1] + 2, c[2])) continue;
                 if (dy < 0 && !(open(x, c[1], z) && open(x, c[1] + 1, z))) continue;
@@ -212,7 +212,7 @@ public class InfernalPreview {
         }
         int D = InfernalPrison.DECK, GG = InfernalPrison.G, OX = InfernalPrison.OX;
         Map<String, int[]> want = new LinkedHashMap<>();
-        want.put("terrace", new int[]{140, D + 1, 90}); want.put("roundel", new int[]{60, D + 1, 90}); want.put("the Maw", new int[]{17 + OX, D + 1, 90}); want.put("scanner hall", new int[]{9 + OX, D + 1, 90});
+        want.put("terrace", new int[]{InfernalPrison.TX + 8, D + 1, 90}); want.put("bridge east end", new int[]{InfernalPrison.TX - 20, D + 1, 90}); want.put("roundel", new int[]{60, D + 1, 90}); want.put("the Maw", new int[]{17 + OX, D + 1, 90}); want.put("scanner hall", new int[]{9 + OX, D + 1, 90});
         want.put("guard booth", new int[]{8 + OX, D + 1, 100}); want.put("visiting room", new int[]{7 + OX, D + 1, 70}); want.put("interrogation", new int[]{2 + OX, D + 1, 110}); want.put("curtain corridor", new int[]{-13 + OX, D + 1, 90});
         want.put("the Walk", new int[]{-70, D + 1, 90}); want.put("library", new int[]{-57, D + 1, 30}); want.put("library gallery", new int[]{-68, D + 7, 30}); want.put("armory", new int[]{-50, D + 1, 66}); want.put("mess hall", new int[]{-40, D + 1, 145});
         want.put("pit middle", new int[]{InfernalPrison.PCX + 8, D + 1, 90}); want.put("vault", new int[]{InfernalPrison.PCX + 2, 41, 90});

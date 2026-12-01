@@ -38,7 +38,7 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 6;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 7;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
     private final NamespacedKey done;
     private final LinkedHashSet<Long> queue = new LinkedHashSet<>();
@@ -224,7 +224,16 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
     boolean inDome(Location l) { return ours(l.getWorld()) && (l.getBlockY() >= Infernal.CRUST - 2 || InfernalPrison.inside(lx(l), l.getBlockY(), lz(l))) && Infernal.out(lx(l), lz(l)) < 1.03; }
     boolean inPrison(Location l) { return ours(l.getWorld()) && InfernalPrison.inside(lx(l), l.getBlockY(), lz(l)); }
     private Block at(World w, int x, int y, int z) { return w.getBlockAt(x + CX, y, z + CZ); }
-    private boolean staff(Player p) { return p.hasPermission("faultlineworld.prison"); }
+    /** Prison staff: the permission, or an outlaw who isn't locked up (the outlaws run this prison). Asked at most every 5 s per player. */
+    private boolean staff(Player p) {
+        if (p.hasPermission("faultlineworld.prison")) return true;
+        if (inmates.containsKey(p.getUniqueId())) return false;
+        long now = System.currentTimeMillis();
+        long[] c = outlawCache.get(p.getUniqueId());
+        if (c == null || now - c[0] > 5000) { c = new long[]{now, outlaw(p) ? 1 : 0}; outlawCache.put(p.getUniqueId(), c); }
+        return c[1] == 1;
+    }
+    private final Map<UUID, long[]> outlawCache = new java.util.HashMap<>();
 
     // ------------------------------------------------------------------ the base: no mobs, no spreading fire
 
@@ -622,7 +631,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             case "tp", "prison", "castle", "statue" -> {
                 if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
                 int x, y, z;
-                if (sub.equals("prison")) { x = 140; y = DECK + 1; z = MZ; }
+                if (sub.equals("prison")) { x = InfernalPrison.TX + 8; y = DECK + 1; z = MZ; }
                 else if (sub.equals("castle")) { x = Infernal.PX; y = Infernal.FLOOR + 1; z = Infernal.CASTLE_Z0 - 6; }
                 else if (sub.equals("statue")) { x = Infernal.PX; y = Infernal.FLOOR + 1; z = Infernal.STATUE_Z - 74; }
                 else { x = Infernal.PX; y = Infernal.FLOOR + 1; z = Infernal.RZ - Infernal.R + 40; }
@@ -662,6 +671,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         World w = world();
         if (w == null) { s.sendMessage(ChatColor.RED + "There's no Nether world loaded."); return true; }
         String sub = a.length > 0 ? a[0].toLowerCase(Locale.ROOT) : "list";
+        if (s instanceof Player sp && !staff(sp)) { s.sendMessage(ChatColor.RED + "Only the prison's staff can do that."); return true; }
         switch (sub) {
             case "jail" -> {
                 Player t = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : null;

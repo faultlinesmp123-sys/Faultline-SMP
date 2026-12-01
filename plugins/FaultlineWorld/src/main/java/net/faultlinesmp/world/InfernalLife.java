@@ -38,9 +38,9 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 10;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 11;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
-    private final NamespacedKey done;
+    private final NamespacedKey done, lowDone;
     private final LinkedHashSet<Long> queue = new LinkedHashSet<>();
     private final ArrayDeque<Long> wanted = new ArrayDeque<>();
     private int wantedTotal;
@@ -58,7 +58,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
 
     InfernalLife(FaultlineWorld plugin) {
         this.plugin = plugin;
-        this.done = new NamespacedKey(plugin, "infernal");
+        this.done = new NamespacedKey(plugin, "infernal"); this.lowDone = new NamespacedKey(plugin, "infernal_low");
         this.file = new File(plugin.getDataFolder(), "prison.yml");
         Infernal.load(plugin.getLogger());
         for (Ctl c : CTLS) controls.put(key(c.x, c.y, c.z), c);
@@ -99,7 +99,8 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
     public void onWorld(org.bukkit.event.world.WorldLoadEvent e) { if (e.getWorld().getEnvironment() == World.Environment.NETHER && e.getWorld().equals(world())) border(e.getWorld()); }
 
     private void consider(Chunk ch) {
-        if (!Infernal.ready || !Infernal.touches((ch.getX() << 4) - CX, (ch.getZ() << 4) - CZ)) return;
+        int cbx = (ch.getX() << 4) - CX, cbz = (ch.getZ() << 4) - CZ;
+        if (!Infernal.ready || !(Infernal.touches(cbx, cbz) || Infernal.touchesLow(cbx, cbz))) return;
         Integer v = ch.getPersistentDataContainer().get(done, PersistentDataType.INTEGER);
         if (v != null && v >= VERSION) return;
         if (v != null && !plugin.getConfig().getBoolean("infernal.repaint-on-update", true)) return;   // players live here now: an update never redraws what is built
@@ -130,25 +131,34 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         Infernal.Buf f = Infernal.paint(bx, bz);
         World w = ch.getWorld();
         int minY = w.getMinHeight(), maxY = w.getMaxHeight();
+        Integer before = ch.getPersistentDataContainer().get(done, PersistentDataType.INTEGER);
+        boolean hadDome = before != null && before < 11;               // painted when the Infernal was a dome: its wall and roof stood over the Nether's roof
         for (int y = Math.max(1, minY); y < Math.min(256, maxY); y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             BlockData d = f.a[(y * 16 + z) * 16 + x];
-            if (d == null) continue;
+            if (d == null) {
+                if (hadDome && y >= 128) { Block b = ch.getBlock(x, y, z); if (!b.getType().isAir()) b.setType(Material.AIR, false); }
+                continue;
+            }
             Block b = ch.getBlock(x, y, z);
             if (b.getType() != d.getMaterial() || !b.getBlockData().matches(d)) b.setBlockData(d, false);
         }
         // the biome: the Infernal's own everywhere but the prison, which keeps the plain Nether's (and so its music)
         org.bukkit.block.Biome inf = biome("faultline:infernal", "minecraft:basalt_deltas"), plain = biome("minecraft:nether_wastes", "minecraft:nether_wastes");
+        boolean real = biome("faultline:infernal", "faultline:infernal") != null;
         for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) {
-            int lx = bx + x + 2, lz = bz + z + 2;
-            if (Infernal.out(lx, lz) > 1.02) continue;
-            // the Infernal's biome only from its crust up: under it the Nether (and the prison) keep their own
-            for (int y = Math.max(Infernal.CRUST - 2, minY); y < Math.min(256, maxY); y += 4) {
-                org.bukkit.block.Biome want = inf;
-                if (want != null) for (int dx = 0; dx < 4; dx += 2) w.setBiome(ch.getX() * 16 + x + dx, y, ch.getZ() * 16 + z, want);
-            }
-            // older versions gave the whole column the Infernal's biome: below the crust it goes back to the plain Nether's
-            if (inf != null && plain != null && biome("faultline:infernal", "faultline:infernal") != null) for (int y = Math.max(minY, 0); y < Infernal.CRUST - 2; y += 4)
-                if (w.getBiome(ch.getX() * 16 + x, y, ch.getZ() * 16 + z) == inf) for (int dx = 0; dx < 4; dx += 2) w.setBiome(ch.getX() * 16 + x + dx, y, ch.getZ() * 16 + z, plain);
+            int lx = bx + x + 2, lz = bz + z + 2, wx = ch.getX() * 16 + x, wz = ch.getZ() * 16 + z;
+            boolean plateau = Infernal.out(lx, lz) < 1.02, low = Infernal.lowOut(lx, lz) < 1 && !InfernalPrison.footprint(lx, lz);
+            if (inf == null) continue;
+            // the plateau from its crust up; the lowland from the bottom of the Nether to its roof (under the plateau: to the crust)
+            if (plateau) for (int y = Math.max(Infernal.CRUST - 2, minY); y < Math.min(256, maxY); y += 4) w.setBiome(wx, y, wz, inf);
+            if (low) for (int y = Math.max(minY, 0); y < (plateau ? Infernal.CRUST - 2 : 128); y += 4) w.setBiome(wx, y, wz, inf);
+            // older versions gave whole columns the Infernal's biome: the prison's rock goes back to the plain Nether's
+            else if (plateau && real && plain != null) for (int y = Math.max(minY, 0); y < Infernal.CRUST - 2; y += 4) if (w.getBiome(wx, y, wz) == inf) w.setBiome(wx, y, wz, plain);
+        }
+        // the lowland: once per chunk, ever (it re-skins what is there, so a second pass would plant everything twice)
+        if (Infernal.touchesLow(bx, bz) && !ch.getPersistentDataContainer().has(lowDone, PersistentDataType.BYTE)) {
+            try { InfernalLow.apply(ch, bx, bz); } catch (Throwable t) { plugin.getLogger().warning("[Infernal] lowland pass failed in chunk " + ch.getX() + ", " + ch.getZ() + ": " + t); }
+            ch.getPersistentDataContainer().set(lowDone, PersistentDataType.BYTE, (byte) 1);
         }
         ch.getPersistentDataContainer().set(done, PersistentDataType.INTEGER, VERSION);
         if (ch.getX() == (Infernal.HARBOR_X + CX) >> 4 && ch.getZ() == (Infernal.HARBOR_Z + CZ) >> 4) Bukkit.getScheduler().runTaskLater(plugin, () -> navySpawn(w, false), 40L);
@@ -225,7 +235,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
 
     private static int lx(Location l) { return l.getBlockX() - CX; }
     private static int lz(Location l) { return l.getBlockZ() - CZ; }
-    boolean inDome(Location l) { return ours(l.getWorld()) && (l.getBlockY() >= Infernal.CRUST - 2 || InfernalPrison.inside(lx(l), l.getBlockY(), lz(l))) && Infernal.out(lx(l), lz(l)) < 1.03; }
+    boolean inDome(Location l) { return ours(l.getWorld()) && (InfernalApi.inInfernal(l.getWorld(), l.getBlockX(), l.getBlockY(), l.getBlockZ()) || InfernalPrison.inside(lx(l), l.getBlockY(), lz(l))); }
     boolean inPrison(Location l) { return ours(l.getWorld()) && InfernalPrison.inside(lx(l), l.getBlockY(), lz(l)); }
     private Block at(World w, int x, int y, int z) { return w.getBlockAt(x + CX, y, z + CZ); }
     /** Prison staff: the permission, or an outlaw who isn't locked up (the outlaws run this prison). Asked at most every 5 s per player. */
@@ -364,6 +374,14 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         Player p = e.getPlayer();
         if (c == null) {
             if ((b.getType() == Material.IRON_DOOR || b.getType() == Material.IRON_BARS || b.getType() == Material.CHISELED_POLISHED_BLACKSTONE) && cellDoor(p, b)) { e.setCancelled(true); return; }
+            // any other iron door in the prison (the solitary block's): staff open and shut it by hand
+            if (b.getType() == Material.IRON_DOOR && staff(p) && b.getBlockData() instanceof org.bukkit.block.data.type.Door dr) {
+                Block lower = dr.getHalf() == org.bukkit.block.data.Bisected.Half.TOP ? b.getRelative(0, -1, 0) : b;
+                boolean nowOpen = !dr.isOpen();
+                for (int i = 0; i < 2; i++) { Block h = lower.getRelative(0, i, 0); if (h.getBlockData() instanceof org.bukkit.block.data.type.Door hd) { hd.setOpen(nowOpen); h.setBlockData(hd, false); } }
+                b.getWorld().playSound(b.getLocation(), nowOpen ? org.bukkit.Sound.BLOCK_IRON_DOOR_OPEN : org.bukkit.Sound.BLOCK_IRON_DOOR_CLOSE, 1f, 0.8f);
+                e.setCancelled(true); return;
+            }
             // the outlaws' way: the slab over the shaft and the false wall move for an outlaw's hand (and staff's)
             for (String id : new String[]{"outlaw_top", "outlaw_wall"}) {
                 Gate g = GATES.get(id);
@@ -638,7 +656,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
                 if (sub.equals("prison")) { x = InfernalPrison.TX + 8; y = DECK + 1; z = MZ; }
                 else if (sub.equals("castle")) { x = Infernal.PX; y = Infernal.FLOOR + 1; z = Infernal.CASTLE_Z0 - 6; }
                 else if (sub.equals("statue")) { x = Infernal.PX; y = Infernal.FLOOR + 1; z = Infernal.STATUE_Z - 74; }
-                else { x = Infernal.PX; y = Infernal.FLOOR + 1; z = Infernal.RZ - Infernal.R + 40; }
+                else { x = Infernal.PX; y = Infernal.FOOT_Y + 1; z = Infernal.FOOT_Z - 24; }     // the hall at the foot of the Ascent, down in the Nether
                 Location to = new Location(w, x + CX + 0.5, y, z + CZ + 0.5, sub.equals("prison") ? 90 : 0, 0);
                 passing.add(p.getUniqueId());
                 w.getChunkAtAsync(to).thenAccept(c -> { p.teleport(to); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(p.getUniqueId()), 5L); });
@@ -647,7 +665,8 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             case "build" -> {
                 wanted.clear();
                 int c0x = (CX - Infernal.R - 48) >> 4, c1x = (CX + Infernal.R + 48) >> 4, c0z = (CZ + Infernal.RZ - Infernal.R - 80) >> 4, c1z = (CZ + Infernal.RZ + Infernal.R + 48) >> 4;
-                for (int cx = c0x; cx <= c1x; cx++) for (int cz = c0z; cz <= c1z; cz++) if (Infernal.touches((cx << 4) - CX, (cz << 4) - CZ)) wanted.add(ck(cx, cz));
+                c0z = Math.min(c0z, (CZ + Infernal.LCZ - Infernal.LR - 120) >> 4); c0x = Math.min(c0x, (CX + Infernal.LCX - Infernal.LR - 120) >> 4); c1x = Math.max(c1x, (CX + Infernal.LCX + Infernal.LR + 120) >> 4);
+                for (int cx = c0x; cx <= c1x; cx++) for (int cz = c0z; cz <= c1z; cz++) if (Infernal.touches((cx << 4) - CX, (cz << 4) - CZ) || Infernal.touchesLow((cx << 4) - CX, (cz << 4) - CZ)) wanted.add(ck(cx, cz));
                 wantedTotal = wanted.size(); buildFor = s;
                 s.sendMessage(ChatColor.GOLD + "[Infernal] building " + wantedTotal + " chunks round " + CX + ", " + CZ + " in " + w.getName() + " (a few minutes; chunks already built are skipped).");
             }

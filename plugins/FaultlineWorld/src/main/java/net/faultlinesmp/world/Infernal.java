@@ -235,12 +235,18 @@ final class Infernal {
     static double out(int x, int z) { return Math.hypot(x, z - RZ) / edge(x, z); }
     static boolean inside(int x, int z) { return out(x, z) < 1; }
 
-    static int roof(int x, int z) {
-        double o = out(x, z);
-        if (o >= 1) return FLOOR + 18;
-        int c = FLOOR + 18 + (int) (132 * Math.sqrt(1 - o * o) + 5 * (vn(x / 23.0, z / 23.0, 40) - 0.5));
-        return Math.min(TOP, c);
-    }
+    /** There is no roof any more (the plateau is open to the sky over the Nether's roof): this is only how tall things may stand. */
+    static int roof(int x, int z) { return FLOOR + 72; }
+
+    // the lowland Infernal: the biome down in the Nether itself, north of the plateau (painted over the Nether's own terrain by InfernalLife)
+    static final int LCX = 6, LCZ = RZ - R - 300, LR = 470;
+    /** How far out of the lowland Infernal a column is (under 1 = in it). */
+    static double lowOut(int x, int z) { return Math.hypot(x - LCX, z - LCZ) / (LR * (0.8 + 0.4 * vn(x / 130.0, z / 130.0, 301))); }
+    static boolean touchesLow(int bx, int bz) { return Math.hypot(bx + 8 - LCX, bz + 8 - LCZ) < LR * 1.22 + 16; }
+
+    // THE ASCENT: the way up out of the Nether to the plateau's north road
+    static final int ASC_Z0 = RZ - R + 24, FOOT_Y = 52, ASC_LEN = FLOOR - FOOT_Y, FOOT_Z = ASC_Z0 - ASC_LEN;
+    static int ascentY(int z) { int k = ASC_Z0 - z; return k <= 0 ? FLOOR : k >= ASC_LEN ? FOOT_Y : FLOOR - k; }
 
     private static double rectDist(int x, int z, int x0, int z0, int x1, int z1) {
         double dx = Math.max(Math.max(x0 - x, x - x1), 0), dz = Math.max(Math.max(z0 - z, z - z1), 0);
@@ -269,8 +275,8 @@ final class Infernal {
         double m = Math.min(1, bd / 30); m = m * m * (3 - 2 * m);
         double h = (fbm(x / 75.0, z / 75.0, 1) - 0.47) * 44 + (vn(x / 17.0, z / 17.0, 5) - 0.5) * 7;
         double o = out(x, z);
-        if (o > 0.86) h += (o - 0.86) / 0.14 * 16;          // the ground climbs to the wall
         int g = Math.max(FLOOR - 9, FLOOR + (int) Math.round(m * h));     // never through the crust
+        if (o > 0.9) { double t = Math.min(1, (o - 0.9) / 0.1); t = t * t * (3 - 2 * t); g = (int) Math.round(g + (127 - g) * t); }   // the rim: a bank up to the Nether's own roof
         // nothing deep (no lava lake) over the prison's roof or the stair down to it
         if (g <= LAVA && InfernalPrison.footprint(x, z)) g = LAVA + 1;
         return g;
@@ -288,15 +294,15 @@ final class Infernal {
 
     /** True when the chunk (local corner) has anything of ours in it. */
     static boolean touches(int bx, int bz) {
-        int nx = Math.max(-R - 40, Math.min(bx + 8, R + 40)), nz = Math.max(RZ - R - 140, Math.min(bz + 8, RZ + R + 40));
+        int nx = Math.max(-R - 40, Math.min(bx + 8, R + 40)), nz = Math.max(RZ - R - 210, Math.min(bz + 8, RZ + R + 40));
         return Math.abs(nx - (bx + 8)) <= 8 && Math.abs(nz - (bz + 8)) <= 8;
     }
 
     static Buf paint(int bx, int bz) {
         Buf f = new Buf(bx, bz);
         terrain(f);
-        gate(f);
         features(f);
+        ascent(f);
         road(f);
         harbor(f);
         plaza(f);
@@ -345,20 +351,9 @@ final class Infernal {
 
     private static void terrain(Buf f) {
         for (int x = f.bx; x < f.bx + 16; x++) for (int z = f.bz; z < f.bz + 16; z++) {
-            double o = out(x, z), e = edge(x, z), d = o * e;
-            if (d > e + 10) continue;
-            if (o >= 1) {                                    // the wall
-                int top = FLOOR + 58 + ri(x, z, 20, 3);          // well over where the roof's shell comes down to meet it
-                // its outer two blocks and its top are BEDROCK from the Nether's roof up: the dome stands out over the roof, and nobody digs in from there
-                boolean skin = d > e + 8;
-                for (int y = CRUST; y <= top; y++) f.set(x, y, z, y >= 118 && (skin || y >= top - 1) ? BEDROCK : y % 9 == 0 || ri(x + y, z, 21, 6) == 0 ? BLACKSTONE : ri(x, z + y, 22, 9) == 0 ? BASALT : NETHERRACK);
-                continue;
-            }
-            int g = ground(x, z), c = roof(x, z);
-            if (c <= g + 3) {                                 // where the ground climbs into the roof it's simply wall
-                for (int y = CRUST; y <= FLOOR + 58; y++) f.set(x, y, z, y >= FLOOR + 57 ? BEDROCK : y % 9 == 0 ? BLACKSTONE : NETHERRACK);
-                continue;
-            }
+            double o = out(x, z);
+            if (o >= 1) continue;                            // no wall, no dome: past the rim it's the Nether's own roof
+            int g = ground(x, z);
             // the prison's own rock (plain netherrack: from the Nether's side it looks like any cliff) goes down to the bedrock;
             // everywhere else the Infernal is a crust and the Nether under it is untouched
             boolean overPrison = InfernalPrison.footprint(x, z);
@@ -375,14 +370,7 @@ final class Infernal {
             else top = ri(x, z, 33, 3) == 0 ? NETHERRACK : NYLIUM;
             f.set(x, g, z, top);
             if (g < LAVA) for (int y = g + 1; y <= LAVA; y++) f.set(x, y, z, LAVA_B);
-            for (int y = Math.max(g, LAVA) + 1; y < c; y++) f.set(x, y, z, AIR);
-            // the roof: a crust with glowing seams, and teeth hanging from it
-            int r1 = roof(x + 1, z), r2 = roof(x - 1, z), r3 = roof(x, z + 1), r4 = roof(x, z - 1);
-            int shellTop = Math.min(253, Math.max(c + 5, Math.max(Math.max(r1, r2), Math.max(r3, r4)) + 1));
-            int hard = Math.max(c + 2, Math.min(shellTop, Math.min(Math.min(r1, r2), Math.min(r3, r4)) + 5));     // from here up the shell shows on the outside: bedrock
-            for (int y = c; y <= shellTop; y++) f.set(x, y, z, y >= hard ? BEDROCK : y == c && ri(x, z, 34, 41) == 0 ? SHROOM : y == c && ridge < 0.02 ? MAGMA : (y + x + z) % 11 == 0 ? BASALT : y > c + 3 ? BLACKSTONE : NETHERRACK);
-            double st = vn(x / 5.0, z / 5.0, 35);
-            if (st > 0.74 && c > FLOOR + 40) { int len = (int) ((st - 0.74) * 70); for (int y = c - 1; y >= c - len; y--) f.set(x, y, z, y < c - len + 2 ? BASALT : NETHERRACK); }
+            for (int y = Math.max(g, LAVA) + 1; y <= 200; y++) f.set(x, y, z, AIR);      // open to the sky: the Nether's roof is cut away over the plateau
             // what burns on the ground
             if (g > LAVA && bd > 32) {
                 int r = ri(x, z, 36, 100);
@@ -394,42 +382,52 @@ final class Infernal {
         }
     }
 
-    /** The way in: an arch through the north wall, and a tunnel on out into the Nether. */
-    private static void gate(Buf f) {
-        int z0 = RZ - R - 70, z1 = RZ - R + 26;
-        if (!f.touches(PX - 12, z0 - 66, PX + 12, z1)) return;
-        for (int z = z0; z <= z1; z++) for (int dx = -8; dx <= 8; dx++) {
-            int x = PX + dx, h = 11 - (dx * dx) / 9;
-            boolean lip = z >= RZ - R - 14 && z <= RZ - R + 12;
-            if (Math.abs(dx) <= 6) {
-                f.set(x, FLOOR, z, (z + dx) % 5 == 0 ? CPBB : PBB);
-                for (int y = FLOOR - 3; y < FLOOR; y++) f.set(x, y, z, BLACKSTONE);
-                for (int y = FLOOR + 1; y <= FLOOR + h; y++) f.set(x, y, z, AIR);
-                f.set(x, FLOOR + h + 1, z, Math.abs(dx) <= 1 && z % 6 == 0 ? SHROOM : NBRICK);
-            } else if (lip || z % 8 == 0) for (int y = FLOOR - 3; y <= FLOOR + h + 2; y++) f.set(x, y, z, z % 8 == 0 ? PBASALT : NBRICK);
-            else for (int y = FLOOR - 3; y <= FLOOR + h + 2; y++) f.set(x, y, z, (y + z) % 5 == 0 ? CPBB : BLACKSTONE);
-        }
-        // beyond the tunnel: a broad stair north and down, out of the Infernal's crust into the Nether below it
-        for (int k = 1; k <= 64; k++) {
-            int z = z0 - k, fy = FLOOR - k;
-            if (z < f.bz || z > f.bz + 15) continue;
-            for (int dx = -5; dx <= 5; dx++) {
-                int x = PX + dx;
-                boolean side = Math.abs(dx) == 5;
-                for (int y = fy - 1; y <= fy + 8; y++) f.set(x, y, z, side || y == fy + 8 ? (k % 8 == 0 ? PBASALT : NBRICK) : y == fy - 1 ? BLACKSTONE : y == fy ? stair("nether_brick", "south") : AIR);
-                if (!side && k % 8 == 4 && dx == 0) f.set(x, fy + 7, z, LANTERN_HANG);
+    /** THE ASCENT: a broad stair from a hall down in the Nether (y FOOT_Y) up to the plateau's north road; three tunnels lead out of the hall. */
+    private static void ascent(Buf f) {
+        if (!f.touches(PX - 80, FOOT_Z - 120, PX + 80, ASC_Z0 + 2)) return;
+        for (int z = Math.max(FOOT_Z, f.bz); z <= Math.min(ASC_Z0, f.bz + 15); z++) {
+            int k = ASC_Z0 - z, fy = ascentY(z);
+            boolean rib = Math.floorMod(z, 8) == 0, open = fy + 13 > 122;          // near the top it's a cutting, open to the sky
+            for (int dx = -7; dx <= 7; dx++) {
+                int x = PX + dx, ax = Math.abs(dx);
+                if (ax >= 6) {                                                 // the walls (two thick: nothing of the Nether leaks in)
+                    for (int y = fy - 3; y <= (open ? Math.min(fy + 6, 128) : fy + 13); y++) f.set(x, y, z, ax == 6 && rib ? (y % 4 == 0 ? CHISEL : PBASALT) : ax == 6 && y == fy + 4 ? CNB : (y + z) % 7 == 0 ? CRNB : NBRICK);
+                    if (open && ax == 6 && rib) { f.set(x, Math.min(fy + 7, 129), z, NETHERRACK); f.set(x, Math.min(fy + 8, 130), z, FIRE); }
+                    continue;
+                }
+                for (int y = fy - 3; y < fy; y++) f.set(x, y, z, PBB);
+                f.set(x, fy, z, k > 0 && k < ASC_LEN ? stair(ax <= 1 ? "red_nether_brick" : "polished_blackstone_brick", "south") : ax <= 1 ? RNBRICK : PBB);
+                for (int y = fy + 1; y <= (open ? 131 : fy + 12); y++) f.set(x, y, z, AIR);
+                if (!open) f.set(x, fy + 13, z, rib ? PBASALT : ax <= 1 && Math.floorMod(z, 8) == 4 ? SHROOM : NBRICK);
+                if (rib && ax == 5 && !open) for (int y = fy + 1; y <= fy + 12; y++) f.set(x, y, z, y == fy + 12 ? stairTop("nether_brick", dx < 0 ? "east" : "west") : y == fy + 1 ? PBB : post("nether_brick"));
+                if (!open && ax == 0 && Math.floorMod(z, 8) == 4) { f.set(x, fy + 12, z, CHAIN); f.set(x, fy + 11, z, LANTERN_HANG); }
             }
         }
-        // the frame on the inside: two horned piers and a keystone skull
-        int zi = RZ - R + 26;
-        for (int s = -1; s <= 1; s += 2) for (int y = FLOOR + 1; y <= FLOOR + 22; y++) {
-            int w = y > FLOOR + 14 ? 1 : 2;
-            f.box(PX + s * 9 - w, y, zi - w, PX + s * 9 + w, y, zi + w, y % 5 == 0 ? CHISEL : PBB);
-            if (y > FLOOR + 16) f.set(PX + s * (9 + (y - FLOOR - 16)), y, zi, BONE);
+        // THE FOOT: a round hall where the stair lands, and three ways out into the Nether
+        int hz = FOOT_Z - 24;
+        for (int x = Math.max(PX - 26, f.bx); x <= Math.min(PX + 26, f.bx + 15); x++) for (int z = Math.max(hz - 26, f.bz); z <= Math.min(hz + 26, f.bz + 15); z++) {
+            double d = Math.hypot(x - PX, z - hz);
+            if (d > 25.5) continue;
+            boolean mouth = Math.abs(x - PX) <= 5 && z > hz;                    // where the stair comes in
+            if (d > 23.5 && !mouth) { for (int y = FOOT_Y - 2; y <= FOOT_Y + 16; y++) f.set(x, y, z, Math.floorMod((int) (Math.atan2(z - hz, x - PX) * 12), 3) == 0 ? PBASALT : y % 5 == 0 ? CHISEL : NBRICK); continue; }
+            int top = FOOT_Y + 15 - (int) (d * d / 60);
+            f.set(x, FOOT_Y - 1, z, PBB);
+            f.set(x, FOOT_Y, z, d < 2 ? CRYING : Math.abs(Math.sin(Math.atan2(z - hz, x - PX) * 4)) < 0.18 ? GILDED : ((int) d & 1) == 0 ? RNBRICK : PBLACK);
+            for (int y = FOOT_Y + 1; y <= top; y++) f.set(x, y, z, AIR);
+            f.set(x, top + 1, z, d < 1.5 ? SHROOM : NBRICK); f.set(x, top + 2, z, NBRICK);
+            if (d > 9.5 && d < 10.5 && Math.floorMod((int) Math.round(Math.atan2(z - hz, x - PX) * 8 / Math.PI), 2) == 0 && !mouth) { f.set(x, FOOT_Y + 1, z, PBB); f.set(x, FOOT_Y + 2, z, NETHERRACK); f.set(x, FOOT_Y + 3, z, FIRE); }
         }
-        f.box(PX - 2, FLOOR + 13, zi, PX + 2, FLOOR + 17, zi, BONE);
-        f.set(PX - 1, FLOOR + 15, zi, b("soul_lantern[hanging=false]"));
-        f.set(PX + 1, FLOOR + 15, zi, b("soul_lantern[hanging=false]"));
+        int[][] ways = {{0, -1}, {-1, -1}, {1, -1}};                             // north, north-west, north-east
+        for (int[] wv : ways) for (int t = 20; t <= 84; t++) {
+            int cx = PX + wv[0] * t * (wv[0] == 0 ? 1 : 7) / 10, cz = hz + wv[1] * t * (wv[0] == 0 ? 10 : 7) / 10;
+            if (!f.touches(cx - 4, cz - 4, cx + 4, cz + 4)) continue;
+            for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+                if (Math.hypot(dx, dz) > 3.4 || Math.hypot(cx + dx - PX, cz + dz - hz) <= 23.5) continue;
+                f.set(cx + dx, FOOT_Y, cz + dz, Math.abs(dx) + Math.abs(dz) <= 1 ? (t % 6 == 0 ? CPBB : PBB) : BLACKSTONE);
+                for (int y = FOOT_Y + 1; y <= FOOT_Y + 5 - (Math.abs(dx) + Math.abs(dz)) / 3; y++) f.set(cx + dx, y, cz + dz, AIR);
+            }
+            if (t % 12 == 0) { f.set(cx, FOOT_Y + 5, cz, SHROOM); }
+        }
     }
 
     // ------------------------------------------------------------------ trees, plumes, pillars
@@ -462,7 +460,7 @@ final class Infernal {
                 case 1 -> rings(f, x, g, z, c, h);
                 case 2 -> obelisk(f, x, g, z, h);
                 case 3 -> colossus(f, x, g, z, c, h);
-                case 4 -> hanging(f, x, g, z, c, h);
+                case 4 -> obelisk(f, x, g, z, h ^ 0x5bd1e995L);      // (the fang that hung from the dome's roof is gone with the roof)
                 case 5 -> crystals(f, x, g, z, h);
                 default -> stairTower(f, x, g, z, h);
             }
@@ -694,6 +692,7 @@ final class Infernal {
 
     /** True on the paved road (statue to castle gate, the causeway north, and the branch east to the Descent). */
     static boolean onRoad(int x, int z) {
+        if (Math.abs(x - PX) <= 9 && z < RZ - R + 26 && z >= FOOT_Z - 2) return true;      // the Ascent's cutting
         return Math.abs(x - PX) <= 7 && z <= CASTLE_Z0 + 4 && z >= RZ - R + 26 && Math.hypot(x - STATUE_X, z - STATUE_Z) > 78
                 || z >= -7 && z <= 1 && x > PX + 7 && x <= HEAD_X + 4 || Math.abs(x - HEAD_X) <= 4 && z > 1 && z < HEAD_Z - 8;
     }

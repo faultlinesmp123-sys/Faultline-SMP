@@ -46,12 +46,27 @@ final class InfernalMusic {
         return x > -246 && x < 296 && z > 0 && z < 180;
     }
 
+    private static java.lang.reflect.Method api; private static boolean apiTried;
+    /** FaultlineWorld knows the Infernal's real shape (the plateau, the lowland biome, never the prison); without it, the old box. */
+    private boolean inInfernal(Location l) {
+        if (l.getWorld() == null) return false;
+        if (!apiTried || api == null && Bukkit.getCurrentTick() % 600 == 0) {
+            apiTried = true;
+            try {
+                org.bukkit.plugin.Plugin fw = Bukkit.getPluginManager().getPlugin("FaultlineWorld");
+                if (fw != null) api = Class.forName("net.faultlinesmp.world.InfernalApi", true, fw.getClass().getClassLoader()).getMethod("inInfernal", World.class, int.class, int.class, int.class);
+            } catch (Throwable ignored) { }
+        }
+        if (api != null) try { return (Boolean) api.invoke(null, l.getWorld(), l.getBlockX(), l.getBlockY(), l.getBlockZ()); } catch (Throwable t) { api = null; }
+        return inDome(plugin, l) && !inPrison(plugin, l);
+    }
+
     private void tick() {
         if (!plugin.getConfig().getBoolean("infernal.music", true)) return;
         long now = System.currentTimeMillis();
         for (Player p : Bukkit.getOnlinePlayers()) {
             Location l = p.getLocation();
-            boolean in = inDome(plugin, l) && !inPrison(plugin, l) && !(plugin.farlands != null && plugin.farlands.bossMusic(p));
+            boolean in = inInfernal(l) && !(plugin.farlands != null && plugin.farlands.bossMusic(p));
             Long t = at.get(p.getUniqueId());
             if (!in) {
                 if (t != null) { p.stopSound(MUSIC, SoundCategory.MUSIC); at.remove(p.getUniqueId()); }

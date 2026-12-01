@@ -134,7 +134,7 @@ public class InfernalPreview {
                     Material m = b.getMaterial(); String nm = m.name(), st = str(b);
                     boolean prison = prisonCol && y < Infernal.FLOOR - 4;
                     if (m.isAir()) {
-                        if (!gate) for (int[] o : six) { int yy = y + o[1]; if (yy < 2 || yy > 254) continue; if (at(x + o[0], yy, z + o[2]) == null) { note(n, ex, (yy >= 128 ? "air open to the void above the Nether" : "air open to the plain Nether") + (prison ? " (prison)" : ""), x, y, z, b); break; } }
+                        if (!gate) for (int[] o : six) { int yy = y + o[1]; if (yy < 2 || yy > 254) continue; if (yy >= 128) continue; /* the plateau is open to the sky over the Nether's roof */ if (at(x + o[0], yy, z + o[2]) == null) { note(n, ex, (yy >= 128 ? "air open to the void above the Nether" : "air open to the plain Nether") + (prison ? " (prison)" : ""), x, y, z, b); break; } }
                         continue;
                     }
                     BlockData below = at(x, y - 1, z), above = at(x, y + 1, z);
@@ -201,7 +201,7 @@ public class InfernalPreview {
             int[] c = q.poll();
             for (int[] o : d) for (int dy = 1; dy >= -3; dy--) {
                 int x = c[0] + o[0], y = c[1] + dy, z = c[2] + o[1];
-                if (x < -245 || x > 300 || z < -520 || z > 300 || y < 12 || y > Infernal.FLOOR + 6) continue;
+                if (x < -245 || x > 300 || z < -600 || z > 300 || y < 12 || y > Infernal.FLOOR + 6) continue;
                 if (!stand(x, y, z)) continue;
                 if (dy == 1 && !open(c[0], c[1] + 2, c[2])) continue;
                 if (dy < 0 && !(open(x, c[1], z) && open(x, c[1] + 1, z))) continue;
@@ -220,7 +220,8 @@ public class InfernalPreview {
         want.put("gallery", new int[]{-2 + OX, GG + 1, 80}); want.put("commander", new int[]{-66, GG + 1, 90}); want.put("barracks", new int[]{5 + OX, GG + 1, 55}); want.put("skywalk N", new int[]{20, GG + 1, 30}); want.put("skywalk S", new int[]{20, GG + 1, 150});
         want.put("storage room", new int[]{-50, D + 1, 105}); want.put("staff corridor", new int[]{-40, InfernalPrison.SF + 1, 60});
         for (int i = 0; i < 20; i++) want.put("staff room " + (i + 1), new int[]{i < 10 ? -55 : -27, InfernalPrison.SF + 1, 18 + (i % 10) * 14 + 7});
-        want.put("outlaws' way (bottom)", new int[]{InfernalPrison.OWX, GG + 1, 20}); want.put("north stair (below the gate)", new int[]{Infernal.PX, Infernal.FLOOR - 39, Infernal.RZ - Infernal.R - 110});
+        want.put("outlaws' way (bottom)", new int[]{InfernalPrison.OWX, GG + 1, 20}); want.put("foot of the Ascent", new int[]{Infernal.PX, Infernal.FOOT_Y + 1, Infernal.FOOT_Z - 24}); want.put("north tunnel out of the hall", new int[]{Infernal.PX, Infernal.FOOT_Y + 1, Infernal.FOOT_Z - 24 - 80});
+        for (int i = 0; i < InfernalPrison.SIDE.length; i++) { int w = InfernalPrison.SIDE[i][0], u = InfernalPrison.SIDE[i][1]; want.put("the " + InfernalPrison.SIDE_NAME[i], new int[]{InfernalPrison.sideX(w, u, 12), D + 1, InfernalPrison.sideZ(w, u, 12)}); }
         want.put("tower N deck", new int[]{60, D + 1, 30}); want.put("tower N lookout", new int[]{60, 73, 33}); want.put("tower S deck", new int[]{60, D + 1, 150}); want.put("tower S lookout", new int[]{60, 73, 147});
         int bad = 0;
         for (Map.Entry<String, int[]> e : want.entrySet()) if (!seen.contains(key(e.getValue()[0], e.getValue()[1], e.getValue()[2]))) { bad++; System.out.println("CAN'T REACH " + e.getKey() + " " + Arrays.toString(e.getValue()) + " stand=" + stand(e.getValue()[0], e.getValue()[1], e.getValue()[2])); }

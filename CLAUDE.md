@@ -4340,6 +4340,32 @@ Notes:
   players saw (and could dig into) its outside. `Infernal.terrain`: the wall's outer two columns from y 118 and its top two
   blocks, and every roof-shell block that shows on the outside (`hard` = above the lowest neighbour's roof + 5, never the
   inner two blocks), are BEDROCK. The gate still cuts through (painted after). `VERSION` 10.
+- **THE INFERNAL WITHOUT A DOME (World, Items; same 2.0.0)**: the owner: no dome, no entrance tunnel; the Infernal must be a biome IN
+  the Nether at the height of every other one, and from it you go up to the castle and statue "at the top end", the prison below.
+  The castle (105 tall) over a 90-tall prison can't fit under the Nether's roof (y 127), so there are two parts now.
+  (1) THE LOWLAND (`InfernalLow.java`, run ONCE per chunk by `InfernalLife.paint`, chunk PDC `faultlineworld:infernal_low`):
+  a disc `Infernal.lowOut(x, z) < 1` round local (6, -700), radius ~470 with a ragged noise edge, NORTH of the plateau. Nothing is
+  generated: the Nether's own floors (netherrack, nylium, soul sand / soil, gravel, basalt with 2 air over them, y 32..122) are
+  re-skinned (crimson nylium, soul soil, blackstone, veins), set alight, warped things turn crimson, teeth hang from ceilings, and
+  up to 3 things stand per chunk where there's 8 of head room (burning trees, flame vents, obelisks, obsidian shards, fallen
+  columns: all inside the chunk, only into air). Bastions / fortresses / player blocks are never touched. The biome
+  `faultline:infernal` is set from y 0 to 127 there. (2) THE PLATEAU: the old dome's floor (y 120) with NO wall and NO roof: the
+  Nether's bedrock roof is cut away over it (air to y 200), its rim banks up to y 127 (`ground`), the sky is the void over the
+  Nether. `roof()` is only a nominal height; the hanging-fang pillar is a second obelisk; the bedrock skin is gone. Chunks painted
+  as a dome (`before < 11`) have everything the new paint leaves alone from y 128 up cleared. (3) THE ASCENT (`Infernal.ascent`,
+  `ASC_Z0`, `FOOT_Y` 52, `FOOT_Z`): 68 stair blocks from the plateau's north road down through the rock (a cutting near the top,
+  a ribbed vault below) to THE FOOT, a round hall at y 52 with three tunnels (N, NW, NE, 84 long) out into the Nether; they may end
+  in solid rock on some seeds (nothing checks the real caves). `/fworld infernal tp` = the Foot. `InfernalApi.inInfernal(world, x, y,
+  z)` (public; Items' `InfernalMusic` asks it by reflection, old box as the fallback) = plateau from the crust up or the lowland,
+  never the prison; `InfernalLife.inDome` uses it (no fire spread / burning). `/fworld infernal build` covers the lowland too.
+  PRISON DETAIL: mass x -258..-10, z -42..222. SIX ROOMS behind the Pit's north, south and west walls (`SIDE`, `sideRooms`; a
+  passage through the cells at the entry tier, `kind()` returns 0 there): the Chapel + Infirmary (north), the Forge + the Yard
+  (south), the Court + Solitary (west; its 12 obsidian cells have iron doors: staff right-click ANY iron door in the prison to
+  open / shut it). Banners on the Pit's piers, eight fangs round the middle platform. THE LONG BRIDGE is 15 wide from x 30 (chevron
+  mosaic, lava under grates in a sealed trough, a parapet with lit piers), roundel r 13, three rows of piers with cross-beams,
+  a bone rib cage and caged embers under the deck, arches that meet their posts, two tusks out of the lake by the gate. `horn()`
+  is round, tapered, ringed, bone-tipped. 2,155 cells. `VERSION` 11. Walk test + audit clean; the lowland pass and the stale-dome
+  clearing only run on a real server (never tested there).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -504,9 +504,10 @@ final class InfernalPrison {
                 for (int y = DECK + 1; y <= top; y++) f.set(x, y, z, AIR);
                 BlockData up = f.get(x, top + 1, z);
                 if (up == null || up.getMaterial().isOccluding() || up.getMaterial().isAir() && top < DECK + 8) f.set(x, top + 1, z, rib ? PBASALT : az == 0 && Math.floorMod(x, 8) == 4 ? SHROOM : NBRICK);
-                if (rib && az == 6) for (int y = DECK + 1; y <= top; y++) f.set(x, y, z, y == DECK + 1 ? PBB : y == top ? stairTop("nether_brick", z < MZ ? "south" : "north") : post("nether_brick"));
+                // (no posts on the floor along the walls: one stood in front of every door that fell on a rib. The ribs spring from brackets up at the vault instead)
+                if (rib && az == 6) { f.set(x, top, z, stairTop("nether_brick", z < MZ ? "south" : "north")); f.set(x, top - 1, z, post("nether_brick")); }
                 if (az == 0 && Math.floorMod(x, 8) == 4) { f.set(x, top, z, CHAIN); f.set(x, top - 1, z, CHAIN); f.set(x, top - 2, z, LANTERN_HANG); }
-                if (az == 6 && Math.floorMod(x, 8) == 4) { f.set(x, DECK + 1, z, CHISEL); f.set(x, DECK + 2, z, b("soul_lantern[hanging=false]")); }
+                if (az == 5 && Math.floorMod(x, 8) == 4) { f.set(x, top, z, CHAIN); f.set(x, top - 1, z, LANTERN_HANG); }      // the wall lights hang from the vault (they stood on the floor, in doorways too)
             }
         }
     }
@@ -528,7 +529,7 @@ final class InfernalPrison {
                 int top = DECK + hgt - (low ? 0 : (az * az) / 6);
                 for (int y = DECK + 1; y <= top; y++) f.set(x, y, z, AIR);
                 f.set(x, top + 1, z, rib && !low ? PBASALT : az == 0 && Math.floorMod(x, 8) == 4 ? SHROOM : NBRICK);
-                if (!low && rib && az == 4) for (int y = DECK + 1; y <= top; y++) f.set(x, y, z, y == DECK + 1 ? PBB : y == top ? stairTop("nether_brick", z < MZ ? "south" : "north") : post("nether_brick"));
+                if (!low && rib && az == 4) { f.set(x, top, z, stairTop("nether_brick", z < MZ ? "south" : "north")); f.set(x, top - 1, z, post("nether_brick")); }      // brackets at the vault, no posts on the floor (they stood in doorways)
                 if (!low && az == 0 && Math.floorMod(x, 8) == 4) { f.set(x, top, z, CHAIN); f.set(x, top - 1, z, CHAIN); f.set(x, top - 2, z, LANTERN_HANG); }
             }
             if (!low && Math.floorMod(x, 16) == 4) for (int s2 = -1; s2 <= 1; s2 += 2) f.set(x, DECK + 4, MZ + s2 * 4, b((Math.floorMod(x, 32) == 4 ? "red" : "black") + "_wall_banner[facing=" + (s2 < 0 ? "south" : "north") + "]"));

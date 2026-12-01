@@ -4486,6 +4486,10 @@ Notes:
 - **Wall across the prison path (World; same 2.0.0)**: at the join the lake cavern's east cliff was drawn wherever
   `Infernal.out >= 0.95`, and on the path's own line out is 0.952 (I had guessed 0.93): a wall of cliff stood across the road
   inside the open cavern. It's drawn only where the Infernal really is rock (`out >= 1`). `VERSION` 20.
+- **Posts in doorways (World; same 2.0.0)**: the great hall and the gallery stood a nether-brick post on the floor at every rib
+  along their walls, whatever was behind it: one stood in the middle of every door that fell on a rib. Ribs are brackets up at
+  the vault now, and the hall's wall lights hang from it. RULE: nothing on the floor along a wall that has doors (a chunk can't see
+  the next chunk's wall to check). `VERSION` 21.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -20,6 +20,8 @@ final class Infernal {
     private Infernal() {}
 
     static final int CX = 4900, CZ = -4900;
+    static final double GROW = 1.9;                   // how much further the cavern reaches away from the prison
+    static final int REACH = 1250;                    // nothing of ours is further than this from the middle (the grown rim + its fringe)
     static final int RZ = -40, R = 480;              // the dome's middle (local) and radius
     static final int FLOOR = 34, LAVA = FLOOR - 3, TOP = 121;       // the Infernal's ground is the Nether's own floor (its lava lakes level with the Nether's sea, y 31)
     static final int YMIN = -1;                     // the Nether is this deep with our datapack: the prison is built under its bedrock floor
@@ -233,7 +235,12 @@ final class Infernal {
 
     static double edge(int x, int z) {
         double a = Math.atan2(z - RZ, x);
-        return R + 12 * Math.sin(3 * a + 0.7) + 7 * Math.sin(7 * a + 2.1) + 4 * Math.sin(13 * a);
+        // EXPANDED (the owner: "by a lot"): the cavern reaches GROW x further out everywhere but toward the prison (west),
+        // where its rim stays where the lake cavern joins it. Eased over 45 degrees, so the rim has no corner.
+        double off = Math.abs(Math.abs(a) - Math.PI);                      // 0 = due west
+        double t = Math.max(0, Math.min(1, (off - Math.toRadians(55)) / Math.toRadians(45)));
+        double grow = 1 + (GROW - 1) * t * t * (3 - 2 * t);
+        return (R + 12 * Math.sin(3 * a + 0.7) + 7 * Math.sin(7 * a + 2.1) + 4 * Math.sin(13 * a)) * grow;
     }
     /** How far out of the dome a column is (0 = at its middle, 1 = on the wall). */
     static double out(int x, int z) { return Math.hypot(x, z - RZ) / edge(x, z); }
@@ -312,7 +319,7 @@ final class Infernal {
 
     /** True when the chunk (local corner) has anything of ours in it. */
     static boolean touches(int bx, int bz) {
-        int nx = Math.max(Math.min(-R - PASS - 10, InfernalPrison.X0 + PRISON_DX - 12), Math.min(bx + 8, R + PASS + 10)), nz = Math.max(RZ - R - PASS - 10, Math.min(bz + 8, RZ + R + PASS + 10));
+        int nx = Math.max(Math.min(-REACH - 10, InfernalPrison.X0 + PRISON_DX - 12), Math.min(bx + 8, REACH + 10)), nz = Math.max(RZ - REACH - 10, Math.min(bz + 8, RZ + REACH + 10));
         return Math.abs(nx - (bx + 8)) <= 8 && Math.abs(nz - (bz + 8)) <= 8;
     }
 
@@ -320,7 +327,7 @@ final class Infernal {
         Buf f = new Buf(bx, bz);
         terrain(f);
         features(f);
-        passes(f);
+        if (PASSES) passes(f);
         road(f);
         roadPillars(f);
         harbor(f);
@@ -420,6 +427,10 @@ final class Infernal {
     }
 
     /** THE PASSES: eight broad ways out through whatever rock stands at the rim, level with the Nether's floor (a causeway where they cross lava). */
+    /** The owner removed the paths out of the Infernal: none are drawn any more, and the ones already built are taken away. */
+    static final boolean PASSES = false;
+    /** What the passes used to draw in this chunk (for clearing them out of chunks painted before). */
+    static Buf oldPasses(int bx, int bz) { Buf f = new Buf(bx, bz); passes(f); return f; }
     static final int PASS = 420;       // long enough that each one runs into the Nether's own caves
     private static void passes(Buf f) {
         for (int k = 0; k < 12; k++) {

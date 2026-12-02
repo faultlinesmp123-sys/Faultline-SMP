@@ -14,7 +14,11 @@ commands:
     description: Owner menu (outlaw ability items, who has them)
   shroud:
     description: Outlaws - hide even deeper (no tab, chat as ???, nothing on Discord); sneak + F looking up. Owner - /shroud <player> [on|off] forces it, /shroud list
-    aliases: [hide, outlawhide]
+    aliases: [outlawhide]
+  mapboard:
+    description: Map Boards (admins) - list, give <overworld|nether|depths>, remove <id>, redraw
+  hide:
+    description: Outlaws - show yourself as a normal player again (tab list, name, skin, your own armour), or hide again
   ability:
     description: Your ability (admins - list, remove, give)
     aliases: [abilities]
@@ -37,10 +41,6 @@ commands:
     description: "Admin: why can't Bedrock players see the packs? Checks Geyser, its packs and mappings, and who is detected as Bedrock; 'install' fetches the files"
     usage: /bedrockcheck [install [branch]]
     permission: items.bedrockcheck
-  givemirror:
-    description: Give yourself or another player a Magic Mirror
-    usage: /givemirror [amount] [player]
-    permission: items.givemirror
   givecloudpotion:
     description: Give yourself or another player a Cloud Potion
     usage: /givecloudpotion [amount] [player]

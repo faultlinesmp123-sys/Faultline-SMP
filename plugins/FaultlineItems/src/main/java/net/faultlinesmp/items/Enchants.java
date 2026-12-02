@@ -108,6 +108,7 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
         DROPS.put("the_great_hog", List.of("vitality:1:0.25", "cleave:1:0.2"));
         DROPS.put("the_skeleton_captain", List.of("thunderstrike:1:0.3", "cleave:1:0.25"));
         DROPS.put("ghost_captain", List.of("featherstep:1:0.3", "swiftstride:1:0.2"));
+        DROPS.put("sandworm_king", List.of("venom:1:0.3", "swiftstride:1:0.25", "featherstep:1:0.2")); // 2.0: back in the deserts
         DROPS.put("stone_golem", List.of("veinminer:1:0.3", "autosmelt:1:0.25", "arrowguard:1:0.2")); // 2.0: back in the caves
         DROPS.put("diamond_jacob", List.of("vitality:2:0.35", "executioner:2:0.25", "arrowguard:2:0.25", "veinminer:1:0.25", "autosmelt:1:0.2"));
         // the Dark Ocean
@@ -700,6 +701,7 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
                 Player to = Bukkit.getPlayerExact(args[1]);
                 if (to != null && plugin.getConfig().getBoolean("enchants.boss-drops-enabled", true)) bossDrop(to, args[2].toLowerCase(Locale.ROOT));
                 if (to != null && plugin.trinkets != null) plugin.trinkets.bossDrop(to, args[2].toLowerCase(Locale.ROOT)); // 1.2.28: the Gladiator's Crest
+                if (to != null) armorDrop(to, args[2].toLowerCase(Locale.ROOT)); // 2.0: boss armour
             }
             default -> {
                 sender.sendMessage(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Boss enchants " + ChatColor.GRAY + "(/fenchant give <id> [level] [amount] [player])");
@@ -707,6 +709,29 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
             }
         }
         return true;
+    }
+
+    /** 2.0 BOSS ARMOUR (`boss-armor:`): every boss defeat rolls `chance` 5% per fighter for one DIAMOND armour piece with
+     *  Protection III or IV; Diamond Jacob rolls `jacob-chance` 15% for a NETHERITE one. Plain vanilla armour: Mending,
+     *  Unbreaking and the rest go on in an anvil as usual. */
+    private void armorDrop(Player to, String entry) {
+        if (!plugin.getConfig().getBoolean("boss-armor.enabled", true)) return;
+        boolean jacob = entry.contains("jacob");
+        double chance = jacob ? plugin.getConfig().getDouble("boss-armor.jacob-chance", 0.15) : plugin.getConfig().getDouble("boss-armor.chance", 0.05);
+        java.util.concurrent.ThreadLocalRandom r = java.util.concurrent.ThreadLocalRandom.current();
+        if (r.nextDouble() >= chance) return;
+        String tier = jacob ? "NETHERITE" : "DIAMOND";
+        String[] parts = {"HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS"};
+        org.bukkit.Material m = org.bukkit.Material.matchMaterial(tier + "_" + parts[r.nextInt(4)]);
+        if (m == null) return;
+        ItemStack it = new ItemStack(m);
+        int lvl = r.nextDouble() < plugin.getConfig().getDouble("boss-armor.prot4-share", 0.4) ? 4 : 3;
+        it.addEnchantment(org.bukkit.enchantments.Enchantment.PROTECTION, lvl);
+        for (ItemStack left : to.getInventory().addItem(it).values()) to.getWorld().dropItemNaturally(to.getLocation(), left);
+        String name = (jacob ? "Netherite " : "Diamond ") + parts[java.util.Arrays.asList(parts).indexOf(m.name().substring(tier.length() + 1))].toLowerCase(Locale.ROOT) + " (Protection " + (lvl == 4 ? "IV" : "III") + ")";
+        to.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "Boss armour! " + ChatColor.YELLOW + "It dropped a " + name + ".");
+        to.playSound(to.getLocation(), org.bukkit.Sound.ITEM_ARMOR_EQUIP_NETHERITE, 1f, 0.8f);
+        plugin.getLogger().info("[BossArmor] " + to.getName() + " got " + name + " from " + entry);
     }
 
     private static int parse(String s, int def) { try { return Integer.parseInt(s); } catch (NumberFormatException e) { return def; } }

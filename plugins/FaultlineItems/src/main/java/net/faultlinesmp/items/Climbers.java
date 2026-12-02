@@ -255,7 +255,7 @@ final class Climbers implements Listener {
         m.setLore(lore);
         out.setItemMeta(m);
         e.setResult(out);
-        try { e.getView().setRepairCost(5); } catch (Throwable ignored) { }
+        try { e.getView().setRepairCost(5); e.getView().setRepairItemCountCost(1); /* AUDIT: one upgrade, not the whole stack */ } catch (Throwable ignored) { }
     }
 
     private ItemStack rod(Player p) {

@@ -144,6 +144,12 @@ final class RangerGear implements Listener {
             whistle.shape(" B ", "BHB", " G ");
             whistle.setIngredient('B', Material.BONE); whistle.setIngredient('H', Material.GOAT_HORN); whistle.setIngredient('G', Material.GOLD_INGOT);
             Bukkit.addRecipe(whistle);
+            // 2.0 the Sniper Scope: hard to craft (a netherite ingot, two diamond blocks...)
+            ShapedRecipe sc = new ShapedRecipe(new NamespacedKey(plugin, "sniper_scope_recipe"), scopeItem());
+            sc.shape("ANA", "DYD", "AEA");
+            sc.setIngredient('A', Material.AMETHYST_SHARD); sc.setIngredient('N', Material.NETHERITE_INGOT); sc.setIngredient('D', Material.DIAMOND_BLOCK);
+            sc.setIngredient('Y', Material.SPYGLASS); sc.setIngredient('E', Material.ENDER_EYE);
+            Bukkit.addRecipe(sc);
         } catch (RuntimeException e) { plugin.getLogger().warning("Ranger gear recipes: " + e.getMessage()); }
     }
 
@@ -169,6 +175,7 @@ final class RangerGear implements Listener {
             case BREEZE -> roll(e, "windrunner-drop-chance", 0.03, Piece.WINDRUNNER);
             case PHANTOM -> roll(e, "phantom-drop-chance", 0.02, Piece.PHANTOM);
             case EVOKER -> roll(e, "oath-drop-chance", 0.03, Piece.OATH);
+            case PILLAGER -> { if (random.nextDouble() < cfg("scope-drop-chance", 0.0025) * plugin.eventDropMultiplier()) e.getDrops().add(scopeItem()); } // 0.25%
             default -> { }
         }
         if (v.getScoreboardTags().contains("faultline_bone_commander")) roll(e, "ricochet-commander-chance", 0.01, Piece.RICOCHET);
@@ -197,6 +204,13 @@ final class RangerGear implements Listener {
             if (effective >= 1) arrow.setCritical(true);
         }
         if (wearing(p, Piece.WINDRUNNER)) mult *= Balance.num(plugin, "ranger-gear.windrunner-speed", 1.2, 1.08);
+        // the Sniper Scope: a scoped shot at full draw flies `scope-shot-speed` x1.6 (flat, far); the damage stays the same
+        if (scoped.contains(p.getUniqueId()) && p.isSneaking() && force >= 0.9 && hasScope(bow)) {
+            double sm = Math.max(1, cfg("scope-shot-speed", 1.6));
+            mult *= sm;
+            arrow.setDamage(arrow.getDamage() / sm);
+            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_ARROW_SHOOT, 1f, 0.5f);
+        }
         if (mult != 1) arrow.setVelocity(vel.multiply(mult));
         if (wearing(p, Piece.PHANTOM)) arrow.setPierceLevel(Math.min(127, arrow.getPierceLevel() + 1));
         if (wearing(p, Piece.RICOCHET)) arrow.getPersistentDataContainer().set(ricochetKey, PersistentDataType.BYTE, (byte) 1);
@@ -270,21 +284,78 @@ final class RangerGear implements Listener {
 
     // ---------------------------------------------------------------- the scope
 
+    // THE SNIPER SCOPE (2.0): NOT an accessory. An item (SPYGLASS, PDC sniper_scope_item) fitted onto a bow or crossbow in an
+    // anvil (bow left, scope right, 10 levels): the bow carries PDC sniper_scope + a lore line, for good.
+    final NamespacedKey scopeItemKey = new NamespacedKey("faultlineitems", "sniper_scope_item"), scopeKey = new NamespacedKey("faultlineitems", "sniper_scope");
+    static final String SCOPE_LORE = ChatColor.DARK_AQUA + "⌖ Sniper Scope" + ChatColor.GRAY + " (sneak to aim)";
+
+    ItemStack scopeItem() {
+        ItemStack it = new ItemStack(Material.SPYGLASS);
+        org.bukkit.inventory.meta.ItemMeta m = it.getItemMeta();
+        m.setDisplayName(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "Sniper Scope");
+        m.setLore(List.of(ChatColor.GRAY + "Fit it onto a bow or crossbow in an anvil.", ChatColor.GRAY + "Then sneak with that bow in your hand:",
+                ChatColor.GREEN + "a sniper's zoom, a range finder,", ChatColor.GREEN + "and flat, fast shots at full draw."));
+        m.setMaxStackSize(1);
+        m.setEnchantmentGlintOverride(true);
+        m.getPersistentDataContainer().set(scopeItemKey, PersistentDataType.BYTE, (byte) 1);
+        it.setItemMeta(m);
+        return it;
+    }
+    boolean isScopeItem(ItemStack it) { return it != null && it.getType() == Material.SPYGLASS && it.hasItemMeta() && it.getPersistentDataContainer().has(scopeItemKey, PersistentDataType.BYTE); }
+    boolean hasScope(ItemStack bow) { return bow != null && (bow.getType() == Material.BOW || bow.getType() == Material.CROSSBOW) && bow.hasItemMeta() && bow.getPersistentDataContainer().has(scopeKey, PersistentDataType.BYTE); }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onScopeAnvil(org.bukkit.event.inventory.PrepareAnvilEvent e) {
+        ItemStack left = e.getInventory().getItem(0), right = e.getInventory().getItem(1);
+        if (!isScopeItem(right)) return;
+        if (left == null || left.getAmount() != 1 || left.getType() != Material.BOW && left.getType() != Material.CROSSBOW || hasScope(left)) { e.setResult(null); return; }
+        ItemStack out = left.clone();
+        org.bukkit.inventory.meta.ItemMeta m = out.getItemMeta();
+        m.getPersistentDataContainer().set(scopeKey, PersistentDataType.BYTE, (byte) 1);
+        List<String> lore = m.hasLore() ? new ArrayList<>(m.getLore()) : new ArrayList<>();
+        lore.add(SCOPE_LORE);
+        m.setLore(lore);
+        out.setItemMeta(m);
+        e.setResult(out);
+        try { e.getView().setRepairCost((int) cfg("scope-anvil-levels", 10)); e.getView().setRepairItemCountCost(1); } catch (Throwable ignored) { }
+    }
+    /** A scope is never looked through like a spyglass (it would be a free one). */
+    @EventHandler(ignoreCancelled = false)
+    public void onScopeUse(org.bukkit.event.player.PlayerInteractEvent e) {
+        if (e.getItem() != null && isScopeItem(e.getItem()) && (e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_AIR || e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK)) {
+            e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+            e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("Fit the scope onto a bow or crossbow in an anvil."));
+        }
+    }
+
+    /** Players looking down the Sniper Scope right now. */
+    private final java.util.Set<java.util.UUID> scoped = new java.util.HashSet<>();
+
     void scope() {
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (!p.isSneaking() || !p.isHandRaised()) continue;
+            if (!p.isSneaking()) { scoped.remove(p.getUniqueId()); continue; }
             Material hand = p.getInventory().getItemInMainHand().getType();
-            if (hand != Material.BOW && hand != Material.CROSSBOW) continue;
-            if (!wearing(p, Piece.MONOCLE)) continue;
-            // a heavy slowness while sneak-drawing = the camera zooms in (the field of view follows walk speed)
-            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 8, 3, false, false, false));
+            if (hand != Material.BOW && hand != Material.CROSSBOW) { scoped.remove(p.getUniqueId()); continue; }
+            // THE SNIPER SCOPE: just sneak with the bow / crossbow in hand (no need to draw): the deepest zoom walk speed can
+            // give (the field of view follows it), held steady
+            boolean sniper = hasScope(p.getInventory().getItemInMainHand());
+            if (sniper) {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 8, (int) cfg("scope-zoom-level", 7) - 1, false, false, false));
+                if (scoped.add(p.getUniqueId())) p.playSound(p.getLocation(), Sound.ITEM_SPYGLASS_USE, 1f, 0.8f);
+            } else {
+                scoped.remove(p.getUniqueId());
+                if (!p.isHandRaised() || !wearing(p, Piece.MONOCLE)) continue;
+                // a heavy slowness while sneak-drawing = the camera zooms in (the field of view follows walk speed)
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 8, 3, false, false, false));
+            }
             String what;
             RayTraceResult r = p.getWorld().rayTrace(p.getEyeLocation(), p.getEyeLocation().getDirection(), cfg("monocle-range", 160),
                     org.bukkit.FluidCollisionMode.NEVER, true, 0.3, x -> x != p && x instanceof LivingEntity && !(x instanceof org.bukkit.entity.ArmorStand));
             if (r != null && r.getHitEntity() instanceof LivingEntity le) {
                 String n = le instanceof Player op ? op.getName() : le.getCustomName() != null ? ChatColor.stripColor(le.getCustomName())
                         : le.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
-                what = ChatColor.RED + "🎯 " + n + ChatColor.GRAY + " · " + ChatColor.WHITE + Math.round(le.getLocation().distance(p.getLocation())) + " m";
+                what = ChatColor.RED + "🎯 " + n + ChatColor.GRAY + " · " + ChatColor.WHITE + Math.round(le.getLocation().distance(p.getLocation())) + " m"
+                        + (sniper ? ChatColor.GRAY + " · " + ChatColor.RED + "❤ " + (int) Math.ceil(le.getHealth()) : "");
             } else if (r != null && r.getHitBlock() != null) {
                 what = ChatColor.GRAY + "🎯 " + ChatColor.WHITE + Math.round(r.getHitPosition().distance(p.getEyeLocation().toVector())) + " m";
             } else what = ChatColor.GRAY + "🎯 out of range";
@@ -317,6 +388,7 @@ final class RangerGear implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
+        scoped.remove(e.getPlayer().getUniqueId());
         set(e.getPlayer(), Attribute.MAX_HEALTH, oathHealth, 0, AttributeModifier.Operation.ADD_NUMBER);
         set(e.getPlayer(), Attribute.MOVEMENT_SPEED, oathSpeed, 0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
     }

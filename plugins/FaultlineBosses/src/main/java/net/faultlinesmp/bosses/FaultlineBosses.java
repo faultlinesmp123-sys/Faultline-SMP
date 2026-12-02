@@ -5057,7 +5057,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) if (hearingBossMusic(p.getUniqueId())) p.stopSound(SoundCategory.MUSIC);
     }
 
-    static final List<String> MORPH_KINDS = List.of("jacob", "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "off", "release");
+    static final List<String> MORPH_KINDS = List.of("jacob", "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm", "off", "release");
     private Morph morph;
     Wild wild;
 
@@ -5073,7 +5073,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     boolean bossAlive(String kind) {
         return switch (kind) {
             case "kraken" -> kraken != null; case "jacob" -> jacob != null;
-            case "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem" -> wild != null && wild.get(kind) != null;
+            case "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm" -> wild != null && wild.get(kind) != null;
             default -> false;
         };
     }
@@ -5200,7 +5200,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
         if (morph != null) { sender.sendMessage(ChatColor.RED + "Someone is already in boss form. (/bossmorph off)"); return true; }
         if (!MORPH_KINDS.contains(kind) || kind.equals("off") || kind.equals("release")) {
-            sender.sendMessage(ChatColor.YELLOW + "/bossmorph <jacob|scourge|umbral|coralia|inkjaw|grandmaw|lament|titan|golem>  |  /bossmorph off  |  /bossmorph release");
+            sender.sendMessage(ChatColor.YELLOW + "/bossmorph <jacob|scourge|umbral|coralia|inkjaw|grandmaw|lament|titan|golem|sandworm>  |  /bossmorph off  |  /bossmorph release");
             return true;
         }
         boolean busy = switch (kind) {

@@ -339,6 +339,70 @@ public class QuestRegistry {
                 "2 Netherite Upgrade Templates + 4 Mythic Goodie Bags",
                 p -> { give(p, new ItemStack(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 2)); giveMythicBags(p, 4); },
                 0, true);
+
+        // ---- 2.0: page 2 of the Quest Book (/questbook 2)
+        q("creeper-sweeper", "Creeper Sweeper", Material.GUNPOWDER, Difficulty.EASY,
+                List.of(Step.killMobs(60, "Kill 60 Creepers", EntityType.CREEPER)),
+                "16 TNT + 8 Diamonds",
+                p -> { give(p, new ItemStack(Material.TNT, 16)); give(p, new ItemStack(Material.DIAMOND, 8)); },
+                24, false);
+        q("arachnophobe", "Arachnophobe", Material.SPIDER_EYE, Difficulty.EASY,
+                List.of(Step.killMobs(120, "Kill 120 Spiders or Cave Spiders", EntityType.SPIDER, EntityType.CAVE_SPIDER)),
+                "12 Diamonds + 16 Cobwebs",
+                p -> { give(p, new ItemStack(Material.DIAMOND, 12)); give(p, new ItemStack(Material.COBWEB, 16)); },
+                24, false);
+        q("iron-age", "Iron Age", Material.RAW_IRON, Difficulty.EASY,
+                List.of(Step.mine(256, Material.IRON_ORE, "Mine 256 Iron Ore")),
+                "8 Diamonds + 16 Golden Carrots",
+                p -> { give(p, new ItemStack(Material.DIAMOND, 8)); give(p, new ItemStack(Material.GOLDEN_CARROT, 16)); },
+                24, false);
+        q("witch-hunt", "Witch Hunt", Material.GLASS_BOTTLE, Difficulty.MEDIUM,
+                List.of(Step.killMobs(30, "Kill 30 Witches", EntityType.WITCH)),
+                "1 Mythic Goodie Bag + 8 Golden Apples",
+                p -> { giveMythicBags(p, 1); give(p, new ItemStack(Material.GOLDEN_APPLE, 8)); },
+                48, false);
+        q("pillager-purge", "Pillager Purge", Material.CROSSBOW, Difficulty.MEDIUM,
+                List.of(Step.killMobs(80, "Kill 80 Pillagers or Vindicators", EntityType.PILLAGER, EntityType.VINDICATOR)),
+                "1 Mythic Goodie Bag + 16 Emerald Blocks",
+                p -> { giveMythicBags(p, 1); give(p, new ItemStack(Material.EMERALD_BLOCK, 16)); },
+                48, false);
+        q("the-drowned", "The Drowned", Material.TRIDENT, Difficulty.MEDIUM,
+                List.of(Step.killMobs(150, "Kill 150 Drowned", EntityType.DROWNED)),
+                "1 Mythic Goodie Bag + 1 Heart of the Sea",
+                p -> { giveMythicBags(p, 1); give(p, new ItemStack(Material.HEART_OF_THE_SEA, 1)); },
+                48, false);
+        q("gold-rush", "Gold Rush", Material.RAW_GOLD, Difficulty.MEDIUM,
+                List.of(Step.mine(128, Material.GOLD_ORE, "Mine 128 Gold Ore")),
+                "4 Golden Apples + 12 Diamonds",
+                p -> { give(p, new ItemStack(Material.GOLDEN_APPLE, 4)); give(p, new ItemStack(Material.DIAMOND, 12)); },
+                48, false);
+        q("emerald-eye", "Emerald Eye", Material.EMERALD, Difficulty.HARD,
+                List.of(Step.mine(32, Material.EMERALD_ORE, "Mine 32 Emerald Ore (the mountains)")),
+                "2 Mythic Goodie Bags",
+                p -> giveMythicBags(p, 2),
+                72, false);
+        q("ender-ender", "Ender Ender", Material.ENDER_PEARL, Difficulty.HARD,
+                List.of(Step.killMobs(100, "Kill 100 Endermen", EntityType.ENDERMAN)),
+                "2 Mythic Goodie Bags + 16 Ender Pearls",
+                p -> { giveMythicBags(p, 2); give(p, new ItemStack(Material.ENDER_PEARL, 16)); },
+                72, false);
+        q("raid-veteran", "Raid Veteran", Material.OMINOUS_BOTTLE, Difficulty.HARD,
+                List.of(Step.winRaids(5, "Win 5 Raids")),
+                "3 Mythic Goodie Bags + 1 Totem of Undying",
+                p -> { giveMythicBags(p, 3); give(p, new ItemStack(Material.TOTEM_OF_UNDYING, 1)); },
+                96, false);
+        q("duelist", "Duelist", Material.IRON_SWORD, Difficulty.HARD,
+                List.of(Step.killPlayers(5, 1, true, "Kill 5 different Players")),
+                "2 Mythic Goodie Bags + 16 Diamonds",
+                p -> { giveMythicBags(p, 2); give(p, new ItemStack(Material.DIAMOND, 16)); },
+                72, false);
+        q("exterminator", "Exterminator", Material.NETHERITE_SWORD, Difficulty.EXTREME,
+                List.of(Step.killMobs(500, "Kill 500 Zombies, Skeletons, Creepers or Spiders", EntityType.ZOMBIE, EntityType.HUSK, EntityType.DROWNED,
+                                EntityType.SKELETON, EntityType.STRAY, EntityType.BOGGED, EntityType.CREEPER, EntityType.SPIDER, EntityType.CAVE_SPIDER),
+                        Step.winRaids(3, "Win 3 Raids")),
+                "5 Mythic Goodie Bags + 1 Netherite Ingot",
+                p -> { giveMythicBags(p, 5); give(p, new ItemStack(Material.NETHERITE_INGOT, 1)); },
+                120, false);
     }
 
     private Step zombies(int count) {

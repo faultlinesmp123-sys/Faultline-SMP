@@ -74,7 +74,7 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
 
     private boolean enabled() { return plugin.getConfig().getBoolean("abilities.shroud.enabled", true); }
 
-    private boolean outlaw(Player p) { return plugin.abilities != null && plugin.abilities.outlaw(plugin.abilities.of(p)); }
+    private boolean outlaw(Player p) { return plugin.abilities != null && plugin.abilities.outlaw(p); }
 
     /** Shrouded right now (and still allowed to be). */
     boolean is(Player p) { return p != null && on.contains(p.getUniqueId()) && enabled() && (outlaw(p) || owner(p)); }

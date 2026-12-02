@@ -66,6 +66,13 @@ public final class LimboBlackMarket extends JavaPlugin {
         getServer().getPluginManager().registerEvents(questMenu, this);
         getServer().getPluginManager().registerEvents(new QuestProgressListener(this, questService), this);
         getServer().getPluginManager().registerEvents(new QuestBook(this, questMenu), this);
+        if (getCommand("questbook") != null) getCommand("questbook").setExecutor((sender, c, l, args) -> { // 2.0: the Quest Book's menu without the book
+            if (!(sender instanceof org.bukkit.entity.Player qp)) { sender.sendMessage("Players only."); return true; }
+            int page = 0;
+            if (args.length > 0) try { page = Math.max(0, Integer.parseInt(args[0]) - 1); } catch (NumberFormatException ignored) { }
+            qp.openInventory(new QuestMenuHolder(page).build(questService, qp));
+            return true;
+        });
         getServer().removeRecipe(questBookKey); // no-op normally; prevents a crash on /reload
         LimboBlackMarket.addRecipeSafely(QuestBook.recipe(this));
         getServer().getOnlinePlayers().forEach(p -> p.discoverRecipe(questBookKey));

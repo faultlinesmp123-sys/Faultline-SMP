@@ -37,6 +37,10 @@ commands:
     description: The Mission Board - post jobs for other players or take theirs
     usage: /missions [post <item> <amount>|mine|cancel <id>|claim]
     aliases: [mission, board]
+  questbook:
+    description: Open the Quest Book (pages of quests) without holding the book
+    usage: /questbook [page]
+    aliases: [quests, quest, qb]
   givequestbook:
     description: Give yourself or another player a Quest Book
     usage: /givequestbook [amount] [player]

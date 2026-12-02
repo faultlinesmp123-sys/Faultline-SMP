@@ -164,3 +164,9 @@ ledger:
   max-lookup: 20000
   max-blocks: 500000          # biggest rollback
   blocks-per-tick: 4000
+
+# 2.0: /start = "what to do here" menu. It opens by itself for brand-new players.
+welcome:
+  enabled: true
+  open-on-first-join: true
+  first-join-delay-seconds: 20

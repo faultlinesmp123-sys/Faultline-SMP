@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CACHE="${CACHE:-${TMPDIR:-/tmp}/faultline-paper-api}/1.21.11"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-PLUGINS=(FaultlineWorld FaultlineItems FaultlineRaids FaultlineCosmetics FaultlineBosses FaultlineShips FaultlineKingdoms LimboBlackMarket FaultlineDeep FaultlineEvents FaultlineSkills FaultlineIndex)
+PLUGINS=(FaultlineWorld FaultlineItems FaultlineRaids FaultlineCosmetics FaultlineBosses FaultlineShips FaultlineKingdoms LimboBlackMarket FaultlineDeep FaultlineEvents FaultlineIndex)
 (cd "$ROOT/plugins" && PAPER=1.21.11 "$ROOT/tools/compile_check.sh" "${PLUGINS[@]}" FAULTLINESMPJAR)
 printf 'paperweight-mappings-namespace: mojang\n' > "$WORK/mojang.mf"
 mkdir -p "$WORK/outer/bundled"

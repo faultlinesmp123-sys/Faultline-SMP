@@ -137,8 +137,15 @@ entries:
 
   # ---------------------------------------------------------------- WEAPONS & TOOLS
   - {chapter: weapons, name: "Magic Mirror", icon: magic_mirror, detect: "faultlineitems:magic_mirror",
-     how: "Craft it: Glass in the corners, Gold Ingots on the edges, an Eye of Ender in the middle.",
-     does: "Teleports you home, to the Black Market, or to the Nether. 10 uses; repair it with a Gold Ingot in an anvil."}
+     how: "It can't be crafted any more. Only outlaws carry one: it appears in their pack by itself.",
+     does: "Takes an outlaw to their base, back to the Overworld, to the world's spawn or home. It never breaks, can't be dropped, and crumbles in anyone else's hands."}
+  - {chapter: weapons, name: "Sniper Scope", icon: hawkeye_monocle, detect: "faultlineitems:sniper_scope_item",
+     how: "Hard to craft: a Spyglass in the middle, Diamond Blocks left and right, a Netherite Ingot above, an Eye of Ender below, Amethyst Shards in the corners. Or a very rare drop from Pillagers (0.25%).",
+     does: "Not an accessory: fit it onto a bow or crossbow in an anvil (10 levels). Sneak with that bow in your hand: the view zooms right in like a sniper scope, the action bar shows your target, its distance and its health, and a full-power shot flies 60% faster and flatter (same damage)."}
+  - {chapter: weapons, name: "Sandworm Fang", icon: sandworm_fang, detect: "faultlinebosses:wild_item=sandworm_fang",
+     how: "25% from the Sandworm King.", does: "A diamond-strong sword. Right-click: Burrow Dash (a lunge that blinds and hurts what you pass, 10 s)."}
+  - {chapter: weapons, name: "Sandworm Drum", icon: sandworm_drum, detect: "faultlinebosses:wild_item=sandworm_drum",
+     how: "Craft: a gold block ringed with rabbit hide and chiseled sandstone.", does: "Beat it on the sand of a desert or badlands to call the Sandworm King."}
   - {chapter: weapons, name: "Necromancer Staff", icon: necromancer_staff, detect: "faultlineitems:necromancer_staff",
      how: "Craft it from a Nether Star, a Wither Skeleton Skull, and Iron Sticks. Rarely dropped by Wither Skeletons (0.5%) and Skeletons (0.1%). You must finish the Necromancer's Trial quest to use it.",
      does: "Summons 6-9 zombie minions that fight for you for 30 seconds. 90 second cooldown."}
@@ -320,6 +327,8 @@ entries:
 
 
   # ---------------------------------------------------------------- ENEMIES
+  - {chapter: enemies, id: sandworm_larva, name: "Sandworm Larva", icon: sandworm_king, detect-tag: faultline_sandworm_larva,
+     where: "Burrows out of the sand around the Sandworm King.", does: "A big, fast silverfish."}
   - {chapter: enemies, name: "Queen's Servant", icon: queen_spider, detect-tag: faultline_nest_servant,
      where: "Spider Nests: in the dark, in the Brood Dens' waves, asleep on the silk beds of the sleeping dens.",
      does: "The Queen's brood: her own shape, small. 32 health. Its bites poison and slow you. Asleep, it wakes when you come within 4 blocks (sneak past) or hit it, and wakes its bedmates.",
@@ -1328,6 +1337,10 @@ entries:
      where: "Only during the LEVIATHAN MIGRATION (every 1-2 hours, with someone in the Sunlit Sea): a pod of 3-5 crosses the Sunlit Sea in a straight line.",
      does: "Passive, 400 health, the size of a house. Follow the pod: at the end of its 600-block journey the eldest sinks to the floor as a fresh WHALE FALL with a chest of loot. Killing one has a 35% chance to bring the Umbral Leviathan up from below.",
      drops: ["Leather|100%", "Bone Blocks|100%", "Prismarine Crystals|100%"]}
+  - {chapter: bosses, weakness: "If it Devours you, keep hitting: 4% of its health in hits frees you. Stay off the quicksand and spread out against Sandblast.", id: sandworm_king, name: "The Sandworm King", icon: sandworm_king, detect-tag: faultline_sandworm_king,
+     where: "A mini boss of the deserts and badlands (the Deep Desert too). Beat a Sandworm Drum on the sand, or it wakes by itself under someone crossing the sand by day (rare). 900 health (+25% per extra fighter).",
+     does: "A colossal worm that swims through the sand and never leaves it. Eruption (a ring under you, then it bursts up there and arcs back down), Slither (it rides the surface at you), Sandstone Boulders, Quicksand (slows you and drags you in), Sandblast (it rears up and sweeps a blinding cone of sand). From 60%: Sandworm Larvae and Devour (a red ring shrinks under you: still in it, you're swallowed; hit it hard to make it spit you out). From 30%: Tremor.",
+     drops: ["2 Mythic Goodie Bags|100%", "2 Goodie Bags|100%", "4-8 Diamonds|100%", "2-4 Gold Blocks|100%", "Sandworm Fang|25%", "800 XP|100%"]}
   - {chapter: bosses, weakness: "Slow and heavy: JUMP its shockwaves (Ground Pound, Core Pulse, the Tremor Stomps), side-step the Rampage so it rams the wall (it's stunned and takes 35% more), and hit it hard while it holds a friend or kneels in the moss.", id: stone_golem, name: "The Stone Golem", icon: stone_golem, detect-tag: faultline_stone_golem,
      where: "A mini boss of the caves: it wakes by itself near someone exploring underground (most often in lush caves). 900 health (+25% per extra fighter).",
      does: "An ancient guardian of mossy chiselled stone with a burning amber core and amethyst growing out of it, jointed like a body (elbows, knees, a hinged jaw). Punches, a Backhand Sweep, Ground Pound (an expanding shockwave: jump it), Tremor Stomps, Boulder Toss (it tears the rock out of the floor; the rock shatters into chunks), Crystal Spikes (amethyst bursting along a line, three lines from phase 2), Rampage (a charge: dodge it and it rams the wall, stunned), Grab (it lifts you in its fist and slams you down: friends can hit it to free you). Phase 2: Cave-In (a roar that drops stalactites on everyone) and Overgrowth (it kneels and heals until you hit it hard enough). Phase 3: Core Pulse (three amber shockwaves: jump each one), and it walks faster. A full Protection II diamond set is enough to beat it.",
@@ -1699,15 +1712,6 @@ achievements:
      stat: domes, count: 1, reward: {items: ["SEA_LANTERN:8", "GLASS:32"], xp: 300}}
   - {id: learned_the_hard_way, name: "Learned the Hard Way", icon: demon_eye, desc: "Learn 5 bosses' weaknesses (they're written in the Index after a boss kills you).",
      stat: weaknesses, count: 5, reward: {items: ["TOTEM_OF_UNDYING:1"], xp: 500}}
-  # ---- FaultlineSkills (1.0.0): skill_<tree> counts its levels gained
-  - {id: skilled_miner, name: "Deep Delver", icon: spelunker_amulet, desc: "Reach Mining level 25 (/skills).",
-     stat: skill_mining, count: 24, reward: {items: ["DIAMOND:8"], xp: 1000}}
-  - {id: skilled_builder, name: "Master Mason", icon: museum_pedestal, desc: "Reach Building level 25 (/skills).",
-     stat: skill_building, count: 24, reward: {items: ["DIAMOND:8"], xp: 1000}}
-  - {id: skilled_farmer, name: "Green Acres", icon: green_thumb, desc: "Reach Farming level 25 (/skills).",
-     stat: skill_farming, count: 24, reward: {items: ["DIAMOND:8"], xp: 1000}}
-  - {id: skilled_engineer, name: "Circuit Breaker", icon: discount_card, desc: "Reach Redstone level 25 (/skills).",
-     stat: skill_redstone, count: 24, reward: {items: ["DIAMOND:8"], xp: 1000}}
   - {id: hadal_angler, name: "Hadal Angler", icon: fish_lanternjaw, desc: "Catch 25 of the Dark Ocean's own fish.",
      stat: hadal_fish, count: 25, reward: {items: ["DIAMOND:6", "PRISMARINE_CRYSTALS:16"], xp: 600}}
   - {id: every_fish, name: "Every Fish in the Sea", icon: fish_coral_princess, desc: "Catch every kind of Dark Ocean fish but the Blind King.",

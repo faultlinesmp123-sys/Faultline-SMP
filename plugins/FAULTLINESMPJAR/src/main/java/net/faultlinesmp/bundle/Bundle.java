@@ -30,7 +30,7 @@ public final class Bundle extends JavaPlugin {
     /** Load order = dependency order (each one's softdepends come before it). */
     static final List<String> ORDER = List.of(
             "FaultlineWorld", "FaultlineItems", "FaultlineRaids", "FaultlineCosmetics", "FaultlineBosses", "FaultlineShips",
-            "FaultlineKingdoms", "LimboBlackMarket", "FaultlineDeep", "FaultlineEvents", "FaultlineSkills", "FaultlineIndex");
+            "FaultlineKingdoms", "LimboBlackMarket", "FaultlineDeep", "FaultlineEvents", "FaultlineIndex");
 
     /** The main world's generator lives in this one: the world holds its code, so it can only change with a restart. */
     static final Set<String> NO_RELOAD = Set.of("FaultlineWorld");

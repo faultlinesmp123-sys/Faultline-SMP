@@ -43,7 +43,6 @@ All are Maven projects: Java 21, `paper-api 1.21.11-R0.1-SNAPSHOT`. Build with
 | **FaultlineKingdoms** | `net.faultlinesmp.kingdoms` | Kingdom 1/2/3 per player, assigned from DISCORD ROLES (players link once: the bot DMs a code), and GRACE PERIODS server-wide or per kingdom (protected kingdom can't be hurt, and can't hurt others unless `grace.protected-can-attack`); `pvp.friendly-fire`; kingdom in the tab list. Data in `data.yml` | `/kingdom [link <discord name>\|verify <code>\|unlink\|list <1\|2\|3>\|ff <on\|off\|clear>\|ally <1\|2\|3> <yes\|no\|clear>]` (`/k`), `/kc [msg]`, `/ac [msg]`, admin `/kingdoms treaty <a> <b> <on\|off\|vote>`, `/kingdoms tp <1\|2\|3\|outlaws\|all> [player]`, `/kingdoms spy`, admin `/kingdoms grace <all\|1\|2\|3> <on\|off> [30m\|2h\|1d\|1h30m]`, `/kingdoms ff <1\|2\|3> <on\|off\|vote>`, Discord `/stats <player>`, `/kingdoms set <player> <1\|2\|3\|none\|auto>`, `/kingdoms sync [player]`, `/kingdoms reload` |
 | **FaultlineDeep** | `net.faultlinesmp.deep` | **The Dark Ocean**: a water-only world (`DeepGenerator.java`), **HALCYON** the dome city (`Halcyon.java` + `HalcyonCity`, `Citizens`, `SubFleet`, `Exhibits`; 3 domes + hallways since 1.18.0), its biomes **the Reaches** (`Reaches.java`), **the Sulphur Sea** acid region (`Sulphur.java`), **the Bubble** town over the build area (`Town.java`), **the Black Market + the Pit** (`Market.java`, `Elevator.java`), ruins (`Ruins.java`), its 66 creatures (`DeepMobs.java`), the pitch-black Abyss (`Ocean.dark`), the Mirror + the HOURLY WHIRLPOOL down to it (`Journey.java`, `Vortex.java`; Lucki/Swarm removed in 1.16.0), zone music, events and dying down there (`Ocean.java`), **the Trench** (`Trench.java`), Den reputation (`DenRep.java`), the Submersible, the Migration, the Bloom | admin `/halcyon [player]` (teleport to Halcyon's plaza), `/whirlpool [where\|here\|random\|at <x> <z> [world]\|stop\|next <min>] [depths\|regular]` (`/maelstrom`; players: a hint), Whirlpool Radar, `/dome [list\|combine\|yes\|no\|upgrades\|trust\|untrust\|home\|color]` (dome bases in any water, hallways, 20 upgrades), `/chart`, `/glimmer [top]` (the Glimmertide's shop), admin `/deep season [start\|stop\|auto\|shoal]`, `/deep [info\|set kingdom\|whirlpool ...\|tp [player]\|town [player]\|sulphur [player]\|spawn <mob>\|egg <mob> [n] [player]\|event <pressure\|undertow\|stop>\|acidrain\|den [info\|where\|tp\|raid\|stop\|reset\|rise]\|lucki\|trench [maw] [player]\|bloom\|migration\|sub [player]\|eclipse\|redtide\|frenzy\|volcano [where\|start [x z]\|here\|cool\|heal]\|region <frozen\|city\|glass\|bones>\|give <coral\|dome_small\|dome_large\|vault_key\|cache_key\|fossil\|chart\|glimmer>\|domes]`, players `/den [home]` |
 | **FaultlineShips** | `net.faultlinesmp.ships` | Ships: Dinghy, Sloop, Brigantine, Galleon, Pirate Ship. Blueprint → lay out on water → place every block → sail. Health, part damage, sinking, Shipwright's Hammer repair minigame, cannons, banners, names. **Skeleton ships** and the **Pirate Invasion** (`Pirates.java`). Ships saved in `ships.yml` | `/ship [list\|info\|name\|crew\|anchor\|stop\|banner\|scrap]`, sneak + right-click a gun with a Cannonball = man it (W/S/A/D aim), admin `/ship <give\|repair\|wreck\|remove\|tp> [name\|#n]`, `/ship spawn <ship> [owner]`, `/ship give upgrade_<hull\|sails\|loaders\|ram>`, `/ship pirates <ship\|invasion\|horn\|spawn\|egg\|ghost [player]\|bell [n] [player]\|map [player]\|stop>` |
-| **FaultlineSkills** | `net.faultlinesmp.skills` | Skill trees: Mining, Building, Farming, Redstone (`Tree.java`: 6 perks each), levels 1-50, anti-abuse (placed-block marks, settle time), chest menu + Bedrock form. Data in `players.yml` | `/skills [top <tree>]`, admin `/skills <player>`, `/skills give <player> <tree> <xp>`, `/skills reset <player> [tree\|perks]` |
 | **FaultlineEvents** | `net.faultlinesmp.events` | Sky events in the main world (2.0.0 rewrite, source here since then): **Blood Moon** (`BloodMoon.java` + the Crimson Champion), **Fog** (`Fog.java`), **Lantern Night** (`LanternNight.java`), **Windy** (`Windy.java`, `WindPush.java`) | `/fevent [list]` (`/events`), admin `/fevent start <blood-moon\|fog\|lantern-night\|windy>\|stop\|champion [player]\|realm <nether\|end> <day\|night\|event>` (2.1.0: day and night in the Nether and the End, `Realms.java`) |
 | **BedrockSimpleVoicechat** | `net.faultlinesmp.bedrockvc` | STANDALONE jar (not in FAULTLINESMPJAR), needs Simple Voice Chat (`voicechat`). Simple Voice Chat for Bedrock (PC, phones, Xbox, PlayStation, Switch) and Java players without the mod, through a web page (the page = their mic + headset) | `/vc` (`/voice`, `/bvc`, `/talk`) = the voice MENU, `/vc [link\|settings\|volumes\|groups\|qr\|mute\|unmute\|deafen\|undeafen\|status\|forget]`, admin `/vc list\|kick <player>\|status <player>\|reload` |
 
@@ -4501,7 +4500,49 @@ Notes:
   skull's own and divided by K; about 40 long, 24 tall, was 58 / 36). The doorway (3 wide, 6 high) and the bridge's head room
   (8 either side, 7 high) keep their real size whatever K is, and a jaw is never narrower than the bridge it closes round
   (`skW`), so the tip fangs stand on bone beside the deck (at 0.68 they floated: the scan caught it). `VERSION` 23.
-- Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Skills → Index; Events → Items, Index; Index → all the others.
+- **The big cleanup batch (Items, World, Bosses, Index, Deep, LimboBlackMarket, FAULTLINESMPJAR; same 2.0.0)**:
+  THE SKILL TREE IS GONE: `plugins/FaultlineSkills` deleted, out of `Bundle.ORDER` and `tools/build_bundle.sh` (the loader changed =
+  RESTART); its 4 Index achievements removed; `OutlawMirror.noSkills` strips every `faultlineskills:*` attribute modifier on join.
+  Don't bring it back unless asked. THE MAGIC MIRROR IS OUTLAW-ONLY (`Items/OutlawMirror.java`, `outlaw-mirror:`): no recipe, no
+  /givemirror, not in /itemsmenu; every ability holder carries exactly ONE (handed out on join / every 5 s, never breaks, can't be
+  dropped, doesn't drop on death); anyone else's is deleted (inventory, cursor, ender chest). Menu: The Outlaws' Base
+  (`outlaw-mirror.base`, default the Infernal castle's gate 4906.5 35 -4896.5 in the first Nether), The Overworld (where the
+  mirror last took them from: player PDC `faultlineitems:mirror_back`, else spawn), World Spawn, Home (bed). The 3 s channel,
+  cooldown and combat lock stay. INSANITY IS OFF (`Insanity.on()` = `insanity.bring-back`, default false; the old `enabled` key is
+  ignored; `get` = 0, `force` no-ops); the Lucid Locket / Lantern of Sanity are now pointless. SOVEREIGN nerfed slightly
+  (`abilities.sovereign.*`: speed x1.12, jump +45%, Strength I, air crits x1.15; `effect()` now downgrades our own endless effect).
+  OUTLAWS: an ability holder IN A FACTION is not an outlaw (`Abilities.plain(uuid)` = in a faction (`factions()` every second,
+  FaultlineKingdoms `kingdomOf` by reflection, `abilities.outlaws.not-in-factions`) or unhidden with `/hide` (saved `open: true`)):
+  real name / skin / tab line / armour, no forced invisibility; `outlaw(Player)` is what Shroud and the rest ask; `/hide` toggles
+  (it used to be an alias of /shroud). BOSS ARMOUR (`Enchants.armorDrop`, `boss-armor:`; on the Index's `fenchant bossdrop` hook = every
+  boss with an Index entry): 5% a diamond piece with Protection III / IV (40% IV); Diamond Jacob 15% NETHERITE. Plain vanilla armour
+  (Mending / Unbreaking go on in an anvil). ANVIL AUDIT: hook upgrades and Spectre Boots now use ONE of the right stack
+  (`setRepairItemCountCost(1)`; a whole stack was eaten). SNIPER SCOPE (RangerGear; NOT an accessory): SPYGLASS item (PDC
+  `faultlineitems:sniper_scope_item`; recipe ANA/DYD/AEA = amethyst, netherite ingot, diamond blocks, spyglass, ender eye; Pillagers
+  0.25% `ranger-gear.scope-drop-chance`; `/giveaccessory scope`, /itemsmenu) fitted onto a BOW or CROSSBOW in an anvil (10 levels; bow
+  PDC `faultlineitems:sniper_scope` + a lore line). Sneak with that bow in hand = Slowness VII (the deepest FOV zoom; clients with
+  "FOV Effects" at 0 see none), target / distance / health in the action bar, and a full-draw shot flies x1.6 (damage divided back).
+  MAP BOARDS (`Items/MapBoard.java`, `map-board:`, `map_boards.yml`, `/mapboard [list|give|remove <id>|redraw]`; items ONLY in
+  /adminmenu slots 0 / 1 / 9): a 4x4 wall of invisible glow item frames with maps (512 px) of the whole Overworld
+  (FaultlineWorld `MapApi.overworld(seed, x, z)`), Nether (`MapApi.nether` = the Infernal + prison; the rest sampled from GENERATED
+  chunks, 3 a tick, cached in `mapboard_nether4.png` + `.at`) or Depths (FaultlineDeep `MapApi.rgb`), all by reflection. Every 5 s
+  each player in that world is drawn as their skin's 8x8 FACE (skin PNG fetched async from the profile's texture URL; never
+  outlaws, vanished, spectators, the invisible). Right-click a wall (clicked block = bottom-left); sneak + punch (admin) takes it
+  down. UNTESTED on a real server (frames + map packets). `/start` (Index `Welcome.java`, `welcome:`; aliases whattodo, todo, bored,
+  newplayer): a menu (Bedrock: forms) of 15 things to do, each click runs that feature's command; opens by itself 20 s after a
+  FIRST join. `/questbook [page]` (aliases quests, quest, qb) opens the Quest Book menu; 12 new quests = a second page (39 quests).
+  PRISON: `/prison` (alias /jail) rewritten: `jail <player> [cell|vault] [30m|2h|1d] [reason]` (offline players too: put in the cell
+  when they join), `release`, `time`, `move`, `info`, `tp [inmate|cell n|vault|gate|pit]`, `bring`, `list [page]`, `lockdown`,
+  `alarm`, `help`; sentences end by themselves (`sentences()` every second; freed players go to their bed / the world spawn);
+  an inmate typing /prison sees their own cell, time left and reason. Any iron door in the prison opens by hand for anyone who
+  isn't an inmate (not in lockdown). THE INFERNAL: the 12 paths out are GONE (`Infernal.PASSES` false; chunks painted before have
+  their path blocks cleared via `oldPasses`), and the cavern is EXPANDED: `edge()` x `GROW` 1.9 everywhere but within ~55 degrees of
+  due west (the prison side), eased over 45 degrees; `REACH` 1250 is the paint / build range. `VERSION` 24. Walk test 2,679 / 2,679,
+  float scans clean. THE SANDWORM KING IS BACK (`Sandworm.java` restored like the Stone Golem: kind `sandworm`, `/sandworm`,
+  Sandworm Drum recipe + Sandworm Fang (`burrowDash`), `Wild.sands` = biome key contains desert / badlands, natural 0.4% a minute by day
+  on the sand, boss form, Index, /itemsmenu, OldGear keeps its items, boss books `sandworm_king`). The Dune Devourer / Frostmaw is
+  NOT restored yet (a 1,150-line inner class of the old FaultlineBosses.java + its helpers).
+- Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.
 - Earlier chats mentioned Kingdom End teleporters, permadeath phases, and per-phase

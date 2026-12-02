@@ -83,17 +83,17 @@ final class Wild implements Listener {
 
     static final String PART_TAG = "faultline_wild_part", STAND_TAG = "faultline_wild_stand", HIT_TAG = "faultline_wild_hitbox",
             MOB_TAG = "faultline_wild_mob", FX_TAG = "faultline_wild_fx";
-    static final List<String> KINDS = List.of("scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem"); // the Dark Ocean's (DeepBosses): six + the Trench's Titan (1.7.0)
+    static final List<String> KINDS = List.of("scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm"); // the Dark Ocean's (DeepBosses): six + the Trench's Titan (1.7.0)
     static final Map<String, String> NAMES = Map.ofEntries(Map.entry("scourge", "The Brine Scourge"), Map.entry("umbral", "The Umbral Leviathan"), Map.entry("coralia", "Coralia, Queen of the Den"),
             Map.entry("inkjaw", "Old Inkjaw"), Map.entry("grandmaw", "The Grandmaw Clam"), Map.entry("lament", "The Lament"),
-            Map.entry("titan", "The Abyssal Titan"), Map.entry("golem", "The Stone Golem"));
+            Map.entry("titan", "The Abyssal Titan"), Map.entry("golem", "The Stone Golem"), Map.entry("sandworm", "The Sandworm King"));
     /** Their Faultline Index entries (and the tag on their hitboxes, for the Index's kill detection). */
     static final Map<String, String> INDEX = Map.ofEntries(Map.entry("scourge", "brine_scourge"), Map.entry("umbral", "umbral_leviathan"), Map.entry("coralia", "coralia"),
             Map.entry("inkjaw", "old_inkjaw"), Map.entry("grandmaw", "grandmaw_clam"), Map.entry("lament", "the_lament"),
-            Map.entry("titan", "abyssal_titan"), Map.entry("golem", "stone_golem"));
+            Map.entry("titan", "abyssal_titan"), Map.entry("golem", "stone_golem"), Map.entry("sandworm", "sandworm_king"));
     static final Map<String, ChatColor> COLOR = Map.ofEntries(Map.entry("scourge", ChatColor.GREEN), Map.entry("umbral", ChatColor.DARK_GRAY), Map.entry("coralia", ChatColor.LIGHT_PURPLE),
             Map.entry("inkjaw", ChatColor.DARK_PURPLE), Map.entry("grandmaw", ChatColor.AQUA), Map.entry("lament", ChatColor.BLUE),
-            Map.entry("titan", ChatColor.DARK_PURPLE), Map.entry("golem", ChatColor.DARK_GREEN));
+            Map.entry("titan", ChatColor.DARK_PURPLE), Map.entry("golem", ChatColor.DARK_GREEN), Map.entry("sandworm", ChatColor.GOLD));
     /** Local -> display axes (a part's front +x = display +z at yaw 0), and the half turn item displays draw items with. */
     static final Quaternionf Q0 = new Quaternionf().rotationY((float) Math.toRadians(-90));
     static final Quaternionf FLIP = new Quaternionf().rotationY((float) Math.PI);
@@ -186,6 +186,9 @@ final class Wild implements Listener {
         itemKey = new NamespacedKey(pl, "wild_item");
         for (String old : List.of("abyssal_lure", "sandworm_drum", "lich_phylactery", "frozen_horn")) // (2.0.0: the land bosses' summons are gone)
             Bukkit.removeRecipe(new NamespacedKey(pl, "wild_" + old));
+        // 2.0: THE SANDWORM KING IS BACK (the owner asked for the worm bosses): its drum again
+        try { recipe("sandworm_drum", new String[]{"RSR", "SGS", "RSR"}, 'R', Material.RABBIT_HIDE, 'S', Material.CHISELED_SANDSTONE, 'G', Material.GOLD_BLOCK); }
+        catch (RuntimeException ex) { pl.getLogger().warning("Sandworm Drum recipe: " + ex.getMessage()); }
     }
 
     private void recipe(String which, String[] shape, Object... ing) {
@@ -207,6 +210,8 @@ final class Wild implements Listener {
     // =====================================================================================================
     static final Map<String, String[]> ITEMS = new LinkedHashMap<>();
     static {
+        ITEMS.put("sandworm_drum", new String[]{"PAPER", "&6&lSandworm Drum", "&7Beat it on the sand of a desert or badlands.|&7The ground answers.|&6Summons the Sandworm King."});
+        ITEMS.put("sandworm_fang", new String[]{"DIAMOND_SWORD", "&6&lSandworm Fang", "&7A tooth from the Sandworm King's maw.|&aRight-click: Burrow Dash &7(lunge through the|&7ground, blinding what you pass; 10 s)|&8Dropped by the Sandworm King."});
         ITEMS.put("brine_bait", new String[]{"PAPER", "&a&lBrine Bait", "&7A rotten, glowing lure that reeks of sulphur.|&7Use it in the water of the Sulphur Sea.|&aSummons the Brine Scourge."});
         ITEMS.put("umbral_sonar", new String[]{"PAPER", "&8&lUmbral Sonar", "&7It pings back from something huge in the dark.|&7Use it in the Dark Ocean, below the Sunlit Sea.|&8Summons the Umbral Leviathan."});
         ITEMS.put("sirens_comb", new String[]{"PAPER", "&d&lSiren's Comb", "&7Pearl teeth, still humming a song.|&7Coralia no longer answers it: only the|&7Mermaid Den calls her now (kill its ten|&7mermaids, or drink an Omen IV there)."});
@@ -242,7 +247,7 @@ final class Wild implements Listener {
     static String summonItemOf(String kind) {
         return switch (kind) { case "scourge" -> "brine_bait"; case "umbral" -> "umbral_sonar";
             case "coralia" -> "sirens_comb"; case "inkjaw" -> "inkjaw_bait"; case "grandmaw" -> "glistening_pearl";
-            case "lament" -> "mournful_shell"; default -> null; };
+            case "lament" -> "mournful_shell"; case "sandworm" -> "sandworm_drum"; default -> null; };
     }
 
     static String kindOfItem(String item) {
@@ -257,9 +262,83 @@ final class Wild implements Listener {
     /** The admin command for a kind (the golem's is /stonegolem). */
     static String cmd(String kind) { return kind.equals("golem") ? "stonegolem" : kind; }
 
+    /** A desert or badlands (the Deep Desert too), in an Overworld that isn't the Dark Ocean. */
+    static boolean sands(Location l) {
+        World w = l.getWorld();
+        if (w == null || w.getEnvironment() != World.Environment.NORMAL || voidWorld(w)) return false;
+        String k;
+        try { k = l.getBlock().getBiome().getKey().getKey(); } catch (RuntimeException e) { return false; }
+        return k.contains("desert") || k.contains("badlands");
+    }
+
+    boolean ready(Player p, String what, double seconds) {
+        long now = System.currentTimeMillis();
+        long at = weaponCd.getOrDefault(p.getUniqueId(), 0L);
+        if (now < at) { p.sendActionBar(legacy(ChatColor.GRAY + what + ": " + ((at - now) / 1000 + 1) + "s")); return false; }
+        weaponCd.put(p.getUniqueId(), now + (long) (seconds * 1000));
+        return true;
+    }
+
+    /** Sandworm Fang: a lunge along the ground, blinding and hurting what you pass through. */
+    void burrowDash(Player p) {
+        if (!ready(p, "Burrow Dash", c("weapons.sandworm-fang.cooldown-seconds", 10))) return;
+        Vector f = p.getLocation().getDirection().setY(0);
+        if (f.lengthSquared() < 1e-6) return;
+        f.normalize();
+        Safe.vel(p, f.clone().multiply(1.6).setY(0.25));
+        World w = p.getWorld();
+        w.playSound(p.getLocation(), Sound.BLOCK_SAND_BREAK, 1.4f, 0.6f);
+        Set<UUID> hitAlready = new HashSet<>();
+        int[] t = {0};
+        Bukkit.getScheduler().runTaskTimer(pl, task -> {
+            if (!p.isOnline() || ++t[0] > 10) { task.cancel(); return; }
+            Location l = p.getLocation();
+            w.spawnParticle(Particle.BLOCK, l, 18, 0.5, 0.2, 0.5, 0, Material.SAND.createBlockData());
+            for (Entity e : w.getNearbyEntities(l, 1.8, 1.5, 1.8)) {
+                if (!(e instanceof LivingEntity le) || e == p || e instanceof ArmorStand || !hitAlready.add(e.getUniqueId())) continue;
+                if (e instanceof Player o && (!survival(o) || !o.getWorld().getPVP())) continue;
+                le.damage(c("weapons.sandworm-fang.dash-damage", 8), p);
+                le.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 60, 0));
+            }
+        }, 1L, 1L);
+    }
+
+    /** Logging out while swallowed by the Sandworm (Devour) puts you on the ground first. */
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        weaponCd.remove(e.getPlayer().getUniqueId());
+        if (get("sandworm") instanceof Sandworm sw && sw.victim == e.getPlayer()) {
+            Player p = e.getPlayer();
+            Location down = sw.mark != null ? sw.mark.clone() : p.getLocation();
+            down.setY(ground(down.getWorld(), down));
+            down.setYaw(p.getLocation().getYaw()); down.setPitch(p.getLocation().getPitch());
+            p.teleport(down);
+            p.setFallDistance(0);
+            sw.victim = null;
+        }
+    }
+
+    /** Every minute: a survival player on a desert / badlands surface by day may wake the Sandworm King. */
+    void sandwormSpawns() {
+        double chance = c("sandworm.natural-chance-per-minute", 0.004);
+        if (chance <= 0 || bosses.containsKey("sandworm") || System.currentTimeMillis() < cooldownUntil.getOrDefault("sandworm", 0L)) return;
+        List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
+        Collections.shuffle(online, random);
+        for (Player p : online) {
+            if (!survival(p) || p.isDead() || p.getWorld().getDifficulty() == Difficulty.PEACEFUL) continue;
+            Location l = p.getLocation();
+            long time = p.getWorld().getTime();
+            if (!sands(l) || time > 12000 || l.getBlockY() < l.getWorld().getHighestBlockYAt(l) - 2) continue;
+            if (random.nextDouble() >= chance) continue;
+            if (summon("sandworm", l, p) != null) p.sendMessage(ChatColor.GOLD + "The sand under your feet starts to tremble...");
+            return;
+        }
+    }
+
     String whyNot(String kind, Player p) {
         Location l = p.getLocation();
         if (kind.equals("golem")) return StoneGolem.cave(l) ? null : "Only underground, in a cave.";
+        if (kind.equals("sandworm")) return sands(l) ? null : "Only on the sand of a desert or badlands.";
         boolean deep = l.getWorld().getName().equals(DeepBosses.world(pl));
         if (kind.equals("titan")) { // the Trench's Maw only (FaultlineDeep wakes it for someone who beat all six sea bosses)
             double mx = c("titan.maw-x", -1460), mz = c("titan.maw-z", -1640);
@@ -296,6 +375,7 @@ final class Wild implements Listener {
         if (type == null) return;
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null
                 && event.getClickedBlock().getType().isInteractable() && !p.isSneaking()) return;
+        if (type.equals("sandworm_fang")) { event.setUseItemInHand(Result.DENY); burrowDash(p); return; }
         String kind = kindOfItem(type);
         if (kind == null) return;
         event.setUseInteractedBlock(Result.DENY);
@@ -338,6 +418,7 @@ final class Wild implements Listener {
                 case "lament" -> new DeepBosses.Lament(this, at, by);
                 case "titan" -> new DeepBosses.Titan(this, at, by);
                 case "golem" -> new StoneGolem(this, at, by); // 2.0: back, in the caves
+                case "sandworm" -> new Sandworm(this, at, by); // 2.0: back, in the deserts
                 default -> null;
             };
         } catch (RuntimeException | LinkageError e) { // LinkageError: an API the server's Paper doesn't have
@@ -428,6 +509,7 @@ final class Wild implements Listener {
         if (ticks % 40 == 0) standUpkeep();
         if (ticks % 6000 == 3000) deepSpawns();
         if (ticks % 1200 == 600) StoneGolem.naturalSpawns(this);
+        if (ticks % 1200 == 900) sandwormSpawns();
         if (ticks % 2 == 0 && !specimens.isEmpty()) specimenTick();
     }
 

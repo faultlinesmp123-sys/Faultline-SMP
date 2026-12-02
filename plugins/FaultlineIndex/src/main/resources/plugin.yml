@@ -28,6 +28,9 @@ commands:
     description: "Staff: the latest player reports"
     usage: /reports [count]
     permission: faultlineindex.reports
+  start:
+    description: What to do on Faultline - a menu of everything, with how to begin each (opens by itself for new players)
+    aliases: [whattodo, todo, bored, newplayer, activities]
   guide:
     description: "The server guide: the Index, the Quest Book, the Black Market, bosses, raids, ships and more"
     usage: /guide [chapter]

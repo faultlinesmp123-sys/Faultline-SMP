@@ -1257,7 +1257,9 @@ climbers:
 # Rim Lighthouse), resets on death. 20%+ whispers / footsteps, 40%+ hallucinated players + fake chat, 60%+ fake blocks + threats,
 # 80%+ they run at you, the world flickers, 100% INSANE (Nausea, insane-damage every insane-damage-seconds). The Lucid Locket
 # accessory (/giveaccessory lucidlocket) stops it. Admin: /farlands insanity [0-100] [player].
+# REMOVED: insanity is OFF. bring-back: true turns it on again (the old "enabled" key is ignored).
 insanity:
+  bring-back: false
   enabled: true
   rise-per-second: 0.6
   fall-per-second: 1.5
@@ -1322,3 +1324,30 @@ world-block:
 infernal:
   music: true
   music-seconds: 350.2
+
+# 2.0 BOSS ARMOUR: every boss defeat rolls for one diamond armour piece with Protection III / IV per fighter.
+# Diamond Jacob rolls for a NETHERITE piece. Plain armour: add Mending / Unbreaking in an anvil.
+boss-armor:
+  enabled: true
+  chance: 0.05
+  jacob-chance: 0.15
+  prot4-share: 0.4
+
+# 2.0: the Magic Mirror is for OUTLAWS only (it appears in their pack; nobody else can hold one).
+# base: where "The Outlaws' Base" goes (empty world = the first Nether, the Infernal castle's gate).
+outlaw-mirror:
+  enabled: true
+  overworld: ""
+  base: {world: "", x: 4906.5, y: 35, z: -4896.5, yaw: 0}
+
+# 2.0 MAP BOARDS (items only in /adminmenu): a wall of maps showing a whole world, with every player's face on it.
+# size = maps across and high (4 = 4x4 blocks, 512 pixels). <kind>.size = blocks across the whole picture.
+map-board:
+  enabled: true
+  size: 4
+  update-seconds: 5
+  nether-scan: true        # fill the Nether in from the chunks that exist (never generates any)
+  chunks-per-tick: 3
+  overworld: {world: "", center-x: 0, center-z: 0, size: 20000}
+  nether: {world: "", center-x: 0, center-z: 0, size: 13000}
+  depths: {world: "", center-x: 0, center-z: 0, size: 6144}

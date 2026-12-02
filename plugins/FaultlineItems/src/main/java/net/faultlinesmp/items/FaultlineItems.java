@@ -345,9 +345,12 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(teleportManager, this);
         getServer().getPluginManager().registerEvents(new AnvilRepairListener(this), this);
         getServer().getPluginManager().registerEvents(combatTracker, this);
-        getCommand("givemirror").setExecutor(new GiveItemCommand(this, "items.givemirror", "/givemirror [amount] [player]", ItemCatalog.single(MagicMirrorItem::create)));
-        getServer().removeRecipe(magicMirrorKey); // safe no-op normally; prevents a crash on /reload
-        FaultlineItems.addRecipeSafely(MagicMirrorItem.buildRecipe(this));
+        getServer().removeRecipe(magicMirrorKey); // 2.0: the Magic Mirror can't be crafted or given: only outlaws carry one (OutlawMirror)
+        mapBoard = new MapBoard(this); // 2.0: the wall map with everyone's face on it (/adminmenu)
+        getServer().getPluginManager().registerEvents(mapBoard, this);
+        if (getCommand("mapboard") != null) { getCommand("mapboard").setExecutor(mapBoard); getCommand("mapboard").setTabCompleter(mapBoard); }
+        outlawMirror = new OutlawMirror(this);
+        getServer().getPluginManager().registerEvents(outlawMirror, this);
 
         // Cloud Potion
         getServer().getPluginManager().registerEvents(new CloudPotionListener(this), this);
@@ -485,7 +488,7 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new SerialCraft(this), this); // 2.0: serialed items fit our recipes again
         { Engineer en = new Engineer(this, abilities); abilities.engineer = en; getServer().getPluginManager().registerEvents(en, this); } // 2.0: turrets, walls, fast building
         getServer().getPluginManager().registerEvents(abilities, this);
-        for (String c : new String[]{"adminmenu", "ability"}) if (getCommand(c) != null) { getCommand(c).setExecutor(abilities); getCommand(c).setTabCompleter(abilities); }
+        for (String c : new String[]{"adminmenu", "ability", "hide"}) if (getCommand(c) != null) { getCommand(c).setExecutor(abilities); getCommand(c).setTabCompleter(abilities); }
         shroud = new Shroud(this); // 2.0: outlaws out of tab / commands, and /shroud (chat + Discord as ???)
         if (getCommand("shroud") != null) { getCommand("shroud").setExecutor(shroud); getCommand("shroud").setTabCompleter(shroud); }
         getServer().getPluginManager().registerEvents(new GlideGuard(this), this); // 1.3.40: no gliding without an elytra
@@ -766,7 +769,7 @@ public final class FaultlineItems extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new RecipeDiscoveryListener(this), this);
         for (Player player : getServer().getOnlinePlayers()) {
-            player.discoverRecipes(List.of(magicMirrorKey, goldenRingKey, ironStickKey, necroStaffKey, harpyRingKey));
+            player.discoverRecipes(List.of(goldenRingKey, ironStickKey, necroStaffKey, harpyRingKey));
         }
 
         // Accessories also save immediately on every GUI close and death (see
@@ -1099,6 +1102,8 @@ public final class FaultlineItems extends JavaPlugin {
     CombatTag combatTag;
     Truce truce;
     Abilities abilities;
+    OutlawMirror outlawMirror;
+    MapBoard mapBoard;
     Shroud shroud;
     KingdomCompass kingdomCompass;
     WorldBlock worldBlock;
@@ -1450,11 +1455,10 @@ public final class FaultlineItems extends JavaPlugin {
 
             List<String> lore = new ArrayList<>();
             lore.add(ChatColor.GRAY + "Right-click to open the mirror.");
-            lore.add(ChatColor.GRAY + "Teleport to your bed, the");
-            lore.add(ChatColor.GRAY + "Black Market, or the Nether.");
+            lore.add(ChatColor.GRAY + "Step through to the outlaws' base,");
+            lore.add(ChatColor.GRAY + "back to the Overworld, or home.");
             lore.add("");
-            lore.add(ChatColor.YELLOW + "Uses: " + ChatColor.WHITE + uses + "/" + maxUses);
-            lore.add(ChatColor.DARK_GRAY + "Repair in an anvil with a gold ingot.");
+            lore.add(ChatColor.DARK_RED + "Outlaws only. " + ChatColor.DARK_GRAY + "It never breaks.");
             meta.setLore(lore);
 
             item.setItemMeta(meta);
@@ -1474,21 +1478,24 @@ public final class FaultlineItems extends JavaPlugin {
 
     static class MagicMirrorGuiHolder implements InventoryHolder {
 
-        public static final int SLOT_BED = 2;
-        public static final int SLOT_BLACK_MARKET = 4;
-        public static final int SLOT_NETHER = 6;
+        public static final int SLOT_BED = 7;
+        public static final int SLOT_BLACK_MARKET = 1;   // 2.0: the outlaws' base
+        public static final int SLOT_NETHER = 3;         // 2.0: back to the Overworld
+        public static final int SLOT_SPAWN = 5;
 
         private Inventory inventory;
 
         public Inventory build() {
             inventory = Bukkit.createInventory(this, 9, ChatColor.LIGHT_PURPLE + "Magic Mirror");
 
-            inventory.setItem(SLOT_BED, namedItem(Material.RED_BED, ChatColor.GREEN + "Teleport to Bed",
-                    List.of(ChatColor.GRAY + "Teleports to your bed spawn point.")));
-            inventory.setItem(SLOT_BLACK_MARKET, namedItem(Material.ENDER_CHEST, ChatColor.GOLD + "Black Market",
-                    List.of(ChatColor.GRAY + "Teleports to the Black Market.")));
-            inventory.setItem(SLOT_NETHER, namedItem(Material.NETHERRACK, ChatColor.RED + "The Nether",
-                    List.of(ChatColor.GRAY + "Teleports to a random safe spot", ChatColor.GRAY + "in the Nether.")));
+            inventory.setItem(SLOT_BED, namedItem(Material.RED_BED, ChatColor.GREEN + "Home",
+                    List.of(ChatColor.GRAY + "Your bed / respawn point.")));
+            inventory.setItem(SLOT_BLACK_MARKET, namedItem(Material.CRYING_OBSIDIAN, ChatColor.DARK_RED + "The Outlaws' Base",
+                    List.of(ChatColor.GRAY + "The castle in the Infernal.")));
+            inventory.setItem(SLOT_NETHER, namedItem(Material.GRASS_BLOCK, ChatColor.AQUA + "The Overworld",
+                    List.of(ChatColor.GRAY + "Back where you last stood in the", ChatColor.GRAY + "Overworld (or its spawn).")));
+            inventory.setItem(SLOT_SPAWN, namedItem(Material.COMPASS, ChatColor.YELLOW + "World Spawn",
+                    List.of(ChatColor.GRAY + "The Overworld's spawn.")));
 
             return inventory;
         }
@@ -1535,6 +1542,10 @@ public final class FaultlineItems extends JavaPlugin {
             event.setUseItemInHand(Result.DENY);
 
             Player player = event.getPlayer();
+            if (plugin.outlawMirror == null || !plugin.outlawMirror.may(player)) { // 2.0: outlaws only
+                player.sendMessage(ChatColor.RED + "The mirror shows you nothing.");
+                return;
+            }
             if (plugin.getTeleportManager().isChanneling(player.getUniqueId())) {
                 player.sendMessage(org.bukkit.ChatColor.RED + "You're already teleporting!");
                 return;
@@ -1580,7 +1591,8 @@ public final class FaultlineItems extends JavaPlugin {
             player.closeInventory();
             // BUG FIX: combat and cooldown were only checked when the menu OPENED. Opening it before a fight and
             // picking a destination mid-fight teleported you out of combat.
-            if (slot != MagicMirrorGuiHolder.SLOT_BED && slot != MagicMirrorGuiHolder.SLOT_BLACK_MARKET && slot != MagicMirrorGuiHolder.SLOT_NETHER) return;
+            if (slot != MagicMirrorGuiHolder.SLOT_BED && slot != MagicMirrorGuiHolder.SLOT_BLACK_MARKET && slot != MagicMirrorGuiHolder.SLOT_NETHER && slot != MagicMirrorGuiHolder.SLOT_SPAWN) return;
+            if (plugin.outlawMirror == null || !plugin.outlawMirror.may(player)) return;
             if (plugin.getTeleportManager().isChanneling(player.getUniqueId())) return;
             if (plugin.getCombatTracker().isInCombat(player.getUniqueId())) {
                 player.sendMessage(ChatColor.RED + "You can't use the Magic Mirror in combat! ("
@@ -1597,6 +1609,7 @@ public final class FaultlineItems extends JavaPlugin {
                 case MagicMirrorGuiHolder.SLOT_BED -> plugin.getTeleportManager().startBedTeleport(player, heldSlot);
                 case MagicMirrorGuiHolder.SLOT_BLACK_MARKET -> plugin.getTeleportManager().startBlackMarketTeleport(player, heldSlot);
                 case MagicMirrorGuiHolder.SLOT_NETHER -> plugin.getTeleportManager().startNetherTeleport(player, heldSlot);
+                case MagicMirrorGuiHolder.SLOT_SPAWN -> plugin.getTeleportManager().startSpawnTeleport(player, heldSlot);
                 default -> { /* clicked an empty/decorative slot, do nothing */ }
             }
         }
@@ -1611,7 +1624,7 @@ public final class FaultlineItems extends JavaPlugin {
 
     static class TeleportManager implements Listener {
 
-        private enum Target { BED, BLACK_MARKET, NETHER }
+        private enum Target { BED, BLACK_MARKET, NETHER, SPAWN }
 
         private record ChannelSession(Location startLocation, int heldSlot, BukkitTask teleportTask, BukkitTask particleTask) {}
 
@@ -1647,22 +1660,9 @@ public final class FaultlineItems extends JavaPlugin {
             beginChannel(player, Target.BED, heldSlot);
         }
 
-        public void startBlackMarketTeleport(Player player, int heldSlot) {
-            if (resolveBlackMarketLocation() == null) {
-                player.sendMessage(ChatColor.RED + "Black Market location isn't configured right now — tell staff.");
-                return;
-            }
-            beginChannel(player, Target.BLACK_MARKET, heldSlot);
-        }
-
-        public void startNetherTeleport(Player player, int heldSlot) {
-            World netherWorld = Bukkit.getWorld(plugin.getConfig().getString("nether.world", "world_nether"));
-            if (netherWorld == null) {
-                player.sendMessage(ChatColor.RED + "The Nether isn't available right now — tell staff.");
-                return;
-            }
-            beginChannel(player, Target.NETHER, heldSlot);
-        }
+        public void startBlackMarketTeleport(Player player, int heldSlot) { beginChannel(player, Target.BLACK_MARKET, heldSlot); } // the outlaws' base
+        public void startNetherTeleport(Player player, int heldSlot) { beginChannel(player, Target.NETHER, heldSlot); }             // back to the Overworld
+        public void startSpawnTeleport(Player player, int heldSlot) { beginChannel(player, Target.SPAWN, heldSlot); }
 
         // ---------- Channel lifecycle ----------
 
@@ -1685,8 +1685,9 @@ public final class FaultlineItems extends JavaPlugin {
 
                 boolean success = switch (target) {
                     case BED -> executeBedTeleport(player);
-                    case BLACK_MARKET -> executeBlackMarketTeleport(player);
-                    case NETHER -> executeNetherTeleport(player);
+                    case BLACK_MARKET -> plugin.outlawMirror.toBase(player);
+                    case NETHER -> plugin.outlawMirror.toOverworld(player, false);
+                    case SPAWN -> plugin.outlawMirror.toOverworld(player, true);
                 };
 
                 if (success) {
@@ -1872,6 +1873,7 @@ public final class FaultlineItems extends JavaPlugin {
             // Player may have swapped hotbar slots during the 3s channel — if
             // whatever's there now isn't a mirror anymore, just skip the
             // durability update rather than guessing at a different slot.
+            if (true) return; // 2.0: the outlaws' mirror never wears out
             if (!MagicMirrorItem.isMagicMirror(plugin, item)) return;
 
             int maxUses = plugin.getConfig().getInt("max-uses", 10);
@@ -3779,7 +3781,7 @@ public final class FaultlineItems extends JavaPlugin {
 
         @EventHandler
         public void onJoin(PlayerJoinEvent event) {
-            event.getPlayer().discoverRecipes(List.of(plugin.getMagicMirrorKey(), plugin.getGoldenRingKey(),
+            event.getPlayer().discoverRecipes(List.of(plugin.getGoldenRingKey(),
                     plugin.getIronStickKey(), plugin.getNecroStaffKey(), plugin.getHarpyRingKey()));
         }
     }
@@ -6631,6 +6633,7 @@ public final class FaultlineItems extends JavaPlugin {
             if (!combo) return;
             event.setResult(BootsItems.spectre(plugin));
             event.getView().setRepairCost(plugin.getConfig().getInt("boots.spectre-anvil-levels", 10));
+            event.getView().setRepairItemCountCost(1);
         }
 
         /** Armorers sell Hermes Boots (45 Emeralds + Green Dye) and Rocket Boots (60 Emeralds + a Harpy Ring). */
@@ -6706,7 +6709,7 @@ public final class FaultlineItems extends JavaPlugin {
             ACCESSORY_TYPES.put("eelskin", pl -> pl.getKrakenGear().counter(KrakenGear.Counter.EELSKIN_WRAP));
             for (JacobGear.Piece jp : JacobGear.Piece.values()) ACCESSORY_TYPES.put(jp.id.replace("_", ""), pl -> pl.getJacobGear().item(jp));
             ACCESSORY_TYPES.put("lostmirror", pl -> pl.getMirrorGear().item()); // (not an accessory since 1.2.66; kept so old give commands still work)
-            for (RangerGear.Piece rp : RangerGear.Piece.values()) ACCESSORY_TYPES.put(rp.command, pl -> pl.getRangerGear().item(rp)); // 1.2.27
+            for (RangerGear.Piece rp : RangerGear.Piece.values()) ACCESSORY_TYPES.put(rp.command, pl -> pl.getRangerGear().item(rp)); ACCESSORY_TYPES.put("scope", pl -> pl.getRangerGear().scopeItem()); // (an anvil attachment, not an accessory) // 1.2.27
             for (TrinketGear.Piece tp : TrinketGear.Piece.values()) ACCESSORY_TYPES.put(tp.command, pl -> pl.getTrinkets().item(tp)); // 1.2.28
             ACCESSORY_TYPES.put("broodeye", pl -> pl.spiderForm.item()); // 1.3.47
 
@@ -6717,7 +6720,6 @@ public final class FaultlineItems extends JavaPlugin {
 
         /** Order of items in /itemsmenu. */
         static final List<Function<FaultlineItems, ItemStack>> MENU = List.of(
-                MagicMirrorItem::create,
                 CloudPotionItem::create,
                 DarknessPotionItem::createFinal,
                 DarknessPotionItem::createStage1,
@@ -6828,6 +6830,7 @@ public final class FaultlineItems extends JavaPlugin {
                 pl -> pl.getRangerGear().item(RangerGear.Piece.PHANTOM),
                 pl -> pl.getRangerGear().item(RangerGear.Piece.WHISTLE),
                 pl -> pl.getRangerGear().item(RangerGear.Piece.OATH),
+                pl -> pl.getRangerGear().scopeItem(),
                 // trinkets (1.2.28)
                 pl -> pl.getTrinkets().item(TrinketGear.Piece.FANG),
                 pl -> pl.getTrinkets().item(TrinketGear.Piece.PAULDRON),
@@ -7102,6 +7105,10 @@ public final class FaultlineItems extends JavaPlugin {
             }
             if (enabled("FaultlineBosses")) {
                 list.add(external(icon(Material.IRON_GOLEM_SPAWN_EGG, null, ChatColor.DARK_GREEN + "" + ChatColor.BOLD + "The Stone Golem " + ChatColor.GRAY + "(summons it)", "FaultlineBosses"), "stonegolem summon {world} {x} {y} {z}", "FaultlineBosses"));
+                // 2.0: the Sandworm King is back (deserts / badlands)
+                list.add(external(icon(Material.PAPER, "sandworm_drum", ChatColor.GOLD + "" + ChatColor.BOLD + "Sandworm Drum " + ChatColor.GRAY + "(the Sandworm King)", "FaultlineBosses"), "sandworm item sandworm_drum {amount} {player}", "FaultlineBosses"));
+                list.add(external(icon(Material.DIAMOND_SWORD, "sandworm_fang", ChatColor.GOLD + "" + ChatColor.BOLD + "Sandworm Fang", "FaultlineBosses"), "sandworm item sandworm_fang {amount} {player}", "FaultlineBosses"));
+                list.add(external(icon(Material.SILVERFISH_SPAWN_EGG, null, ChatColor.GOLD + "" + ChatColor.BOLD + "The Sandworm King " + ChatColor.GRAY + "(summons it, on sand)", "FaultlineBosses"), "sandworm summon {world} {x} {y} {z}", "FaultlineBosses"));
                 // the Dark Ocean's bosses (Bosses 1.6.0): their summon items (used down there) + a summon right here
                 String[][] deep = {{"scourge", "brine_bait", "Brine Bait", "the Brine Scourge"}, {"umbral", "umbral_sonar", "Umbral Sonar", "the Umbral Leviathan"},
                         {"coralia", "sirens_comb", "Siren's Comb", "Coralia"}, {"inkjaw", "inkjaw_bait", "Inkjaw Bait", "Old Inkjaw"},

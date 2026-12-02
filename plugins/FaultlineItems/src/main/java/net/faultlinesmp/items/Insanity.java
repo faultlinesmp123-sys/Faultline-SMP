@@ -115,7 +115,11 @@ final class Insanity implements Listener {
         try { return plugin.getAccessoryManager().hasEquipped(p, locketKey); } catch (RuntimeException e) { return false; }
     }
 
+    /** REMOVED by the owner: insanity is off unless `insanity.bring-back: true` (the old `enabled` key is ignored). */
+    boolean on() { return plugin.getConfig().getBoolean("insanity.bring-back", false); }
+
     double get(Player p) {
+        if (!on()) return 0;
         return level.computeIfAbsent(p.getUniqueId(), k -> {
             Double v = p.getPersistentDataContainer().get(key, PersistentDataType.DOUBLE);
             return v == null ? 0 : v;
@@ -130,7 +134,7 @@ final class Insanity implements Listener {
 
     /** For the Rim Depth bar. */
     String label(Player p) {
-        if (!plugin.getConfig().getBoolean("insanity.enabled", true)) return "";
+        if (!on()) return "";
         int pct = (int) Math.round(get(p));
         if (wearing(p)) return ChatColor.AQUA + " · Sane (Lucid Locket)";
         ChatColor c = pct >= 100 ? ChatColor.DARK_RED : pct >= 80 ? ChatColor.RED : pct >= 40 ? ChatColor.GOLD : ChatColor.GRAY;
@@ -142,7 +146,7 @@ final class Insanity implements Listener {
 
     private void run() {
         tick++;
-        boolean on = plugin.getConfig().getBoolean("insanity.enabled", true);
+        boolean on = on();
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (tick % 20 == 0) fixLockets(p);
             try { one(p, on); }
@@ -497,5 +501,5 @@ final class Insanity implements Listener {
     }
 
     /** Admin: set someone's insanity. */
-    void force(Player p, double v) { set(p, v); p.getPersistentDataContainer().set(key, PersistentDataType.DOUBLE, Math.max(0, Math.min(100, v))); }
+    void force(Player p, double v) { if (!on()) return; set(p, v); p.getPersistentDataContainer().set(key, PersistentDataType.DOUBLE, Math.max(0, Math.min(100, v))); }
 }

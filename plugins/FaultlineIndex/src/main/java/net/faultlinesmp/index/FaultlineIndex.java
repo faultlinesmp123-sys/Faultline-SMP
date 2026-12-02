@@ -190,6 +190,9 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
         Guide guide = new Guide(this); // 1.6.14: /guide
         getCommand("guide").setExecutor(guide);
         getCommand("guide").setTabCompleter(guide);
+        welcome = new Welcome(this); // 2.0: /start = what to do here (opens by itself for new players)
+        getServer().getPluginManager().registerEvents(welcome, this);
+        if (getCommand("start") != null) getCommand("start").setExecutor(welcome);
         Suggestions suggestions = new Suggestions(this); // 1.6.13
         getCommand("suggest").setExecutor(suggestions);
         getCommand("suggestions").setExecutor(suggestions);
@@ -377,6 +380,8 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
                 && item.getPersistentDataContainer().has(bookKey, PersistentDataType.BYTE);
     }
 
+    Welcome welcome;
+
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player p = event.getPlayer();
@@ -386,8 +391,9 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
             p.sendMessage(ChatColor.GOLD + "You received the " + ChatColor.BOLD + "Faultline Index" + ChatColor.GOLD
                     + ". Right-click it to see every item, boss, and enemy!");
             Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline()) p.sendMessage(ChatColor.AQUA + "📖 New here? Type "
-                    + ChatColor.WHITE + "/guide" + ChatColor.AQUA + ": how the Index, quests, the Black Market, bosses and everything else work."); }, 100L);
+                    + ChatColor.WHITE + "/start" + ChatColor.AQUA + " (what to do here) or " + ChatColor.WHITE + "/guide" + ChatColor.AQUA + ": how the Index, quests, the Black Market, bosses and everything else work."); }, 100L);
             dirty = true;
+            if (welcome != null) welcome.firstJoin(p);
         }
         // achievements added in an update count what players already did
         Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline()) achievements.check(p); }, 200L);

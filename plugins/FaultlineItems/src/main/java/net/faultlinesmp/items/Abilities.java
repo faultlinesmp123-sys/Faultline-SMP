@@ -83,7 +83,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         HOPS("hops", "Warlord", "Zombie", Material.PAPER, "blaze_powder", ChatColor.RED,
                 "Strength II, Swiftness II and Fire Resistance,", "forever."),
         ALL("all", "Sovereign", "", Material.PAPER, "nether_star", ChatColor.LIGHT_PURPLE,
-                "EVERY outlaw ability in one: Bedrock Combat, Leaping,", "Engineer, Swiftwind and Warlord.");
+                "EVERY outlaw ability in one (each a little weaker):", "Bedrock Combat, Leaping, Engineer, Swiftwind, Warlord.");
 
         final String id, title, owner, model, line1, line2;
         final Material base;
@@ -190,6 +190,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
                 owned.put(id, kind);
                 names.put(id, s.getString(k + ".name", "?"));
                 if ("java".equals(s.getString(k + ".combat"))) javaCombat.add(id);
+                if (s.getBoolean(k + ".open")) open.add(id);
             } catch (IllegalArgumentException ignored) { }
         }
     }
@@ -200,6 +201,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             y.set("players." + e.getKey() + ".ability", e.getValue().id);
             y.set("players." + e.getKey() + ".name", names.getOrDefault(e.getKey(), "?"));
             if (javaCombat.contains(e.getKey())) y.set("players." + e.getKey() + ".combat", "java");
+            if (open.contains(e.getKey())) y.set("players." + e.getKey() + ".open", true);
         }
         SafeYaml.write(plugin, file, y.saveToString());
     }
@@ -275,6 +277,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     private void tick() {
         tick++;
+        if (tick % 20 == 0) factions();
         if (tick % 20 == 0) for (Player p : Bukkit.getOnlinePlayers()) {
             try { apply(p); } catch (RuntimeException ex) { if (tick % 1200 == 0) plugin.getLogger().warning("[Abilities] " + p.getName() + ": " + ex); }
         }
@@ -285,9 +288,12 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     /** Puts this player's ability on (and nothing else). Every second. */
     void apply(Player p) {
         Kind k = of(p);
-        modifier(p, Attribute.MOVEMENT_SPEED, speedKey, is(k, Kind.SPEED) ? Balance.num(plugin, "abilities.speed.multiplier", 2.0, 1.2) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
+        // THE SOVEREIGN IS SLIGHTLY WEAKER than each single ability (`abilities.sovereign.*`): x1.12 speed, jump +45%,
+        // Strength I (not II), air crits x1.15.
+        boolean sov = k == Kind.ALL;
+        modifier(p, Attribute.MOVEMENT_SPEED, speedKey, is(k, Kind.SPEED) ? (sov ? cfg("sovereign.speed-multiplier", 1.12) : Balance.num(plugin, "abilities.speed.multiplier", 2.0, 1.2)) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
         // LEAPING: a far higher jump (x1.6 jump strength = about 3 blocks), twice the safe fall
-        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, is(k, Kind.LEAP) ? cfg("leap.jump", 0.6) : 0);
+        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, is(k, Kind.LEAP) ? (sov ? cfg("sovereign.jump", 0.45) : cfg("leap.jump", 0.6)) : 0);
         modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, is(k, Kind.LEAP) ? cfg("leap.safe-fall", 1.0) : 0);
         modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 1.5, 1.25) - 1 : 0);
         // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
@@ -298,11 +304,11 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
                 effect(p, PotionEffectType.SPEED, (int) cfg("frost.speed-level", 1) - 1); want.add(PotionEffectType.SPEED);
             }
             if (is(k, Kind.HOPS)) {
-                effect(p, PotionEffectType.STRENGTH, (int) cfg("warlord.strength-level", 2) - 1); want.add(PotionEffectType.STRENGTH);
+                effect(p, PotionEffectType.STRENGTH, (int) (sov ? cfg("sovereign.strength-level", 1) : cfg("warlord.strength-level", 2)) - 1); want.add(PotionEffectType.STRENGTH);
                 effect(p, PotionEffectType.SPEED, (int) cfg("warlord.swiftness-level", 2) - 1); want.add(PotionEffectType.SPEED);
                 effect(p, PotionEffectType.FIRE_RESISTANCE, 0); want.add(PotionEffectType.FIRE_RESISTANCE);
             }
-            if (outlaw(k) && plugin.getConfig().getBoolean("abilities.outlaws.invisible", true)) {
+            if (outlaw(p) && plugin.getConfig().getBoolean("abilities.outlaws.invisible", true)) {
                 Long back = invisBackAt.get(p.getUniqueId());
                 if (back != null && back > 0 && System.currentTimeMillis() >= back) { invisBackAt.remove(p.getUniqueId()); back = null; p.sendMessage(ChatColor.DARK_PURPLE + "You fade back into the shadows."); }
                 if (back == null) { effect(p, PotionEffectType.INVISIBILITY, 0); want.add(PotionEffectType.INVISIBILITY); }
@@ -312,7 +318,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             PotionEffect cur = p.getPotionEffect(t);
             if (cur != null && cur.isInfinite() && cur.isAmbient()) p.removePotionEffect(t); // only ours (endless + ambient)
         }
-        if (k != null && anonymous(k)) mask(p);
+        if (anonymous(p)) mask(p); else unmask(p);
     }
 
     private static final List<PotionEffectType> OURS = List.of(PotionEffectType.STRENGTH, PotionEffectType.SPEED, PotionEffectType.FIRE_RESISTANCE, PotionEffectType.INVISIBILITY);
@@ -332,7 +338,27 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     boolean anonymous(Kind k) { return outlaw(k) && plugin.getConfig().getBoolean("abilities.outlaws.anonymous", true); }
 
-    boolean anonymous(Player p) { return p != null && anonymous(of(p)); }
+    boolean anonymous(Player p) { return p != null && anonymous(of(p)) && !plain(p.getUniqueId()); }
+
+    /** Players who unhid themselves with /hide (saved), and online ability holders who are in a faction: they keep the
+     *  ability but aren't outlaws (real name, skin, tab line, armour; no forced invisibility). */
+    private final Set<UUID> open = new HashSet<>(), inFaction = new HashSet<>();
+    boolean plain(UUID id) { return open.contains(id) || inFaction.contains(id); }
+    /** An outlaw right now: has an outlaw ability, isn't in a faction and hasn't unhidden with /hide. */
+    boolean outlaw(Player p) { return p != null && outlaw(of(p)) && !plain(p.getUniqueId()); }
+    private java.lang.reflect.Method kingdomOf;
+    private void factions() {
+        inFaction.clear();
+        if (owned.isEmpty() || !plugin.getConfig().getBoolean("abilities.outlaws.not-in-factions", true)) return;
+        try {
+            if (kingdomOf == null || !Bukkit.getPluginManager().isPluginEnabled("FaultlineKingdoms") || kingdomOf.getDeclaringClass().getClassLoader() != Bukkit.getPluginManager().getPlugin("FaultlineKingdoms").getClass().getClassLoader()) {
+                org.bukkit.plugin.Plugin k = Bukkit.getPluginManager().getPlugin("FaultlineKingdoms");
+                if (k == null || !k.isEnabled()) { kingdomOf = null; return; }
+                kingdomOf = k.getClass().getMethod("kingdomOf", UUID.class);
+            }
+            for (Player p : Bukkit.getOnlinePlayers()) if (owned.containsKey(p.getUniqueId()) && (int) kingdomOf.invoke(null, p.getUniqueId()) > 0) inFaction.add(p.getUniqueId());
+        } catch (ReflectiveOperationException | RuntimeException ex) { kingdomOf = null; }
+    }
 
     /** A player popped this outlaw's totem and they're visible right now (back in the tab list too). */
     boolean revealed(UUID id) { Long t = invisBackAt.get(id); return t != null && (t < 0 || t > System.currentTimeMillis()); }
@@ -344,7 +370,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         for (var e : names.entrySet()) {
             if (!e.getValue().equalsIgnoreCase(n)) continue;
             Kind k = owned.get(e.getKey());
-            if (anonymous(k)) return "???";
+            if (anonymous(k) && !plain(e.getKey())) return "???";
         }
         Player p = Bukkit.getPlayerExact(n);
         if (p != null && anonymous(p)) return "???";
@@ -413,7 +439,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         plugin.getConfig().set("abilities.outlaws.mask-skin.value", value == null ? "" : value);
         plugin.getConfig().set("abilities.outlaws.mask-skin.signature", signature == null ? "" : signature);
         plugin.saveConfig();
-        for (Player p : Bukkit.getOnlinePlayers()) { Kind k = of(p); if (k != null && anonymous(k)) mask(p); }
+        for (Player p : Bukkit.getOnlinePlayers()) if (anonymous(p)) mask(p);
     }
 
     /** Their real name and skin back (the ability was removed). */
@@ -446,7 +472,8 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     /** An endless effect at this level (hidden particles), unless a stronger one is running. */
     private static void effect(Player p, PotionEffectType t, int amp) {
         PotionEffect cur = p.getPotionEffect(t);
-        if (cur != null && (cur.getAmplifier() > amp || cur.getAmplifier() == amp && cur.isInfinite())) return;
+        if (cur != null && cur.getAmplifier() > amp && cur.isInfinite() && cur.isAmbient()) p.removePotionEffect(t); // ours, now weaker (a nerf)
+        else if (cur != null && (cur.getAmplifier() > amp || cur.getAmplifier() == amp && cur.isInfinite())) return;
         p.addPotionEffect(new PotionEffect(t, PotionEffect.INFINITE_DURATION, amp, true, false, true));
     }
 
@@ -519,7 +546,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPop(EntityResurrectEvent e) {
-        if (!(e.getEntity() instanceof Player p) || !outlaw(of(p))) return;
+        if (!(e.getEntity() instanceof Player p) || !outlaw(p)) return;
         if (!poppedByPlayer(p)) return; // 2.0: ONLY a player popping the totem breaks the invisibility
         p.removePotionEffect(PotionEffectType.INVISIBILITY);
         double secs = plugin.getConfig().isSet("abilities.outlaws.visible-after-pop-seconds") ? cfg("outlaws.visible-after-pop-seconds", 300) : cfg("shade.invis-return-seconds", 300);
@@ -540,7 +567,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         Player v = e.getEntity();
         Player k = v.getKiller();
         boolean vAnon = anonymous(v), kAnon = k != null && anonymous(k);
-        if (outlaw(of(v))) revealOnDeath(e, v, k);
+        if (outlaw(v)) revealOnDeath(e, v, k);
         if (!vAnon && !kAnon) return;
         String vn = vAnon ? "???" : v.getName();
         if (k == null || k.equals(v)) { e.deathMessage(net.kyori.adventure.text.Component.text(vn + " has died")); return; }
@@ -585,7 +612,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
         boolean crit = e.isCritical();
         if (!crit && plugin.getConfig().getBoolean("abilities.frost.air-crits", true) && airborne(p)) {
-            e.setDamage(e.getDamage() * tuned("frost.crit-multiplier", 1.25, 1.5));
+            e.setDamage(e.getDamage() * (of(p) == Kind.ALL ? cfg("sovereign.crit-multiplier", 1.15) : tuned("frost.crit-multiplier", 1.25, 1.5)));
             Location at = victim.getLocation().add(0, victim.getHeight() * 0.7, 0);
             victim.getWorld().spawnParticle(Particle.CRIT, at, 14, 0.3, 0.4, 0.3, 0.25);
             victim.getWorld().playSound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);
@@ -820,6 +847,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (plugin.kingdomCompass != null) for (int k = 1; k <= 5; k++) m.inv.setItem(18 + k + 1, plugin.kingdomCompass.item(k));
         if (plugin.worldBlock != null) m.inv.setItem(18, plugin.worldBlock.tool()); // 2.0: the World Block (only here)
         if (engineer != null) { m.inv.setItem(19, engineer.healer()); m.inv.setItem(25, engineer.turret()); m.inv.setItem(26, engineer.wall()); } // the Engineer's builds
+        if (plugin.mapBoard != null) { m.inv.setItem(0, plugin.mapBoard.item("overworld")); m.inv.setItem(1, plugin.mapBoard.item("nether")); m.inv.setItem(9, plugin.mapBoard.item("depths")); } // 2.0: Map Boards (only here)
         int s = 27;
         List<Map.Entry<UUID, Kind>> list = new ArrayList<>(owned.entrySet());
         list.sort(Comparator.comparing(e -> names.getOrDefault(e.getKey(), "?").toLowerCase(Locale.ROOT)));
@@ -856,6 +884,11 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             for (ItemStack left : p.getInventory().addItem(it.clone()).values()) p.getWorld().dropItem(p.getLocation(), left);
             p.sendMessage(ChatColor.GREEN + "Got it.");
             plugin.getLogger().info("[Abilities] " + p.getName() + " took slot " + slot + " from /adminmenu");
+        } else if ((slot == 0 || slot == 1 || slot == 9) && plugin.mapBoard != null) {
+            String kind = slot == 0 ? "overworld" : slot == 1 ? "nether" : "depths";
+            for (ItemStack left : p.getInventory().addItem(plugin.mapBoard.item(kind)).values()) p.getWorld().dropItem(p.getLocation(), left);
+            p.sendMessage(ChatColor.GOLD + "Map Board (" + MapBoard.title(kind) + "): " + ChatColor.GRAY + "right-click a wall; the block you click is its bottom-left corner.");
+            plugin.getLogger().info("[Abilities] " + p.getName() + " took a Map Board (" + kind + ") from /adminmenu");
         } else if (slot == 17 && plugin.spiderNest != null) {
             p.closeInventory();
             plugin.spiderNest.create(p);
@@ -895,6 +928,16 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             if (!admin) { s.sendMessage(ChatColor.RED + "Unknown command."); return true; }
             if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
             openMenu(p);
+            return true;
+        }
+        if (cmd.getName().equalsIgnoreCase("hide")) { // outlaws: show yourself as a normal player (tab, name, skin, armour) / hide again
+            if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
+            if (!outlaw(of(p))) { p.sendMessage(ChatColor.RED + "Unknown command."); return true; }
+            if (inFaction.contains(p.getUniqueId())) { p.sendMessage(ChatColor.GRAY + "You're in a faction, so you're not an outlaw: you already show as yourself. Your ability still works."); return true; }
+            if (open.remove(p.getUniqueId())) p.sendMessage(ChatColor.DARK_PURPLE + "You're hidden again: ??? in the tab list, invisible, the outlaw trim.");
+            else { open.add(p.getUniqueId()); p.sendMessage(ChatColor.GREEN + "You show as yourself now: your name and skin in the tab list, your own armour, no invisibility. " + ChatColor.GRAY + "/hide again to go back into hiding."); }
+            save();
+            apply(p);
             return true;
         }
         // /ability

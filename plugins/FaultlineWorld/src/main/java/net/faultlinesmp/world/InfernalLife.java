@@ -38,7 +38,7 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 23;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 24;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
     private final NamespacedKey done, lowDone;
     private boolean shallowWarned;
@@ -143,6 +143,16 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             }
             Block b = ch.getBlock(x, y, z);
             if (b.getType() != d.getMaterial() || !b.getBlockData().matches(d)) b.setBlockData(d, false);
+        }
+        // the PATHS out of the Infernal are gone: what they built in a chunk painted before is cleared (their tunnels stay holes)
+        if (before != null && before < 24 && !Infernal.PASSES) {
+            Infernal.Buf old = Infernal.oldPasses(bx, bz);
+            for (int y = Math.max(Infernal.YMIN + 1, minY); y < Math.min(256, maxY); y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                BlockData od = old.a[Infernal.Buf.idx(x, y, z)];
+                if (od == null || od.getMaterial().isAir() || f.a[Infernal.Buf.idx(x, y, z)] != null) continue;
+                Block b = ch.getBlock(x, y, z);
+                if (b.getType() == od.getMaterial()) b.setType(y <= Infernal.LAVA ? Material.LAVA : Material.AIR, false);
+            }
         }
         // the biome: the Infernal's own everywhere but the prison, which keeps the plain Nether's (and so its music)
         org.bukkit.block.Biome inf = biome("faultline:infernal", "minecraft:basalt_deltas"), plain = biome("minecraft:nether_wastes", "minecraft:nether_wastes");
@@ -398,7 +408,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         if (c == null) {
             if ((b.getType() == Material.IRON_DOOR || b.getType() == Material.IRON_BARS || b.getType() == Material.CHISELED_POLISHED_BLACKSTONE) && cellDoor(p, b)) { e.setCancelled(true); return; }
             // any other iron door in the prison (the solitary block's): staff open and shut it by hand
-            if (b.getType() == Material.IRON_DOOR && staff(p) && b.getBlockData() instanceof org.bukkit.block.data.type.Door dr) {
+            if (b.getType() == Material.IRON_DOOR && !inmates.containsKey(p.getUniqueId()) && !lockdown && b.getBlockData() instanceof org.bukkit.block.data.type.Door dr) {
                 Block lower = dr.getHalf() == org.bukkit.block.data.Bisected.Half.TOP ? b.getRelative(0, -1, 0) : b;
                 boolean nowOpen = !dr.isOpen();
                 for (int i = 0; i < 2; i++) { Block h = lower.getRelative(0, i, 0); if (h.getBlockData() instanceof org.bukkit.block.data.type.Door hd) { hd.setOpen(nowOpen); h.setBlockData(hd, false); } }
@@ -641,12 +651,14 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             if (!lockdown) lamps(w, flash);
             if (alarm()) w.playSound(new Location(w, SCAN[0] + QX, DECK + 3 + PY, MZ + CZ), Sound.BLOCK_BELL_USE, 3f, 0.6f);
         }
+        sentences(w);
         // an inmate who got out of the prison alive is free
         for (UUID id : new ArrayList<>(inmates.keySet())) {
             Player p = Bukkit.getPlayer(id);
             if (p == null || p.isDead() || passing.contains(id)) continue;
             if (inPrison(p.getLocation())) continue;
-            inmates.remove(id); saveData();
+            if (pendingCell.contains(id)) continue;
+            inmates.remove(id); until.remove(id); since.remove(id); reasons.remove(id); jailers.remove(id); saveData();
             p.sendMessage(ChatColor.GOLD + "You're out of the prison. You're free.");
             plugin.getLogger().info("[Prison] " + p.getName() + " ESCAPED the prison at " + p.getLocation().getBlockX() + " " + p.getLocation().getBlockY() + " " + p.getLocation().getBlockZ());
             for (Player o : Bukkit.getOnlinePlayers()) if (staff(o)) o.sendMessage(ChatColor.DARK_RED + "[Prison] " + ChatColor.RED + p.getName() + " escaped the prison.");
@@ -667,13 +679,24 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         try { y.load(file); } catch (Exception ex) { plugin.getLogger().warning("[Prison] prison.yml couldn't be read (" + ex.getMessage() + "); it's kept as prison.yml.broken"); file.renameTo(new File(file.getParentFile(), "prison.yml.broken-" + System.currentTimeMillis())); return; }
         lockdown = y.getBoolean("lockdown"); curtain = y.getBoolean("curtain");
         var s = y.getConfigurationSection("inmates");
-        if (s != null) for (String k : s.getKeys(false)) try { UUID id = UUID.fromString(k); inmates.put(id, s.getInt(k + ".cell")); inmateNames.put(id, s.getString(k + ".name", "?")); } catch (IllegalArgumentException ignored) { }
+        if (s != null) for (String k : s.getKeys(false)) try { UUID id = UUID.fromString(k); inmates.put(id, s.getInt(k + ".cell")); inmateNames.put(id, s.getString(k + ".name", "?"));
+            if (s.getLong(k + ".until") > 0) until.put(id, s.getLong(k + ".until"));
+            if (s.getLong(k + ".since") > 0) since.put(id, s.getLong(k + ".since"));
+            if (s.getString(k + ".reason") != null) reasons.put(id, s.getString(k + ".reason"));
+            if (s.getString(k + ".by") != null) jailers.put(id, s.getString(k + ".by"));
+            if (s.getBoolean(k + ".pending")) pendingCell.add(id); } catch (IllegalArgumentException ignored) { }
     }
 
     private void saveData() {
         YamlConfiguration y = new YamlConfiguration();
         y.set("lockdown", lockdown); y.set("curtain", curtain);
-        for (Map.Entry<UUID, Integer> e : inmates.entrySet()) { y.set("inmates." + e.getKey() + ".cell", e.getValue()); y.set("inmates." + e.getKey() + ".name", inmateNames.getOrDefault(e.getKey(), "?")); }
+        for (Map.Entry<UUID, Integer> e : inmates.entrySet()) { y.set("inmates." + e.getKey() + ".cell", e.getValue()); y.set("inmates." + e.getKey() + ".name", inmateNames.getOrDefault(e.getKey(), "?"));
+            UUID id = e.getKey(); String k = "inmates." + id;
+            if (until.containsKey(id)) y.set(k + ".until", until.get(id));
+            if (since.containsKey(id)) y.set(k + ".since", since.get(id));
+            if (reasons.containsKey(id)) y.set(k + ".reason", reasons.get(id));
+            if (jailers.containsKey(id)) y.set(k + ".by", jailers.get(id));
+            if (pendingCell.contains(id)) y.set(k + ".pending", true); }
         try {
             file.getParentFile().mkdirs();
             File tmp = new File(file.getParentFile(), "prison.yml.tmp");
@@ -709,7 +732,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             }
             case "build" -> {
                 wanted.clear();
-                int far = Infernal.R + Infernal.PASS + 16;
+                int far = Infernal.REACH + 16;
                 int c0x = (CX - far) >> 4, c1x = (CX + far) >> 4, c0z = (CZ + Infernal.RZ - far) >> 4, c1z = (CZ + Infernal.RZ + far) >> 4;
                 c0x = Math.min(c0x, (QX + InfernalPrison.X0 - 16) >> 4); c0x -= 8; c1x += 8; c0z -= 8; c1z += 8;
                 for (int cx = c0x; cx <= c1x; cx++) for (int cz = c0z; cz <= c1z; cz++) if (Infernal.touches((cx << 4) - CX, (cz << 4) - CZ)) wanted.add(ck(cx, cz));
@@ -736,45 +759,190 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         return true;
     }
 
+    // ------------------------------------------------------------------ /prison (2.0 overhaul)
+
+    /** Per inmate: when the sentence ends (ms, 0 = until released), why, who jailed them, when, and whether they still have to be put in the cell (jailed while offline). */
+    private final Map<UUID, Long> until = new HashMap<>(), since = new HashMap<>();
+    private final Map<UUID, String> reasons = new HashMap<>(), jailers = new HashMap<>();
+    private final Set<UUID> pendingCell = new HashSet<>();
+
+    /** "30m", "2h", "1d12h", "90s"; forever / 0 / perm = 0. -1 = not a duration. */
+    static long duration(String t) {
+        if (t == null) return -1;
+        t = t.toLowerCase(Locale.ROOT);
+        if (t.equals("forever") || t.equals("perm") || t.equals("0") || t.equals("life")) return 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)([smhdw])").matcher(t);
+        long ms = 0; int end = 0;
+        while (m.find()) {
+            if (m.start() != end) return -1;
+            long n = Long.parseLong(m.group(1));
+            ms += n * switch (m.group(2)) { case "s" -> 1000L; case "m" -> 60000L; case "h" -> 3600000L; case "d" -> 86400000L; default -> 604800000L; };
+            end = m.end();
+        }
+        return end == t.length() && ms > 0 ? ms : -1;
+    }
+    static String span(long ms) {
+        if (ms <= 0) return "0s";
+        long s = ms / 1000, d = s / 86400, h = s % 86400 / 3600, m = s % 3600 / 60;
+        return d > 0 ? d + "d " + h + "h" : h > 0 ? h + "h " + m + "m" : m > 0 ? m + "m " + s % 60 + "s" : s + "s";
+    }
+    private String cellName(int cell) { return cell < 0 ? "the Vault" : "cell " + (cell + 1); }
+    private String sentence(UUID id) {
+        long u = until.getOrDefault(id, 0L);
+        return u <= 0 ? "until released" : span(u - System.currentTimeMillis()) + " left";
+    }
+    private UUID inmate(String name) {
+        for (Map.Entry<UUID, String> e : inmateNames.entrySet()) if (e.getValue().equalsIgnoreCase(name) && inmates.containsKey(e.getKey())) return e.getKey();
+        return null;
+    }
+    private void toCell(World w, Player t, int cell) {
+        Location to = cellSpot(w, cell);
+        passing.add(t.getUniqueId());
+        w.getChunkAtAsync(to).thenAccept(c -> { t.leaveVehicle(); t.teleport(to); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(t.getUniqueId()), 5L); });
+    }
+    private void free(World w, UUID id, String why) {
+        inmates.remove(id); until.remove(id); since.remove(id); reasons.remove(id); jailers.remove(id); pendingCell.remove(id); saveData();
+        Player t = Bukkit.getPlayer(id);
+        if (t == null) return;
+        Location out = t.getRespawnLocation() != null && !inPrison(t.getRespawnLocation()) ? t.getRespawnLocation() : Bukkit.getWorlds().get(0).getSpawnLocation();
+        passing.add(id);
+        out.getWorld().getChunkAtAsync(out).thenAccept(c -> { t.teleport(out); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(id), 5L); });
+        t.sendMessage(ChatColor.GOLD + why);
+    }
+    /** Every second: sentences that ran out, and inmates jailed while offline who are online now. */
+    private void sentences(World w) {
+        long now = System.currentTimeMillis();
+        for (UUID id : new ArrayList<>(inmates.keySet())) {
+            long u = until.getOrDefault(id, 0L);
+            Player t = Bukkit.getPlayer(id);
+            if (u > 0 && now >= u && t != null) {
+                String n = inmateNames.getOrDefault(id, "?");
+                free(w, id, "Your sentence is over. You're free.");
+                plugin.getLogger().info("[Prison] " + n + "'s sentence ended");
+                for (Player o : Bukkit.getOnlinePlayers()) if (staff(o)) o.sendMessage(ChatColor.GOLD + "[Prison] " + ChatColor.GRAY + n + " served their sentence and was let out.");
+            } else if (t != null && !t.isDead() && pendingCell.remove(id)) {
+                toCell(w, t, inmates.get(id));
+                t.sendMessage(ChatColor.DARK_RED + "You were sent to the prison while you were away" + (reasons.containsKey(id) ? ": " + reasons.get(id) : ".") + ChatColor.GRAY + " (" + sentence(id) + ")");
+                saveData();
+            }
+        }
+    }
+    private static final String[][] HELP = {
+            {"/prison", "who's inside, lockdown, alarm"},
+            {"/prison jail <player> [cell|vault] [time] [reason]", "lock someone up (30m, 2h, 1d; no time = until released; works on offline players)"},
+            {"/prison release <player>", "let them out"},
+            {"/prison time <player> <time|forever>", "change a sentence"},
+            {"/prison move <player> <cell|vault>", "another cell"},
+            {"/prison info <player>", "cell, time left, reason, who jailed them"},
+            {"/prison tp [player|cell <n>|vault|gate|pit]", "go there"},
+            {"/prison bring <player>", "put an inmate back in their cell"},
+            {"/prison lockdown [on|off]", "seal every door"},
+            {"/prison alarm [off]", "ring the alarm for 30 s"},
+    };
+
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         World w = world();
         if (w == null) { s.sendMessage(ChatColor.RED + "There's no Nether world loaded."); return true; }
         String sub = a.length > 0 ? a[0].toLowerCase(Locale.ROOT) : "list";
+        // an inmate asking: their own sentence
+        if (s instanceof Player ip && inmates.containsKey(ip.getUniqueId())) {
+            UUID id = ip.getUniqueId();
+            ip.sendMessage(ChatColor.DARK_RED + "[Prison] " + ChatColor.GRAY + "You're in " + cellName(inmates.get(id)) + " · " + ChatColor.WHITE + sentence(id)
+                    + (reasons.containsKey(id) ? ChatColor.GRAY + " · for: " + ChatColor.WHITE + reasons.get(id) : ""));
+            return true;
+        }
         if (s instanceof Player sp && !staff(sp)) { s.sendMessage(ChatColor.RED + "Only the prison's staff can do that."); return true; }
         switch (sub) {
-            case "jail" -> {
-                Player t = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : null;
-                if (t == null) { s.sendMessage(ChatColor.RED + "/prison jail <online player> [cell 1-" + (CELLS.size() - 1) + "|vault]"); return true; }
-                int cell;
-                if (a.length > 2 && a[2].equalsIgnoreCase("vault")) cell = -1;
-                else if (a.length > 2) { try { cell = Math.max(1, Math.min(CELLS.size() - 1, Integer.parseInt(a[2]))) - 1; } catch (NumberFormatException ex) { s.sendMessage(ChatColor.RED + "That's not a cell number."); return true; } }
-                else { cell = 0; Set<Integer> used = new HashSet<>(inmates.values()); while (used.contains(cell) && cell < CELLS.size() - 2) cell++; }
-                inmates.put(t.getUniqueId(), cell); inmateNames.put(t.getUniqueId(), t.getName()); saveData();
-                Location to = cellSpot(w, cell);
-                int fc = cell;
-                passing.add(t.getUniqueId());
-                w.getChunkAtAsync(to).thenAccept(c -> { t.leaveVehicle(); t.teleport(to); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(t.getUniqueId()), 5L); });
-                t.sendMessage(ChatColor.DARK_RED + "You've been locked in the prison. " + ChatColor.GRAY + "Nobody mines their way out of here.");
-                s.sendMessage(ChatColor.GOLD + "[Prison] " + t.getName() + " is in " + (fc < 0 ? "the Vault" : "cell " + (fc + 1)) + ".");
-                plugin.getLogger().info("[Prison] " + s.getName() + " jailed " + t.getName() + " (cell " + (fc + 1) + ")");
-            }
-            case "release", "free" -> {
-                if (a.length < 2) { s.sendMessage(ChatColor.RED + "/prison release <player>"); return true; }
-                UUID id = null;
-                for (Map.Entry<UUID, String> e : inmateNames.entrySet()) if (e.getValue().equalsIgnoreCase(a[1]) && inmates.containsKey(e.getKey())) id = e.getKey();
-                if (id == null) { s.sendMessage(ChatColor.RED + a[1] + " isn't an inmate."); return true; }
-                inmates.remove(id); saveData();
-                Player t = Bukkit.getPlayer(id);
-                if (t != null) {
-                    Location out = new Location(w, Infernal.HEAD_X + CX + 0.5, Infernal.FLOOR + 1, Infernal.HEAD_Z - 12 + CZ + 0.5);
-                    passing.add(id);
-                    UUID fid = id;
-                    w.getChunkAtAsync(out).thenAccept(c -> { t.teleport(out); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(fid), 5L); });
-                    t.sendMessage(ChatColor.GOLD + "You've been released.");
+            case "help", "?" -> { s.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "The Prison"); for (String[] h : HELP) s.sendMessage(ChatColor.YELLOW + h[0] + ChatColor.DARK_GRAY + " - " + ChatColor.GRAY + h[1]); }
+            case "jail", "arrest", "lock" -> {
+                if (a.length < 2) { s.sendMessage(ChatColor.RED + "/prison jail <player> [cell 1-" + (CELLS.size() - 1) + "|vault] [time] [reason]"); return true; }
+                Player t = Bukkit.getPlayerExact(a[1]);
+                org.bukkit.OfflinePlayer off = t != null ? t : Bukkit.getOfflinePlayerIfCached(a[1]);
+                if (off == null) { s.sendMessage(ChatColor.RED + "Nobody called " + a[1] + " has played here."); return true; }
+                UUID id = off.getUniqueId();
+                int cell = Integer.MIN_VALUE, i = 2;
+                if (a.length > i && a[i].equalsIgnoreCase("vault")) { cell = -1; i++; }
+                else if (a.length > i && a[i].matches("\\d+") ) { cell = Math.max(1, Math.min(CELLS.size() - 1, Integer.parseInt(a[i]))) - 1; i++; }
+                long dur = 0;
+                if (a.length > i && duration(a[i]) >= 0) { dur = duration(a[i]); i++; }
+                String reason = a.length > i ? String.join(" ", java.util.Arrays.copyOfRange(a, i, a.length)) : null;
+                if (cell == Integer.MIN_VALUE) {
+                    if (inmates.containsKey(id)) cell = inmates.get(id);
+                    else { cell = 0; Set<Integer> used = new HashSet<>(inmates.values()); while (used.contains(cell) && cell < CELLS.size() - 2) cell++; }
                 }
+                String name = off.getName() == null ? a[1] : off.getName();
+                inmates.put(id, cell); inmateNames.put(id, name);
+                if (dur > 0) until.put(id, System.currentTimeMillis() + dur); else until.remove(id);
+                since.put(id, System.currentTimeMillis()); jailers.put(id, s.getName());
+                if (reason != null) reasons.put(id, reason); else reasons.remove(id);
+                if (t != null) {
+                    toCell(w, t, cell);
+                    t.sendMessage(ChatColor.DARK_RED + "You've been locked in the prison" + (reason != null ? " for: " + ChatColor.WHITE + reason : ".") + ChatColor.GRAY + " (" + sentence(id) + ") /prison shows your sentence.");
+                } else pendingCell.add(id);
+                saveData();
+                s.sendMessage(ChatColor.GOLD + "[Prison] " + name + " is in " + cellName(cell) + ChatColor.GRAY + " · " + sentence(id) + (t == null ? " · offline: they go to the cell when they join" : "") + (reason != null ? " · " + reason : ""));
+                plugin.getLogger().info("[Prison] " + s.getName() + " jailed " + name + " (" + cellName(cell) + ", " + sentence(id) + (reason != null ? ", " + reason : "") + ")");
+            }
+            case "release", "free", "unjail" -> {
+                if (a.length < 2) { s.sendMessage(ChatColor.RED + "/prison release <player>"); return true; }
+                UUID id = inmate(a[1]);
+                if (id == null) { s.sendMessage(ChatColor.RED + a[1] + " isn't an inmate."); return true; }
+                free(w, id, "You've been released.");
                 s.sendMessage(ChatColor.GOLD + "[Prison] " + a[1] + " is released.");
                 plugin.getLogger().info("[Prison] " + s.getName() + " released " + a[1]);
+            }
+            case "time", "sentence" -> {
+                UUID id = a.length > 2 ? inmate(a[1]) : null;
+                long dur = a.length > 2 ? duration(a[2]) : -1;
+                if (id == null || dur < 0) { s.sendMessage(ChatColor.RED + "/prison time <inmate> <30m|2h|1d|forever>"); return true; }
+                if (dur > 0) until.put(id, System.currentTimeMillis() + dur); else until.remove(id);
+                saveData();
+                s.sendMessage(ChatColor.GOLD + "[Prison] " + a[1] + ": " + sentence(id) + ".");
+                Player t = Bukkit.getPlayer(id);
+                if (t != null) t.sendMessage(ChatColor.DARK_RED + "[Prison] " + ChatColor.GRAY + "Your sentence changed: " + ChatColor.WHITE + sentence(id));
+            }
+            case "move" -> {
+                UUID id = a.length > 2 ? inmate(a[1]) : null;
+                if (id == null || !(a[2].equalsIgnoreCase("vault") || a[2].matches("\\d+"))) { s.sendMessage(ChatColor.RED + "/prison move <inmate> <cell 1-" + (CELLS.size() - 1) + "|vault>"); return true; }
+                int cell = a[2].equalsIgnoreCase("vault") ? -1 : Math.max(1, Math.min(CELLS.size() - 1, Integer.parseInt(a[2]))) - 1;
+                inmates.put(id, cell); saveData();
+                Player t = Bukkit.getPlayer(id);
+                if (t != null) toCell(w, t, cell); else pendingCell.add(id);
+                s.sendMessage(ChatColor.GOLD + "[Prison] " + a[1] + " moved to " + cellName(cell) + ".");
+            }
+            case "bring", "return" -> {
+                UUID id = a.length > 1 ? inmate(a[1]) : null;
+                Player t = id == null ? null : Bukkit.getPlayer(id);
+                if (t == null) { s.sendMessage(ChatColor.RED + "/prison bring <online inmate>"); return true; }
+                toCell(w, t, inmates.get(id));
+                s.sendMessage(ChatColor.GOLD + "[Prison] " + t.getName() + " is back in " + cellName(inmates.get(id)) + ".");
+            }
+            case "info", "who" -> {
+                UUID id = a.length > 1 ? inmate(a[1]) : null;
+                if (id == null) { s.sendMessage(ChatColor.RED + (a.length > 1 ? a[1] + " isn't an inmate." : "/prison info <inmate>")); return true; }
+                Player t = Bukkit.getPlayer(id);
+                s.sendMessage(ChatColor.GOLD + "[Prison] " + ChatColor.WHITE + inmateNames.get(id) + ChatColor.GRAY + " · " + cellName(inmates.get(id)) + " · " + sentence(id) + (t == null ? " · offline" : inPrison(t.getLocation()) ? " · inside" : " · NOT in the prison right now"));
+                s.sendMessage(ChatColor.GRAY + " jailed by " + jailers.getOrDefault(id, "?") + (since.containsKey(id) ? " " + span(System.currentTimeMillis() - since.get(id)) + " ago" : "") + (reasons.containsKey(id) ? " · for: " + ChatColor.WHITE + reasons.get(id) : ""));
+            }
+            case "tp", "goto" -> {
+                if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
+                Location to;
+                String what = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "gate";
+                if (what.equals("vault")) to = cellSpot(w, -1);
+                else if (what.equals("cell") && a.length > 2 && a[2].matches("\\d+")) to = cellSpot(w, Math.max(1, Math.min(CELLS.size() - 1, Integer.parseInt(a[2]))) - 1);
+                else if (what.matches("\\d+")) to = cellSpot(w, Math.max(1, Math.min(CELLS.size() - 1, Integer.parseInt(what))) - 1);
+                else if (what.equals("pit")) to = new Location(w, (InfernalPrison.PX0 + InfernalPrison.PX1) / 2 + QX + 0.5, DECK + 1 + PY, MZ + CZ + 0.5, 90, 0);
+                else if (what.equals("gate") || what.equals("entrance")) to = new Location(w, InfernalPrison.TX + 8 + QX + 0.5, DECK + 1 + PY, MZ + CZ + 0.5, 90, 0);
+                else {
+                    UUID id = inmate(a[1]);
+                    Player t = id == null ? null : Bukkit.getPlayer(id);
+                    if (id == null) { s.sendMessage(ChatColor.RED + "/prison tp [inmate|cell <n>|vault|gate|pit]"); return true; }
+                    to = t != null ? t.getLocation() : cellSpot(w, inmates.get(id));
+                }
+                passing.add(p.getUniqueId());
+                Location f = to;
+                f.getWorld().getChunkAtAsync(f).thenAccept(c -> { p.teleport(f); Bukkit.getScheduler().runTaskLater(plugin, () -> passing.remove(p.getUniqueId()), 5L); });
             }
             case "lockdown" -> {
                 boolean on = a.length > 1 ? a[1].equalsIgnoreCase("on") : !lockdown;
@@ -783,9 +951,21 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             }
             case "alarm" -> { alarmUntil = a.length > 1 && a[1].equalsIgnoreCase("off") ? 0 : System.currentTimeMillis() + 30000; s.sendMessage(ChatColor.GOLD + "[Prison] alarm " + (alarm() ? "ringing for 30 s" : "off") + "."); }
             default -> {
-                s.sendMessage(ChatColor.GOLD + "[Prison] " + inmates.size() + " inmate(s)" + (lockdown ? ChatColor.DARK_RED + " · LOCKDOWN" : "") + ChatColor.GOLD + " · curtain " + (curtain ? "on" : "off") + " · " + (CELLS.size() - 1) + " cells + the Vault");
-                for (Map.Entry<UUID, Integer> e : inmates.entrySet()) s.sendMessage(ChatColor.GRAY + " - " + inmateNames.getOrDefault(e.getKey(), "?") + ": " + (e.getValue() < 0 ? "the Vault" : "cell " + (e.getValue() + 1)) + (Bukkit.getPlayer(e.getKey()) == null ? " (offline)" : ""));
-                s.sendMessage(ChatColor.GRAY + "/prison jail <player> [cell|vault] · release <player> · lockdown [on|off] · alarm [off]");
+                int page = 1;
+                if (a.length > 1 && a[1].matches("\\d+")) page = Integer.parseInt(a[1]); else if (sub.matches("\\d+")) page = Integer.parseInt(sub);
+                List<UUID> ids = new ArrayList<>(inmates.keySet());
+                int pages = Math.max(1, (ids.size() + 9) / 10);
+                page = Math.max(1, Math.min(pages, page));
+                s.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "The Prison " + ChatColor.GRAY + "· " + ids.size() + " inmate(s) · " + (CELLS.size() - 1) + " cells + the Vault"
+                        + (lockdown ? ChatColor.DARK_RED + " · LOCKDOWN" : "") + (alarm() ? ChatColor.RED + " · ALARM" : ""));
+                for (int i = (page - 1) * 10; i < Math.min(ids.size(), page * 10); i++) {
+                    UUID id = ids.get(i);
+                    Player t = Bukkit.getPlayer(id);
+                    s.sendMessage(ChatColor.GRAY + " " + (t == null ? ChatColor.DARK_GRAY + "○ " : ChatColor.GREEN + "● ") + ChatColor.WHITE + inmateNames.getOrDefault(id, "?") + ChatColor.GRAY + " · " + cellName(inmates.get(id)) + " · " + sentence(id)
+                            + (reasons.containsKey(id) ? " · " + reasons.get(id) : ""));
+                }
+                if (pages > 1) s.sendMessage(ChatColor.DARK_GRAY + "page " + page + "/" + pages + " · /prison list <page>");
+                s.sendMessage(ChatColor.GRAY + "/prison help " + ChatColor.DARK_GRAY + "for every command");
             }
         }
         return true;
@@ -793,9 +973,17 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
-        if (a.length == 1) return List.of("jail", "release", "list", "lockdown", "alarm");
-        if (a.length == 2 && a[0].equalsIgnoreCase("release")) return new ArrayList<>(inmateNames.values());
-        if (a.length == 3 && a[0].equalsIgnoreCase("jail")) return List.of("vault");
-        return null;
+        if (s instanceof Player p && !staff(p)) return List.of();
+        List<String> out = new ArrayList<>();
+        if (a.length == 1) out.addAll(List.of("jail", "release", "time", "move", "info", "tp", "bring", "list", "lockdown", "alarm", "help"));
+        else if (a.length == 2 && a[0].equalsIgnoreCase("jail")) { for (Player o : Bukkit.getOnlinePlayers()) out.add(o.getName()); }
+        else if (a.length == 2 && List.of("release", "free", "time", "move", "info", "bring").contains(a[0].toLowerCase(Locale.ROOT))) { for (UUID id : inmates.keySet()) out.add(inmateNames.getOrDefault(id, "?")); }
+        else if (a.length == 2 && a[0].equalsIgnoreCase("tp")) { out.addAll(List.of("gate", "pit", "vault", "cell")); for (UUID id : inmates.keySet()) out.add(inmateNames.getOrDefault(id, "?")); }
+        else if (a.length == 2 && a[0].equalsIgnoreCase("lockdown")) out.addAll(List.of("on", "off"));
+        else if (a.length == 3 && (a[0].equalsIgnoreCase("jail") || a[0].equalsIgnoreCase("move"))) out.addAll(List.of("vault", "1"));
+        else if (a.length == 3 && a[0].equalsIgnoreCase("time") || a.length == 4 && a[0].equalsIgnoreCase("jail")) out.addAll(List.of("30m", "1h", "6h", "1d", "forever"));
+        String pre = a[a.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(pre));
+        return out;
     }
 }

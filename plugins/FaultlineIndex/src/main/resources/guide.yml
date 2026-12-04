@@ -60,11 +60,12 @@ chapters:
       The Black Market building trades player heads for shulker boxes of loot.
 
       # Tiers
-      Every player has a tier from 1 to 8 (staff set it). A head's value depends on the tier of the player it came from: high-tier heads are worth a lot more.
+      Every player has a tier from 1 to 8, earned in PvP (RANKED). To climb from Tier N: kill 3 different Tier N players, kill the BEST of Tier N (the one with the most kills on their own tier) and kill a Tier N+1 player. Die to your own tier 5 times in a row and you drop one. /rank shows your progress. A head's value depends on the tier of the player it came from: high-tier heads are worth a lot more.
 
       # Commands
       - /stats [player]: kills, deaths, K/D, tier
       - /leaderboard: top killers
+      - /rank [player], /rank best [tier]
       - /tierleaderboard
       - /markethelp
 

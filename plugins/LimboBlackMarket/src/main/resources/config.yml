@@ -1,6 +1,6 @@
 # Limbo SMP - Black Market configuration
 #
-# Tiers are whatever your staff use in /tier set <player> <tier>.
+# Tiers 1-8 are earned in PvP (ranked: below); staff can still /tier set <player> <tier>.
 # Each tier just needs a display-name (used in lore on tagged heads
 # and in /tier get / chat messages). The plugin does NOT auto-generate
 # shulker boxes — you hand those out manually, so what goes in each
@@ -33,6 +33,17 @@ bounty:
   cancel-lock-minutes: 30     # how long before you can take your heads back off a bounty
   same-kingdom-claims: false
   same-ip-claims: false
+
+# 2.0 RANKED TIERS: tiers are earned in PvP. From Tier N you climb to N+1 by killing kills-needed different Tier N
+# players, the BEST of Tier N (the one with the most kills on their own tier) and a Tier N+1 player, in any order.
+# Dying to someone of your own tier losses-to-drop times in a row drops you one. /rank shows your progress.
+ranked:
+  enabled: true
+  kills-needed: 3
+  losses-to-drop: 5
+  loss-reset-on-kill: true    # a kill on your tier or higher breaks the run of deaths
+  same-victim-minutes: 30     # the same player only counts once in this long (no farming one friend)
+  max-tier: 8
 
 tiers:
   "1":

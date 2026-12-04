@@ -28,6 +28,7 @@ public final class LimboBlackMarket extends JavaPlugin {
     private FriendlyFireLogger friendlyFireLogger;
     private Bounties bounties;
     private MissionBoard missionBoard;
+    private Ranked ranked;
     private NamespacedKey headTierKey;
     private NamespacedKey questBookKey;
 
@@ -77,6 +78,9 @@ public final class LimboBlackMarket extends JavaPlugin {
         LimboBlackMarket.addRecipeSafely(QuestBook.recipe(this));
         getServer().getOnlinePlayers().forEach(p -> p.discoverRecipe(questBookKey));
 
+        this.ranked = new Ranked(this); // 2.0: tiers 1-8 earned in PvP
+        getServer().getPluginManager().registerEvents(ranked, this);
+        if (getCommand("rank") != null) { getCommand("rank").setExecutor(ranked); getCommand("rank").setTabCompleter(ranked); }
         TierCommand tierCommand = new TierCommand(this);
         getCommand("tier").setExecutor(tierCommand);
         getCommand("tier").setTabCompleter(tierCommand);
@@ -101,6 +105,7 @@ public final class LimboBlackMarket extends JavaPlugin {
     public void onDisable() {
         if (streakFx != null) try { streakFx.removeAll(); } catch (RuntimeException ignored) { }
         if (missionBoard != null) try { missionBoard.save(); } catch (RuntimeException ignored) { }
+        if (ranked != null) ranked.save();
         if (tierManager != null) {
             tierManager.save();
         }
@@ -115,6 +120,8 @@ public final class LimboBlackMarket extends JavaPlugin {
         }
         SafeYaml.flush(); // let data files still being written finish
     }
+
+    public Ranked getRanked() { return ranked; }
 
     public TierManager getTierManager() {
         return tierManager;

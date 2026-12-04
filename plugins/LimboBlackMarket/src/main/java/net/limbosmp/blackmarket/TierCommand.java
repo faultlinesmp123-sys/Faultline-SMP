@@ -42,6 +42,7 @@ public class TierCommand implements CommandExecutor, TabCompleter {
                 if (p == null) p = Bukkit.getOfflinePlayerIfCached(args[1]);
                 if (p != null && plugin.getTierManager().hasTier(p.getUniqueId())) id = p.getUniqueId();
             }
+            if (id != null && plugin.getRanked() != null) plugin.getRanked().reset(id);
             if (id == null || !plugin.getTierManager().removeTier(id)) {
                 sender.sendMessage(ChatColor.RED + "'" + args[1] + "' isn't on the tier list. "
                         + ChatColor.GRAY + "Use the name (or UUID) exactly as /tierleaderboard shows it.");
@@ -86,6 +87,7 @@ public class TierCommand implements CommandExecutor, TabCompleter {
                             + String.join(", ", plugin.getMarketConfig().getTierNames()));
                     return true;
                 }
+                if (plugin.getRanked() != null) plugin.getRanked().reset(target.getUniqueId());
                 sender.sendMessage(ChatColor.GREEN + "Set " + (target.getName() != null ? target.getName() : args[1])
                         + "'s tier to " + plugin.getMarketConfig().getDisplayName(tierName));
             }

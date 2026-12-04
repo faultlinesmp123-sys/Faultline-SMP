@@ -11,6 +11,10 @@ commands:
     description: Manage a player's Black Market tier
     usage: /tier <set|get|remove> <player> [tier]
     permission: limbomarket.tier
+  rank:
+    description: Your ranked tier progress (kill 3 of your tier, the best of your tier and one tier up to climb)
+    usage: /rank [player|best [tier]|help]
+    aliases: [ranked, tierprogress, progress]
   markethelp:
     description: Show Black Market help
     usage: /markethelp

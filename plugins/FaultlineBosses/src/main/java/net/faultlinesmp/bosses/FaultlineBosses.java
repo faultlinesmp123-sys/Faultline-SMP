@@ -180,7 +180,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     /** 2.0.0: tags of the removed land bosses (Frostbeard, the Twin Eye staff, the Dune worm, vultures, Don, Rocco, Grimtusk, the
      *  land wild bosses): swept on startup so nothing they left behind hangs in a world. */
     static final List<String> OLD_TAGS = List.of("faultline_mortimer", "faultline_icicle_runner", "faultline_mortimer_orb", "faultline_twin_eye",
-            "faultline_dune", "faultline_dune_segment", "faultline_vulture", "faultline_vulture_wild", "faultline_don", "faultline_don_orb",
+            "faultline_don", "faultline_don_orb", // (2.0: the Dune Devourer, the Frostmaw and their Vultures are back)
             "faultline_rocco", "faultline_werner", "faultline_vendetta", "faultline_grimtusk", "faultline_ironhide", "faultline_leviathan_bile",
             "faultline_lich_bolt", "faultline_soul_bolt", "faultline_wild_boulder", "faultline_lich_crystal");
     private static final UUID PACK_ID = UUID.fromString("5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f");
@@ -233,6 +233,78 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             }
             return true;
         });
+        // 2.0: THE DUNE DEVOURER AND THE FROSTMAW ARE BACK (the owner asked for the worm bosses)
+        duneEggKey = new NamespacedKey(this, "dune_egg");
+        frostEggKey = new NamespacedKey(this, "frostmaw_egg");
+        talonKey = new NamespacedKey(this, "talon");
+        idolKey = new NamespacedKey(this, "dune_idol");
+        idolRecipeKey = new NamespacedKey(this, "dune_idol_recipe");
+        try { registerIdolRecipe(); } catch (RuntimeException ex) { getLogger().warning("Dune Idol recipe: " + ex.getMessage()); }
+        getServer().getScheduler().runTaskTimer(this, this::duneSpawnTick, 300L, 600L);
+        getServer().getScheduler().runTaskTimer(this, this::vultureSpawnTick, 200L, 400L);
+        getServer().getScheduler().runTaskTimer(this, () -> safely("Vultures", this::birdTick), 1L, 1L);
+        getCommand("dune").setExecutor((sender, command, label, args) -> {
+            if (!sender.hasPermission("bosses.admin")) { sender.sendMessage(ChatColor.RED + "You don't have permission to do that."); return true; }
+            String sub = args.length > 0 ? args[0].toLowerCase() : "";
+            if (sub.equals("summon") && sender instanceof Player p) {
+                if (dune != null) { sender.sendMessage(ChatColor.RED + "A great worm is already here."); return true; }
+                summonDune(p, args.length > 1 && args[1].equalsIgnoreCase("frost"));
+                sender.sendMessage(ChatColor.GRAY + "(Fight it in survival; creative players don't count as fighters.)");
+            } else if (sub.equals("kill")) {
+                if (dune != null) { dune.removeEverything(); dune = null; sender.sendMessage(ChatColor.GREEN + "Removed the Dune Devourer."); }
+                else sender.sendMessage(ChatColor.GRAY + "The Dune Devourer isn't here.");
+            } else if (sub.equals("egg")) {
+                int amount = 1;
+                Player target = sender instanceof Player p ? p : null;
+                for (int i = 1; i < args.length; i++) {
+                    Player online = Bukkit.getPlayerExact(args[i]);
+                    if (online != null) target = online;
+                    else try { amount = Math.max(1, Math.min(64, Integer.parseInt(args[i]))); } catch (NumberFormatException ignored) { }
+                }
+                if (target == null) { sender.sendMessage(ChatColor.YELLOW + "/dune egg [amount] [player]"); return true; }
+                boolean frostEggWanted = args.length > 1 && args[1].equalsIgnoreCase("frost");
+                ItemStack egg = frostEggWanted ? frostmawEgg() : duneEgg();
+                egg.setAmount(amount);
+                give(target, egg);
+                sender.sendMessage(ChatColor.GREEN + "Gave " + target.getName() + " " + amount + "x " + egg.getItemMeta().getDisplayName() + ChatColor.GREEN + ".");
+            } else if (sub.equals("item") && args.length > 1) {
+                int amount = 1;
+                Player target = sender instanceof Player p ? p : null;
+                for (int i = 2; i < args.length; i++) {
+                    Player online = Bukkit.getPlayerExact(args[i]);
+                    if (online != null) target = online;
+                    else try { amount = Math.max(1, Math.min(64, Integer.parseInt(args[i]))); } catch (NumberFormatException ignored) { }
+                }
+                ItemStack item = args[1].equalsIgnoreCase("talon") ? talon() : args[1].equalsIgnoreCase("idol") ? duneIdol() : null;
+                if (item == null || target == null) { sender.sendMessage(ChatColor.YELLOW + "/dune item <talon|idol> [amount] [player]"); return true; }
+                item.setAmount(amount);
+                give(target, item);
+                sender.sendMessage(ChatColor.GREEN + "Gave " + target.getName() + " " + amount + "x " + item.getItemMeta().getDisplayName() + ChatColor.GREEN + ".");
+            } else if (sub.equals("vulture") && sender instanceof Player p) {
+                // test: spawn one over you, then show exactly which wild-spawn checks pass where you're standing
+                boolean owl = args.length > 1 && args[1].equalsIgnoreCase("owl");
+                org.bukkit.entity.Phantom v = spawnVulture(p.getLocation().add(0, 10, 0), true, owl ? "Snow Owl" : "Vulture");
+                if (v == null || !v.isValid()) sender.sendMessage(ChatColor.RED + "The server refused to spawn it: another plugin or a protected region is blocking phantoms here.");
+                else sender.sendMessage(ChatColor.GREEN + "Spawned a " + (owl ? "Snow Owl" : "Vulture") + " 10 blocks above you. Look up!");
+                Location l = p.getLocation();
+                String biome = l.getBlock().getBiome().getKey().getKey();
+                int sky = l.getBlock().getLightFromSky();
+                long nearby = p.getNearbyEntities(48, 32, 48).stream().filter(e -> e.getScoreboardTags().contains(WILD_VULTURE_TAG)).count();
+                int max = getConfig().getInt("vultures.max-nearby", 3);
+                boolean sandstorm = "SANDSTORM".equals(activeEvent());
+                sender.sendMessage(ChatColor.GOLD + "Wild Vultures, where you're standing:");
+                sender.sendMessage(check(getConfig().getBoolean("vultures.enabled", true), "vultures.enabled is on"));
+                sender.sendMessage(check(survival(p), "you're in Survival/Adventure (not Creative/Spectator)"));
+                sender.sendMessage(check(l.getWorld().getEnvironment() == World.Environment.NORMAL, "you're in the Overworld"));
+                sender.sendMessage(check(l.getWorld().getDifficulty() != Difficulty.PEACEFUL, "difficulty isn't Peaceful"));
+                sender.sendMessage(check(desertAt(l), "you're in a desert or badlands (biome here: " + biome + ")"));
+                sender.sendMessage(check(sky >= 12, "you're under open sky (sky light " + sky + ", needs 12+)"));
+                sender.sendMessage(check(nearby < max, "fewer than " + max + " wild Vultures nearby (" + nearby + " now)"));
+                sender.sendMessage(ChatColor.GRAY + "If all pass: a " + (int) Math.round(100 * getConfig().getDouble(sandstorm ? "vultures.sandstorm-chance" : "vultures.chance", sandstorm ? 0.5 : 0.25))
+                        + "% chance every 20 seconds" + (sandstorm ? " (Sandstorm boost)" : "") + ", 1-2 at a time.");
+            } else sender.sendMessage(ChatColor.YELLOW + "/dune summon [frost] | kill | egg [frost] [amount] [player] | item <talon|idol> [amount] [player] | vulture [owl]");
+            return true;
+        });
         getCommand("kraken").setExecutor((sender, command, label, args) -> {
             String sub = args.length > 0 ? args[0].toLowerCase() : "";
             Player self = sender instanceof Player pl ? pl : null;
@@ -259,7 +331,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             }
             return true;
         });
-        for (String old : List.of("dune_idol_recipe", "suspicious_eye", "twin_eye_staff", "demon_eye_shield", "unholy_arrow")) // 2.0.0: the land bosses' recipes
+        for (String old : List.of("suspicious_eye", "twin_eye_staff", "demon_eye_shield", "unholy_arrow")) // 2.0.0: the land bosses' recipes
             Bukkit.removeRecipe(new NamespacedKey(this, old));
         removeLeftovers();
         getServer().getPluginManager().registerEvents(this, this);
@@ -275,6 +347,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         getServer().getScheduler().runTaskTimer(this, () -> {
             // Each boss updates on its own: an error in one can't freeze the others, and the error is
             // written to the console (at most every 30s per boss) so it can be tracked down.
+            safely("Dune worm", () -> { if (dune != null) dune.tick(); });
             safely("Kraken", () -> { if (kraken != null) kraken.tick(); });
             safely("Diamond Jacob", () -> { if (jacob != null) jacob.tick(); });
             safely("Wild bosses", () -> { if (wild != null) wild.tick(); });
@@ -296,10 +369,11 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         safely("shutdown: Bedrock mirrors", bedrockFx::clearMirrors);
         safely("shutdown: stand-ins", () -> { for (Proxy px : proxies.values()) if (px.stand.isValid()) px.stand.remove(); });
         safely("shutdown: leftovers", this::removeLeftovers);
+        safely("shutdown: Dune worm", () -> { if (dune != null) dune.removeEverything(); });
         safely("shutdown: Kraken", () -> { if (kraken != null) kraken.removeEverything(); });
         safely("shutdown: Diamond Jacob", () -> { if (jacob != null) jacob.removeEverything(); });
         safely("shutdown: Wild bosses", () -> { if (wild != null) wild.shutdown(); });
-        kraken = null; jacob = null;
+        dune = null; kraken = null; jacob = null;
         proxies.clear();
         SafeYaml.flush(); // let data files still being written finish
     }
@@ -504,7 +578,8 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     private static boolean hiddenBody(Entity e) {
         Set<String> t = e.getScoreboardTags();
-        return t.contains(KRAKEN_TAG) || t.contains(KRAKEN_TENT_TAG) || t.contains(KRAKEN_PINK_TAG) || t.contains(KRAKEN_EEL_TAG)
+        return t.contains(DUNE_TAG) || t.contains(DUNE_SEG_TAG) || t.contains(VULTURE_TAG)
+                || t.contains(KRAKEN_TAG) || t.contains(KRAKEN_TENT_TAG) || t.contains(KRAKEN_PINK_TAG) || t.contains(KRAKEN_EEL_TAG)
                 || t.contains(JACOB_TAG) || t.contains(JACOB_BIRD_TAG) || t.contains(JACOB_ORB_TAG);
     }
 
@@ -742,6 +817,191 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         }
     }
 
+    // ===================== THE DUNE DEVOURER (inspired by Calamity/Infernum's Desert Scourge) =====================
+    //
+    // Surfaces during a Sandstorm (deserts/badlands) or a Snowy Day (anywhere snowy): every 30s each
+    // player standing in it has a 0.5% chance. Announced in chat only. A segmented worm (head, body,
+    // tail) that burrows: it steers freely underground and falls in arcs through the air, so it
+    // naturally lunges out and dives back in. Hitting any segment damages it.
+    // Phase 1: Sand Spit, Sand Rush Charge, Sandstorm. Phase 2 (55%): + Ground Slam (twice, with
+    // Sandnadoes). Phase 3 (25%): + Vultures.
+
+    static final String DUNE_TAG = "faultline_dune";
+    static final String DUNE_SEG_TAG = "faultline_dune_segment";
+    static final String VULTURE_TAG = "faultline_vulture";
+    private Dune dune;
+    private long duneCooldownUntil;
+    private NamespacedKey duneEggKey;
+
+    private double dcfg(String key, double def) {
+        return getConfig().getDouble("dune." + key, def);
+    }
+
+    private String activeEvent() {
+        if (Bukkit.getWorlds().isEmpty()) return null;
+        return Bukkit.getWorlds().get(0).getPersistentDataContainer()
+                .get(new NamespacedKey("faultlineevents", "active_event"), PersistentDataType.STRING);
+    }
+
+    private NamespacedKey frostEggKey;
+    private static boolean inTheSnow(Location loc) {
+        String biome = loc.getBlock().getBiome().getKey().getKey();
+        if (biome.contains("desert") || biome.contains("badlands") || biome.contains("ocean")) return false;
+        if (biome.contains("snow") || biome.contains("frozen") || biome.contains("ice") || biome.equals("grove") || biome.contains("jagged")) return true;
+        try { return loc.getBlock().getTemperature() < 0.15; } catch (RuntimeException e) { return false; }
+    }
+
+    boolean tagged(ItemStack item, NamespacedKey key) {
+        if (item == null || !item.hasItemMeta()) return false;
+        Byte tag = item.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.BYTE);
+        return tag != null && tag == (byte) 1;
+    }
+
+    /** A Talon only goes into the Dune Idol; the Idol goes into nothing. */
+    @EventHandler
+    public void onWormCraft(org.bukkit.event.inventory.PrepareItemCraftEvent event) {
+        for (ItemStack ingredient : event.getInventory().getMatrix()) {
+            boolean idolRecipe = event.getRecipe() instanceof org.bukkit.Keyed k && k.getKey().equals(idolRecipeKey);
+            if ((tagged(ingredient, talonKey) && !idolRecipe) || tagged(ingredient, idolKey)) { event.getInventory().setResult(null); return; }
+        }
+    }
+
+    private static boolean desertAt(Location loc) {
+        String b = loc.getBlock().getBiome().getKey().getKey();
+        return b.contains("desert") || b.contains("badlands");
+    }
+
+    /** Every 30 seconds: a survival player on the SURFACE of a desert / badlands may wake the Dune Devourer
+     *  (`dune.spawn-chance` 0.0008, x8 in a Sandstorm), one on snowy ground the Frostmaw (`dune.frost-spawn-chance` 0.0006). */
+    private void duneSpawnTick() {
+        if (dune != null || System.currentTimeMillis() < duneCooldownUntil || !getConfig().getBoolean("dune.enabled", true)) return;
+        boolean sandstorm = "SANDSTORM".equals(activeEvent());
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!survival(p) || p.getWorld().getEnvironment() != World.Environment.NORMAL || p.getWorld().getDifficulty() == Difficulty.PEACEFUL) continue;
+            if (p.getWorld().getName().equals("faultline_deep") || p.getWorld().getName().equals("Faultline_flat")) continue;
+            Location l = p.getLocation();
+            if (l.getBlockY() < l.getWorld().getHighestBlockYAt(l) - 3) continue;   // out in the open, not in a cave under the sand
+            boolean inSand = desertAt(l), inSnow = !inSand && inTheSnow(l);
+            if (!inSand && !inSnow) continue;
+            double chance = inSand ? Math.min(0.005, dcfg("spawn-chance", 0.0008)) * (sandstorm ? 8 : 1) : dcfg("frost-spawn-chance", 0.0006);
+            if (random.nextDouble() >= chance) continue;
+            summonDune(p, inSnow);
+            return;
+        }
+    }
+
+    void summonDune(Player near, boolean frost) {
+        try {
+            dune = new Dune(near, frost);
+        } catch (RuntimeException e) {
+            dune = null;
+            getLogger().log(java.util.logging.Level.SEVERE, "[Dune worm] couldn't be summoned (nothing was left behind):", e);
+            near.sendMessage(ChatColor.RED + "The worm couldn't be summoned. (The error is in the server console.)");
+            return;
+        }
+        if (!dune.head().hitbox.isValid()) { dune.removeEverything(); dune = null; return; }
+        // chat only: the rumble under your feet is the real warning
+        Bukkit.broadcastMessage(dune.tint() + "" + ChatColor.BOLD + "The ground trembles beneath " + near.getName() + "... "
+                + (frost ? ChatColor.WHITE + "the Frostmaw is rising!" : ChatColor.YELLOW + "the Dune Devourer is rising!"));
+    }
+
+
+    ItemStack frostmawEgg() {
+        ItemStack item = new ItemStack(Material.POLAR_BEAR_SPAWN_EGG);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.AQUA + "" + ChatColor.BOLD + "Frostmaw Spawn Egg");
+        meta.setLore(List.of(ChatColor.GRAY + "Use it to summon the Frostmaw", ChatColor.GRAY + "right under you."));
+        meta.getPersistentDataContainer().set(frostEggKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    ItemStack duneEgg() {
+        ItemStack item = new ItemStack(Material.SILVERFISH_SPAWN_EGG);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "Dune Devourer Spawn Egg");
+        meta.setLore(List.of(ChatColor.GRAY + "Use it to summon the Dune Devourer", ChatColor.GRAY + "right under you."));
+        meta.getPersistentDataContainer().set(duneEggKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    @EventHandler
+    public void onDuneEgg(PlayerInteractEvent event) {
+        boolean frostEgg = tagged(event.getItem(), frostEggKey);
+        if (event.getHand() != EquipmentSlot.HAND || !(tagged(event.getItem(), duneEggKey) || frostEgg)) return;
+        event.setUseInteractedBlock(Result.DENY);
+        event.setUseItemInHand(Result.DENY);
+        Action a = event.getAction();
+        if (a != Action.RIGHT_CLICK_BLOCK && a != Action.RIGHT_CLICK_AIR) return;
+        Player p = event.getPlayer();
+        if (dune != null) { p.sendMessage(ChatColor.RED + "A great worm is already here."); return; }
+        summonDune(p, frostEgg);
+        if (dune == null) return;
+        if (p.getGameMode() != GameMode.CREATIVE) {
+            ItemStack hand = p.getInventory().getItemInMainHand();
+            hand.setAmount(hand.getAmount() - 1);
+        } else {
+            p.sendMessage(ChatColor.GRAY + "(Fight it in survival; creative players don't count as fighters.)");
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onDuneEggDispense(org.bukkit.event.block.BlockDispenseEvent event) {
+        if (tagged(event.getItem(), duneEggKey) || tagged(event.getItem(), frostEggKey)) event.setCancelled(true);
+    }
+
+    private class DShot {
+        final ItemDisplay display;
+        Vector pos, vel;
+        final double gravity, damage;
+        int life;
+        final int maxLife;
+        DShot(Vector pos, Vector vel, double gravity, double damage, int maxLife) {
+            this.pos = pos; this.vel = vel; this.gravity = gravity; this.damage = damage; this.maxLife = maxLife;
+            this.display = spawnDisplay(pos.toLocation(dune.world), dune.frost ? "frost_blast" : "sand_blast", 1.3f, 1, Display.Billboard.CENTER);
+        }
+    }
+
+    private class Seg {
+        Vector pos;
+        final ItemDisplay display;
+        final Slime hitbox;
+        final String model;
+        boolean wasInGround;
+        Seg(Vector pos, String model, World world, boolean head, String bossName) {
+            this.pos = pos;
+            this.model = model;
+            Location at = pos.toLocation(world);
+            this.display = spawnDisplay(at, model, (float) dcfg("model-scale", 2.2), 2, Display.Billboard.FIXED);
+            this.hitbox = (Slime) world.spawnEntity(at, EntityType.SLIME, false);
+            try {
+                hitbox.setSize(3); // ~1.6 blocks, then scaled to match the model
+                setupHitbox(hitbox, head ? dcfg("health", 1100) : 1024, head ? DUNE_TAG : DUNE_SEG_TAG, bossName);
+            } catch (RuntimeException e) { // this piece failed: remove it, then let the worm clean up the rest
+                display.remove(); hitbox.remove();
+                throw e;
+            }
+            AttributeInstance sc = hitbox.getAttribute(Attribute.SCALE);
+            if (sc != null) sc.setBaseValue(head ? dcfg("hitbox-scale", 1.25) : dcfg("body-hitbox-scale", 1.5));
+            // BUG FIX: body hits are passed to the head; with the normal ~half-second hit cooldown,
+            // hits from several players on different segments were mostly ignored.
+            if (head) hitbox.setMaximumNoDamageTicks((int) dcfg("head-hit-cooldown-ticks", 5));
+            proxy(hitbox, display, EntityType.SILVERFISH, head ? 4.5 : 3.8);
+        }
+        double half() {
+            AttributeInstance sc = hitbox.getAttribute(Attribute.SCALE);
+            return 0.78 * (sc == null ? 1 : sc.getValue());
+        }
+    }
+
+    private class Sandnado {
+        Vector pos;
+        final Vector drift;
+        int life;
+        Sandnado(Vector pos, Vector drift) { this.pos = pos; this.drift = drift; }
+    }
+
     // =====================================================================================================
     //  THE KRAKEN: drop a Bait Worm into a Deep Ocean. 2,200 health, 30% defense, 3 phases, 11 moves.
     // =====================================================================================================
@@ -752,6 +1012,1328 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     private Kraken kraken;
     private boolean krakenNormalOnly; // boss form: no Abyssal Kraken
     private long krakenCooldownUntil;
+
+    private class Dune {
+        final World world;
+        final List<Seg> segs = new ArrayList<>();
+        final BossBar bar;
+        Vector vel = new Vector(0, 0, 0);
+        int phase = 1, attack = -1, t, ticksAlive, intro = 60, transition, lonely, deathTicks, sub, count;
+        boolean dying, leaving, flying; // flying = ignore gravity (used by some attacks)
+        final Set<UUID> fighters = new HashSet<>(), down = new HashSet<>();
+        final Map<UUID, Integer> hitCooldown = new HashMap<>();
+        final List<DShot> shots = new ArrayList<>();
+        final List<Sandnado> nados = new ArrayList<>();
+        final List<Vector> marks = new ArrayList<>();   // Spine Volley: where the spines will burst
+        final List<LivingEntity> vultures = new ArrayList<>();
+        final Map<UUID, Long> musicUntil = new HashMap<>();
+        UUID target;
+        Vector aim, side;
+        Material surface; // sand or snow, for the burrow spray
+        int jaw;                   // ticks the mouth stays open (roar, spit, charge, slam)
+        String headModel;
+        final boolean frost;       // true = the Frostmaw (Snowy Day), false = the Dune Devourer (Sandstorm)
+        String pre() { return frost ? "frostmaw_" : "dune_"; }
+        String name() { return frost ? "The Frostmaw" : "The Dune Devourer"; }
+        ChatColor tint() { return frost ? ChatColor.AQUA : ChatColor.GOLD; }
+        Color dust() { return frost ? Color.fromRGB(215, 238, 255) : Color.fromRGB(214, 180, 110); }
+        /** The Frostmaw's hits freeze and slow you. */
+        void chill(Player p) {
+            if (!frost) return;
+            p.setFreezeTicks(Math.min(p.getMaxFreezeTicks() + 40, p.getFreezeTicks() + 50));
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 50, 1));
+        }
+
+        Dune(Player near, boolean frost) {
+            this.world = near.getWorld();
+            this.frost = frost;
+            this.headModel = pre() + "head";
+            this.surface = frost ? Material.SNOW_BLOCK : Material.SAND;
+            int n = (int) dcfg("segments", 22);
+            double spacing = dcfg("spacing", 1.8);
+            Vector start = near.getLocation().toVector().add(new Vector(0, -10, 0)); // coiled up underground, right below you
+            try {
+                for (int i = 0; i < n; i++) {
+                    String model = pre() + (i == 0 ? "head" : i == n - 1 ? "tail" : "body");
+                    segs.add(new Seg(start.clone().add(new Vector(0, -i * spacing, 0)), model, world, i == 0, name()));
+                }
+            } catch (RuntimeException e) { // BUG FIX: never leave a half-built worm stuck in the world
+                for (Seg sg : segs) { if (sg.display.isValid()) sg.display.remove(); if (sg.hitbox.isValid()) sg.hitbox.remove(); }
+                throw e;
+            }
+            bar = Bukkit.createBossBar(tint() + "" + ChatColor.BOLD + name(), frost ? BarColor.BLUE : BarColor.YELLOW, BarStyle.SEGMENTED_20);
+            for (Player p : world.getPlayers()) if (survival(p) && p.getLocation().distanceSquared(near.getLocation()) < 48 * 48) fighters.add(p.getUniqueId());
+            if (survival(near)) fighters.add(near.getUniqueId());
+            target = near.getUniqueId();
+        }
+
+        Seg head() { return segs.get(0); }
+
+        /** The head hitbox's real max health (the server may cap it below the configured health). */
+        double hitboxMax() {
+            AttributeInstance m = head().hitbox.getAttribute(Attribute.MAX_HEALTH);
+            return m != null ? Math.max(1, m.getValue()) : dcfg("health", 1100);
+        }
+
+        /** Hits are scaled by this, so killing it always takes its full configured health (1,100) even under the cap. */
+        double healthScale() { return Math.min(1, hitboxMax() / dcfg("health", 1100)); }
+        Vector hp() { return head().pos; }
+
+        // ---------- fighters (same rules as the other bosses) ----------
+        void join(Player p) { if (!survival(p)) return; fighters.add(p.getUniqueId()); down.remove(p.getUniqueId()); }
+        void fighterDied(Player p) {
+            if (!fighters.contains(p.getUniqueId()) || dying || leaving) return;
+            down.add(p.getUniqueId());
+            if (active().isEmpty()) leave(tint() + name() + (frost ? " sinks back beneath the snow, well fed." : " sinks back beneath the sand, well fed."));
+        }
+        List<Player> active() {
+            List<Player> list = new ArrayList<>();
+            for (UUID id : fighters) {
+                if (down.contains(id)) continue;
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || p.isDead() || !survival(p) || !p.getWorld().equals(world)) continue;
+                if (p.getLocation().toVector().distanceSquared(hp()) > 110 * 110) continue;
+                list.add(p);
+            }
+            return list;
+        }
+        Player current() {
+            Player p = target == null ? null : Bukkit.getPlayer(target);
+            if (p != null && active().contains(p)) return p;
+            List<Player> a = active();
+            if (a.isEmpty()) return null;
+            p = a.get(random.nextInt(a.size()));
+            target = p.getUniqueId();
+            return p;
+        }
+        Vector eye(Player p) { return p.getLocation().toVector().add(new Vector(0, 1.2, 0)); }
+        boolean solidAt(Vector v) { return world.getBlockAt(v.toLocation(world)).getType().isSolid(); }
+        /**
+         * The ground surface at (x, z), relative to fromY. BUG FIX: this only looked DOWN from 3 blocks above, so once
+         * the worm was more than 3 blocks deep (charging into a hill, dune, mesa or wall) it never saw the real surface,
+         * answered "3 blocks below you", and a Sand Rush dove 1.2 blocks every tick (up to ~54 blocks down).
+         * Now: from inside the ground it climbs to the top; from the air it finds the floor below. Also rounds
+         * correctly below y=0, and over a hole or the void it stays level instead of sinking.
+         */
+        /**
+         * 1.8.3: the ground is the LOWEST of the column and four spots 2 blocks round it, so a 1-wide pillar someone
+         * built to stand on (or a lone tree trunk, a fence post) isn't "ground": the worm used to tunnel up it and tower
+         * over the sand. Real hills (wider than that) still count.
+         */
+        double groundY(double x, double z, double fromY) {
+            double g = columnY(x, z, fromY);
+            for (int[] o : new int[][]{{2, 0}, {-2, 0}, {0, 2}, {0, -2}}) g = Math.min(g, columnY(x + o[0], z + o[1], fromY));
+            return g;
+        }
+
+        double columnY(double x, double z, double fromY) {
+            int bx = (int) Math.floor(x), bz = (int) Math.floor(z), y = (int) Math.floor(fromY);
+            int min = world.getMinHeight(), max = world.getMaxHeight() - 1;
+            y = Math.max(min, Math.min(max, y));
+            if (world.getBlockAt(bx, y, bz).getType().isSolid()) {
+                for (int up = 0; up < 128 && y < max; up++, y++) if (!world.getBlockAt(bx, y + 1, bz).getType().isSolid()) return y + 1;
+                return fromY;
+            }
+            // far enough for players flying with Rocket Boots
+            for (int down = 0; down < 128 && y > min; down++, y--) if (world.getBlockAt(bx, y - 1, bz).getType().isSolid()) return y;
+            return fromY;
+        }
+
+        /**
+         * BUG FIX: "the surface" used to be the HIGHEST block in the column, which in a cave or an
+         * underground arena is the top of the ceiling. The worm thought it was buried far too deep and
+         * got pushed up forever while steering back down at you: it bobbed in place. Now it's the first
+         * open air ABOVE the worm (the floor you're standing on). None within 24 blocks: where it is.
+         */
+        double surfaceAbove(Vector at) {
+            int x = (int) Math.floor(at.getX()), z = (int) Math.floor(at.getZ()), y0 = (int) Math.floor(at.getY());
+            int max = world.getMaxHeight();
+            for (int y = y0; y < y0 + 96 && y < max; y++) { // BUG FIX: used to give up past 24 blocks deep
+                if (!world.getBlockAt(x, y, z).getType().isSolid()) return y;
+            }
+            return at.getY();
+        }
+
+        /** Steer toward a point: `turn` is how sharply it can change direction, `speed` its cruising speed. */
+        void steer(Vector goal, double speed, double turn) {
+            Vector want = goal.clone().subtract(hp());
+            if (want.lengthSquared() < 0.01) return;
+            want.normalize().multiply(speed);
+            Vector d = want.subtract(vel).multiply(turn);
+            // 1.8.3: in the open air (not burrowing, and no move holding it up) it can't pull itself UP: steering toward
+            // anything above it countered gravity, so a target up high (someone on a pillar, a ring set at their height)
+            // kept it hovering. In the air it can only bend its arc sideways and down.
+            boolean buried = solidAt(hp()) && hp().getY() < groundY(hp().getX(), hp().getZ(), hp().getY()) + 0.5;
+            if (!flying && !buried && d.getY() > 0) d.setY(0);
+            vel.add(d);
+        }
+
+        // ---------- main loop ----------
+        void tick() {
+            ticksAlive++;
+            if (dying) { deathTick(); return; }
+            if (leaving) { leaveTick(); return; }
+            if (!head().hitbox.isValid()) { removeEverything(); dune = null; return; }
+            double engage = dcfg("engage-radius", 48);
+            for (Player p : world.getPlayers()) if (survival(p) && !p.isDead() && p.getLocation().toVector().distanceSquared(hp()) < engage * engage) join(p);
+            List<Player> a = active();
+            if (a.isEmpty() && pilot(this) == null) {
+                vel.multiply(0.9);
+                if (++lonely > 400) { leave(tint() + name() + " loses interest and burrows away."); return; }
+            } else lonely = 0;
+
+            if (ticksAlive % 10 == 0) part("music", this::musicTick); // first: nothing below can ever stop the music
+            Player pl = pilot(this);
+            Player target = pl != null ? pilotTarget(pl, a) : current();
+            // BUG FIX: an error partway through a move used to freeze the whole worm FOREVER (the move's timer only
+            // advances at its end, so the same step failed every tick, and nothing after it (physics, projectiles,
+            // drawing) ever ran again). Now a failing move is logged and skipped, and every part below runs on its own.
+            try {
+                if (intro > 0) introTick(target);
+                else {
+                    checkPhase();
+                    if (transition > 0) { transition--; steer(target == null ? hp() : underFoot(target), 0.4, 0.08); }
+                    else if (pl != null && attack < 0) pilotIdle(pl); // boss form: it tunnels along under the admin
+                    else if (target != null) attackTick(target);
+                    else flying = false; // no target: never left hovering mid-move (the frozen "pillar")
+                }
+                failStreak = 0;
+            } catch (RuntimeException e) {
+                logPart("move " + attack + " (step " + sub + ", tick " + t + ")", e);
+                intro = 0; flying = false;
+                next(); // skip the broken move instead of repeating it forever
+                if (++failStreak > 100) { leave(tint() + name() + " burrows away."); return; } // failsafe: never stands frozen
+            }
+            part("physics", this::physics);
+            part("body", this::follow);
+            if (intro <= 0) part("contact damage", () -> contactDamage(a));
+            part("projectiles", () -> tickShots(a));
+            part("sandnadoes", () -> tickNados(a));
+            vultures.removeIf(v -> !v.isValid() || v.isDead());
+            if (ticksAlive % 40 == 0) for (LivingEntity bird : vultures) { // stay on the fight, never drift off
+                if (!(bird instanceof org.bukkit.entity.Phantom v)) continue;
+                Player f = null; double best = Double.MAX_VALUE;
+                for (Player p : active()) { double dd = p.getLocation().distanceSquared(v.getLocation()); if (dd < best) { best = dd; f = p; } }
+                if (f == null) continue;
+                if (v.getTarget() == null || !v.getTarget().equals(f)) v.setTarget(f);
+                v.setAnchorLocation(f.getLocation().add(0, 8, 0));
+            }
+            part("drawing", this::render);
+            if (pilot(this) == null) part("watchdog", () -> watchdog(a));
+            if (pilot(this) == null) part("progress watchdog", () -> progressWatchdog(a));
+            hitCooldown.replaceAll((k, v) -> v - 1);
+            hitCooldown.values().removeIf(v -> v <= 0);
+            part("boss bar", this::updateBar);
+        }
+
+        int failStreak;
+        final Map<String, Long> partErrorLog = new HashMap<>();
+
+        /** Runs one part of the worm's update; if it errors, it's logged and the rest of the worm keeps going. */
+        void part(String what, Runnable r) {
+            try { r.run(); } catch (RuntimeException e) { logPart(what, e); }
+        }
+
+        void logPart(String what, RuntimeException e) {
+            long now = System.currentTimeMillis();
+            if (now - partErrorLog.getOrDefault(what, 0L) < 30000) return; // at most every 30 seconds per part
+            partErrorLog.put(what, now);
+            getLogger().log(java.util.logging.Level.SEVERE, "[Dune worm] " + name() + ": error in " + what + " (skipped, it keeps going; please report this):", e);
+        }
+
+        /** Underground it steers freely; in the air, gravity pulls it into an arc (unless an attack is flying it). */
+        int highFor;
+
+        void physics() {
+            // 1.8.3: "in the ground" = in a solid block that's really in the ground, not up inside a 1-wide pillar someone
+            // built (it burst up the column at them with no gravity): above the real ground, gravity works
+            boolean inGround = solidAt(hp()) && hp().getY() < groundY(hp().getX(), hp().getZ(), hp().getY()) + 0.5;
+            // 1.8.3 safety net: a worm belongs in the ground. Held up (gravity off) more than 4 blocks over the ground for
+            // over 1.5 s = gravity back on, whatever the move wanted
+            if (flying && !inGround && hp().getY() > groundY(hp().getX(), hp().getZ(), hp().getY()) + 4) {
+                if (++highFor > dcfg("max-hover-ticks", 30)) { flying = false; vel.setY(Math.min(vel.getY(), 0)); }
+            } else highFor = 0;
+            if (inGround && !flying) { // never burrows deep out of reach: pushed back up past the max depth
+                double top = Math.min(surfaceAbove(hp()), groundY(hp().getX(), hp().getZ(), hp().getY())); // (1.8.3: a pillar over it isn't "deep")
+                // BUG FIX: this SET its vertical speed to +0.08 (up) every tick past 3 blocks deep, cancelling any dive.
+                // Ambush wants to go 4+ blocks deep, so it could never get there and bobbed at the surface for 2.5s.
+                // Now: a deliberate dive is allowed deeper, and the push adds lift instead of overriding its speed.
+                double maxDepth = (attack == 5 && sub == 0) ? 9 : dcfg("max-burrow-depth", 3);
+                double depth = top - hp().getY();
+                // (1.8.3: only to lift a worm that's too deep, never on top of a burst already going up: it stacked onto
+                // the Ambush eruption and threw it 20 blocks into the air)
+                if (depth > maxDepth && vel.getY() < 0.3) vel.setY(Math.min(0.3, vel.getY() + Math.min(0.25, 0.06 + (depth - maxDepth) * 0.02)));
+            }
+            if (!inGround && !flying) {
+                vel.setY(vel.getY() - dcfg("gravity", 0.045));
+                if (vel.getY() < -1.4) vel.setY(-1.4);
+            }
+            double max = dcfg("max-speed", 1.3);
+            if (vel.length() > max) vel.normalize().multiply(max);
+            hp().add(vel);
+        }
+
+        /** Each segment follows the one in front of it at a fixed spacing, like a chain. */
+        void follow() {
+            double spacing = dcfg("spacing", 1.8);
+            for (int i = 1; i < segs.size(); i++) {
+                Vector lead = segs.get(i - 1).pos, me = segs.get(i).pos;
+                Vector d = me.clone().subtract(lead);
+                if (d.lengthSquared() < 0.0001) d = new Vector(0, -1, 0);
+                segs.get(i).pos = lead.clone().add(d.normalize().multiply(spacing));
+            }
+            // sand (or snow) sprays wherever a segment breaks the surface
+            for (Seg s : segs) {
+                boolean in = solidAt(s.pos);
+                if (in != s.wasInGround && ticksAlive > 2) {
+                    Location l = s.pos.toLocation(world);
+                    world.spawnParticle(Particle.BLOCK, l, 18, 0.6, 0.3, 0.6, 0, surface.createBlockData());
+                    if (s == head()) world.playSound(l, surface == Material.SAND ? org.bukkit.Sound.BLOCK_SAND_BREAK : org.bukkit.Sound.BLOCK_SNOW_BREAK, 1.6f, 0.6f);
+                }
+                s.wasInGround = in;
+            }
+        }
+
+        // ---------- intro: rumbling, then it bursts out from under you ----------
+        void introTick(Player target) {
+            intro--;
+            if (target == null) return;
+            Vector feet = target.getLocation().toVector();
+            if (intro > 0) {
+                flying = true;
+                vel = new Vector();
+                hp().setX(feet.getX()); hp().setZ(feet.getZ()); hp().setY(groundY(feet.getX(), feet.getZ(), feet.getY() + 0.5) - 9); // (under the ground, not 9 under their feet)
+                if (intro % 3 == 0) {
+                    for (int i = 0; i < 6; i++) {
+                        double ang = random.nextDouble() * Math.PI * 2, r = random.nextDouble() * 4;
+                        Location l = target.getLocation().add(Math.cos(ang) * r, 0.1, Math.sin(ang) * r);
+                        world.spawnParticle(Particle.BLOCK, l, 6, 0.2, 0.1, 0.2, 0.05, surface.createBlockData());
+                    }
+                }
+                if (intro % 10 == 0) world.playSound(target.getLocation(), org.bukkit.Sound.ENTITY_WARDEN_DIG, 1.5f, 0.6f);
+            } else { // burst out from behind, arcing over you
+                flying = false;
+                Vector behind = target.getLocation().getDirection().setY(0);
+                if (behind.lengthSquared() < 0.01) behind = new Vector(1, 0, 0);
+                hp().add(behind.normalize().multiply(-5));
+                vel = new Vector(0, 1.25, 0).add(behind.multiply(0.25));
+                world.playSound(target.getLocation(), org.bukkit.Sound.ENTITY_RAVAGER_ROAR, 3f, 0.6f);
+                world.playSound(target.getLocation(), org.bukkit.Sound.ENTITY_ENDER_DRAGON_GROWL, 1.5f, 1.4f);
+            }
+        }
+
+        void pilotIdle(Player pl) {
+            flying = false;
+            Location f = pl.getLocation();
+            Vector ahead = f.getDirection().setY(0);
+            Vector goal = f.toVector().add(ahead.lengthSquared() > 1e-4 ? ahead.normalize().multiply(3) : new Vector());
+            goal.setY(groundY(goal.getX(), goal.getZ(), f.getY()) - dcfg("travel-depth", 2.5));
+            steer(goal, dcfg("max-speed", 0.8) * 0.8, 0.12);
+            if (morphQueued(this)) next();
+        }
+
+        void next() {
+            if (pilot(this) != null) { attack = takeMove(this); t = 0; sub = 0; count = 0; flying = false; target = null; return; } // boss form
+            // 2.0 overhaul: three new moves (8 Spine Volley, 9 the Coil from phase 2, 10 Triple Breach in phase 3)
+            int[] pool = phase == 1 ? new int[]{0, 0, 1, 2, 5, 8, 8} : phase == 2 ? new int[]{0, 1, 2, 3, 3, 5, 6, 8, 9, 9} : new int[]{0, 1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 10};
+            int pick;
+            do pick = pool[random.nextInt(pool.length)]; while (pick == attack && pool.length > 1);
+            if (pick == 4 && vultures.size() >= 8) pick = 0;
+            attack = pick; t = 0; sub = 0; count = 0; flying = false; target = null;
+        }
+
+        void attackTick(Player target) {
+            if (attack < 0) { next(); return; }
+            Vector tp = eye(target);
+            double dist = tp.distance(hp());
+            switch (attack) {
+                case 0 -> { // SAND SPIT: sharp-turning chase; from range, rings of 7 Sand Blasts
+                    // BUG FIX: up close it steered straight at your eyes (just above the ground) with a very weak turn.
+                    // Gravity pulled it down in the air and it steered back up in the ground, so it PARKED at your feet,
+                    // bobbing at the surface (simulated: median 1.7 blocks from you at a quarter of its speed, and 77% of
+                    // all watchdog rescues). Now it travels under the ground, then BREACHES: bursts up through you and
+                    // past, arcs back down, and lines up again.
+                    Vector under = tp.clone().setY(groundY(tp.getX(), tp.getZ(), tp.getY()) - dcfg("travel-depth", 2.5));
+                    // BUG FIX: on a bridge or thin platform over open air, "under your floor" is in the AIR, so the worm could
+                    // never get buried and never breached (it just bobbed under the bridge). Use the real ground below instead.
+                    if (!solidAt(under)) under.setY(groundY(tp.getX(), tp.getZ(), under.getY()) - dcfg("travel-depth", 2.5));
+                    count++;
+                    if (sub == 1) { // the breach: up through you and past
+                        flying = true;
+                        jaw = Math.max(jaw, 2);
+                        vel = aim.clone().multiply(dcfg("breach-speed", 1.15));
+                        // BUG FIX: the fan only fired from the air at long range, but the worm now closes in underground, so
+                        // "Sand Spit" almost never spat. It spits a fan at the top of every breach.
+                        if (count == 9) fan(hp(), tp, 7, dcfg("spit-spread-degrees", 40), 0.55, dcfg("blast-damage", 6));
+                        // (1.8.3: never flies on up to someone standing high: past 6 above the ground, gravity takes it)
+                        if (count >= 14 || hp().getY() > groundY(hp().getX(), hp().getZ(), hp().getY()) + dcfg("breach-max-height", 6)) {
+                            flying = false; sub = 2; count = 0;
+                            vel.setY(Math.min(vel.getY(), 0.4)); // (it was still going up at full speed: another 15 blocks)
+                        }
+                    } else if (sub == 2) { // dives back under and lines up again
+                        steer(under, dcfg("spit-speed", 0.75), 0.14);
+                        if (count >= 25) { sub = 0; count = 0; }
+                    } else {
+                        steer(under, dcfg("spit-speed", 0.75), 0.14);
+                        if (dist < 10 && solidAt(hp())) { // close and buried: breach!
+                            aim = tp.clone().subtract(hp());
+                            if (aim.lengthSquared() < 0.01) aim = new Vector(0, 1, 0);
+                            aim.normalize();
+                            if (aim.getY() < 0.35) aim.setY(0.35).normalize(); // always bursts UP out of the ground
+                            sub = 1; count = 0;
+                            roar(1.2f);
+                        }
+                    }
+                    // BUG FIX: this ring was fired flat at the head's height, so it missed whenever the head was
+                    // above or below you, and underground the shots died in the dirt. Now: a fan of 7 aimed at you,
+                    // only when the head is out in the open.
+                    if (dist > 12 && t % 27 == 0 && !solidAt(hp())) fan(hp(), tp, 7, dcfg("spit-spread-degrees", 40), 0.55, dcfg("blast-damage", 6));
+                    if (t >= 120) next();
+                }
+                case 1 -> { // SAND RUSH CHARGE: sinks to your side, then charges underground, spraying blasts up
+                    if (sub == 0) {
+                        if (t == 0 || side == null) { side = new Vector(-(tp.getZ() - hp().getZ()), 0, tp.getX() - hp().getX()); if (side.lengthSquared() < 0.01) side = new Vector(1, 0, 0); side.normalize(); }
+                        double gy = groundY(tp.getX(), tp.getZ(), tp.getY());
+                        steer(tp.clone().add(side.clone().multiply(14)).setY(gy - 2), 0.7, 0.12);
+                        if (solidAt(hp()) && hp().getY() < gy - 1) {
+                            sub = 1; t = 0;
+                            aim = tp.clone().subtract(hp()).setY(0);
+                            if (aim.lengthSquared() < 0.01) aim = side.clone().multiply(-1);
+                            aim.normalize();
+                            roar(1.0f);
+                        } else if (t > 100) next(); // took too long to get into the ground
+                    } else {
+                        flying = true;
+                        jaw = Math.max(jaw, 2); // mouth open the whole charge
+                        double gy = groundY(hp().getX(), hp().getZ(), hp().getY());
+                        vel = aim.clone().multiply(dcfg("rush-speed", 1.0));
+                        hp().setY(hp().getY() + ((gy - dcfg("rush-depth", 1.0)) - hp().getY()) * 0.3); // just under the surface
+                        if (t % 5 == 0) {
+                            Vector up = hp().clone().setY(gy + 0.2);
+                            shots.add(new DShot(up, new Vector(random.nextGaussian() * 0.12, 0.85 + random.nextDouble() * 0.25, random.nextGaussian() * 0.12),
+                                    0.04, dcfg("blast-damage", 6), 80));
+                            world.spawnParticle(Particle.BLOCK, up.toLocation(world), 25, 0.3, 1.2, 0.3, 0.05, surface.createBlockData()); // sand geyser
+                        }
+                        if (t >= 45) { flying = false; vel = aim.clone().multiply(0.6).setY(0.8); next(); }
+                    }
+                }
+                case 2 -> { // SANDSTORM: wind and dust; groups of 3 blasts sweep in from your sides while it prowls
+                    // circles around you just under the surface (it used to crawl so slowly it looked frozen)
+                    double ang = t * 0.05;
+                    Vector ring = tp.clone().add(new Vector(Math.cos(ang) * 10, 0, Math.sin(ang) * 10));
+                    ring.setY(groundY(ring.getX(), ring.getZ(), tp.getY()) - 2.5); // (1.8.3: under the ground there, not 2.5 under their head)
+                    steer(ring, dcfg("sandstorm-prowl-speed", 0.6), 0.1);
+                    if (t % 4 == 0) for (Player p : active())
+                        { p.spawnParticle(Particle.DUST, p.getLocation().add(0, 1.5, 0), 20, 6, 2, 6, 0, new Particle.DustOptions(dust(), 2.2f));
+                          if (frost) p.spawnParticle(Particle.SNOWFLAKE, p.getLocation().add(0, 2, 0), 30, 7, 3, 7, 0.05); } // whiteout
+                    if (t % 10 == 0) {
+                        List<Player> a = active();
+                        Player p = a.isEmpty() ? target : a.get(random.nextInt(a.size()));
+                        Vector across = new Vector(random.nextBoolean() ? 1 : -1, 0, 0);
+                        if (random.nextBoolean()) across = new Vector(0, 0, across.getX());
+                        // BUG FIX: these spawned 3 blocks above your eyes and flew straight across, so they
+                        // always passed over your head. Now each group comes in at chest height, aimed at you.
+                        Vector chest = p.getLocation().toVector().add(new Vector(0, 1.0, 0));
+                        Vector from = chest.clone().add(across.clone().multiply(-16));
+                        for (int i = -1; i <= 1; i++) {
+                            Vector start = from.clone().add(new Vector(0, i * 0.9, 0)).add(new Vector(-across.getZ(), 0, across.getX()).multiply(i * 0.6));
+                            Vector v = chest.clone().subtract(start).normalize().multiply(dcfg("sandstorm-blast-speed", 0.6));
+                            shots.add(new DShot(start, v, 0, dcfg("blast-damage", 6), 70));
+                        }
+                        world.playSound(p.getLocation(), org.bukkit.Sound.ENTITY_BREEZE_WIND_BURST, 1.2f, 0.7f);
+                    }
+                    if (t >= 160) next();
+                }
+                case 3 -> { // GROUND SLAM (twice): climbs high, roars, plummets; the impact bursts into blasts + two Sandnadoes
+                    // 1.8.3: it used to FLY up 24 blocks over you (gravity off) and hang there; now it tunnels under you and
+                    // LEAPS out of the ground (gravity on: up, an arc, the top), then plunges
+                    if (sub == 0) {
+                        if (leapFromGround(tp, dcfg("slam-leap", 1.0))) { sub = 3; t = 0; roar(0.8f); }
+                        else if (t > 70) next();
+                    } else if (sub == 3) { // in the air: just gravity, until the top of the arc
+                        if (vel.getY() <= 0 || t > 40) { sub = 1; t = 0; }
+                    } else if (sub == 1) {
+                        flying = false;
+                        jaw = Math.max(jaw, 2); // gaping as it plummets
+                        Vector down = tp.clone().subtract(hp()).setY(0);
+                        vel.setX(vel.getX() * 0.8 + (down.lengthSquared() > 0.01 ? down.normalize().getX() * 0.12 : 0));
+                        vel.setZ(vel.getZ() * 0.8 + (down.lengthSquared() > 0.01 ? down.normalize().getZ() * 0.12 : 0));
+                        vel.setY(Math.min(vel.getY(), -0.9));
+                        if (solidAt(hp()) || t > 70) {
+                            Vector at = hp().clone();
+                            at.setY(groundY(at.getX(), at.getZ(), at.getY() + 2) + 0.5);
+                            for (int i = 0; i < 16; i++) {
+                                double ang = Math.PI * 2 * i / 16 + random.nextDouble() * 0.2;
+                                double sp = 0.35 + random.nextDouble() * 0.25;
+                                shots.add(new DShot(at.clone(), new Vector(Math.cos(ang) * sp, 0.35 + random.nextDouble() * 0.35, Math.sin(ang) * sp),
+                                        0.04, dcfg("blast-damage", 6), 70));
+                            }
+                            Vector perp = new Vector(-vel.getZ(), 0, vel.getX());
+                            if (perp.lengthSquared() < 0.01) perp = new Vector(1, 0, 0);
+                            perp.normalize().multiply(dcfg("sandnado-speed", 0.08));
+                            nados.add(new Sandnado(at.clone(), perp.clone()));
+                            nados.add(new Sandnado(at.clone(), perp.clone().multiply(-1)));
+                            world.spawnParticle(Particle.BLOCK, at.toLocation(world), 120, 2.5, 0.5, 2.5, 0.1, surface.createBlockData());
+                            world.playSound(at.toLocation(world), org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 2f, 0.6f);
+                            count++;
+                            sub = 2; t = 0;
+                        }
+                    } else if (sub == 2 && t >= 15) {
+                        if (count >= 2) next(); else { sub = 0; t = 0; }
+                    }
+                }
+                case 4 -> { // VULTURES: a short roar and four vultures circle down from above
+                    double orbit = t * 0.12; // prowls in a ring under you while they arrive (it used to sit at your feet)
+                    Vector prowl = tp.clone().add(new Vector(Math.cos(orbit) * 7, 0, Math.sin(orbit) * 7));
+                    steer(prowl.setY(groundY(prowl.getX(), prowl.getZ(), tp.getY()) - 3.5), 0.7, 0.12);
+                    if (t == 5) {
+                        roar(1.4f);
+                        for (int i = 0; i < 4 && vultures.size() < 8; i++) {
+                            double ang = Math.PI * 2 * i / 4;
+                            Location l = target.getLocation().add(Math.cos(ang) * 6, 9, Math.sin(ang) * 6);
+                            org.bukkit.entity.Phantom v = spawnVulture(l, false, frost ? "Snow Owl" : "Vulture");
+                            if (v != null) { v.setTarget(target); vultures.add(v); }
+                        }
+                    }
+                    if (t >= 40) next();
+                }
+                case 5 -> { // AMBUSH: dives out of sight, a bulge tracks under your feet... then it erupts
+                    double gy = groundY(tp.getX(), tp.getZ(), tp.getY());
+                    if (sub == 0) {
+                        steer(tp.clone().setY(gy - 7), 0.9, 0.2);
+                        if ((solidAt(hp()) && hp().getY() < gy - 4) || t > 50) { sub = 1; t = 0; }
+                    } else if (sub == 1) {
+                        flying = true;
+                        vel = new Vector();
+                        hp().setX(hp().getX() + (tp.getX() - hp().getX()) * 0.25); // follows you underground
+                        hp().setZ(hp().getZ() + (tp.getZ() - hp().getZ()) * 0.25);
+                        hp().setY(gy - 6);
+                        if (t % 3 == 0) {
+                            Location bulge = new Location(world, hp().getX(), gy + 0.05, hp().getZ());
+                            world.spawnParticle(Particle.BLOCK, bulge, 18, 0.9, 0.2, 0.9, 0.08, surface.createBlockData());
+                        }
+                        if (t % 8 == 0) world.playSound(new Location(world, hp().getX(), gy, hp().getZ()), org.bukkit.Sound.ENTITY_WARDEN_DIG, 1.4f, 0.6f);
+                        if (t >= dcfg("ambush-warning-ticks", 22)) { // ERUPT
+                            flying = false;
+                            hp().setY(gy - 2); // (it rose 6 blocks through the ground at full speed first: ~16 blocks up in all)
+                            vel = new Vector(0, dcfg("ambush-burst", 1.0), 0); // (1.45 threw it ~20 blocks up)
+                            aim = new Vector(hp().getX(), gy, hp().getZ());
+                            roar(1.1f);
+                            world.spawnParticle(Particle.BLOCK, aim.toLocation(world), 90, 1.5, 0.4, 1.5, 0.15, surface.createBlockData());
+                            for (Player p : active()) {
+                                Vector d = p.getLocation().toVector().subtract(aim);
+                                if (d.getX() * d.getX() + d.getZ() * d.getZ() > 2.8 * 2.8 || Math.abs(d.getY()) > 3) continue;
+                                hurt(p, dcfg("ambush-damage", 12), head().hitbox, aim, Guard.HEAVY);
+                                chill(p);
+                                Safe.vel(p, p.getVelocity().setY(1.0));
+                                hitCooldown.put(p.getUniqueId(), 12);
+                            }
+                            sub = 2; t = 0;
+                        }
+                    } else if (t >= 30) next();
+                }
+                case 6 -> { // TREMOR: climbs, slams straight down, and a shockwave rolls out along the ground (jump it!)
+                    if (sub == 0) { // 1.8.3: a leap out of the ground (it used to fly up 9 blocks and hang)
+                        if (leapFromGround(tp, dcfg("tremor-leap", 0.85))) { sub = 3; t = 0; roar(0.7f); }
+                        else if (t > 70) next();
+                    } else if (sub == 3) {
+                        if (vel.getY() <= 0 || t > 30) { sub = 1; t = 0; }
+                    } else if (sub == 1) {
+                        flying = false;
+                        vel = new Vector(vel.getX() * 0.5, -1.3, vel.getZ() * 0.5);
+                        if (solidAt(hp()) || t > 60) {
+                            aim = hp().clone();
+                            aim.setY(groundY(aim.getX(), aim.getZ(), aim.getY() + 3));
+                            world.playSound(aim.toLocation(world), org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 2f, 0.5f);
+                            sub = 2; t = 0;
+                        }
+                    } else if (sub == 2) {
+                        double r = 1 + t * 0.7; // the ring rolls outward
+                        for (int i = 0; i < 28; i++) {
+                            double a = Math.PI * 2 * i / 28;
+                            Location l = new Location(world, aim.getX() + Math.cos(a) * r, aim.getY() + 0.1, aim.getZ() + Math.sin(a) * r);
+                            world.spawnParticle(Particle.BLOCK, l, 2, 0.1, 0.1, 0.1, 0, surface.createBlockData());
+                        }
+                        if (t % 2 == 0) world.playSound(aim.toLocation(world), org.bukkit.Sound.BLOCK_GRAVEL_BREAK, 1.2f, 0.5f);
+                        for (Player p : active()) {
+                            if (hitCooldown.containsKey(p.getUniqueId()) || !p.isOnGround()) continue; // jumping over it dodges it
+                            Vector d = p.getLocation().toVector().subtract(aim);
+                            double flat = Math.sqrt(d.getX() * d.getX() + d.getZ() * d.getZ());
+                            if (Math.abs(flat - r) > 1.0 || Math.abs(d.getY()) > 1.5) continue;
+                            hurt(p, dcfg("tremor-damage", 7), head().hitbox, aim, Guard.UNBLOCKABLE);
+                            chill(p);
+                            Safe.vel(p, p.getVelocity().setY(0.8));
+                            hitCooldown.put(p.getUniqueId(), 10);
+                        }
+                        if (t >= 20) next();
+                    }
+                }
+                case 7 -> { // BREATH: surfaces a few blocks away, jaw open, and sprays a cone at you
+                    if (sub == 0) {
+                        Vector from = hp().clone().subtract(tp).setY(0);
+                        if (from.lengthSquared() < 0.01) from = new Vector(1, 0, 0);
+                        if (t == 0) aim = breathSpot(tp, from.normalize()); // BUG FIX: it used to hover inside walls
+                        Vector spot = aim;
+                        // 1.8.3: it tunnels there first (under the ground), then rears up: it used to fly over at your height
+                        double sgy = groundY(spot.getX(), spot.getZ(), spot.getY());
+                        boolean near = Math.hypot(hp().getX() - spot.getX(), hp().getZ() - spot.getZ()) < 3;
+                        flying = near;
+                        steer(near ? spot : spot.clone().setY(sgy - dcfg("travel-depth", 2.5)), 1.0, 0.25);
+                        if (hp().distanceSquared(spot) < 2.5 * 2.5 || t > 60) { sub = 1; t = 0; roar(1.3f); }
+                    } else {
+                        flying = true;
+                        vel.multiply(0.5);
+                        double bgy = groundY(hp().getX(), hp().getZ(), hp().getY());
+                        if (hp().getY() > bgy + 3.5) hp().setY(hp().getY() - 0.4); // reared up out of the ground, never hovering
+                        jaw = Math.max(jaw, 2);
+                        vel = vel.add(tp.clone().subtract(hp()).multiply(0.001)); // keeps its head turned toward you
+                        if (t % 2 == 0) {
+                            Vector aimAt = tp.clone().subtract(hp());
+                            if (aimAt.lengthSquared() > 0.01) {
+                                aimAt.normalize();
+                                Vector d = aimAt.clone().rotateAroundY(Math.toRadians(random.nextGaussian() * 12))
+                                        .add(new Vector(0, random.nextGaussian() * 0.08, 0)).normalize().multiply(0.75);
+                                shots.add(new DShot(hp().clone().add(aimAt.clone().multiply(1.6)), d, 0, dcfg("breath-damage", 3), 30));
+                                Location mouth = hp().toLocation(world).add(aimAt.multiply(1.8));
+                                if (frost) world.spawnParticle(Particle.SNOWFLAKE, mouth, 6, 0.3, 0.3, 0.3, 0.05);
+                                else world.spawnParticle(Particle.BLOCK, mouth, 6, 0.3, 0.3, 0.3, 0.05, surface.createBlockData());
+                            }
+                        }
+                        if (t % 10 == 0) world.playSound(hp().toLocation(world), frost ? org.bukkit.Sound.BLOCK_POWDER_SNOW_BREAK : org.bukkit.Sound.BLOCK_SAND_BREAK, 1.6f, 0.5f);
+                        if (t >= 40) { flying = false; next(); }
+                    }
+                }
+                case 8 -> { // SPINE VOLLEY / ICICLE SPINES: it circles under you; marks light up under everyone, then spines burst out of them
+                    double orbit = t * 0.1;
+                    Vector prowl = tp.clone().add(new Vector(Math.cos(orbit) * 8, 0, Math.sin(orbit) * 8));
+                    steer(prowl.setY(groundY(prowl.getX(), prowl.getZ(), tp.getY()) - 3.5), 0.8, 0.14);
+                    int every = phase >= 3 ? 26 : 32, volleys = phase >= 3 ? 4 : 3;
+                    int ph = t % every;
+                    if (ph == 0) { // lay the marks: under each fighter, where they're heading, and a few round them
+                        marks.clear();
+                        for (Player p : active()) {
+                            Vector feet = p.getLocation().toVector();
+                            Vector lead = p.getVelocity().clone().setY(0).multiply(14);
+                            if (lead.lengthSquared() > 36) lead.normalize().multiply(6);
+                            marks.add(feet.clone());
+                            marks.add(feet.clone().add(lead));
+                            for (int i = 0; i < 2 + phase; i++) {
+                                double ang = random.nextDouble() * Math.PI * 2, r = 2.5 + random.nextDouble() * 4;
+                                marks.add(feet.clone().add(new Vector(Math.cos(ang) * r, 0, Math.sin(ang) * r)));
+                            }
+                        }
+                        for (Vector mk : marks) mk.setY(groundY(mk.getX(), mk.getZ(), mk.getY() + 1));
+                        world.playSound(tp.toLocation(world), org.bukkit.Sound.BLOCK_POINTED_DRIPSTONE_LAND, 1.6f, 0.6f);
+                    }
+                    if (ph < 16 && ph % 2 == 0) for (Vector mk : marks) { // the warning: a red ring and the ground cracking
+                        for (int i = 0; i < 8; i++) {
+                            double ang = Math.PI * 2 * i / 8;
+                            world.spawnParticle(Particle.DUST, mk.getX() + Math.cos(ang) * 1.3, mk.getY() + 0.15, mk.getZ() + Math.sin(ang) * 1.3, 1, 0, 0, 0, 0,
+                                    new Particle.DustOptions(ph > 10 ? Color.RED : Color.fromRGB(255, 150, 40), 1.3f));
+                        }
+                        world.spawnParticle(Particle.BLOCK, mk.toLocation(world).add(0, 0.2, 0), 3, 0.5, 0.05, 0.5, 0, surface.createBlockData());
+                    }
+                    if (ph == 16) { // they burst
+                        for (Vector mk : marks) {
+                            Location l = mk.toLocation(world);
+                            world.spawnParticle(Particle.BLOCK, l.clone().add(0, 1, 0), 30, 0.3, 1.2, 0.3, 0.1, (frost ? Material.PACKED_ICE : Material.POINTED_DRIPSTONE).createBlockData());
+                            if (frost) world.spawnParticle(Particle.SNOWFLAKE, l.clone().add(0, 1.2, 0), 12, 0.3, 1, 0.3, 0.05);
+                            world.playSound(l, frost ? org.bukkit.Sound.BLOCK_GLASS_BREAK : org.bukkit.Sound.BLOCK_POINTED_DRIPSTONE_BREAK, 1.2f, 0.7f);
+                            shots.add(new DShot(mk.clone().add(new Vector(0, 0.6, 0)), new Vector(random.nextGaussian() * 0.05, 0.9, random.nextGaussian() * 0.05), 0.05, dcfg("blast-damage", 6), 60));
+                            for (Player p : active()) {
+                                Vector d = p.getLocation().toVector().subtract(mk);
+                                if (Math.hypot(d.getX(), d.getZ()) > 1.5 || Math.abs(d.getY()) > 2.6 || hitCooldown.containsKey(p.getUniqueId())) continue;
+                                hurt(p, dcfg("spine-damage", 8), head().hitbox, mk, Guard.BLOCKABLE);
+                                chill(p);
+                                Safe.vel(p, new Vector(0, 0.75, 0));
+                                hitCooldown.put(p.getUniqueId(), 10);
+                            }
+                        }
+                        marks.clear();
+                    }
+                    if (t >= every * volleys) next();
+                }
+                case 9 -> { // SINKHOLE COIL / WHITEOUT COIL: it coils round a spot, the ground drags everyone to the middle, then it erupts there
+                    if (t == 0 || aim == null) { aim = target.getLocation().toVector(); aim.setY(groundY(aim.getX(), aim.getZ(), aim.getY() + 1)); roar(0.7f); }
+                    Vector c = aim;
+                    int spin = (int) dcfg("coil-ticks", 80);
+                    if (sub == 0) {
+                        double ang = t * 0.2, r = Math.max(3.5, 7.5 - t * 0.05);
+                        Vector ringSpot = c.clone().add(new Vector(Math.cos(ang) * r, -1.6, Math.sin(ang) * r));
+                        steer(ringSpot, 1.05, 0.3);
+                        double pullR = dcfg("coil-radius", 9);
+                        if (t % 2 == 0) { // the funnel: a spiral of sand / snow running to the middle
+                            for (int i = 0; i < 10; i++) {
+                                double a2 = t * 0.25 + i * Math.PI * 0.2, rr = pullR * (1 - ((t * 0.05 + i * 0.1) % 1.0));
+                                Location l = new Location(world, c.getX() + Math.cos(a2) * rr, c.getY() + 0.25, c.getZ() + Math.sin(a2) * rr);
+                                if (frost) world.spawnParticle(Particle.SNOWFLAKE, l, 2, 0.15, 0.1, 0.15, 0.01);
+                                else world.spawnParticle(Particle.BLOCK, l, 3, 0.15, 0.05, 0.15, 0, surface.createBlockData());
+                            }
+                            for (int i = 0; i < 20; i++) {
+                                double a2 = Math.PI * 2 * i / 20;
+                                world.spawnParticle(Particle.DUST, c.getX() + Math.cos(a2) * 3.5, c.getY() + 0.2, c.getZ() + Math.sin(a2) * 3.5, 1, 0, 0, 0, 0,
+                                        new Particle.DustOptions(t > spin - 20 ? Color.RED : Color.fromRGB(255, 150, 40), 1.4f));
+                            }
+                        }
+                        for (Player p : active()) { // dragged in (jumping and running out sideways both work)
+                            Vector d = c.clone().subtract(p.getLocation().toVector()).setY(0);
+                            double dl = d.length();
+                            if (dl > pullR || dl < 0.6) continue;
+                            Vector v = p.getVelocity().add(d.normalize().multiply(dcfg("coil-pull", 0.075) * (p.isSneaking() ? 0.5 : 1)));
+                            Safe.vel(p, v);
+                            if (t % 20 == 0) { p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 30, frost ? 1 : 0, true, false, false)); if (frost) chill(p); }
+                        }
+                        if (t % 10 == 0) world.playSound(c.toLocation(world), frost ? org.bukkit.Sound.ITEM_ELYTRA_FLYING : org.bukkit.Sound.BLOCK_SAND_BREAK, 1.8f, 0.5f);
+                        if (t >= spin) { sub = 1; t = 0; }
+                    } else if (sub == 1) { // under the middle, then straight up through it
+                        if (leapFromGround(c.clone().add(new Vector(0, 1.2, 0)), dcfg("coil-leap", 1.05)) || t > 40) {
+                            roar(0.9f);
+                            jaw = Math.max(jaw, 20);
+                            Vector at = c.clone().add(new Vector(0, 0.5, 0));
+                            ring(at, 14, 0.45, 0.45, 0.04, dcfg("blast-damage", 6));
+                            world.spawnParticle(Particle.BLOCK, at.toLocation(world), 160, 2.6, 0.8, 2.6, 0.15, surface.createBlockData());
+                            world.playSound(at.toLocation(world), org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 2f, 0.5f);
+                            for (Player p : active()) {
+                                Vector d = p.getLocation().toVector().subtract(c);
+                                if (Math.hypot(d.getX(), d.getZ()) > 3.6 || Math.abs(d.getY()) > 4) continue;
+                                hurt(p, dcfg("coil-damage", 12), head().hitbox, c, Guard.HEAVY);
+                                chill(p);
+                                Vector out = d.setY(0);
+                                if (out.lengthSquared() < 0.01) out = new Vector(1, 0, 0);
+                                Safe.vel(p, out.normalize().multiply(0.9).setY(0.85));
+                                hitCooldown.put(p.getUniqueId(), 14);
+                            }
+                            sub = 2; t = 0;
+                        }
+                    } else if (t >= 30) next();
+                }
+                case 10 -> { // TRIPLE BREACH: three bursts in a row, each under a different fighter, a fan of blasts at the top of each
+                    if (sub == 0) { // pick the next one and tunnel under them
+                        List<Player> a = active();
+                        Player who = a.isEmpty() ? target : a.get((count + (int) (this.target == null ? 0 : this.target.getLeastSignificantBits() & 7)) % a.size());
+                        Vector wp = eye(who);
+                        if (t % 3 == 0) { // the bulge that gives it away
+                            Location b = who.getLocation().add(0, 0.1, 0);
+                            world.spawnParticle(Particle.BLOCK, b, 14, 0.9, 0.1, 0.9, 0.02, surface.createBlockData());
+                            world.spawnParticle(Particle.DUST, b, 6, 0.8, 0.05, 0.8, 0, new Particle.DustOptions(Color.RED, 1.2f));
+                        }
+                        if (t == 1) world.playSound(who.getLocation(), org.bukkit.Sound.ENTITY_WARDEN_DIG, 1.6f, 1.2f);
+                        if (t >= 12 && leapFromGround(wp, dcfg("triple-leap", 0.95))) { sub = 1; t = 0; aim = wp; roar(1.3f); }
+                        else if (t > 70) { count++; t = 0; if (count >= 3) next(); }
+                    } else { // in the air: gravity; a fan at the top
+                        jaw = Math.max(jaw, 2);
+                        if ((vel.getY() <= 0.05 && t > 4 || t == 16) && sub == 1) { fan(hp(), aim, 9, 70, 0.6, dcfg("blast-damage", 6)); sub = 2; }
+                        if (solidAt(hp()) && t > 10 || t > 55) { count++; sub = 0; t = 0; if (count >= 3) next(); }
+                    }
+                }
+                default -> next();
+            }
+            t++;
+        }
+
+        Vector lastSpot;
+        int stillTicks;
+        /** Safety net: if it has barely moved for 3 seconds while someone's fighting it, start a new attack. */
+        /**
+         * Safety net: every 3 seconds, if the head hasn't gotten at least 3 blocks from where it was
+         * 3 seconds ago (frozen, bobbing, or jittering in place), it drops what it's doing and lunges at you.
+         */
+        int lastClose; // when it was last near a fighter
+
+        /**
+         * BUG FIX: the old watchdog only noticed a head that moved under 3 blocks in 3 seconds. A worm bobbing up and
+         * down, or circling inside a wall, never counted as stuck. This notices "nowhere near anyone for 12 seconds"
+         * and resurfaces it: it burrows under a fighter and bursts out, like its entrance.
+         */
+        void progressWatchdog(List<Player> a) {
+            if (a.isEmpty() || intro > 0 || transition > 0) { lastClose = ticksAlive; return; }
+            for (Player p : a) if (eye(p).distanceSquared(hp()) < 14 * 14) { lastClose = ticksAlive; return; }
+            if (ticksAlive - lastClose < 240) return;
+            lastClose = ticksAlive;
+            Player f = a.get(random.nextInt(a.size()));
+            Vector feet = f.getLocation().toVector();
+            double gy = groundY(feet.getX(), feet.getZ(), feet.getY() + 0.5);
+            Vector behind = f.getLocation().getDirection().setY(0);
+            if (behind.lengthSquared() < 0.01) behind = new Vector(1, 0, 0);
+            Vector spot = feet.clone().subtract(behind.normalize().multiply(5)).setY(gy - 3);
+            hp().copy(spot);
+            flying = false;
+            vel = new Vector(0, 1.2, 0).add(behind.multiply(0.25));
+            roar(1.0f);
+            world.spawnParticle(Particle.BLOCK, spot.toLocation(world).add(0, 3, 0), 60, 1.2, 0.4, 1.2, 0.1, surface.createBlockData());
+            getLogger().info("[Dune worm] " + name() + " was stuck away from everyone for 12s: resurfaced it next to " + f.getName() + ".");
+            next();
+        }
+
+        /**
+         * A spot 8 blocks from you where it can rear up: just over the GROUND there (1.8.3: it was your height + up to 7,
+         * so on a pillar or a cliff it hovered in the air), with open air and a clear line to you.
+         */
+        Vector breathSpot(Vector tp, Vector away) {
+            for (double lift : new double[]{1.5, 3}) {
+                for (int deg : new int[]{0, 50, -50, 100, -100, 150, -150, 180}) {
+                    Vector spot = tp.clone().add(away.clone().rotateAroundY(Math.toRadians(deg)).multiply(8));
+                    spot.setY(groundY(spot.getX(), spot.getZ(), tp.getY() + 1) + lift);
+                    if (solidAt(spot) || solidAt(spot.clone().add(new Vector(0, 1, 0)))) continue;
+                    org.bukkit.util.RayTraceResult hit = world.rayTraceBlocks(spot.toLocation(world), tp.clone().subtract(spot).normalize(),
+                            spot.distance(tp), org.bukkit.FluidCollisionMode.NEVER, true);
+                    if (hit == null) return spot;
+                }
+            }
+            Vector spot = tp.clone().add(away.clone().multiply(8));
+            return spot.setY(groundY(spot.getX(), spot.getZ(), tp.getY() + 1) + 2);
+        }
+
+        /** Under the ground below someone (who may be up on a pillar or in the air). */
+        Vector underFoot(Player p) {
+            Vector f = p.getLocation().toVector();
+            return f.setY(groundY(f.getX(), f.getZ(), f.getY() + 0.5) - dcfg("travel-depth", 2.5));
+        }
+
+        /**
+         * Tunnels under `tp` (beside them), and once it's buried close by, LEAPS: up out of the ground with gravity on.
+         * True the tick it leaps.
+         */
+        boolean leapFromGround(Vector tp, double up) {
+            flying = false;
+            double gy = groundY(tp.getX(), tp.getZ(), tp.getY() + 0.5);
+            Vector under = tp.clone().setY(gy - dcfg("travel-depth", 2.5));
+            steer(under, 0.95, 0.2);
+            if (!solidAt(hp()) || Math.hypot(hp().getX() - tp.getX(), hp().getZ() - tp.getZ()) > 5) return false;
+            Vector side = tp.clone().subtract(hp()).setY(0);
+            vel = (side.lengthSquared() > 0.01 ? side.normalize().multiply(0.18) : new Vector()).setY(up);
+            world.spawnParticle(Particle.BLOCK, hp().toLocation(world).add(0, 2, 0), 80, 1.5, 0.4, 1.5, 0.15, surface.createBlockData());
+            return true;
+        }
+
+        void watchdog(List<Player> a) {
+            if (intro > 0 || transition > 0 || a.isEmpty() || attack == 5 || attack == 7) { stillTicks = 0; lastSpot = hp().clone(); return; } // these hold still on purpose
+            if (lastSpot == null) lastSpot = hp().clone();
+            if (++stillTicks < 60) return;
+            boolean stuck = lastSpot.distanceSquared(hp()) < 3 * 3;
+            stillTicks = 0;
+            lastSpot = hp().clone();
+            if (!stuck) return;
+            flying = false;
+            next();
+            Player t = current();
+            if (t != null) {
+                Vector lunge = eye(t).subtract(hp());
+                if (lunge.lengthSquared() > 0.01) vel = lunge.normalize().multiply(1.0);
+            }
+        }
+
+        void roar(float pitch) {
+            jaw = Math.max(jaw, 20);
+            if (frost) { // a colder, higher shriek, with ice cracking
+                world.playSound(hp().toLocation(world), org.bukkit.Sound.ENTITY_RAVAGER_ROAR, 3f, pitch * 0.95f);
+                world.playSound(hp().toLocation(world), org.bukkit.Sound.BLOCK_GLASS_BREAK, 2f, 0.5f);
+                return;
+            }
+            world.playSound(hp().toLocation(world), org.bukkit.Sound.ENTITY_RAVAGER_ROAR, 3f, pitch * 0.7f);
+            world.playSound(hp().toLocation(world), org.bukkit.Sound.ENTITY_ENDER_DRAGON_GROWL, 1.2f, pitch * 1.3f);
+        }
+
+        /** A fan of blasts aimed at a point, spread sideways by `spreadDeg` in total. */
+        void fan(Vector from, Vector at, int n, double spreadDeg, double speed, double dmg) {
+            jaw = Math.max(jaw, 8);
+            Vector aim = at.clone().subtract(from);
+            if (aim.lengthSquared() < 0.01) return;
+            aim.normalize();
+            for (int i = 0; i < n; i++) {
+                double a = Math.toRadians(-spreadDeg / 2 + spreadDeg * i / Math.max(1, n - 1));
+                Vector d = aim.clone().rotateAroundY(a).normalize().multiply(speed);
+                shots.add(new DShot(from.clone(), d, 0, dmg, 70));
+            }
+            world.playSound(from.toLocation(world), org.bukkit.Sound.ENTITY_LLAMA_SPIT, 2f, frost ? 0.9f : 0.5f);
+        }
+
+        void ring(Vector at, int n, double speed, double up, double gravity, double dmg) {
+            jaw = Math.max(jaw, 8);
+            for (int i = 0; i < n; i++) {
+                double ang = Math.PI * 2 * i / n;
+                shots.add(new DShot(at.clone(), new Vector(Math.cos(ang) * speed, up, Math.sin(ang) * speed), gravity, dmg, 70));
+            }
+            world.playSound(at.toLocation(world), org.bukkit.Sound.ENTITY_LLAMA_SPIT, 2f, 0.5f);
+        }
+
+        void checkPhase() {
+            double frac = head().hitbox.getHealth() / hitboxMax();
+            int want = frac <= dcfg("phase-3-at", 0.25) ? 3 : frac <= dcfg("phase-2-at", 0.55) ? 2 : 1;
+            if (want <= phase) return;
+            phase = want;
+            transition = 30;
+            attack = -1;
+            flying = false;
+            roar(0.6f);
+            world.spawnParticle(Particle.BLOCK, hp().toLocation(world), 80, 2, 1, 2, 0.1, surface.createBlockData());
+            for (Player p : active()) p.sendActionBar(legacy(tint() + (phase == 2 ? name() + " thrashes wildly!" : frost ? "Snow Owls circle overhead..." : "Vultures circle overhead...")));
+        }
+
+        // ---------- damage ----------
+        void contactDamage(List<Player> a) {
+            for (Player p : a) {
+                if (hitCooldown.containsKey(p.getUniqueId())) continue;
+                Vector pc = p.getLocation().toVector().add(new Vector(0, 0.9, 0));
+                for (int i = 0; i < segs.size(); i++) {
+                    Seg s = segs.get(i);
+                    double r = s.half() + 0.7;
+                    if (pc.distanceSquared(s.pos) > r * r) continue;
+                    boolean isHead = i == 0;
+                    hurt(p, isHead ? dcfg("head-damage", 10) : dcfg("body-damage", 5), head().hitbox, s.pos, isHead ? Guard.HEAVY : Guard.BLOCKABLE);
+                    if (isHead) chill(p);
+                    Vector push = p.getLocation().toVector().subtract(s.pos).setY(0);
+                    if (push.lengthSquared() < 0.01) push = new Vector(1, 0, 0);
+                    Safe.vel(p, push.normalize().multiply(isHead ? 1.0 : 0.6).setY(0.45));
+                    hitCooldown.put(p.getUniqueId(), 12);
+                    break;
+                }
+            }
+        }
+
+        void tickShots(List<Player> a) {
+            for (DShot s : new ArrayList<>(shots)) {
+                s.life++;
+                s.vel.setY(s.vel.getY() - s.gravity);
+                Vector nextPos = s.pos.clone().add(s.vel);
+                boolean remove = s.life > s.maxLife;
+                if (!remove && s.life > 2 && solidAt(nextPos)) {
+                    world.spawnParticle(Particle.BLOCK, s.pos.toLocation(world), 8, 0.2, 0.2, 0.2, 0, surface.createBlockData());
+                    remove = true;
+                } else s.pos = nextPos;
+                for (Player p : a) {
+                    if (remove || hitCooldown.containsKey(p.getUniqueId())) continue;
+                    if (p.getLocation().toVector().add(new Vector(0, 0.9, 0)).distanceSquared(s.pos) > 1.0) continue;
+                    boolean blocked = facingBlock(p, s.pos);
+                    hurt(p, s.damage, head().hitbox, s.pos, Guard.BLOCKABLE);
+                    if (!blocked) chill(p);
+                    hitCooldown.put(p.getUniqueId(), 8);
+                    remove = true;
+                }
+                if (remove) { s.display.remove(); shots.remove(s); }
+                else {
+                    s.display.teleport(s.pos.toLocation(world));
+                    if (s.life % 2 == 0) bedrockTrail(s.pos.toLocation(world), dust(), 1.3f);
+                }
+            }
+        }
+
+        /** Sandnadoes: very tall, very slow columns of sand that lift and hurt anyone caught inside. */
+        void tickNados(List<Player> a) {
+            for (Sandnado n : new ArrayList<>(nados)) {
+                n.life++;
+                n.pos.add(n.drift);
+                n.pos.setY(groundY(n.pos.getX(), n.pos.getZ(), n.pos.getY() + 2));
+                for (int h = 0; h < 12; h += 1) {
+                    double ang = n.life * 0.5 + h * 0.8, r = 0.6 + h * 0.12;
+                    world.spawnParticle(Particle.BLOCK, n.pos.getX() + Math.cos(ang) * r, n.pos.getY() + h, n.pos.getZ() + Math.sin(ang) * r,
+                            2, 0.1, 0.1, 0.1, 0, surface.createBlockData());
+                }
+                if (n.life % 3 == 0) bedrockTrail(n.pos.toLocation(world).add(0, 2, 0), dust(), 2f);
+                if (frost && n.life % 2 == 0) world.spawnParticle(Particle.SNOWFLAKE, n.pos.toLocation(world).add(0, 5, 0), 12, 0.8, 4, 0.8, 0.05);
+                for (Player p : a) {
+                    Vector d = p.getLocation().toVector().subtract(n.pos);
+                    if (d.getY() < -1 || d.getY() > 12 || d.getX() * d.getX() + d.getZ() * d.getZ() > 2.2) continue;
+                    Safe.vel(p, p.getVelocity().setY(0.9));
+                    if (!hitCooldown.containsKey(p.getUniqueId())) {
+                        hurt(p, dcfg("sandnado-damage", 4), head().hitbox, n.pos, Guard.UNBLOCKABLE);
+                        chill(p);
+                        hitCooldown.put(p.getUniqueId(), 15);
+                    }
+                }
+                if (n.life > 100) nados.remove(n);
+            }
+        }
+
+        // ---------- look ----------
+        void render() {
+            if (jaw > 0) jaw--;
+            String wantHead = pre() + (jaw > 0 ? "head_open" : "head");
+            if (!wantHead.equals(headModel)) { headModel = wantHead; head().display.setItemStack(modelItem(wantHead)); }
+            // it announces itself: sand bulges and sprays on the surface above it when it burrows close under you
+            if (ticksAlive % 2 == 0 && solidAt(hp())) {
+                double top = surfaceAbove(hp());
+                if (top - hp().getY() < 5) {
+                    Location bulge = new Location(world, hp().getX(), top + 0.05, hp().getZ());
+                    world.spawnParticle(Particle.BLOCK, bulge, 10, 0.9, 0.2, 0.9, 0.05, surface.createBlockData());
+                    if (ticksAlive % 20 == 0) world.playSound(bulge, org.bukkit.Sound.ENTITY_WARDEN_DIG, 0.9f, 0.7f);
+                }
+            }
+            for (int i = 0; i < segs.size(); i++) {
+                Seg s = segs.get(i);
+                Location at = s.pos.toLocation(world);
+                s.hitbox.teleport(at.clone().subtract(0, s.half(), 0));
+                Vector dir;
+                if (i == 0) dir = vel.lengthSquared() > 0.001 ? vel.clone() : new Vector(0, 0, 1);
+                else if (i == segs.size() - 1) dir = s.pos.clone().subtract(segs.get(i - 1).pos); // the stinger trails behind
+                else dir = segs.get(i - 1).pos.clone().subtract(s.pos);
+                if (dir.lengthSquared() > 0.0001) at.setDirection(dir);
+                s.display.teleport(at);
+                if (ticksAlive % 2 == 0) { // slither: each segment rolls a little, out of step with the one ahead
+                    float scale = (float) dcfg("model-scale", 2.2);
+                    float roll = (float) Math.sin(ticksAlive * 0.18 + i * 0.7) * 0.14f;
+                    s.display.setInterpolationDelay(0);
+                    s.display.setTransformation(new Transformation(new Vector3f(), facing(roll), new Vector3f(scale, scale, scale), new Quaternionf()));
+                }
+            }
+        }
+
+        void musicTick() {
+            if (!getConfig().getBoolean("dune.music.enabled", true)) return;
+            double radius = dcfg("music.radius", 64);
+            long now = System.currentTimeMillis();
+            long loopMs = (long) (dcfg("music.length-seconds", 304.2) * 1000);
+            Set<UUID> in = new HashSet<>();
+            for (Player p : world.getPlayers()) {
+                if (p.getLocation().toVector().distanceSquared(hp()) > radius * radius) continue;
+                in.add(p.getUniqueId());
+                Long until = musicUntil.get(p.getUniqueId());
+                if (until == null || now >= until - 150) {
+                    p.stopSound(SoundCategory.MUSIC);
+                    p.playSound(p, "faultline:dune.music", SoundCategory.RECORDS, (float) dcfg("music.volume", 0.8), 1f);
+                    heardMusic(p, "dune");
+                    musicUntil.put(p.getUniqueId(), now + loopMs);
+                }
+            }
+            for (UUID id : new ArrayList<>(musicUntil.keySet())) {
+                if (in.contains(id)) continue;
+                Player p = Bukkit.getPlayer(id);
+                if (p != null) p.stopSound("faultline:dune.music", SoundCategory.RECORDS);
+                musicUntil.remove(id);
+            }
+        }
+
+        void stopMusic() {
+            for (UUID id : musicUntil.keySet()) { Player p = Bukkit.getPlayer(id); if (p != null) p.stopSound("faultline:dune.music", SoundCategory.RECORDS); }
+            musicUntil.clear();
+        }
+
+        void updateBar() {
+            bar.setProgress(Math.max(0, Math.min(1, head().hitbox.getHealth() / hitboxMax())));
+            bar.setTitle(tint() + "" + ChatColor.BOLD + name() + (frost ? ChatColor.WHITE : ChatColor.YELLOW)
+                    + (phase == 1 ? "" : phase == 2 ? " - Thrashing" : " - Ravenous"));
+            if (ticksAlive % 10 != 0) return;
+            for (Player p : new ArrayList<>(bar.getPlayers()))
+                if (!p.isOnline() || !p.getWorld().equals(world) || p.getLocation().toVector().distanceSquared(hp()) > 90 * 90) bar.removePlayer(p);
+            for (Player p : world.getPlayers()) if (p.getLocation().toVector().distanceSquared(hp()) <= 90 * 90 && !bar.getPlayers().contains(p)) bar.addPlayer(p);
+        }
+
+        // ---------- endings ----------
+        void die() {
+            if (dying) return;
+            dying = true;
+            stopMusic();
+            bar.removeAll();
+            roar(0.5f);
+            Bukkit.broadcastMessage(tint() + "" + ChatColor.BOLD + name() + " has been slain!");
+            clearMinions();
+            rewards();
+            duneCooldownUntil = System.currentTimeMillis() + (long) (dcfg("cooldown-minutes", 30) * 60000);
+        }
+
+        /** Bursts apart segment by segment, from the tail up to the head. */
+        void deathTick() {
+            deathTicks++;
+            if (deathTicks % 2 == 0 && !segs.isEmpty()) {
+                Seg s = segs.remove(segs.size() - 1);
+                Location l = s.pos.toLocation(world);
+                world.spawnParticle(Particle.BLOCK, l, 40, 0.8, 0.8, 0.8, 0.1, surface.createBlockData());
+                world.playSound(l, frost ? org.bukkit.Sound.BLOCK_GLASS_BREAK : org.bukkit.Sound.BLOCK_SAND_BREAK, 1.5f, 0.6f);
+                s.display.remove();
+                if (s.hitbox.isValid()) s.hitbox.remove();
+            }
+            if (segs.isEmpty()) { removeEverything(); dune = null; }
+        }
+
+        void leave(String message) {
+            if (leaving || dying) return;
+            leaving = true;
+            stopMusic();
+            Bukkit.broadcastMessage(message);
+            duneCooldownUntil = System.currentTimeMillis() + (long) (dcfg("cooldown-minutes", 30) * 60000);
+        }
+
+        void leaveTick() { // dives down and away
+            deathTicks++;
+            if (deathTicks == 1) { bar.removeAll(); clearMinions(); }
+            vel = new Vector(0, -0.8, 0);
+            hp().add(vel);
+            follow();
+            render();
+            if (deathTicks >= 50) { removeEverything(); dune = null; }
+        }
+
+        void clearMinions() {
+            for (DShot s : shots) s.display.remove();
+            shots.clear();
+            nados.clear();
+            for (LivingEntity v : vultures) if (v.isValid()) v.remove();
+            vultures.clear();
+        }
+
+        void removeEverything() {
+            stopMusic();
+            clearMinions();
+            bar.removeAll();
+            for (Seg s : segs) { if (s.display.isValid()) s.display.remove(); if (s.hitbox.isValid()) s.hitbox.remove(); }
+        }
+
+        void rewards() {
+            Location at = hp().toLocation(world);
+            // BUG FIX: it often dies burrowed, and the loot dropped inside the sand where nobody
+            // could reach it. If the head is underground, drop it on the surface above instead.
+            if (solidAt(hp())) at.setY(surfaceAbove(hp()) + 0.2);
+            else at.setY(groundY(at.getX(), at.getZ(), at.getY() + 3) + 1);
+            String spot = "at:" + world.getName() + "," + at.getX() + "," + at.getY() + "," + at.getZ();
+            int orbs = 0;
+            for (UUID id : fighters) {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null) continue;
+                console("givemythicbag " + (int) dcfg("rewards.mythic-bags", 3) + " " + p.getName() + " " + spot, p, at);
+                if (random.nextDouble() < dcfg("rewards.cross-chance", 0.5)) // a piece of the Ankh Shield
+                    console("giveaccessory cross 1 " + p.getName() + " " + spot, p, at);
+                dropLocked(at, p, new ItemStack(Material.DIAMOND, 8 + random.nextInt(7)));
+                if (random.nextDouble() < dcfg("rewards.ankh-chance", 0.0001)) {
+                    console("giveaccessory ankh 1 " + p.getName() + " " + spot, p, at);
+                    Bukkit.broadcastMessage(tint() + "" + ChatColor.BOLD + p.getName() + " found an Ankh Shield in " + name() + "'s remains!");
+                }
+                orbs += (int) dcfg("rewards.xp", 600);
+                p.sendMessage(tint() + "Your loot dropped where " + name() + " fell. Only you can pick it up.");
+            }
+            for (int left = orbs; left > 0; ) {
+                int amount = Math.min(left, 100);
+                left -= amount;
+                world.spawn(at, org.bukkit.entity.ExperienceOrb.class).setExperience(amount);
+            }
+        }
+    }
+
+    // ---------- Dune Devourer events ----------
+
+    /** Hitting any segment damages the worm (body hits count a bit less than the head). */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDuneDamage(EntityDamageEvent event) {
+        Set<String> tags = event.getEntity().getScoreboardTags();
+        boolean seg = tags.contains(DUNE_SEG_TAG), head = tags.contains(DUNE_TAG);
+        if (!seg && !head) return;
+        if (dune == null || dune.dying || dune.intro > 0 || dune.transition > 0) { event.setCancelled(true); return; }
+        EntityDamageEvent.DamageCause c = event.getCause();
+        boolean allowed = c == EntityDamageEvent.DamageCause.ENTITY_ATTACK || c == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK
+                || c == EntityDamageEvent.DamageCause.PROJECTILE || c == EntityDamageEvent.DamageCause.MAGIC
+                || c == EntityDamageEvent.DamageCause.THORNS || c == EntityDamageEvent.DamageCause.ENTITY_EXPLOSION
+                || c == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION;
+        if (!allowed) { event.setCancelled(true); return; }
+        if (seg) {
+            event.setCancelled(true);
+            if (!(event instanceof EntityDamageByEntityEvent by)) return;
+            Entity d = by.getDamager();
+            Entity attacker = d instanceof Projectile pr && pr.getShooter() instanceof Entity s ? s : d;
+            // BUG FIX: Iron Golems attack slimes on sight; only players (and their arrows) count
+            if (!(attacker instanceof Player)) return;
+            dune.head().hitbox.damage(event.getDamage() * dcfg("body-hit-multiplier", 1.2), attacker);
+            for (Seg sg : dune.segs) { // flash the segment you hit, with a thud, so you know it landed
+                if (!sg.hitbox.equals(event.getEntity())) continue;
+                sg.display.setGlowColorOverride(dune.frost ? Color.AQUA : Color.ORANGE);
+                sg.display.setGlowing(true);
+                Bukkit.getScheduler().runTaskLater(this, () -> { if (sg.display.isValid()) sg.display.setGlowing(false); }, 4L);
+                sg.display.getWorld().playSound(sg.display.getLocation(), org.bukkit.Sound.ENTITY_TURTLE_HURT, 1.2f, 0.6f);
+                break;
+            }
+        } else if (!event.isCancelled()) {
+            if (!byPlayer(event)) { event.setCancelled(true); return; } // the head used to take hits from golems, creepers, skeletons
+            event.setDamage(event.getDamage() * (1 - dcfg("defense", 0.35)) * dune.healthScale()); // 35% defense; scaled so it takes its full health to kill
+            ItemDisplay headModel = dune.head().display; // the model hit NOW (the worm may be gone or different in 3 ticks)
+            headModel.setGlowColorOverride(dune.frost ? Color.AQUA : Color.ORANGE);
+            headModel.setGlowing(true);
+            Bukkit.getScheduler().runTaskLater(this, () -> { if (headModel.isValid()) headModel.setGlowing(false); }, 3L);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDuneFight(EntityDamageByEntityEvent event) {
+        if (dune == null) return;
+        Player attacker = event.getDamager() instanceof Player p ? p
+                : event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player s ? s : null;
+        Set<String> tags = event.getEntity().getScoreboardTags();
+        if (attacker != null && (tags.contains(DUNE_TAG) || tags.contains(VULTURE_TAG))) dune.join(attacker);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDuneDeath(EntityDeathEvent event) {
+        Set<String> tags = event.getEntity().getScoreboardTags();
+        if (tags.contains(VULTURE_TAG)) {
+            event.getDrops().clear();
+            boolean wild = tags.contains(WILD_VULTURE_TAG);
+            event.setDroppedExp(wild ? 5 : 0);
+            if (wild && event.getEntity().getKiller() != null && random.nextDouble() < getConfig().getDouble("vultures.talon-chance", 0.5)) {
+                event.getDrops().add(talon());
+            }
+            return;
+        }
+        if (!tags.contains(DUNE_TAG)) return;
+        event.getDrops().clear();
+        event.setDroppedExp(0);
+        if (dune != null) dune.die();
+    }
+
+    @EventHandler
+    public void onDunePlayerDeath(PlayerDeathEvent event) {
+        if (dune != null) dune.fighterDied(event.getEntity());
+    }
+
+
+    // ===================== VULTURES, TALONS, AND THE DUNE IDOL =====================
+    //
+    // Wild Vultures circle over deserts and badlands (open sky, day or night; more during a
+    // Sandstorm) and drop Talons. Talon + Netherite Ingot + Diamond = the Dune Idol, which
+    // summons the Dune Devourer when used in a desert, badlands, or snowy area.
+    // The Vultures the boss summons are the same mob but drop nothing (no farming the fight).
+
+    static final String WILD_VULTURE_TAG = "faultline_vulture_wild";
+    private NamespacedKey talonKey, idolKey, idolRecipeKey;
+
+    ItemStack talon() {
+        ItemStack item = new ItemStack(Material.FLINT);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(new NamespacedKey("faultline", "talon"));
+        meta.setDisplayName(ChatColor.GOLD + "Talon");
+        meta.setLore(List.of(ChatColor.GRAY + "A vulture's hooked claw.", ChatColor.DARK_GRAY + "Crafting: Talon + Netherite Ingot + Diamond",
+                ChatColor.DARK_GRAY + "= Dune Idol"));
+        meta.getPersistentDataContainer().set(talonKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    ItemStack duneIdol() {
+        ItemStack item = new ItemStack(Material.HEART_OF_THE_SEA);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(new NamespacedKey("faultline", "dune_idol"));
+        meta.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "Dune Idol");
+        meta.setLore(List.of(ChatColor.GRAY + "In a desert or badlands: summons the " + ChatColor.GOLD + "Dune Devourer",
+                ChatColor.GRAY + "In a snowy area: summons the " + ChatColor.AQUA + "Frostmaw"));
+        meta.getPersistentDataContainer().set(idolKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private void registerIdolRecipe() {
+        ShapelessRecipe r = new ShapelessRecipe(idolRecipeKey, duneIdol());
+        r.addIngredient(new RecipeChoice.ExactChoice(talon())); // a real Talon, not just any Flint
+        r.addIngredient(Material.NETHERITE_INGOT);
+        r.addIngredient(Material.DIAMOND);
+        FaultlineBosses.addRecipeSafely(r);
+    }
+
+    @EventHandler
+    public void onIdolRecipeJoin(PlayerJoinEvent event) {
+        event.getPlayer().discoverRecipe(idolRecipeKey);
+    }
+
+    @EventHandler
+    public void onIdolUse(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || !tagged(event.getItem(), idolKey)) return;
+        event.setUseInteractedBlock(Result.DENY);
+        event.setUseItemInHand(Result.DENY);
+        Action a = event.getAction();
+        if (a != Action.RIGHT_CLICK_AIR && a != Action.RIGHT_CLICK_BLOCK) return;
+        Player p = event.getPlayer();
+        if (dune != null) { p.sendMessage(ChatColor.RED + "A great worm is already here."); return; }
+        if (p.getWorld().getEnvironment() != World.Environment.NORMAL || p.getWorld().getDifficulty() == Difficulty.PEACEFUL
+                || !(desertAt(p.getLocation()) || inTheSnow(p.getLocation()))) {
+            p.sendMessage(ChatColor.RED + "The idol only stirs in a desert, badlands, or snowy area.");
+            return;
+        }
+        summonDune(p, !desertAt(p.getLocation())); // desert: the Dune Devourer; snow: the Frostmaw
+        if (dune == null) return;
+        if (p.getGameMode() != GameMode.CREATIVE) {
+            ItemStack hand = p.getInventory().getItemInMainHand();
+            hand.setAmount(hand.getAmount() - 1);
+        }
+    }
+
+    /** Spawns a Vulture. Wild ones despawn normally and drop Talons; the boss's drop nothing. */
+    org.bukkit.entity.Phantom spawnVulture(Location at, boolean wild) {
+        return spawnVulture(at, wild, "Vulture");
+    }
+
+    org.bukkit.entity.Phantom spawnVulture(Location at, boolean wild, String name) {
+        if (!(at.getWorld().spawnEntity(at, EntityType.PHANTOM, false) instanceof org.bukkit.entity.Phantom v)) return null;
+        v.setShouldBurnInDay(false);
+        v.addScoreboardTag(VULTURE_TAG);
+        if (wild) v.addScoreboardTag(WILD_VULTURE_TAG);
+        v.setPersistent(false);
+        v.setRemoveWhenFarAway(wild);
+        v.setCustomName(("Snow Owl".equals(name) ? ChatColor.AQUA : ChatColor.GOLD) + name);
+        v.setCustomNameVisible(false);
+        AttributeInstance hp = v.getAttribute(Attribute.MAX_HEALTH);
+        double health = wild ? getConfig().getDouble("vultures.health", 14) : dcfg("vulture-health", 14); // the worm's own use dune.vulture-health
+        if (hp != null) { hp.setBaseValue(health); v.setHealth(Math.min(health, hp.getValue())); }
+        v.setAnchorLocation(at.clone()); // circle over where they appear (not wherever the game decides)
+        // they used to be plain phantoms with a hidden name: now a real bird, with flapping wings
+        boolean owl = "Snow Owl".equals(name);
+        hideForGood(v);
+        float s = (float) getConfig().getDouble("vultures.model-scale", 1.3);
+        ItemDisplay look = spawnDisplay(v.getLocation(), owl ? "snow_owl_up" : "vulture_up", s, 2, Display.Billboard.FIXED);
+        look.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
+        look.setViewRange(6f);
+        birds.put(v.getUniqueId(), new Bird(v, look, owl ? "snow_owl" : "vulture", s));
+        proxy(v, look, EntityType.PHANTOM, 1.0); // Bedrock players (who can't see models) see a plain phantom
+        return v;
+    }
+
+    private static String check(boolean ok, String what) {
+        return (ok ? ChatColor.GREEN + " \u2714 " : ChatColor.RED + " \u2716 ") + ChatColor.GRAY + what;
+    }
+
+    /** A Vulture or Snow Owl's model, riding along with its (invisible) phantom. */
+    static final class Bird {
+        final org.bukkit.entity.Phantom body; final ItemDisplay look; final String model; final float scale; boolean up;
+        Bird(org.bukkit.entity.Phantom body, ItemDisplay look, String model, float scale) { this.body = body; this.look = look; this.model = model; this.scale = scale; }
+    }
+    private final Map<UUID, Bird> birds = new HashMap<>();
+    private int birdTicks;
+
+    /** Every tick: each bird's model follows its phantom, faces where it flies, and flaps. */
+    private void birdTick() {
+        birdTicks++;
+        for (Iterator<Bird> it = birds.values().iterator(); it.hasNext(); ) {
+            Bird b = it.next();
+            if (!b.body.isValid() || b.body.isDead()) { if (b.look.isValid()) b.look.remove(); it.remove(); continue; }
+            if (!b.look.isValid()) { b.body.remove(); it.remove(); continue; }
+            Location at = b.body.getLocation();
+            float yaw = at.getYaw(), pitch = at.getPitch();
+            at.setYaw(0); at.setPitch(0);
+            b.look.teleport(at.add(0, 0.25, 0));
+            b.look.setInterpolationDelay(0);
+            b.look.setTransformation(new Transformation(new Vector3f(),
+                    new Quaternionf().rotateY((float) Math.toRadians(-yaw)).rotateX((float) Math.toRadians(pitch)).mul(facing(0)), // BUG FIX: they flew tail-first
+                    new Vector3f(b.scale, b.scale, b.scale), new Quaternionf()));
+            if (birdTicks % 5 == 0) { b.up = !b.up; b.look.setItemStack(modelItem(b.model + (b.up ? "_up" : "_down"))); }
+        }
+    }
+
+    /** Every 20 seconds: a chance for Vultures to show up over each player out in a desert. */
+    private void vultureSpawnTick() {
+        if (!getConfig().getBoolean("vultures.enabled", true)) return;
+        boolean sandstorm = "SANDSTORM".equals(activeEvent());
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!survival(p) || p.getWorld().getEnvironment() != World.Environment.NORMAL || p.getWorld().getDifficulty() == Difficulty.PEACEFUL) continue;
+            if (!desertAt(p.getLocation()) || p.getLocation().getBlock().getLightFromSky() < 12) continue; // out in the open desert
+            long nearby = p.getNearbyEntities(48, 32, 48).stream().filter(e -> e.getScoreboardTags().contains(WILD_VULTURE_TAG)).count();
+            if (nearby >= getConfig().getInt("vultures.max-nearby", 3)) continue;
+            double chance = getConfig().getDouble(sandstorm ? "vultures.sandstorm-chance" : "vultures.chance", sandstorm ? 0.5 : 0.25);
+            if (random.nextDouble() >= chance) continue;
+            int n = 1 + random.nextInt(2);
+            for (int i = 0; i < n; i++) {
+                Location at = p.getLocation().add(random.nextGaussian() * 12, 16 + random.nextInt(6), random.nextGaussian() * 12);
+                if (!at.getBlock().getType().isAir()) continue;
+                org.bukkit.entity.Phantom v = spawnVulture(at, true);
+                if (v != null) v.setTarget(p); // BUG FIX: Paper's phantoms only attack players who haven't slept; a set target always swoops
+            }
+        }
+    }
+
+
     private final Map<UUID, Sink> sinking = new HashMap<>();
     private static final org.bukkit.NamespacedKey WORM_KEY = new org.bukkit.NamespacedKey("faultlineitems", "kraken_worm");
     private static final org.bukkit.NamespacedKey COUNTERS_KEY = new org.bukkit.NamespacedKey("faultlineitems", "kraken_counters");
@@ -4737,6 +6319,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         failStreak.remove(what);
         Runnable reset = switch (what) {
             case "Kraken" -> () -> { try { if (kraken != null) kraken.removeEverything(); } finally { kraken = null; } };
+            case "Dune worm" -> () -> { try { if (dune != null) dune.removeEverything(); } finally { dune = null; } };
             case "Diamond Jacob" -> () -> { try { if (jacob != null) jacob.removeEverything(); } finally { jacob = null; } };
             default -> null;
         };
@@ -5057,7 +6640,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) if (hearingBossMusic(p.getUniqueId())) p.stopSound(SoundCategory.MUSIC);
     }
 
-    static final List<String> MORPH_KINDS = List.of("jacob", "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm", "off", "release");
+    static final List<String> MORPH_KINDS = List.of("jacob", "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm", "dune", "frostmaw", "off", "release");
     private Morph morph;
     Wild wild;
 
@@ -5065,6 +6648,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     String bossOutName() {
         if (kraken != null) return kraken.title();
         if (jacob != null) return "Diamond Jacob";
+        if (dune != null) return dune.frost ? "The Frostmaw" : "The Dune Devourer";
         if (wild != null && wild.any() != null) return wild.any().name();
         return null;
     }
@@ -5072,7 +6656,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     /** Is this boss out right now (the music check asks). */
     boolean bossAlive(String kind) {
         return switch (kind) {
-            case "kraken" -> kraken != null; case "jacob" -> jacob != null;
+            case "kraken" -> kraken != null; case "jacob" -> jacob != null; case "dune", "frostmaw" -> dune != null;
             case "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm" -> wild != null && wild.get(kind) != null;
             default -> false;
         };
@@ -5123,7 +6707,23 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         List<MoveSlot> m = new ArrayList<>();
         if (morph == null) return m;
         Object b = morph.boss;
-        if (b == jacob && jacob != null) {
+        if (b == dune && dune != null) { // (the hotbar holds 8 moves: each phase shows its best eight)
+            boolean f = dune.frost;
+            m.add(new MoveSlot(0, f ? "Frost Spit" : "Sand Spit", Material.SAND));
+            m.add(new MoveSlot(1, f ? "Snow Rush" : "Sand Rush", Material.SANDSTONE));
+            if (dune.phase < 3) m.add(new MoveSlot(2, f ? "Blizzard" : "Sandstorm", Material.STRING));
+            m.add(new MoveSlot(5, "Ambush", Material.SUSPICIOUS_SAND));
+            m.add(new MoveSlot(8, f ? "Icicle Spines" : "Spine Volley", Material.POINTED_DRIPSTONE));
+            if (dune.phase >= 2) {
+                m.add(new MoveSlot(3, f ? "Avalanche Slam" : "Ground Slam", Material.ANVIL));
+                if (dune.phase == 2) m.add(new MoveSlot(6, "Tremor", Material.COBBLESTONE));
+                m.add(new MoveSlot(9, f ? "Whiteout Coil" : "Sinkhole Coil", Material.LEAD));
+            }
+            if (dune.phase >= 3) {
+                m.add(new MoveSlot(7, f ? "Frost Breath" : "Sand Breath", Material.WIND_CHARGE));
+                m.add(new MoveSlot(10, "Triple Breach", Material.TRIDENT));
+            }
+        } else if (b == jacob && jacob != null) {
             switch (jacob.phase()) {
                 case 1 -> {
                     m.add(new MoveSlot(1, "Piercing Arrow", Material.SPECTRAL_ARROW));
@@ -5200,14 +6800,15 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
         if (morph != null) { sender.sendMessage(ChatColor.RED + "Someone is already in boss form. (/bossmorph off)"); return true; }
         if (!MORPH_KINDS.contains(kind) || kind.equals("off") || kind.equals("release")) {
-            sender.sendMessage(ChatColor.YELLOW + "/bossmorph <jacob|scourge|umbral|coralia|inkjaw|grandmaw|lament|titan|golem|sandworm>  |  /bossmorph off  |  /bossmorph release");
+            sender.sendMessage(ChatColor.YELLOW + "/bossmorph <jacob|scourge|umbral|coralia|inkjaw|grandmaw|lament|titan|golem|sandworm|dune|frostmaw>  |  /bossmorph off  |  /bossmorph release");
             return true;
         }
         boolean busy = switch (kind) {
             case "jacob" -> jacob != null;
+            case "dune", "frostmaw" -> dune != null;
             default -> wild.get(kind) != null;
         };
-        if (busy) { sender.sendMessage(ChatColor.RED + "That boss is already out. Remove it first (/" + Wild.cmd(kind) + " kill)."); return true; }
+        if (busy) { sender.sendMessage(ChatColor.RED + "That boss is already out. Remove it first (/" + (kind.equals("frostmaw") ? "dune" : Wild.cmd(kind)) + " kill)."); return true; }
         startMorph(p, kind);
         return true;
     }
@@ -5242,6 +6843,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         try {
             switch (kind) {
                 case "jacob" -> { summonJacob(at, null); morph.boss = jacob; }
+                case "dune", "frostmaw" -> { summonDune(p, kind.equals("frostmaw")); morph.boss = dune; }
                 case "golem" -> { Location f = StoneGolem.openFloor(at, 6, 12); morph.boss = wild.summon(kind, f != null ? f : at.clone().add(look.clone().multiply(4)), null); }
                 default -> morph.boss = wild.summon(kind, at.clone().add(look.clone().multiply(4)), null);
             }
@@ -5261,7 +6863,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (m == null) return;
         MORPHED.remove(m.player);
         if (leave && m.boss != null) {
-            String cmd = m.boss == jacob ? "jacob kill" : null;
+            String cmd = m.boss == jacob ? "jacob kill" : m.boss == dune && dune != null ? "dune kill" : null;
             if (cmd != null) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
             else if (wild != null && wild.isBoss(m.boss)) ((Wild.Boss) m.boss).leave(null);
         }
@@ -5295,7 +6897,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (morph == null) return;
         Player p = Bukkit.getPlayer(morph.player);
         if (p == null) { endMorph(true, null); return; }
-        boolean alive = morph.boss != null && (morph.boss == jacob || wild != null && wild.isBoss(morph.boss));
+        boolean alive = morph.boss != null && (morph.boss == jacob || morph.boss == dune && dune != null || wild != null && wild.isBoss(morph.boss));
         if (!alive) { endMorph(false, ChatColor.GOLD + "Your boss was defeated! You're yourself again."); return; }
         if (++morph.ticks % 10 == 0) {
             refreshMorphHotbar(p);

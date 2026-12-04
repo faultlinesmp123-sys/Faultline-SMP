@@ -168,11 +168,14 @@ final class MapBoard implements Listener, CommandExecutor, TabCompleter {
                 } catch (RuntimeException ex) { plugin.getLogger().warning("[MapBoard] board " + k + ": " + ex); }
             }
         }
+        for (World w : Bukkit.getWorlds()) for (ItemFrame f : w.getEntitiesByClass(ItemFrame.class)) if (f.getScoreboardTags().contains(TAG)) dress(f); // once, at start
+        rebuildWalls();
         Bukkit.getScheduler().runTaskTimer(plugin, this::update, 60L, Math.max(20L, plugin.getConfig().getLong("map-board.update-seconds", 5) * 20L));
         Bukkit.getScheduler().runTaskTimer(plugin, this::scan, 200L, 1L);
     }
 
     private void save() {
+        rebuildWalls();
         YamlConfiguration y = new YamlConfiguration();
         y.set("next", nextId);
         for (Board b : boards.values()) {
@@ -476,13 +479,14 @@ final class MapBoard implements Listener, CommandExecutor, TabCompleter {
                 mm.setMapView(Bukkit.getMap(b.maps.get(j * size + i)));
                 map.setItemMeta(mm);
                 int id = b.id;
-                wall.getWorld().spawn(front.getLocation(), GlowItemFrame.class, f -> {
+                GlowItemFrame made = wall.getWorld().spawn(front.getLocation(), GlowItemFrame.class, f -> {
                     f.setFacingDirection(face, true);
                     f.setItem(map, false);
                     f.setFixed(true); f.setInvulnerable(true); f.setVisible(false); f.setPersistent(true);
                     f.addScoreboardTag(TAG);
                     f.getPersistentDataContainer().set(boardKey, PersistentDataType.INTEGER, id);
                 });
+                dress(made);
             }
         } catch (RuntimeException ex) {
             boards.remove(b.id); takeDown(b);
@@ -510,6 +514,15 @@ final class MapBoard implements Listener, CommandExecutor, TabCompleter {
         } finally { removing = false; }
     }
 
+    /** A board's frame: no wooden frame showing behind the map, can't be turned, hit or knocked off. */
+    private static void dress(ItemFrame f) {
+        try { f.setVisible(false); f.setFixed(true); f.setInvulnerable(true); f.setItemDropChance(0f); } catch (RuntimeException ignored) { }
+    }
+    @EventHandler
+    public void onFramesLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        for (Entity en : e.getEntities()) if (en instanceof ItemFrame f && en.getScoreboardTags().contains(TAG)) dress(f);
+    }
+
     private Board boardOf(Entity en) {
         if (!en.getScoreboardTags().contains(TAG)) return null;
         Integer id = en.getPersistentDataContainer().get(boardKey, PersistentDataType.INTEGER);
@@ -527,6 +540,46 @@ final class MapBoard implements Listener, CommandExecutor, TabCompleter {
         for (ItemStack left : p.getInventory().addItem(item(b.kind)).values()) p.getWorld().dropItem(p.getLocation(), left);
         p.sendMessage(ChatColor.GOLD + "Map Board #" + b.id + " taken down.");
     }
+    // ---- the wall behind a board can't be broken, blown up or pushed (the maps would hang in the air)
+    private final Set<String> walls = new HashSet<>();
+    private static String wkey(String w, int x, int y, int z) { return w + ";" + x + ";" + y + ";" + z; }
+    private void rebuildWalls() {
+        walls.clear();
+        for (Board b : boards.values()) {
+            int[] r = right(b.face);
+            for (int j = 0; j < b.size; j++) for (int i = 0; i < b.size; i++) walls.add(wkey(b.world, b.x + r[0] * i, b.y + j, b.z + r[1] * i));
+        }
+    }
+    private boolean wall(Block bl) { return !walls.isEmpty() && walls.contains(wkey(bl.getWorld().getName(), bl.getX(), bl.getY(), bl.getZ())); }
+    /** The cell a map hangs in (in front of the wall): nothing is placed there either. */
+    private boolean front(Block bl) {
+        if (walls.isEmpty()) return false;
+        for (BlockFace f : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST}) {
+            Block back = bl.getRelative(f);
+            if (!wall(back)) continue;
+            for (Board b : boards.values()) if (b.face == f.getOppositeFace() && b.world.equals(bl.getWorld().getName())) return true;
+        }
+        return false;
+    }
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onWallBreak(org.bukkit.event.block.BlockBreakEvent e) {
+        if (wall(e.getBlock())) { e.setCancelled(true); e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("A Map Board hangs on that wall." + (admin(e.getPlayer()) ? " Sneak + punch the map to take it down first." : ""))); }
+    }
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onWallPlace(org.bukkit.event.block.BlockPlaceEvent e) { if (front(e.getBlock())) e.setCancelled(true); }
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onWallBoom(org.bukkit.event.entity.EntityExplodeEvent e) { if (!walls.isEmpty()) e.blockList().removeIf(this::wall); }
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onWallBoom2(org.bukkit.event.block.BlockExplodeEvent e) { if (!walls.isEmpty()) e.blockList().removeIf(this::wall); }
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onWallPush(org.bukkit.event.block.BlockPistonExtendEvent e) { for (Block bl : e.getBlocks()) if (wall(bl) || front(bl.getRelative(e.getDirection()))) { e.setCancelled(true); return; } }
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onWallPull(org.bukkit.event.block.BlockPistonRetractEvent e) { for (Block bl : e.getBlocks()) if (wall(bl)) { e.setCancelled(true); return; } }
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onWallBurn(org.bukkit.event.block.BlockBurnEvent e) { if (wall(e.getBlock())) e.setCancelled(true); }
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onWallMob(org.bukkit.event.entity.EntityChangeBlockEvent e) { if (wall(e.getBlock())) e.setCancelled(true); }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void onBreak(HangingBreakEvent e) { if (!removing && e.getEntity().getScoreboardTags().contains(TAG)) e.setCancelled(true); }
     @EventHandler(priority = EventPriority.LOWEST)

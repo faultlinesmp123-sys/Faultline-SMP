@@ -142,6 +142,12 @@ entries:
   - {chapter: weapons, name: "Sniper Scope", icon: hawkeye_monocle, detect: "faultlineitems:sniper_scope_item",
      how: "Hard to craft: a Spyglass in the middle, Diamond Blocks left and right, a Netherite Ingot above, an Eye of Ender below, Amethyst Shards in the corners. Or a very rare drop from Pillagers (0.25%).",
      does: "Not an accessory: fit it onto a bow or crossbow in an anvil (10 levels). Sneak with that bow in your hand: the view zooms right in like a sniper scope, the action bar shows your target, its distance and its health, and a full-power shot flies 60% faster and flatter (same damage)."}
+  - {chapter: weapons, name: "Talon", icon: talon, detect: "faultlinebosses:talon",
+     how: "50% from wild Vultures, which circle over deserts and badlands (more during a Sandstorm).",
+     does: "A crafting ingredient: Talon + Netherite Ingot + Diamond makes a Dune Idol."}
+  - {chapter: weapons, name: "Dune Idol", icon: dune_idol, detect: "faultlinebosses:dune_idol",
+     how: "Craft it: a Talon, a Netherite Ingot, and a Diamond.",
+     does: "In a desert or badlands, it summons the Dune Devourer. In a snowy area, it summons the Frostmaw."}
   - {chapter: weapons, name: "Sandworm Fang", icon: sandworm_fang, detect: "faultlinebosses:wild_item=sandworm_fang",
      how: "25% from the Sandworm King.", does: "A diamond-strong sword. Right-click: Burrow Dash (a lunge that blinds and hurts what you pass, 10 s)."}
   - {chapter: weapons, name: "Sandworm Drum", icon: sandworm_drum, detect: "faultlinebosses:wild_item=sandworm_drum",
@@ -327,6 +333,12 @@ entries:
 
 
   # ---------------------------------------------------------------- ENEMIES
+  - {chapter: enemies, name: "Vulture", icon: vulture, detect-name: "Vulture",
+     where: "Circles over deserts and badlands in the open (more during a Sandstorm). The Dune Devourer also calls them in.",
+     does: "Circles overhead and swoops down at you. The ones the Dune Devourer summons drop nothing.",
+     drops: ["Talon|50%", "5 XP|100%"]}
+  - {chapter: enemies, name: "Snow Owl", icon: snow_owl, detect-name: "Snow Owl",
+     where: "Called in by the Frostmaw.", does: "Circles overhead and dives at you.", drops: ["Nothing|-"]}
   - {chapter: enemies, id: sandworm_larva, name: "Sandworm Larva", icon: sandworm_king, detect-tag: faultline_sandworm_larva,
      where: "Burrows out of the sand around the Sandworm King.", does: "A big, fast silverfish."}
   - {chapter: enemies, name: "Queen's Servant", icon: queen_spider, detect-tag: faultline_nest_servant,
@@ -1337,6 +1349,14 @@ entries:
      where: "Only during the LEVIATHAN MIGRATION (every 1-2 hours, with someone in the Sunlit Sea): a pod of 3-5 crosses the Sunlit Sea in a straight line.",
      does: "Passive, 400 health, the size of a house. Follow the pod: at the end of its 600-block journey the eldest sinks to the floor as a fresh WHALE FALL with a chest of loot. Killing one has a 35% chance to bring the Umbral Leviathan up from below.",
      drops: ["Leather|100%", "Bone Blocks|100%", "Prismarine Crystals|100%"]}
+  - {chapter: bosses, weakness: "Watch the sand: it rises where you stand. Keep moving, step off the red marks, run OUT of the Sinkhole Coil sideways, and hit the head each time it surfaces.", name: "The Dune Devourer", icon: dune_devourer, detect-tag: faultline_dune, detect-name: "The Dune Devourer",
+     where: "Rises under someone out on the sand of a desert or badlands (rare; far more often in a Sandstorm), or summon it with a Dune Idol in a desert. The ground rumbles first. 1,100 health, 35% defense.",
+     does: "A giant armoured worm that travels underground and surfaces to strike; hit any part of its body. Sand Spit (it breaches through you and spits a fan of Sand Blasts), Sand Rush (charges under the surface spraying blasts up), Sandstorm (blasts sweep in from the sides), Ambush (a bulge tracks under your feet, then it erupts) and Spine Volley (red marks under everyone, then spines burst out of them, three volleys). Below 55%: Ground Slam (blasts and two Sandnadoes), Tremor (a shockwave: jump it) and the Sinkhole Coil (it coils round a spot, the sand drags everyone to the middle, then it erupts there). Below 25%: Vultures, Sand Breath and Triple Breach (three bursts in a row, each under a different fighter).",
+     drops: ["3 Mythic Goodie Bags|100%", "8-14 Diamonds|100%", "600 XP|100%", "Cross|50%", "Ankh Shield|0.01%"]}
+  - {chapter: bosses, weakness: "Watch the ice: it bursts up where you stand. Keep moving, step off the red marks, run out of the Whiteout Coil, and hit the head each time it surfaces.", name: "The Frostmaw", icon: frostmaw, detect-tag: faultline_dune, detect-name: "The Frostmaw",
+     where: "Rises under someone out in the open on snowy ground (rare), or summon it with a Dune Idol in a snowy area. The ground rumbles first. 1,100 health, 35% defense.",
+     does: "The Dune Devourer's frozen cousin, plated in ice and crystal: its hits freeze and slow you. Frost Spit, Snow Rush (icicles launch out of the ground), Blizzard (ice from the sides in a whiteout), Ambush and Icicle Spines (red marks, then ice bursts out of them). Below 55%: Avalanche Slam (ice shards and two Frost Vortexes), Tremor (a freezing shockwave: jump it) and the Whiteout Coil (the snow drags everyone to the middle, then it erupts). Below 25%: Snow Owls, Frost Breath and Triple Breach.",
+     drops: ["3 Mythic Goodie Bags|100%", "8-14 Diamonds|100%", "600 XP|100%", "Cross|50%", "Ankh Shield|0.01%"]}
   - {chapter: bosses, weakness: "If it Devours you, keep hitting: 4% of its health in hits frees you. Stay off the quicksand and spread out against Sandblast.", id: sandworm_king, name: "The Sandworm King", icon: sandworm_king, detect-tag: faultline_sandworm_king,
      where: "A mini boss of the deserts and badlands (the Deep Desert too). Beat a Sandworm Drum on the sand, or it wakes by itself under someone crossing the sand by day (rare). 900 health (+25% per extra fighter).",
      does: "A colossal worm that swims through the sand and never leaves it. Eruption (a ring under you, then it bursts up there and arcs back down), Slither (it rides the surface at you), Sandstone Boulders, Quicksand (slows you and drags you in), Sandblast (it rears up and sweeps a blinding cone of sand). From 60%: Sandworm Larvae and Devour (a red ring shrinks under you: still in it, you're swallowed; hit it hard to make it spit you out). From 30%: Tremor.",

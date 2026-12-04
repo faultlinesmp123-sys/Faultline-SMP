@@ -108,6 +108,8 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
         DROPS.put("the_great_hog", List.of("vitality:1:0.25", "cleave:1:0.2"));
         DROPS.put("the_skeleton_captain", List.of("thunderstrike:1:0.3", "cleave:1:0.25"));
         DROPS.put("ghost_captain", List.of("featherstep:1:0.3", "swiftstride:1:0.2"));
+        DROPS.put("the_dune_devourer", List.of("lifesteal:1:0.2", "cleave:1:0.25", "thunderstrike:1:0.2", "swiftstride:1:0.2")); // 2.0: back
+        DROPS.put("the_frostmaw", List.of("frostbite:1:0.3", "bleed:1:0.25", "arrowguard:1:0.2", "thornhide:1:0.2"));
         DROPS.put("sandworm_king", List.of("venom:1:0.3", "swiftstride:1:0.25", "featherstep:1:0.2")); // 2.0: back in the deserts
         DROPS.put("stone_golem", List.of("veinminer:1:0.3", "autosmelt:1:0.25", "arrowguard:1:0.2")); // 2.0: back in the caves
         DROPS.put("diamond_jacob", List.of("vitality:2:0.35", "executioner:2:0.25", "arrowguard:2:0.25", "veinminer:1:0.25", "autosmelt:1:0.2"));

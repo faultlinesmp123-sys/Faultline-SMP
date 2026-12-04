@@ -4622,6 +4622,13 @@ Notes:
 - **Tier guide (Index guide.yml, LimboBlackMarket; same 2.0.0)**: `/guide tiers` = chapter "Ranked Tiers: Getting Each Tier"
   (how climbing works, what never counts, each tier's climb + keep rules, short-of-players rules, commands); `/rank guide` opens
   it. Keep it in step with `ranked.keep.*` / `no-lower-points-from` if those numbers change.
+- **Tier Health replaces the inactivity timer (LimboBlackMarket, Index guide; same 2.0.0)**: the owner removed "keep fighting
+  every N days" (`decay`, `inactive-days`, `last-defend` gone). KEEPING = TIER HEALTH (`ranked.keep.health` [5,5,5,4,4,3,3,2],
+  read by `lossesToDrop(t)`; `Prog.losses` = health lost): a counted death to your own tier -1, an UPSET (killer up to
+  `lower-death-range` 2 below, from `lower-deaths-from` 6 up) -`upset-cost` 2, a counted kill on your tier or higher heals
+  `kill-heals` 1 (not a full reset any more; `loss-reset-on-kill` is gone); 0 = drop, full health at the new tier. /rank shows
+  hearts. `/guide tiers` = "Ranked Tiers: Get & Keep" (every tier's get + lose). `release/RANKED_GUIDE_DISCORD.md` = the same guide
+  as 3 Discord messages (each under 2000 characters). Tested (scratch `rk/RkTest`). Keep all three in step with the config.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

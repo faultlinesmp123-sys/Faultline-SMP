@@ -36,7 +36,9 @@ import java.util.*;
  *   2. THE BEST OF TIER N: the other active Tier N player with the most tier kills (ties all count). Nobody else active at
  *      Tier N = you already are, it's done.
  *   3. A Tier N+1 kill (or higher). Nobody active at N+1 = it turns into `alone-extra-points` 2 more climb points.
- * DROPPING: die to someone of YOUR tier `losses-to-drop` (5) times in a row (a kill on your tier or higher breaks the run).
+ * KEEPING (TIER HEALTH, `ranked.keep.*`): every tier 2+ has health = `health` [-,5,5,4,4,3,3,2] (Tier 8 the least). A counted
+ * death to your own tier costs 1, to a lower tier (from `lower-deaths-from` 6 up, within `lower-death-range` 2) costs
+ * `upset-cost` 2; a counted kill on your own tier or higher heals `kill-heals` 1 (never past full). 0 = down a tier, full again.
  *
  * ANTI-GRIND (a kill that fails any of these counts for NOTHING, either way): the same victim only once every
  * `same-victim-hours` 12 per killer; not the same connection (`same-ip-counts`), not your own faction
@@ -54,7 +56,6 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         double points;
         boolean best, up;
         int tierKills, losses;
-        long lastDefend;      // last counted kill on your own tier or higher (the top tiers must keep fighting)
     }
 
     private final LimboBlackMarket plugin;
@@ -78,10 +79,19 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         if (l.isEmpty()) l = def;
         return l.get(Math.max(0, Math.min(l.size() - 1, t - 1)));
     }
-    /** Deaths in a row before you drop: 5 low down ... 2 at Tier 8. */
-    int lossesToDrop(int t) { return Math.max(1, perTier("losses-to-drop", t, List.of(5, 5, 5, 4, 4, 3, 3, 2))); }
-    /** Days you may go without a counted kill on your tier or higher before you drop (0 = never): Tier 6 14, 7 10, 8 7. */
-    int inactiveDays(int t) { return Math.max(0, perTier("inactive-days", t, List.of(0, 0, 0, 0, 0, 14, 10, 7))); }
+    /** Tier Health (full): 5 low down ... 2 at Tier 8. `losses` = how much of it is gone. */
+    int lossesToDrop(int t) {
+        List<Integer> l = plugin.getConfig().getIntegerList("ranked.keep.health");
+        if (l.isEmpty()) l = plugin.getConfig().getIntegerList("ranked.keep.losses-to-drop"); // the first jar's key
+        if (l.isEmpty()) l = List.of(5, 5, 5, 4, 4, 3, 3, 2);
+        return Math.max(1, l.get(Math.max(0, Math.min(l.size() - 1, t - 1))));
+    }
+    private int upsetCost() { return Math.max(1, plugin.getConfig().getInt("ranked.keep.upset-cost", 2)); }
+    private int killHeals() { return Math.max(0, plugin.getConfig().getInt("ranked.keep.kill-heals", 1)); }
+    String health(UUID id) {
+        int t = tier(id), full = lossesToDrop(t), left = Math.max(0, full - of(id).losses);
+        return ChatColor.RED + "❤".repeat(left) + ChatColor.DARK_GRAY + "❤".repeat(full - left);
+    }
     /** From this tier up, dying to someone up to `lower-death-range` tiers BELOW you also counts toward the drop. */
     private int lowerDeathsFrom() { return plugin.getConfig().getInt("ranked.keep.lower-deaths-from", 6); }
     private int lowerDeathRange() { return plugin.getConfig().getInt("ranked.keep.lower-death-range", 2); }
@@ -216,18 +226,21 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         // decided BEFORE the victim can drop a tier (dropping the best of the tier still counts as killing them)
         boolean wasBest = vt == kt && kt < max() && best(kt, k).contains(v);
         // the victim: a death to their own tier (at the top tiers, also to the tiers just below)
-        if (countsAsLoss(vt, kt)) {
-            vp.losses++;
+        if (countsAsLoss(vt, kt) && vt > 1) {
+            int cost = kt < vt ? upsetCost() : 1;
+            vp.losses += cost;
             int lim = lossesToDrop(vt);
-            if (vt > 1 && vp.losses >= lim) demote(victim, vt, "died " + lim + " time" + (lim == 1 ? "" : "s") + " in a row in ranked fights");
-            else if (vt > 1) victim.sendMessage(ChatColor.RED + "Ranked: " + vp.losses + "/" + lim
-                    + " deaths in a row. " + ChatColor.GRAY + "At " + lim + " you drop to Tier " + (vt - 1) + ".");
+            if (vp.losses >= lim) demote(victim, vt, "ran out of Tier Health");
+            else victim.sendMessage(ChatColor.RED + "Ranked: -" + cost + " Tier Health" + (kt < vt ? " (killed by a lower tier)" : "") + "  "
+                    + health(v) + ChatColor.GRAY + "  At 0 you drop to Tier " + (vt - 1) + ". Win fights on your tier to heal.");
         }
 
         // the killer
-        if (vt >= kt && plugin.getConfig().getBoolean("ranked.loss-reset-on-kill", true)) kp.losses = 0;
+        if (vt >= kt && kp.losses > 0 && killHeals() > 0) {
+            kp.losses = Math.max(0, kp.losses - killHeals());
+            killer.sendMessage(ChatColor.GREEN + "Ranked: +" + killHeals() + " Tier Health  " + health(k));
+        }
         if (vt == kt) kp.tierKills++;
-        if (vt >= kt) kp.lastDefend = now();
         if (kt >= max()) { save(); return; }
 
         List<String> got = new ArrayList<>();
@@ -307,7 +320,6 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         int to = from + 1;
         plugin.getTierManager().setTier(p.getUniqueId(), String.valueOf(to));
         Prog np = carry(prog.get(p.getUniqueId()));
-        np.lastDefend = now();
         prog.put(p.getUniqueId(), np);
         String d = plugin.getMarketConfig().getDisplayName(String.valueOf(to));
         Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "RANK UP! " + ChatColor.RESET + p.getName() + ChatColor.GRAY + " climbed to " + d + ChatColor.GRAY + "!");
@@ -324,45 +336,12 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         int to = from - 1;
         plugin.getTierManager().setTier(id, String.valueOf(to));
         Prog n = carry(prog.get(id));
-        n.lastDefend = now(); // a fresh clock at the new tier
         prog.put(id, n);
         String d = plugin.getMarketConfig().getDisplayName(String.valueOf(to));
         Bukkit.broadcastMessage(ChatColor.DARK_RED + "Ranked: " + ChatColor.RESET + name(id) + ChatColor.GRAY + " " + why + " and dropped to " + d + ChatColor.GRAY + ".");
         Player p = Bukkit.getPlayer(id);
         if (p != null) p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.8f);
         plugin.getLogger().info("[Ranked] " + name(id) + " " + from + " -> " + to + " (" + why + ")");
-    }
-
-    /** Every 10 minutes: at a tier with `inactive-days`, no counted kill on your tier or higher in that long = down a tier.
-     *  Anyone without a clock yet (this update, a new tier) starts it now. */
-    void decay() {
-        if (!on()) return;
-        boolean changed = false;
-        for (UUID id : new ArrayList<>(plugin.getTierManager().getAllAssignedTiers().keySet())) {
-            int t = tier(id), days = inactiveDays(t);
-            if (t <= 1 || days <= 0) continue;
-            Prog p = of(id);
-            if (p.lastDefend <= 0) { p.lastDefend = now(); changed = true; continue; }
-            long left = p.lastDefend + days * 86_400_000L - now();
-            if (left <= 0) { demote(id, t, "went " + days + " days without a ranked kill on their tier or higher"); changed = true; }
-        }
-        if (changed) save();
-    }
-
-    /** Time before a top-tier player slips, or -1 when their tier has no clock. */
-    long keepLeft(UUID id) {
-        int t = tier(id), days = inactiveDays(t);
-        if (t <= 1 || days <= 0) return -1;
-        long last = of(id).lastDefend;
-        if (last <= 0) return days * 86_400_000L;
-        return Math.max(0, last + days * 86_400_000L - now());
-    }
-
-    @EventHandler
-    public void onJoinWarn(org.bukkit.event.player.PlayerJoinEvent e) {
-        long left = keepLeft(e.getPlayer().getUniqueId());
-        if (left >= 0 && left < 2 * 86_400_000L) e.getPlayer().sendMessage(ChatColor.RED + "Ranked: you drop a tier in " + fmt(left)
-                + " unless you get a ranked kill on Tier " + tier(e.getPlayer().getUniqueId()) + " or higher.");
     }
 
     /** A new tier = a fresh start, but today's slow-point use carries over (no resetting the cap by ranking). */
@@ -439,10 +418,8 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
             else if (thin(t, id)) s.sendMessage(ChatColor.AQUA + "Your tier is short of players: lower-tier kills give slow points ("
                     + num(slowToday(p)) + "/" + num(dailyCap()) + " used today).");
         }
-        if (t > 1) s.sendMessage(ChatColor.GRAY + "Deaths in a row (to drop): " + (p.losses >= lossesToDrop(t) - 1 ? ChatColor.RED : ChatColor.WHITE) + p.losses + "/" + lossesToDrop(t)
-                + (t >= lowerDeathsFrom() ? ChatColor.DARK_GRAY + " (deaths to Tier " + Math.max(1, t - lowerDeathRange()) + "+ count)" : ""));
-        long kl = keepLeft(id);
-        if (kl >= 0) s.sendMessage(ChatColor.GRAY + "Keep your tier: a ranked kill on Tier " + t + "+ within " + (kl < 2 * 86_400_000L ? ChatColor.RED : ChatColor.WHITE) + fmt(kl));
+        if (t > 1) s.sendMessage(ChatColor.GRAY + "Tier Health: " + health(id) + ChatColor.GRAY + "  (0 = drop to Tier " + (t - 1) + ")"
+                + (t >= lowerDeathsFrom() ? ChatColor.DARK_GRAY + "  dying to Tier " + Math.max(1, t - lowerDeathRange()) + "-" + (t - 1) + " costs " + upsetCost() : ""));
         if (s instanceof Player me && me.getUniqueId().equals(id)) {
             List<String> locked = new ArrayList<>();
             for (Map.Entry<String, Long> en : credited.entrySet()) {
@@ -467,9 +444,8 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         if (noLowerFrom() <= max()) s.sendMessage(ChatColor.GRAY + "From Tier " + noLowerFrom() + " up, lower tiers never give points: you rank off Tier " + noLowerFrom() + "+ players only.");
         StringBuilder ld = new StringBuilder();
         for (int t = 2; t <= max(); t++) ld.append(t == 2 ? "" : ", ").append("T").append(t).append(" ").append(lossesToDrop(t));
-        s.sendMessage(ChatColor.GRAY + "Keeping a tier is harder the higher it is. Deaths in a row to your own tier before you drop: " + ld + ".");
-        s.sendMessage(ChatColor.GRAY + "From Tier " + lowerDeathsFrom() + " up, deaths to players up to " + lowerDeathRange() + " tiers below you count too, and you must get a ranked kill on your tier or higher every "
-                + inactiveDays(6) + " / " + inactiveDays(7) + " / " + inactiveDays(8) + " days (Tier 6 / 7 / 8) or you slip a tier.");
+        s.sendMessage(ChatColor.GRAY + "Keeping a tier: TIER HEALTH (" + ld + "). A death to your own tier = -1, a ranked kill on your tier or higher = +" + killHeals() + ". 0 = you drop.");
+        s.sendMessage(ChatColor.GRAY + "From Tier " + lowerDeathsFrom() + " up, dying to someone up to " + lowerDeathRange() + " tiers below you costs " + upsetCost() + ".");
         s.sendMessage(ChatColor.GRAY + "/rank [player] · /rank best [tier] · /rank tiers · /rank guide (how to get each tier)");
     }
 
@@ -502,7 +478,7 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
                 for (String v : c.getStringList("victims")) p.victims.add(UUID.fromString(v));
                 p.points = c.contains("points") ? c.getDouble("points") : p.victims.size(); // 1st version: 1 point per victim
                 p.best = c.getBoolean("best"); p.up = c.getBoolean("up");
-                p.tierKills = c.getInt("tier-kills"); p.losses = c.getInt("losses"); p.lastDefend = c.getLong("last-defend");
+                p.tierKills = c.getInt("tier-kills"); p.losses = c.getInt("losses");
                 ConfigurationSection sb = c.getConfigurationSection("slow-by");
                 if (sb != null) for (String v : sb.getKeys(false)) p.slowBy.put(UUID.fromString(v), new ArrayDeque<>(sb.getLongList(v)));
                 List<Long> st = c.getLongList("slow-times");
@@ -522,13 +498,12 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         for (Map.Entry<UUID, Prog> en : prog.entrySet()) {
             Prog p = en.getValue();
             while (!p.slowTimes.isEmpty() && p.slowTimes.peekFirst() < day) { p.slowTimes.pollFirst(); p.slowPts.pollFirst(); }
-            if (p.victims.isEmpty() && !p.best && !p.up && p.tierKills == 0 && p.losses == 0 && p.points == 0 && p.slowTimes.isEmpty() && p.lastDefend == 0) continue;
+            if (p.victims.isEmpty() && !p.best && !p.up && p.tierKills == 0 && p.losses == 0 && p.points == 0 && p.slowTimes.isEmpty()) continue;
             String k = en.getKey().toString();
             List<String> v = new ArrayList<>();
             for (UUID u : p.victims) v.add(u.toString());
             y.set(k + ".victims", v); y.set(k + ".points", p.points); y.set(k + ".best", p.best); y.set(k + ".up", p.up);
             y.set(k + ".tier-kills", p.tierKills); y.set(k + ".losses", p.losses);
-            if (p.lastDefend > 0) y.set(k + ".last-defend", p.lastDefend);
             for (Map.Entry<UUID, Deque<Long>> s : p.slowBy.entrySet()) if (!s.getValue().isEmpty()) y.set(k + ".slow-by." + s.getKey(), new ArrayList<>(s.getValue()));
             y.set(k + ".slow-times", new ArrayList<>(p.slowTimes));
             y.set(k + ".slow-points", new ArrayList<>(p.slowPts));

@@ -60,7 +60,7 @@ chapters:
       The Black Market building trades player heads for shulker boxes of loot.
 
       # Tiers
-      Every player has a tier from 1 to 8, earned in PvP (RANKED). To climb from Tier N: get 3 points (1 per DIFFERENT Tier N player), kill the BEST of Tier N (the one with the most kills on their own tier) and kill a Tier N+1 player. The same player only counts once every 12 hours, and kills on naked or brand new players, your own faction or your own connection never count. If your tier is short of players, lower tiers give tiny points, very slowly (never from Tier 6 up). KEEPING a tier gets harder the higher it is: you drop after 5 deaths in a row to your own tier at Tiers 2-3, 4 at Tiers 4-5, 3 at Tiers 6-7 and just 2 at Tier 8. From Tier 6 up, deaths to players up to 2 tiers below you count too, and you must get a ranked kill on your tier or higher every 14 days (Tier 6), 10 days (Tier 7) or 7 days (Tier 8), or you slip a tier. /rank shows your progress, /guide tiers (or /rank guide) explains every tier. A head's value depends on the tier of the player it came from: high-tier heads are worth a lot more.
+      Every player has a tier from 1 to 8, earned in PvP (RANKED). To climb from Tier N: get 3 points (1 per DIFFERENT Tier N player), kill the BEST of Tier N (the one with the most kills on their own tier) and kill a Tier N+1 player. The same player only counts once every 12 hours, and kills on naked or brand new players, your own faction or your own connection never count. If your tier is short of players, lower tiers give tiny points, very slowly (never from Tier 6 up). You KEEP a tier with Tier Health: 5 at Tiers 2-3, 4 at 4-5, 3 at 6-7 and only 2 at Tier 8; a death to your tier costs 1, a win on your tier or higher heals 1, and from Tier 6 up losing to someone just below costs 2. /rank shows your progress, /guide tiers (or /rank guide) explains every tier. A head's value depends on the tier of the player it came from: high-tier heads are worth a lot more.
 
       # Commands
       - /stats [player]: kills, deaths, K/D, tier
@@ -72,15 +72,42 @@ chapters:
       # Fair play
       Killing the same player again within 10 minutes doesn't count.
   - id: tiers
-    title: "Ranked Tiers: Getting Each Tier"
+    title: "Ranked Tiers: Get & Keep"
     icon: goodie_bag
     text: |
-      # How climbing works
-      You climb from Tier N to N+1 by finishing three goals, in any order:
-      - 3 points: 1 for each DIFFERENT Tier N player you kill, 1 for a Tier N+1 kill, 1.5 for anyone higher
-      - kill the BEST of Tier N (the one with the most kills on their own tier; /rank best)
+      # Climbing
+      Tiers go from 1 (start) to 8 (the best). To climb from Tier N to N+1, finish 3 goals in any order:
+      - 3 POINTS: 1 per DIFFERENT Tier N player you kill, 1 per Tier N+1 kill, 1.5 per kill higher than that
+      - kill the BEST of Tier N (most kills on their own tier: /rank best)
       - kill a Tier N+1 player
       /rank shows what you still need.
+
+      # Tier Health (keeping your tier)
+      Every tier from 2 up has Tier Health. Die in a ranked fight to your own tier = -1. Win a ranked fight against your own tier or higher = +1 back (never over full). Hit 0 = you drop a tier and start that tier at full health. From Tier 6 up, dying to someone up to 2 tiers below you is an UPSET and costs 2.
+
+      # Tier 1
+      Get it: everyone starts here. Lose it: you can't.
+
+      # Tier 2
+      Get it: 3 different Tier 1 kills, the best of Tier 1, a Tier 2 kill (nobody at Tier 2 yet = 2 more points instead). Keep it: 5 health.
+
+      # Tier 3
+      Get it: 3 different Tier 2 kills, the best of Tier 2, a Tier 3 kill. Keep it: 5 health.
+
+      # Tier 4
+      Get it: 3 different Tier 3 kills, the best of Tier 3, a Tier 4 kill. Keep it: 4 health.
+
+      # Tier 5
+      Get it: 3 different Tier 4 kills, the best of Tier 4, a Tier 5 kill. Keep it: 4 health.
+
+      # Tier 6
+      Get it: 3 different Tier 5 kills, the best of Tier 5, a Tier 6 kill. Keep it: 3 health. From here, lower tiers give NO points, and losing to Tier 4-5 costs 2.
+
+      # Tier 7
+      Get it: 3 different Tier 6 kills, the best of Tier 6, a Tier 7 kill. Keep it: 3 health; losing to Tier 5-6 costs 2.
+
+      # Tier 8
+      Get it: 3 different Tier 7 kills, the best of Tier 7, a Tier 8 kill. Keep it: only 2 health: two deaths to Tier 8 players, or ONE death to a Tier 6-7 player, and you drop.
 
       # What never counts
       - the same player twice in 12 hours
@@ -88,41 +115,14 @@ chapters:
       - brand new players, your own faction, your own connection
       - kills made in creative
 
-      # Tier 1 to 2
-      Everyone starts here. Kill 3 different Tier 1 players, the best Tier 1 player and a Tier 2. Nobody at Tier 2 yet? That goal becomes 2 more points instead (5 different Tier 1 kills).
-
-      # Tier 2 to 3
-      Same goals, one tier up: 3 different Tier 2 kills, the best of Tier 2, a Tier 3. Keep it: 5 deaths in a row to Tier 2 players drops you.
-
-      # Tier 3 to 4
-      3 different Tier 3 kills, the best of Tier 3, a Tier 4. Drop: 5 deaths in a row to your tier.
-
-      # Tier 4 to 5
-      3 different Tier 4 kills, the best of Tier 4, a Tier 5. Drop: 4 deaths in a row.
-
-      # Tier 5 to 6
-      3 different Tier 5 kills, the best of Tier 5, a Tier 6. Drop: 4 deaths in a row. This is the last tier where lower tiers can still give you tiny "slow" points when your tier is short of players.
-
-      # Tier 6 to 7
-      Comp-level from here. Only Tier 6+ kills give points: lower tiers give NOTHING. 3 different Tier 6 kills, the best of Tier 6, a Tier 7. Keep Tier 6: 3 deaths in a row drops you, deaths to Tier 4-5 players count too, and you need a ranked kill on Tier 6 or higher every 14 days.
-
-      # Tier 7 to 8
-      3 different Tier 7 kills, the best of Tier 7, a Tier 8. Keep Tier 7: 3 deaths in a row (Tier 5-6 deaths count too) and a ranked kill on Tier 7+ every 10 days.
-
-      # Tier 8: the top
-      Nothing left to climb. Keeping it is the hardest: just 2 deaths in a row to Tier 6-8 players drops you, and you need a ranked kill on another Tier 8 player every 7 days, or you slip to Tier 7.
-
       # Short of players?
-      - Nobody else at your tier: the "best of your tier" goal is done for you.
+      - Nobody else at your tier: the "best" goal is done for you.
       - Nobody at the tier above: that goal becomes 2 extra points.
-      - Under 3 other active players at your tier (Tiers 1-5 only): lower-tier kills give slow points, tiny and capped at 0.35 a day.
-      - Your run of deaths resets when you kill someone of your tier or higher.
+      - Tiers 1-5 with under 3 other active players: lower-tier kills give tiny slow points (max 0.35 a day).
 
       # Commands
-      - /rank: your progress, deaths in a row, time left to keep your tier
-      - /rank best [tier]: who you need to beat
-      - /rank tiers: active players per tier
-      - /tierleaderboard
+      - /rank: progress + Tier Health
+      - /rank best [tier], /rank tiers, /tierleaderboard
 
   - id: bosses
     title: "Bosses"

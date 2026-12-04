@@ -80,7 +80,6 @@ public final class LimboBlackMarket extends JavaPlugin {
 
         this.ranked = new Ranked(this); // 2.0: tiers 1-8 earned in PvP
         getServer().getPluginManager().registerEvents(ranked, this);
-        getServer().getScheduler().runTaskTimer(this, ranked::decay, 1200L, 12000L); // top tiers slip without ranked kills
         if (getCommand("rank") != null) { getCommand("rank").setExecutor(ranked); getCommand("rank").setTabCompleter(ranked); }
         TierCommand tierCommand = new TierCommand(this);
         getCommand("tier").setExecutor(tierCommand);

@@ -853,7 +853,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     boolean tagged(ItemStack item, NamespacedKey key) {
         if (item == null || !item.hasItemMeta()) return false;
-        Byte tag = item.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.BYTE);
+        Byte tag = item.getPersistentDataContainer().get(key, PersistentDataType.BYTE);
         return tag != null && tag == (byte) 1;
     }
 

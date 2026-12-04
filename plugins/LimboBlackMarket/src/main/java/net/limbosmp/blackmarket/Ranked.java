@@ -90,9 +90,21 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
     /** Online, or seen in the last `active-days`. */
     boolean active(UUID id) {
         if (Bukkit.getPlayer(id) != null) return true;
-        long last = Bukkit.getOfflinePlayer(id).getLastSeen();
+        long last = lastSeen(id);
         return last > 0 && now() - last < plugin.getConfig().getLong("ranked.active-days", 7) * 86_400_000L;
     }
+
+    /** getLastSeen() reads an offline player's save file from disk: cached for 30 minutes (quit updates it). */
+    private final Map<UUID, long[]> seen = new HashMap<>();
+    private long lastSeen(UUID id) {
+        long[] c = seen.get(id);
+        long t = System.currentTimeMillis();
+        if (c == null || t - c[1] > 1_800_000L) { c = new long[]{Bukkit.getOfflinePlayer(id).getLastSeen(), t}; seen.put(id, c); }
+        return c[0];
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) { seen.put(e.getPlayer().getUniqueId(), new long[]{System.currentTimeMillis(), System.currentTimeMillis()}); }
 
     /** Active players at tier t (the tier list + online players: an unlisted player is the default tier). */
     Set<UUID> members(int t) {
@@ -184,6 +196,8 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         int kt = tier(k), vt = tier(v);
         Prog kp = of(k), vp = of(v);
 
+        // decided BEFORE the victim can drop a tier (dropping the best of the tier still counts as killing them)
+        boolean wasBest = vt == kt && kt < max() && best(kt, k).contains(v);
         // the victim: a death to their own tier
         if (vt == kt) {
             vp.losses++;
@@ -199,7 +213,6 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
 
         List<String> got = new ArrayList<>();
         if (vt == kt) {
-            boolean wasBest = best(kt, k).contains(v);
             if (kp.victims.add(v)) { kp.points += 1; got.add("+1 point (a Tier " + kt + ")"); }
             else got.add(victim.getName() + " already gave you their point at this tier");
             if (!kp.best && wasBest) { kp.best = true; got.add("killed the best of Tier " + kt); }

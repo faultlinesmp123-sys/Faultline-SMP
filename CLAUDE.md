@@ -4574,6 +4574,11 @@ Notes:
   points instead of the up-kill. Simulated: a lone Tier 3 killing six Tier 2s every 2nd day (+1 Tier 4 kill) climbs in 28 days;
   a lone Tier 6 farming Tier 4s, 78 days. `/rank` shows points, goals, the slow cap used today and who's still locked for you;
   `/rank tiers` = active players per tier. 1.x's `same-victim-minutes` key is ignored. Tested (scratch `rk/RkTest`, 15 checks).
+- **Audit (LimboBlackMarket, Bosses; same 2.0.0)**: Ranked: killing the best of your tier when that kill drops them a tier
+  now still counts as "killed the best" (decided before the drop); "active" read each offline player's save file from disk
+  (`getLastSeen`) several times per kill: cached 30 min per player, a quit updates it. Bosses: the restored worm items' tag check
+  reads the item's PDC without a meta copy. Checked clean: no unguarded `setVelocity`, no `getHolder()` copies, no
+  `Slime.class` spawns.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

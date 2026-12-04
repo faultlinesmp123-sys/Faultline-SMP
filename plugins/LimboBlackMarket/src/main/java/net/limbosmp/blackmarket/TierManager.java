@@ -94,6 +94,13 @@ public class TierManager {
         return null;
     }
 
+    /** /tier reset: everyone on the list goes to this tier (players not on it read the default tier). Returns how many. */
+    public int setAll(String tierName) {
+        for (Map.Entry<UUID, String> e : tiers.entrySet()) e.setValue(tierName);
+        save();
+        return tiers.size();
+    }
+
     public boolean hasTier(UUID playerId) {
         return tiers.containsKey(playerId);
     }

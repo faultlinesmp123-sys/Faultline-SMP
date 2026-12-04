@@ -222,7 +222,9 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
             got.add("+" + num(pts) + " (a Tier " + vt + ")");
             if (!kp.up) { kp.up = true; got.add("killed a higher tier"); }
         } else {
-            if (!thin(kt, k)) {
+            if (kt >= noLowerFrom()) {
+                got.add(ChatColor.GRAY + "Tier " + noLowerFrom() + "+ only ranks off Tier " + noLowerFrom() + "+ players: lower tiers give nothing");
+            } else if (!thin(kt, k)) {
                 got.add(ChatColor.GRAY + "lower tiers only count while Tier " + kt + " has under " + plugin.getConfig().getInt("ranked.thin-below", 3)
                         + " other active players (it has " + others(kt, k) + "): fight your own tier");
             } else {
@@ -237,6 +239,12 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         killer.playSound(killer.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.4f);
         save();
     }
+
+    /** From this tier up, lower-tier kills never give points (`ranked.no-lower-points-from` 6, 0 = off). */
+    int noLowerFrom() { int n = plugin.getConfig().getInt("ranked.no-lower-points-from", 6); return n <= 0 ? Integer.MAX_VALUE : n; }
+
+    /** /tier reset: everyone's progress, kill counts, death runs and ranking locks are wiped. */
+    void resetAll() { prog.clear(); credited.clear(); save(); }
 
     private double dailyCap() { return plugin.getConfig().getDouble("ranked.slow.daily-cap", 0.35); }
 
@@ -364,7 +372,8 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
             for (UUID x : b) { n.add(name(x)); if (n.size() >= 5) break; }
             s.sendMessage(ChatColor.GRAY + "Best of Tier " + t + ": " + ChatColor.WHITE + (b.isEmpty() ? "nobody else active (counts as done)" : String.join(", ", n) + (b.size() > 5 ? "..." : "")));
             if (members(t + 1).isEmpty()) s.sendMessage(ChatColor.GRAY + "Nobody active at Tier " + (t + 1) + ": you need " + num(plugin.getConfig().getDouble("ranked.alone-extra-points", 2)) + " extra points instead.");
-            if (thin(t, id)) s.sendMessage(ChatColor.AQUA + "Your tier is short of players: lower-tier kills give slow points ("
+            if (t >= noLowerFrom()) s.sendMessage(ChatColor.GRAY + "At Tier " + noLowerFrom() + "+ only kills on Tier " + noLowerFrom() + "+ players give points.");
+            else if (thin(t, id)) s.sendMessage(ChatColor.AQUA + "Your tier is short of players: lower-tier kills give slow points ("
                     + num(slowToday(p)) + "/" + num(dailyCap()) + " used today).");
         }
         if (t > 1) s.sendMessage(ChatColor.GRAY + "Deaths in a row to Tier " + t + ": " + (p.losses >= lossesToDrop() - 1 ? ChatColor.RED : ChatColor.WHITE) + p.losses + "/" + lossesToDrop());
@@ -389,6 +398,7 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
                 + plugin.getConfig().getInt("ranked.min-victim-armor", 2) + " armour pieces, a brand new player.");
         s.sendMessage(ChatColor.GRAY + "Tier short of players (under " + plugin.getConfig().getInt("ranked.thin-below", 3) + " others active): lower-tier kills give SLOW points (tiny, less each time, max "
                 + num(dailyCap()) + " a day). Nobody to beat at your tier or above = those goals are waived / cost extra points.");
+        if (noLowerFrom() <= max()) s.sendMessage(ChatColor.GRAY + "From Tier " + noLowerFrom() + " up, lower tiers never give points: you rank off Tier " + noLowerFrom() + "+ players only.");
         s.sendMessage(ChatColor.GRAY + "Drop: die to your own tier " + lossesToDrop() + " times in a row.");
         s.sendMessage(ChatColor.GRAY + "/rank [player] · /rank best [tier] · /rank tiers");
     }

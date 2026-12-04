@@ -27,8 +27,10 @@ public class TierCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length >= 1 && args[0].equalsIgnoreCase("reset")) { resetAll(sender, args.length >= 2 && args[1].equalsIgnoreCase("confirm")); return true; }
+
         if (args.length < 2) {
-            sender.sendMessage(ChatColor.YELLOW + "Usage: /tier <set|get|remove> <player> [tier]");
+            sender.sendMessage(ChatColor.YELLOW + "Usage: /tier <set|get|remove> <player> [tier]  |  /tier reset");
             return true;
         }
 
@@ -96,12 +98,43 @@ public class TierCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    /** /tier reset [confirm]: EVERYONE back to Tier 1 (the tier list, offline players included, and anyone who joins later), and
+     *  all ranked progress wiped. tiers.yml and ranked.yml are copied to *.before-reset-<time> first. */
+    private void resetAll(CommandSender sender, boolean confirm) {
+        int n = plugin.getTierManager().getAllAssignedTiers().size();
+        if (!confirm) {
+            sender.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "This puts EVERYONE back to Tier 1 " + ChatColor.RESET + ChatColor.RED
+                    + "(" + n + " on the tier list + anyone who joins later) and wipes all ranked progress.");
+            sender.sendMessage(ChatColor.GRAY + "Type " + ChatColor.WHITE + "/tier reset confirm" + ChatColor.GRAY + " to do it. tiers.yml and ranked.yml are backed up first.");
+            return;
+        }
+        String stamp = new java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new java.util.Date());
+        for (String f : List.of("tiers.yml", "ranked.yml")) {
+            java.io.File src = new java.io.File(plugin.getDataFolder(), f);
+            if (!src.exists()) continue;
+            try { java.nio.file.Files.copy(src.toPath(), new java.io.File(plugin.getDataFolder(), f + ".before-reset-" + stamp).toPath()); }
+            catch (java.io.IOException e) { plugin.getLogger().warning("[Tier] couldn't back up " + f + ": " + e.getMessage()); }
+        }
+        String one = plugin.getMarketConfig().getTierNames().contains("1") ? "1" : plugin.getMarketConfig().getDefaultTier();
+        int count = plugin.getTierManager().setAll(one);
+        if (plugin.getRanked() != null) plugin.getRanked().resetAll();
+        if (!"1".equals(plugin.getMarketConfig().getDefaultTier()))
+            sender.sendMessage(ChatColor.YELLOW + "Note: default-tier in this plugin's config.yml is \"" + plugin.getMarketConfig().getDefaultTier()
+                    + "\", so new players start there. Set it to \"1\" for new players to start at Tier 1.");
+        Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "TIERS RESET! " + ChatColor.RESET + ChatColor.GRAY
+                + "Everyone is Tier 1 again. Climb back up in PvP: /rank help");
+        sender.sendMessage(ChatColor.GREEN + "Reset " + count + " players on the tier list to Tier 1 and wiped ranked progress. Backups: *.before-reset-" + stamp);
+        plugin.getLogger().info("[Tier] " + sender.getName() + " reset every tier to 1 (" + count + " listed players).");
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (!sender.hasPermission("limbomarket.tier")) return out;
         if (args.length == 1) {
-            for (String s : List.of("set", "get", "remove")) if (s.startsWith(args[0].toLowerCase())) out.add(s);
+            for (String s : List.of("set", "get", "remove", "reset")) if (s.startsWith(args[0].toLowerCase())) out.add(s);
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("reset")) {
+            if ("confirm".startsWith(args[1].toLowerCase())) out.add("confirm");
         } else if (args.length == 2) {
             String pre = args[1].toLowerCase();
             if (args[0].equalsIgnoreCase("remove")) {

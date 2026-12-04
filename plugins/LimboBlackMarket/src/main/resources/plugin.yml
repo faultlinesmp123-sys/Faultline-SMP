@@ -9,7 +9,7 @@ softdepend: [FaultlineKingdoms]
 commands:
   tier:
     description: Manage a player's Black Market tier
-    usage: /tier <set|get|remove> <player> [tier]
+    usage: /tier <set|get|remove> <player> [tier] | /tier reset [confirm]
     permission: limbomarket.tier
   rank:
     description: Your ranked tier progress (kill 3 of your tier, the best of your tier and one tier up to climb)

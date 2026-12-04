@@ -60,6 +60,7 @@ ranked:
     repeat-factor: 0.6              # ...to this much
     daily-factor: 0.85              # and each slow kill in the last 24 h cuts the next one to this much
   max-tier: 8
+  no-lower-points-from: 6           # from this tier up, killing lower tiers never gives points (0 = off)
 
 tiers:
   "1":

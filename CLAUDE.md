@@ -4604,6 +4604,14 @@ Notes:
 - **Bosses wouldn't enable (same 2.0.0)**: the restored Dune worms' `/dune` command was never put back in Bosses' plugin.yml, so
   `getCommand("dune")` was null and FaultlineBosses failed to enable on the live server (every boss down). Added. RULE: before a
   release, check every `getCommand("x")` has a plugin.yml entry (a script over all plugins found only this one).
+- **/tier reset + no lower points at 6+ (LimboBlackMarket; same 2.0.0)**: `/tier reset` (limbomarket.tier) warns, `/tier reset confirm`
+  copies tiers.yml + ranked.yml to `*.before-reset-<time>`, sets EVERY player on the tier list to Tier 1 (`TierManager.setAll`;
+  new players read `default-tier` "1", the command warns if a server config says otherwise), wipes all ranked progress, tier
+  kills, death runs and the 12 h locks (`Ranked.resetAll`), broadcasts it. From `ranked.no-lower-points-from` 6 up (0 = off),
+  kills on lower tiers never give points, thin tier or not (`noLowerFrom`). From all-Tier-1, the ladder builds itself: the
+  first to Tier N+1 finds nobody above (that goal = `alone-extra-points` +2 points) and nobody beside them (best = done), so
+  they need 5 points from Tier N+1 players, or SLOW points off Tier N below 6. The first Tier 6 needs 5 DIFFERENT Tier 6
+  opponents (3 once someone is at 7). Tested (scratch `rk/RkTest` 20/20; the test copy drops `final` from LimboBlackMarket).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

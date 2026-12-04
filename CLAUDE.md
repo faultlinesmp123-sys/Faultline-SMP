@@ -4562,6 +4562,18 @@ Notes:
   once every `same-victim-minutes` 30 per killer (both ways); creative / spectator killers never count. Tiers are still stored
   by TierManager (tiers.yml), so heads, /stats, /tierleaderboard read them; staff `/tier set` / `remove` reset the progress.
   `/rank [player]` (aliases ranked, tierprogress, progress), `/rank best [tier]`, `/rank help`. Tested (scratch `rk/RkTest`).
+- **Ranked tiers v2: anti-grind + slow points (LimboBlackMarket `Ranked.java`; same 2.0.0)**: the climb is POINTS now
+  (`kills-needed` 3): a DIFFERENT Tier N player 1 (each once per tier), a Tier N+1 1, higher 1.5; + kill the best of Tier N + kill
+  a Tier N+1. A kill counts for NOTHING (either way; the killer is told why: `refuse`) when: the same victim within
+  `same-victim-hours` 12 for that killer (saved as `_credited` in ranked.yml, survives restarts), same connection, same faction,
+  the victim wore under `min-victim-armor` 2 pieces, or has under `min-victim-playtime-minutes` 30 played. ACTIVE = online or seen
+  in `active-days` 7. THIN TIER (under `thin-below` 3 other active players at your tier): lower-tier kills give SLOW points
+  (`slow.per-gap` [0.12, 0.05, 0.02] by tiers below, x`repeat-factor` 0.6 per slow kill of that same victim in `repeat-days` 7,
+  x`daily-factor` 0.85 per slow kill in the last 24 h, at most `daily-cap` 0.35 a day, carried over a tier change); not thin =
+  lower kills give 0. Nobody else active at your tier = the "best" goal is done; nobody active above = `alone-extra-points` 2 more
+  points instead of the up-kill. Simulated: a lone Tier 3 killing six Tier 2s every 2nd day (+1 Tier 4 kill) climbs in 28 days;
+  a lone Tier 6 farming Tier 4s, 78 days. `/rank` shows points, goals, the slow cap used today and who's still locked for you;
+  `/rank tiers` = active players per tier. 1.x's `same-victim-minutes` key is ignored. Tested (scratch `rk/RkTest`, 15 checks).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

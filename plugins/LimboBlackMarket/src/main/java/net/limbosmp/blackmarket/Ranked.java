@@ -2,8 +2,10 @@ package net.limbosmp.blackmarket;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
+import org.bukkit.Statistic;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -15,27 +17,41 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.util.*;
 
 /**
  * RANKED TIERS (2.0; config `ranked:`, data `ranked.yml`). Tiers 1-8 are earned in PvP.
- * To climb from tier N to N+1 you must, while at tier N:
- *   1. kill `kills-needed` (3) different tier-N players,
- *   2. kill THE BEST of tier N = the other tier-N player with the most tier kills (kills of same-tier players made at
- *      their current tier; ties all count, so with nobody on the board any tier-N player counts),
- *   3. kill a tier N+1 player.
- * All three (any order) = promoted. To drop: die to someone of YOUR tier `losses-to-drop` (5) times in a row; the run is
- * kept (across logouts, restarts) until you change tier, and a kill of a same-or-higher tier player breaks it
- * (`loss-reset-on-kill`). Tier 1 can't drop, tier 8 can't climb. The same victim only counts once every
- * `same-victim-minutes` (30) for the same killer, either way. Staff `/tier set` still works (and resets the progress).
+ *
+ * CLIMBING from Tier N to N+1 = three goals, any order:
+ *   1. CLIMB POINTS >= `kills-needed` (3). A kill on a DIFFERENT Tier N player = 1 point (each player once per tier);
+ *      Tier N+1 = 1, N+2 and up = 1.5. Lower tiers give points ONLY while your tier is THIN (fewer than `thin-below` 3
+ *      other ACTIVE players in it) and SLOWLY: `slow.per-gap` (1 below 0.12, 2 below 0.05, further 0.02), x`repeat-factor` 0.6 for
+ *      every slow kill of that same player in the last `repeat-days` 7, x`daily-factor` 0.85 for each slow kill in the last 24 h, and at most
+ *      `slow.daily-cap` 0.35 points a day.
+ *   2. THE BEST OF TIER N: the other active Tier N player with the most tier kills (ties all count). Nobody else active at
+ *      Tier N = you already are, it's done.
+ *   3. A Tier N+1 kill (or higher). Nobody active at N+1 = it turns into `alone-extra-points` 2 more climb points.
+ * DROPPING: die to someone of YOUR tier `losses-to-drop` (5) times in a row (a kill on your tier or higher breaks the run).
+ *
+ * ANTI-GRIND (a kill that fails any of these counts for NOTHING, either way): the same victim only once every
+ * `same-victim-hours` 12 per killer; not the same connection (`same-ip-counts`), not your own faction
+ * (`same-faction-counts`), the victim wore at least `min-victim-armor` 2 armour pieces and has played
+ * `min-victim-playtime-minutes` 30, and the killer wasn't in creative / spectator. Every reason is told to the killer.
+ * "Active" = online, or seen in the last `active-days` 7.
  */
 final class Ranked implements Listener, CommandExecutor, TabCompleter {
 
     static final class Prog {
-        final Set<UUID> victims = new LinkedHashSet<>(); // different tier-N players killed at this tier
+        final Set<UUID> victims = new LinkedHashSet<>(); // Tier N players that already gave their point at this tier
+        final Map<UUID, Deque<Long>> slowBy = new HashMap<>(); // when each lower-tier victim was slow-killed (last `repeat-days`)
+        final Deque<Long> slowTimes = new ArrayDeque<>();   // when slow kills were made (last 24 h)
+        final Deque<Double> slowPts = new ArrayDeque<>();   // what each gave (parallel)
+        double points;
         boolean best, up;
         int tierKills, losses;
     }
@@ -43,7 +59,8 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
     private final LimboBlackMarket plugin;
     private final File file;
     private final Map<UUID, Prog> prog = new HashMap<>();
-    private final Map<String, Long> credited = new HashMap<>();
+    private final Map<String, Long> credited = new HashMap<>(); // "killer>victim" -> last counted (ms)
+    long nowOverride = 0; // tests
 
     Ranked(LimboBlackMarket plugin) {
         this.plugin = plugin;
@@ -51,20 +68,46 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         load();
     }
 
+    private long now() { return nowOverride > 0 ? nowOverride : System.currentTimeMillis(); }
     boolean on() { return plugin.getConfig().getBoolean("ranked.enabled", true); }
-    private int need() { return Math.max(1, plugin.getConfig().getInt("ranked.kills-needed", 3)); }
+    private double need() { return Math.max(0.5, plugin.getConfig().getDouble("ranked.kills-needed", 3)); }
     private int lossesToDrop() { return Math.max(1, plugin.getConfig().getInt("ranked.losses-to-drop", 5)); }
-    private int min() { return 1; }
     private int max() { return Math.max(1, plugin.getConfig().getInt("ranked.max-tier", 8)); }
+    private long cooldownMs() {
+        // 1.x key `same-victim-minutes` (30 by default) is replaced by hours; an old 30 never shortens the 12 h lock
+        return (long) (plugin.getConfig().getDouble("ranked.same-victim-hours", 12) * 3_600_000L);
+    }
 
     int tier(UUID id) {
-        try { return Math.max(min(), Math.min(max(), Integer.parseInt(plugin.getTierManager().getTier(id).trim()))); }
-        catch (RuntimeException e) { return min(); }
+        try { return Math.max(1, Math.min(max(), Integer.parseInt(plugin.getTierManager().getTier(id).trim()))); }
+        catch (RuntimeException e) { return 1; }
     }
 
     Prog of(UUID id) { return prog.computeIfAbsent(id, k -> new Prog()); }
 
-    /** The current best of tier `t`, excluding `not`: everyone at that tier with the top tier-kill count (ties). */
+    // ---------------------------------------------------------------- who's around
+
+    /** Online, or seen in the last `active-days`. */
+    boolean active(UUID id) {
+        if (Bukkit.getPlayer(id) != null) return true;
+        long last = Bukkit.getOfflinePlayer(id).getLastSeen();
+        return last > 0 && now() - last < plugin.getConfig().getLong("ranked.active-days", 7) * 86_400_000L;
+    }
+
+    /** Active players at tier t (the tier list + online players: an unlisted player is the default tier). */
+    Set<UUID> members(int t) {
+        Set<UUID> s = new HashSet<>();
+        for (UUID id : plugin.getTierManager().getAllAssignedTiers().keySet()) if (tier(id) == t && active(id)) s.add(id);
+        for (Player p : Bukkit.getOnlinePlayers()) if (tier(p.getUniqueId()) == t) s.add(p.getUniqueId());
+        return s;
+    }
+
+    private int others(int t, UUID not) { Set<UUID> m = members(t); m.remove(not); return m.size(); }
+
+    /** Fewer than `thin-below` other active players at this tier = lower-tier kills give slow points. */
+    boolean thin(int t, UUID me) { return others(t, me) < plugin.getConfig().getInt("ranked.thin-below", 3); }
+
+    /** The best of tier t besides `not`: the active ones with the top tier-kill count (ties). */
     Set<UUID> best(int t, UUID not) {
         Set<UUID> out = new HashSet<>();
         int top = -1;
@@ -77,76 +120,153 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         return out;
     }
 
-    /** Everyone known to be at tier t: the tier list + online players (unlisted = the default tier). */
-    private Set<UUID> members(int t) {
-        Set<UUID> s = new HashSet<>();
-        for (UUID id : plugin.getTierManager().getAllAssignedTiers().keySet()) if (tier(id) == t) s.add(id);
-        for (Player p : Bukkit.getOnlinePlayers()) if (tier(p.getUniqueId()) == t) s.add(p.getUniqueId());
-        return s;
+    /** Points needed: the base, + the extra when nobody's at the tier above to kill. */
+    double needed(UUID id) {
+        int t = tier(id);
+        return need() + (t < max() && members(t + 1).isEmpty() ? plugin.getConfig().getDouble("ranked.alone-extra-points", 2) : 0);
     }
-
-    private boolean recent(UUID k, UUID v) {
-        long mins = plugin.getConfig().getLong("ranked.same-victim-minutes", 30);
-        if (mins <= 0) return false;
-        Long t = credited.get(k + ">" + v);
-        return t != null && System.currentTimeMillis() - t < mins * 60_000L;
-    }
+    boolean bestDone(UUID id) { return of(id).best || others(tier(id), id) == 0; }
+    boolean upDone(UUID id) { int t = tier(id); return of(id).up || (t < max() && members(t + 1).isEmpty()); }
 
     // ---------------------------------------------------------------- the kill
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDeath(PlayerDeathEvent e) {
         if (!on() || e.isCancelled()) return;
-        Player victim = e.getEntity();
-        Player killer = victim.getKiller();
+        Player victim = e.getEntity(), killer = victim.getKiller();
         if (killer == null || killer.equals(victim)) return;
-        if (killer.getGameMode() == org.bukkit.GameMode.CREATIVE || killer.getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
-        UUID k = killer.getUniqueId(), v = victim.getUniqueId();
-        if (recent(k, v)) { killer.sendMessage(ChatColor.GRAY + "Ranked: " + victim.getName() + " was already counted for you in the last "
-                + plugin.getConfig().getLong("ranked.same-victim-minutes", 30) + " minutes."); return; }
-        credited.put(k + ">" + v, System.currentTimeMillis());
-        if (credited.size() > 5000) credited.values().removeIf(t -> System.currentTimeMillis() - t > 86_400_000L);
-        kill(killer, victim);
+        count(killer, victim);
     }
 
-    /** The ranked part of a kill (package-private for tests). */
+    /** A kill through every check; false = it didn't count (the killer is told why). */
+    boolean count(Player killer, Player victim) {
+        String why = refuse(killer, victim);
+        if (why != null) { killer.sendMessage(ChatColor.GRAY + "Ranked: this kill doesn't count: " + why); return false; }
+        credited.put(killer.getUniqueId() + ">" + victim.getUniqueId(), now());
+        kill(killer, victim);
+        return true;
+    }
+
+    /** Why a kill can't count, or null. */
+    String refuse(Player k, Player v) {
+        if (k.getGameMode() == GameMode.CREATIVE || k.getGameMode() == GameMode.SPECTATOR) return "you're in " + k.getGameMode().name().toLowerCase() + ".";
+        Long t = credited.get(k.getUniqueId() + ">" + v.getUniqueId());
+        if (t != null && now() - t < cooldownMs()) return "you already ranked off " + v.getName() + " in the last "
+                + fmt(cooldownMs()) + " (" + fmt(cooldownMs() - (now() - t)) + " left). Fight someone else.";
+        if (!plugin.getConfig().getBoolean("ranked.same-ip-counts", false) && sameIp(k, v)) return "same connection as " + v.getName() + ".";
+        if (!plugin.getConfig().getBoolean("ranked.same-faction-counts", false)) {
+            try {
+                String a = plugin.getKingdomDataReader().getKingdom(k.getUniqueId());
+                if (a != null && a.equals(plugin.getKingdomDataReader().getKingdom(v.getUniqueId()))) return v.getName() + " is in your faction.";
+            } catch (RuntimeException ignored) { }
+        }
+        int pieces = 0;
+        for (ItemStack it : v.getInventory().getArmorContents()) if (it != null && !it.getType().isAir()) pieces++;
+        int minArmor = plugin.getConfig().getInt("ranked.min-victim-armor", 2);
+        if (pieces < minArmor) return v.getName() + " wore " + pieces + " armour piece" + (pieces == 1 ? "" : "s") + " (needs " + minArmor + ").";
+        long minPlay = plugin.getConfig().getLong("ranked.min-victim-playtime-minutes", 30);
+        try {
+            if (minPlay > 0 && v.getStatistic(Statistic.PLAY_ONE_MINUTE) / 1200L < minPlay) return v.getName() + " is too new to the server.";
+        } catch (RuntimeException ignored) { }
+        return null;
+    }
+
+    private static boolean sameIp(Player a, Player b) {
+        InetSocketAddress x = a.getAddress(), y = b.getAddress();
+        if (x == null || y == null || x.getAddress() == null || y.getAddress() == null) return false;
+        if (x.getAddress().isLoopbackAddress() || x.getAddress().isSiteLocalAddress()) return false; // Geyser on the box
+        return x.getAddress().equals(y.getAddress());
+    }
+
+    /** The ranked part of a counted kill. */
     void kill(Player killer, Player victim) {
         UUID k = killer.getUniqueId(), v = victim.getUniqueId();
         int kt = tier(k), vt = tier(v);
         Prog kp = of(k), vp = of(v);
 
-        // --- the victim's side: a death to someone of their own tier
+        // the victim: a death to their own tier
         if (vt == kt) {
             vp.losses++;
-            if (vt > min() && vp.losses >= lossesToDrop()) demote(victim, vt);
-            else if (vt > min()) victim.sendMessage(ChatColor.RED + "Ranked: " + vp.losses + "/" + lossesToDrop()
+            if (vt > 1 && vp.losses >= lossesToDrop()) demote(victim, vt);
+            else if (vt > 1) victim.sendMessage(ChatColor.RED + "Ranked: " + vp.losses + "/" + lossesToDrop()
                     + " deaths in a row to Tier " + vt + " players. " + ChatColor.GRAY + "At " + lossesToDrop() + " you drop a tier.");
         }
 
-        // --- the killer's side
-        if (vt >= kt && plugin.getConfig().getBoolean("ranked.loss-reset-on-kill", true) && kp.losses > 0) kp.losses = 0;
-        if (kt >= max()) { if (vt == kt) kp.tierKills++; save(); return; }
+        // the killer
+        if (vt >= kt && plugin.getConfig().getBoolean("ranked.loss-reset-on-kill", true)) kp.losses = 0;
+        if (vt == kt) kp.tierKills++;
+        if (kt >= max()) { save(); return; }
+
         List<String> got = new ArrayList<>();
         if (vt == kt) {
             boolean wasBest = best(kt, k).contains(v);
-            kp.tierKills++;
-            if (kp.victims.add(v) && kp.victims.size() <= need()) got.add("Tier " + kt + " kills " + Math.min(kp.victims.size(), need()) + "/" + need());
+            if (kp.victims.add(v)) { kp.points += 1; got.add("+1 point (a Tier " + kt + ")"); }
+            else got.add(victim.getName() + " already gave you their point at this tier");
             if (!kp.best && wasBest) { kp.best = true; got.add("killed the best of Tier " + kt); }
-        } else if (vt == kt + 1 && !kp.up) {
-            kp.up = true; got.add("killed a Tier " + (kt + 1));
+        } else if (vt > kt) {
+            double pts = vt == kt + 1 ? 1.0 : 1.5;
+            kp.points += pts;
+            got.add("+" + num(pts) + " (a Tier " + vt + ")");
+            if (!kp.up) { kp.up = true; got.add("killed a higher tier"); }
+        } else {
+            if (!thin(kt, k)) {
+                got.add(ChatColor.GRAY + "lower tiers only count while Tier " + kt + " has under " + plugin.getConfig().getInt("ranked.thin-below", 3)
+                        + " other active players (it has " + others(kt, k) + "): fight your own tier");
+            } else {
+                double pts = slow(kp, v, kt - vt);
+                if (pts <= 0.0001 && capped) got.add(ChatColor.GRAY + "you've hit today's cap for lower-tier points (" + num(dailyCap()) + ")");
+                else if (pts <= 0.0001) got.add(ChatColor.GRAY + "you've farmed " + victim.getName() + " too much this week: worth nothing now");
+                else { kp.points += pts; got.add("+" + num(pts) + " (slow: a Tier " + vt + ", your tier is short of players)"); }
+            }
         }
-        if (kp.victims.size() >= need() && kp.best && kp.up) { promote(killer, kt); save(); return; }
-        if (!got.isEmpty()) {
-            killer.sendMessage(ChatColor.GOLD + "Ranked: " + ChatColor.YELLOW + String.join(", ", got) + ChatColor.GRAY + "  (" + line(k) + ChatColor.GRAY + ")");
-            killer.playSound(killer.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.4f);
-        }
+        if (kp.points >= needed(k) && bestDone(k) && upDone(k)) { promote(killer, kt); save(); return; }
+        killer.sendMessage(ChatColor.GOLD + "Ranked: " + ChatColor.YELLOW + String.join(ChatColor.YELLOW + ", ", got) + ChatColor.GRAY + "  (" + line(k) + ChatColor.GRAY + ")");
+        killer.playSound(killer.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.4f);
         save();
+    }
+
+    private double dailyCap() { return plugin.getConfig().getDouble("ranked.slow.daily-cap", 0.35); }
+
+    /** Points from a lower-tier kill: by the gap, halved per earlier slow kill of that player at this tier, x0.75 per slow
+     *  kill in the last 24 h, never past today's cap. */
+    private boolean capped;
+
+    double slow(Prog p, UUID v, int gap) {
+        long day = now() - 86_400_000L;
+        while (!p.slowTimes.isEmpty() && p.slowTimes.peekFirst() < day) { p.slowTimes.pollFirst(); p.slowPts.pollFirst(); }
+        List<Double> per = plugin.getConfig().getDoubleList("ranked.slow.per-gap");
+        if (per.isEmpty()) per = List.of(0.12, 0.05, 0.02);
+        double base = per.get(Math.min(gap, per.size()) - 1);
+        long week = now() - (long) (plugin.getConfig().getDouble("ranked.slow.repeat-days", 7) * 86_400_000L);
+        Deque<Long> mine = p.slowBy.computeIfAbsent(v, x -> new ArrayDeque<>());
+        while (!mine.isEmpty() && mine.peekFirst() < week) mine.pollFirst();
+        int same = mine.size();
+        double pts = base * Math.pow(plugin.getConfig().getDouble("ranked.slow.repeat-factor", 0.6), same)
+                * Math.pow(plugin.getConfig().getDouble("ranked.slow.daily-factor", 0.85), p.slowTimes.size());
+        double used = slowToday(p);
+        capped = pts > dailyCap() - used;
+        pts = Math.max(0, Math.min(pts, dailyCap() - used));
+        if (pts > 0.0001) {
+            mine.addLast(now());
+            p.slowTimes.addLast(now());
+            p.slowPts.addLast(pts);
+        }
+        return pts;
+    }
+
+    /** Slow points earned in the last 24 h (parallel to slowTimes). */
+    private double slowToday(Prog p) {
+        long day = now() - 86_400_000L;
+        while (!p.slowTimes.isEmpty() && p.slowTimes.peekFirst() < day) { p.slowTimes.pollFirst(); p.slowPts.pollFirst(); }
+        double s = 0;
+        for (double d : p.slowPts) s += d;
+        return s;
     }
 
     private void promote(Player p, int from) {
         int to = from + 1;
         plugin.getTierManager().setTier(p.getUniqueId(), String.valueOf(to));
-        prog.put(p.getUniqueId(), new Prog());
+        prog.put(p.getUniqueId(), carry(prog.get(p.getUniqueId())));
         String d = plugin.getMarketConfig().getDisplayName(String.valueOf(to));
         Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "RANK UP! " + ChatColor.RESET + p.getName() + ChatColor.GRAY + " climbed to " + d + ChatColor.GRAY + "!");
         p.showTitle(net.kyori.adventure.title.Title.title(
@@ -159,7 +279,7 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
     private void demote(Player p, int from) {
         int to = from - 1;
         plugin.getTierManager().setTier(p.getUniqueId(), String.valueOf(to));
-        prog.put(p.getUniqueId(), new Prog());
+        prog.put(p.getUniqueId(), carry(prog.get(p.getUniqueId())));
         String d = plugin.getMarketConfig().getDisplayName(String.valueOf(to));
         Bukkit.broadcastMessage(ChatColor.DARK_RED + "Ranked: " + ChatColor.RESET + p.getName() + ChatColor.GRAY + " died to their own tier "
                 + lossesToDrop() + " times in a row and dropped to " + d + ChatColor.GRAY + ".");
@@ -167,37 +287,53 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         plugin.getLogger().info("[Ranked] " + p.getName() + " " + from + " -> " + to);
     }
 
-    /** Staff changed someone's tier by hand: their progress starts over. */
-    void reset(UUID id) { prog.remove(id); save(); }
+    /** A new tier = a fresh start, but today's slow-point use carries over (no resetting the cap by ranking). */
+    private static Prog carry(Prog old) {
+        Prog n = new Prog();
+        if (old != null) { n.slowTimes.addAll(old.slowTimes); n.slowPts.addAll(old.slowPts); }
+        return n;
+    }
+
+    void reset(UUID id) { prog.put(id, carry(prog.get(id))); save(); }
 
     String line(UUID id) {
         int t = tier(id);
         Prog p = of(id);
         if (t >= max()) return ChatColor.GOLD + "Top tier" + ChatColor.GRAY + " · " + p.tierKills + " tier kills";
-        return check(p.victims.size() >= need()) + " " + Math.min(p.victims.size(), need()) + "/" + need() + " T" + t
-                + "  " + check(p.best) + " best of T" + t + "  " + check(p.up) + " a T" + (t + 1);
+        double n = needed(id);
+        return check(p.points >= n) + " " + num(Math.min(p.points, n)) + "/" + num(n) + " pts  "
+                + check(bestDone(id)) + " best of T" + t + "  " + check(upDone(id)) + " a T" + (t + 1) + "+";
     }
 
     private static String check(boolean b) { return b ? ChatColor.GREEN + "✔" + ChatColor.GRAY : ChatColor.RED + "✘" + ChatColor.GRAY; }
+    static String num(double d) { return Math.abs(d - Math.rint(d)) < 1e-6 ? String.valueOf((long) Math.rint(d)) : String.format(Locale.ROOT, "%.2f", d); }
+    private static String fmt(long ms) {
+        long m = Math.max(1, ms / 60_000L);
+        return m >= 60 ? (m / 60) + "h" + (m % 60 > 0 ? " " + (m % 60) + "m" : "") : m + "m";
+    }
 
     // ---------------------------------------------------------------- /rank
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
+        if (a.length >= 1 && a[0].equalsIgnoreCase("help")) { help(s); return true; }
         if (a.length >= 1 && a[0].equalsIgnoreCase("best")) {
             int t = a.length >= 2 ? parse(a[1]) : (s instanceof Player p ? tier(p.getUniqueId()) : 1);
             Set<UUID> b = best(t, null);
             List<String> names = new ArrayList<>();
             int k = 0;
-            for (UUID id : b) { names.add(name(id)); k = prog.containsKey(id) ? prog.get(id).tierKills : 0; }
-            if (names.size() > 8) names = names.subList(0, 8);
-            s.sendMessage(ChatColor.GOLD + "Best of Tier " + t + ": " + ChatColor.RESET
-                    + (b.isEmpty() ? ChatColor.GRAY + "nobody" : String.join(", ", names) + ChatColor.GRAY + " (" + k + " tier kills" + (b.size() > 1 ? ", tied" : "") + ")"));
+            for (UUID id : b) { if (names.size() < 8) names.add(name(id)); k = prog.containsKey(id) ? prog.get(id).tierKills : 0; }
+            s.sendMessage(ChatColor.GOLD + "Best of Tier " + t + ": " + ChatColor.RESET + (b.isEmpty() ? ChatColor.GRAY + "nobody active"
+                    : String.join(", ", names) + ChatColor.GRAY + " (" + k + " tier kills" + (b.size() > 1 ? ", tied" : "") + ")"));
+            s.sendMessage(ChatColor.GRAY + "Active players at Tier " + t + ": " + members(t).size());
             return true;
         }
-        if (a.length >= 1 && a[0].equalsIgnoreCase("help")) { help(s); return true; }
-        UUID id;
-        String who;
+        if (a.length >= 1 && a[0].equalsIgnoreCase("tiers")) {
+            s.sendMessage(ChatColor.GOLD + "Active players per tier:");
+            for (int t = max(); t >= 1; t--) s.sendMessage("  " + plugin.getMarketConfig().getDisplayName(String.valueOf(t)) + ChatColor.GRAY + ": " + members(t).size());
+            return true;
+        }
+        UUID id; String who;
         if (a.length >= 1) {
             OfflinePlayer o = Bukkit.getPlayerExact(a[0]);
             if (o == null) o = Bukkit.getOfflinePlayerIfCached(a[0]);
@@ -213,30 +349,45 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
             Set<UUID> b = best(t, id);
             List<String> n = new ArrayList<>();
             for (UUID x : b) { n.add(name(x)); if (n.size() >= 5) break; }
-            s.sendMessage(ChatColor.GRAY + "Best of Tier " + t + " right now: " + ChatColor.WHITE + (b.isEmpty() ? "nobody else at this tier" : String.join(", ", n) + (b.size() > 5 ? "..." : "")));
+            s.sendMessage(ChatColor.GRAY + "Best of Tier " + t + ": " + ChatColor.WHITE + (b.isEmpty() ? "nobody else active (counts as done)" : String.join(", ", n) + (b.size() > 5 ? "..." : "")));
+            if (members(t + 1).isEmpty()) s.sendMessage(ChatColor.GRAY + "Nobody active at Tier " + (t + 1) + ": you need " + num(plugin.getConfig().getDouble("ranked.alone-extra-points", 2)) + " extra points instead.");
+            if (thin(t, id)) s.sendMessage(ChatColor.AQUA + "Your tier is short of players: lower-tier kills give slow points ("
+                    + num(slowToday(p)) + "/" + num(dailyCap()) + " used today).");
         }
-        if (t > min()) s.sendMessage(ChatColor.GRAY + "Deaths in a row to Tier " + t + ": " + (p.losses >= lossesToDrop() - 1 ? ChatColor.RED : ChatColor.WHITE) + p.losses + "/" + lossesToDrop());
-        s.sendMessage(ChatColor.GRAY + "Tier kills: " + ChatColor.WHITE + p.tierKills + ChatColor.DARK_GRAY + "   /rank help");
+        if (t > 1) s.sendMessage(ChatColor.GRAY + "Deaths in a row to Tier " + t + ": " + (p.losses >= lossesToDrop() - 1 ? ChatColor.RED : ChatColor.WHITE) + p.losses + "/" + lossesToDrop());
+        if (s instanceof Player me && me.getUniqueId().equals(id)) {
+            List<String> locked = new ArrayList<>();
+            for (Map.Entry<String, Long> en : credited.entrySet()) {
+                if (!en.getKey().startsWith(id + ">")) continue;
+                long left = cooldownMs() - (now() - en.getValue());
+                if (left <= 0) continue;
+                try { locked.add(name(UUID.fromString(en.getKey().substring(37))) + " " + fmt(left)); } catch (RuntimeException ignored) { }
+            }
+            if (!locked.isEmpty()) s.sendMessage(ChatColor.GRAY + "Can't rank off again yet: " + ChatColor.WHITE + String.join(", ", locked.subList(0, Math.min(8, locked.size()))));
+        }
+        s.sendMessage(ChatColor.GRAY + "Tier kills: " + ChatColor.WHITE + p.tierKills + ChatColor.DARK_GRAY + "   /rank help · /rank tiers");
         return true;
     }
 
     private void help(CommandSender s) {
-        s.sendMessage(ChatColor.GOLD + "Ranked tiers (1-8):");
-        s.sendMessage(ChatColor.GRAY + "Climb from Tier N: kill " + need() + " different Tier N players, kill the BEST of Tier N (most tier kills), and kill a Tier N+1.");
-        s.sendMessage(ChatColor.GRAY + "Drop: die to your own tier " + lossesToDrop() + " times in a row (kept until you change tier; a kill on your tier or higher breaks the run).");
-        s.sendMessage(ChatColor.GRAY + "The same player counts once every " + plugin.getConfig().getLong("ranked.same-victim-minutes", 30) + " minutes.");
-        s.sendMessage(ChatColor.GRAY + "/rank [player] · /rank best [tier] · /tierleaderboard");
+        s.sendMessage(ChatColor.GOLD + "Ranked tiers (1-" + max() + "):");
+        s.sendMessage(ChatColor.GRAY + "Climb from Tier N: " + num(need()) + " points (1 per DIFFERENT Tier N player, 1 for a Tier N+1, 1.5 higher), kill the BEST of Tier N (most kills on their own tier) and kill a Tier N+1.");
+        s.sendMessage(ChatColor.GRAY + "Same player: once every " + fmt(cooldownMs()) + ". Doesn't count: same connection, your faction, a victim in under "
+                + plugin.getConfig().getInt("ranked.min-victim-armor", 2) + " armour pieces, a brand new player.");
+        s.sendMessage(ChatColor.GRAY + "Tier short of players (under " + plugin.getConfig().getInt("ranked.thin-below", 3) + " others active): lower-tier kills give SLOW points (tiny, less each time, max "
+                + num(dailyCap()) + " a day). Nobody to beat at your tier or above = those goals are waived / cost extra points.");
+        s.sendMessage(ChatColor.GRAY + "Drop: die to your own tier " + lossesToDrop() + " times in a row.");
+        s.sendMessage(ChatColor.GRAY + "/rank [player] · /rank best [tier] · /rank tiers");
     }
 
-    private int parse(String s) { try { return Math.max(min(), Math.min(max(), Integer.parseInt(s))); } catch (NumberFormatException e) { return 1; } }
-
+    private int parse(String s) { try { return Math.max(1, Math.min(max(), Integer.parseInt(s))); } catch (NumberFormatException e) { return 1; } }
     private static String name(UUID id) { String n = Bukkit.getOfflinePlayer(id).getName(); return n != null ? n : id.toString().substring(0, 8); }
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command c, String alias, String[] a) {
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
-            for (String x : List.of("best", "help")) if (x.startsWith(a[0].toLowerCase())) out.add(x);
+            for (String x : List.of("best", "tiers", "help")) if (x.startsWith(a[0].toLowerCase())) out.add(x);
             for (Player p : Bukkit.getOnlinePlayers()) if (p.getName().toLowerCase().startsWith(a[0].toLowerCase())) out.add(p.getName());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("best")) for (int i = 1; i <= max(); i++) out.add(String.valueOf(i));
         return out;
@@ -247,14 +398,23 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
     private void load() {
         if (!file.exists()) return;
         YamlConfiguration y = SafeYaml.load(plugin, file).yaml;
+        ConfigurationSection cr = y.getConfigurationSection("_credited");
+        if (cr != null) for (String k : cr.getKeys(false)) credited.put(k, cr.getLong(k));
         for (String key : y.getKeys(false)) {
+            if (key.startsWith("_")) continue;
             ConfigurationSection c = y.getConfigurationSection(key);
             if (c == null) continue;
             try {
                 Prog p = new Prog();
                 for (String v : c.getStringList("victims")) p.victims.add(UUID.fromString(v));
+                p.points = c.contains("points") ? c.getDouble("points") : p.victims.size(); // 1st version: 1 point per victim
                 p.best = c.getBoolean("best"); p.up = c.getBoolean("up");
                 p.tierKills = c.getInt("tier-kills"); p.losses = c.getInt("losses");
+                ConfigurationSection sb = c.getConfigurationSection("slow-by");
+                if (sb != null) for (String v : sb.getKeys(false)) p.slowBy.put(UUID.fromString(v), new ArrayDeque<>(sb.getLongList(v)));
+                List<Long> st = c.getLongList("slow-times");
+                List<Double> sp = c.getDoubleList("slow-points");
+                for (int i = 0; i < st.size() && i < sp.size(); i++) { p.slowTimes.addLast(st.get(i)); p.slowPts.addLast(sp.get(i)); }
                 prog.put(UUID.fromString(key), p);
             } catch (IllegalArgumentException ignored) { }
         }
@@ -262,14 +422,22 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
 
     void save() {
         YamlConfiguration y = new YamlConfiguration();
+        long cut = now() - cooldownMs();
+        credited.values().removeIf(t -> t < cut);
+        for (Map.Entry<String, Long> en : credited.entrySet()) y.set("_credited." + en.getKey(), en.getValue());
+        long day = now() - 86_400_000L;
         for (Map.Entry<UUID, Prog> en : prog.entrySet()) {
             Prog p = en.getValue();
-            if (p.victims.isEmpty() && !p.best && !p.up && p.tierKills == 0 && p.losses == 0) continue;
+            while (!p.slowTimes.isEmpty() && p.slowTimes.peekFirst() < day) { p.slowTimes.pollFirst(); p.slowPts.pollFirst(); }
+            if (p.victims.isEmpty() && !p.best && !p.up && p.tierKills == 0 && p.losses == 0 && p.points == 0 && p.slowTimes.isEmpty()) continue;
             String k = en.getKey().toString();
             List<String> v = new ArrayList<>();
             for (UUID u : p.victims) v.add(u.toString());
-            y.set(k + ".victims", v); y.set(k + ".best", p.best); y.set(k + ".up", p.up);
+            y.set(k + ".victims", v); y.set(k + ".points", p.points); y.set(k + ".best", p.best); y.set(k + ".up", p.up);
             y.set(k + ".tier-kills", p.tierKills); y.set(k + ".losses", p.losses);
+            for (Map.Entry<UUID, Deque<Long>> s : p.slowBy.entrySet()) if (!s.getValue().isEmpty()) y.set(k + ".slow-by." + s.getKey(), new ArrayList<>(s.getValue()));
+            y.set(k + ".slow-times", new ArrayList<>(p.slowTimes));
+            y.set(k + ".slow-points", new ArrayList<>(p.slowPts));
         }
         try { SafeYaml.save(plugin, y, file); } catch (IOException ex) { plugin.getLogger().warning("[Ranked] couldn't save ranked.yml: " + ex.getMessage()); }
     }

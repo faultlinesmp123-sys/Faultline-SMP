@@ -11,6 +11,6 @@ public final class InfernalApi {
         if (w == null || w.getEnvironment() != World.Environment.NETHER || !Infernal.ready) return false;
         int lx = x - Infernal.CX, lz = z - Infernal.CZ;
         if (InfernalPrison.inside(lx, y, lz)) return false;
-        return y >= Infernal.CRUST - 2 && Infernal.out(lx, lz) < 1;
+        return y >= Infernal.CRUST - 2 && Infernal.out(lx, lz) < Infernal.BLEND - 0.2;
     }
 }

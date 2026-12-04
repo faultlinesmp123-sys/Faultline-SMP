@@ -255,6 +255,9 @@ dune:
   enabled: true
   spawn-chance: 0.0008
   frost-spawn-chance: 0.0006
+  # 2.0: the MAGMAW, the Nether's worm (x3 in the Infernal); its hits set you alight.
+  magma-spawn-chance: 0.0006
+  magma-burn-ticks: 80
   cooldown-minutes: 30
   health: 1100
   damage-multiplier: 1.2

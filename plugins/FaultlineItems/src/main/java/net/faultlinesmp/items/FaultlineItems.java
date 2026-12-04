@@ -7110,6 +7110,7 @@ public final class FaultlineItems extends JavaPlugin {
                 list.add(external(icon(Material.HEART_OF_THE_SEA, "dune_idol", ChatColor.GOLD + "" + ChatColor.BOLD + "Dune Idol", "FaultlineBosses"), "dune item idol {amount} {player}", "FaultlineBosses"));
                 list.add(external(icon(Material.SILVERFISH_SPAWN_EGG, null, ChatColor.GOLD + "" + ChatColor.BOLD + "Dune Devourer Spawn Egg", "FaultlineBosses"), "dune egg {amount} {player}", "FaultlineBosses"));
                 list.add(external(icon(Material.POLAR_BEAR_SPAWN_EGG, null, ChatColor.AQUA + "" + ChatColor.BOLD + "Frostmaw Spawn Egg", "FaultlineBosses"), "dune egg frost {amount} {player}", "FaultlineBosses"));
+                list.add(external(icon(Material.MAGMA_CUBE_SPAWN_EGG, null, ChatColor.RED + "" + ChatColor.BOLD + "Magmaw Spawn Egg", "FaultlineBosses"), "dune egg magma {amount} {player}", "FaultlineBosses"));
                 // 2.0: the Sandworm King is back (deserts / badlands)
                 list.add(external(icon(Material.PAPER, "sandworm_drum", ChatColor.GOLD + "" + ChatColor.BOLD + "Sandworm Drum " + ChatColor.GRAY + "(the Sandworm King)", "FaultlineBosses"), "sandworm item sandworm_drum {amount} {player}", "FaultlineBosses"));
                 list.add(external(icon(Material.DIAMOND_SWORD, "sandworm_fang", ChatColor.GOLD + "" + ChatColor.BOLD + "Sandworm Fang", "FaultlineBosses"), "sandworm item sandworm_fang {amount} {player}", "FaultlineBosses"));

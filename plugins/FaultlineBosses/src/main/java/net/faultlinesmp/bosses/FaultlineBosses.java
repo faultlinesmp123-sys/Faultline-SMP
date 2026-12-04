@@ -236,6 +236,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         // 2.0: THE DUNE DEVOURER AND THE FROSTMAW ARE BACK (the owner asked for the worm bosses)
         duneEggKey = new NamespacedKey(this, "dune_egg");
         frostEggKey = new NamespacedKey(this, "frostmaw_egg");
+        magmaEggKey = new NamespacedKey(this, "magmaw_egg");
         talonKey = new NamespacedKey(this, "talon");
         idolKey = new NamespacedKey(this, "dune_idol");
         idolRecipeKey = new NamespacedKey(this, "dune_idol_recipe");
@@ -248,11 +249,11 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             String sub = args.length > 0 ? args[0].toLowerCase() : "";
             if (sub.equals("summon") && sender instanceof Player p) {
                 if (dune != null) { sender.sendMessage(ChatColor.RED + "A great worm is already here."); return true; }
-                summonDune(p, args.length > 1 && args[1].equalsIgnoreCase("frost"));
+                summonDune(p, args.length > 1 ? variant(args[1]) : 0);
                 sender.sendMessage(ChatColor.GRAY + "(Fight it in survival; creative players don't count as fighters.)");
             } else if (sub.equals("kill")) {
-                if (dune != null) { dune.removeEverything(); dune = null; sender.sendMessage(ChatColor.GREEN + "Removed the Dune Devourer."); }
-                else sender.sendMessage(ChatColor.GRAY + "The Dune Devourer isn't here.");
+                if (dune != null) { String n = dune.name(); dune.removeEverything(); dune = null; sender.sendMessage(ChatColor.GREEN + "Removed " + n + "."); }
+                else sender.sendMessage(ChatColor.GRAY + "No great worm is out.");
             } else if (sub.equals("egg")) {
                 int amount = 1;
                 Player target = sender instanceof Player p ? p : null;
@@ -262,8 +263,8 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                     else try { amount = Math.max(1, Math.min(64, Integer.parseInt(args[i]))); } catch (NumberFormatException ignored) { }
                 }
                 if (target == null) { sender.sendMessage(ChatColor.YELLOW + "/dune egg [amount] [player]"); return true; }
-                boolean frostEggWanted = args.length > 1 && args[1].equalsIgnoreCase("frost");
-                ItemStack egg = frostEggWanted ? frostmawEgg() : duneEgg();
+                int want = args.length > 1 ? variant(args[1]) : 0;
+                ItemStack egg = want == 1 ? frostmawEgg() : want == 2 ? magmawEgg() : duneEgg();
                 egg.setAmount(amount);
                 give(target, egg);
                 sender.sendMessage(ChatColor.GREEN + "Gave " + target.getName() + " " + amount + "x " + egg.getItemMeta().getDisplayName() + ChatColor.GREEN + ".");
@@ -302,7 +303,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 sender.sendMessage(check(nearby < max, "fewer than " + max + " wild Vultures nearby (" + nearby + " now)"));
                 sender.sendMessage(ChatColor.GRAY + "If all pass: a " + (int) Math.round(100 * getConfig().getDouble(sandstorm ? "vultures.sandstorm-chance" : "vultures.chance", sandstorm ? 0.5 : 0.25))
                         + "% chance every 20 seconds" + (sandstorm ? " (Sandstorm boost)" : "") + ", 1-2 at a time.");
-            } else sender.sendMessage(ChatColor.YELLOW + "/dune summon [frost] | kill | egg [frost] [amount] [player] | item <talon|idol> [amount] [player] | vulture [owl]");
+            } else sender.sendMessage(ChatColor.YELLOW + "/dune summon [frost|magma] | kill | egg [frost|magma] [amount] [player] | item <talon|idol> [amount] [player] | vulture [owl]");
             return true;
         });
         getCommand("kraken").setExecutor((sender, command, label, args) -> {
@@ -843,7 +844,9 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 .get(new NamespacedKey("faultlineevents", "active_event"), PersistentDataType.STRING);
     }
 
-    private NamespacedKey frostEggKey;
+    private NamespacedKey frostEggKey, magmaEggKey;
+    /** dune / frost / magma (also frostmaw, magmaw, nether) -> 0 / 1 / 2. */
+    static int variant(String s) { s = s.toLowerCase(); return s.startsWith("frost") || s.equals("snow") ? 1 : s.startsWith("magma") || s.equals("nether") || s.equals("lava") ? 2 : 0; }
     private static boolean inTheSnow(Location loc) {
         String biome = loc.getBlock().getBiome().getKey().getKey();
         if (biome.contains("desert") || biome.contains("badlands") || biome.contains("ocean")) return false;
@@ -877,6 +880,15 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (dune != null || System.currentTimeMillis() < duneCooldownUntil || !getConfig().getBoolean("dune.enabled", true)) return;
         boolean sandstorm = "SANDSTORM".equals(activeEvent());
         for (Player p : Bukkit.getOnlinePlayers()) {
+            if (survival(p) && p.getWorld().getEnvironment() == World.Environment.NETHER && p.getWorld().getDifficulty() != Difficulty.PEACEFUL) {
+                // THE MAGMAW: anywhere in the Nether on solid ground with room over it (x3 in the Infernal)
+                Location l = p.getLocation();
+                if (!l.clone().add(0, -1, 0).getBlock().getType().isSolid() || !l.clone().add(0, 3, 0).getBlock().getType().isAir()) continue;
+                String bk = l.getBlock().getBiome().getKey().getKey();
+                double chance = dcfg("magma-spawn-chance", 0.0006) * (bk.contains("infernal") ? 3 : 1);
+                if (random.nextDouble() < chance) { summonDune(p, 2); return; }
+                continue;
+            }
             if (!survival(p) || p.getWorld().getEnvironment() != World.Environment.NORMAL || p.getWorld().getDifficulty() == Difficulty.PEACEFUL) continue;
             if (p.getWorld().getName().equals("faultline_deep") || p.getWorld().getName().equals("Faultline_flat")) continue;
             Location l = p.getLocation();
@@ -885,14 +897,15 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             if (!inSand && !inSnow) continue;
             double chance = inSand ? Math.min(0.005, dcfg("spawn-chance", 0.0008)) * (sandstorm ? 8 : 1) : dcfg("frost-spawn-chance", 0.0006);
             if (random.nextDouble() >= chance) continue;
-            summonDune(p, inSnow);
+            summonDune(p, inSnow ? 1 : 0);
             return;
         }
     }
 
-    void summonDune(Player near, boolean frost) {
+    void summonDune(Player near, boolean frost) { summonDune(near, frost ? 1 : 0); }
+    void summonDune(Player near, int kind) {
         try {
-            dune = new Dune(near, frost);
+            dune = new Dune(near, kind);
         } catch (RuntimeException e) {
             dune = null;
             getLogger().log(java.util.logging.Level.SEVERE, "[Dune worm] couldn't be summoned (nothing was left behind):", e);
@@ -902,7 +915,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (!dune.head().hitbox.isValid()) { dune.removeEverything(); dune = null; return; }
         // chat only: the rumble under your feet is the real warning
         Bukkit.broadcastMessage(dune.tint() + "" + ChatColor.BOLD + "The ground trembles beneath " + near.getName() + "... "
-                + (frost ? ChatColor.WHITE + "the Frostmaw is rising!" : ChatColor.YELLOW + "the Dune Devourer is rising!"));
+                + (kind == 1 ? ChatColor.WHITE + "the Frostmaw is rising!" : kind == 2 ? ChatColor.GOLD + "the Magmaw is rising!" : ChatColor.YELLOW + "the Dune Devourer is rising!"));
     }
 
 
@@ -912,6 +925,16 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         meta.setDisplayName(ChatColor.AQUA + "" + ChatColor.BOLD + "Frostmaw Spawn Egg");
         meta.setLore(List.of(ChatColor.GRAY + "Use it to summon the Frostmaw", ChatColor.GRAY + "right under you."));
         meta.getPersistentDataContainer().set(frostEggKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    ItemStack magmawEgg() {
+        ItemStack item = new ItemStack(Material.MAGMA_CUBE_SPAWN_EGG);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.RED + "" + ChatColor.BOLD + "Magmaw Spawn Egg");
+        meta.setLore(List.of(ChatColor.GRAY + "Use it to summon the Magmaw,", ChatColor.GRAY + "the Nether's great worm, right under you."));
+        meta.getPersistentDataContainer().set(magmaEggKey, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
         return item;
     }
@@ -928,15 +951,15 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onDuneEgg(PlayerInteractEvent event) {
-        boolean frostEgg = tagged(event.getItem(), frostEggKey);
-        if (event.getHand() != EquipmentSlot.HAND || !(tagged(event.getItem(), duneEggKey) || frostEgg)) return;
+        boolean frostEgg = tagged(event.getItem(), frostEggKey), magmaEgg = tagged(event.getItem(), magmaEggKey);
+        if (event.getHand() != EquipmentSlot.HAND || !(tagged(event.getItem(), duneEggKey) || frostEgg || magmaEgg)) return;
         event.setUseInteractedBlock(Result.DENY);
         event.setUseItemInHand(Result.DENY);
         Action a = event.getAction();
         if (a != Action.RIGHT_CLICK_BLOCK && a != Action.RIGHT_CLICK_AIR) return;
         Player p = event.getPlayer();
         if (dune != null) { p.sendMessage(ChatColor.RED + "A great worm is already here."); return; }
-        summonDune(p, frostEgg);
+        summonDune(p, magmaEgg ? 2 : frostEgg ? 1 : 0);
         if (dune == null) return;
         if (p.getGameMode() != GameMode.CREATIVE) {
             ItemStack hand = p.getInventory().getItemInMainHand();
@@ -948,7 +971,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onDuneEggDispense(org.bukkit.event.block.BlockDispenseEvent event) {
-        if (tagged(event.getItem(), duneEggKey) || tagged(event.getItem(), frostEggKey)) event.setCancelled(true);
+        if (tagged(event.getItem(), duneEggKey) || tagged(event.getItem(), frostEggKey) || tagged(event.getItem(), magmaEggKey)) event.setCancelled(true);
     }
 
     private class DShot {
@@ -959,7 +982,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         final int maxLife;
         DShot(Vector pos, Vector vel, double gravity, double damage, int maxLife) {
             this.pos = pos; this.vel = vel; this.gravity = gravity; this.damage = damage; this.maxLife = maxLife;
-            this.display = spawnDisplay(pos.toLocation(dune.world), dune.frost ? "frost_blast" : "sand_blast", 1.3f, 1, Display.Billboard.CENTER);
+            this.display = spawnDisplay(pos.toLocation(dune.world), dune.frost ? "frost_blast" : dune.magma ? "fire_charge" : "sand_blast", 1.3f, 1, Display.Billboard.CENTER);
         }
     }
 
@@ -1033,22 +1056,26 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         int jaw;                   // ticks the mouth stays open (roar, spit, charge, slam)
         String headModel;
         final boolean frost;       // true = the Frostmaw (Snowy Day), false = the Dune Devourer (Sandstorm)
-        String pre() { return frost ? "frostmaw_" : "dune_"; }
-        String name() { return frost ? "The Frostmaw" : "The Dune Devourer"; }
-        ChatColor tint() { return frost ? ChatColor.AQUA : ChatColor.GOLD; }
-        Color dust() { return frost ? Color.fromRGB(215, 238, 255) : Color.fromRGB(214, 180, 110); }
-        /** The Frostmaw's hits freeze and slow you. */
+        final boolean magma;       // 2.0: the MAGMAW, the Nether's worm
+        String pre() { return frost ? "frostmaw_" : magma ? "magmaw_" : "dune_"; }
+        String name() { return frost ? "The Frostmaw" : magma ? "The Magmaw" : "The Dune Devourer"; }
+        ChatColor tint() { return frost ? ChatColor.AQUA : magma ? ChatColor.RED : ChatColor.GOLD; }
+        Color dust() { return frost ? Color.fromRGB(215, 238, 255) : magma ? Color.fromRGB(255, 96, 24) : Color.fromRGB(214, 180, 110); }
+        /** The Frostmaw's hits freeze and slow you; the Magmaw's set you alight. */
         void chill(Player p) {
+            if (magma) { p.setFireTicks(Math.max(p.getFireTicks(), (int) dcfg("magma-burn-ticks", 80))); return; }
             if (!frost) return;
             p.setFreezeTicks(Math.min(p.getMaxFreezeTicks() + 40, p.getFreezeTicks() + 50));
             p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 50, 1));
         }
 
-        Dune(Player near, boolean frost) {
+        Dune(Player near, boolean frost) { this(near, frost ? 1 : 0); }
+        Dune(Player near, int kind) {
             this.world = near.getWorld();
-            this.frost = frost;
+            this.frost = kind == 1;
+            this.magma = kind == 2;
             this.headModel = pre() + "head";
-            this.surface = frost ? Material.SNOW_BLOCK : Material.SAND;
+            this.surface = frost ? Material.SNOW_BLOCK : magma ? Material.NETHERRACK : Material.SAND;
             int n = (int) dcfg("segments", 22);
             double spacing = dcfg("spacing", 1.8);
             Vector start = near.getLocation().toVector().add(new Vector(0, -10, 0)); // coiled up underground, right below you
@@ -1061,7 +1088,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 for (Seg sg : segs) { if (sg.display.isValid()) sg.display.remove(); if (sg.hitbox.isValid()) sg.hitbox.remove(); }
                 throw e;
             }
-            bar = Bukkit.createBossBar(tint() + "" + ChatColor.BOLD + name(), frost ? BarColor.BLUE : BarColor.YELLOW, BarStyle.SEGMENTED_20);
+            bar = Bukkit.createBossBar(tint() + "" + ChatColor.BOLD + name(), frost ? BarColor.BLUE : magma ? BarColor.RED : BarColor.YELLOW, BarStyle.SEGMENTED_20);
             for (Player p : world.getPlayers()) if (survival(p) && p.getLocation().distanceSquared(near.getLocation()) < 48 * 48) fighters.add(p.getUniqueId());
             if (survival(near)) fighters.add(near.getUniqueId());
             target = near.getUniqueId();
@@ -1084,7 +1111,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         void fighterDied(Player p) {
             if (!fighters.contains(p.getUniqueId()) || dying || leaving) return;
             down.add(p.getUniqueId());
-            if (active().isEmpty()) leave(tint() + name() + (frost ? " sinks back beneath the snow, well fed." : " sinks back beneath the sand, well fed."));
+            if (active().isEmpty()) leave(tint() + name() + (frost ? " sinks back beneath the snow, well fed." : magma ? " sinks back into the magma, well fed." : " sinks back beneath the sand, well fed."));
         }
         List<Player> active() {
             List<Player> list = new ArrayList<>();
@@ -1288,7 +1315,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 if (in != s.wasInGround && ticksAlive > 2) {
                     Location l = s.pos.toLocation(world);
                     world.spawnParticle(Particle.BLOCK, l, 18, 0.6, 0.3, 0.6, 0, surface.createBlockData());
-                    if (s == head()) world.playSound(l, surface == Material.SAND ? org.bukkit.Sound.BLOCK_SAND_BREAK : org.bukkit.Sound.BLOCK_SNOW_BREAK, 1.6f, 0.6f);
+                    if (s == head()) world.playSound(l, surface == Material.SAND ? org.bukkit.Sound.BLOCK_SAND_BREAK : surface == Material.NETHERRACK ? org.bukkit.Sound.BLOCK_NETHERRACK_BREAK : org.bukkit.Sound.BLOCK_SNOW_BREAK, 1.6f, 0.6f);
                 }
                 s.wasInGround = in;
             }
@@ -1425,7 +1452,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                     steer(ring, dcfg("sandstorm-prowl-speed", 0.6), 0.1);
                     if (t % 4 == 0) for (Player p : active())
                         { p.spawnParticle(Particle.DUST, p.getLocation().add(0, 1.5, 0), 20, 6, 2, 6, 0, new Particle.DustOptions(dust(), 2.2f));
-                          if (frost) p.spawnParticle(Particle.SNOWFLAKE, p.getLocation().add(0, 2, 0), 30, 7, 3, 7, 0.05); } // whiteout
+                          if (frost) p.spawnParticle(Particle.SNOWFLAKE, p.getLocation().add(0, 2, 0), 30, 7, 3, 7, 0.05); if (magma) p.spawnParticle(Particle.ASH, p.getLocation().add(0, 2, 0), 40, 7, 3, 7, 0.02); } // whiteout
                     if (t % 10 == 0) {
                         List<Player> a = active();
                         Player p = a.isEmpty() ? target : a.get(random.nextInt(a.size()));
@@ -1490,8 +1517,8 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                         roar(1.4f);
                         for (int i = 0; i < 4 && vultures.size() < 8; i++) {
                             double ang = Math.PI * 2 * i / 4;
-                            Location l = target.getLocation().add(Math.cos(ang) * 6, 9, Math.sin(ang) * 6);
-                            org.bukkit.entity.Phantom v = spawnVulture(l, false, frost ? "Snow Owl" : "Vulture");
+                            Location l = target.getLocation().add(Math.cos(ang) * 6, magma ? 4 : 9, Math.sin(ang) * 6);
+                            org.bukkit.entity.Phantom v = spawnVulture(l, false, frost ? "Snow Owl" : magma ? "Cinder Wraith" : "Vulture");
                             if (v != null) { v.setTarget(target); vultures.add(v); }
                         }
                     }
@@ -1595,7 +1622,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                                         .add(new Vector(0, random.nextGaussian() * 0.08, 0)).normalize().multiply(0.75);
                                 shots.add(new DShot(hp().clone().add(aimAt.clone().multiply(1.6)), d, 0, dcfg("breath-damage", 3), 30));
                                 Location mouth = hp().toLocation(world).add(aimAt.multiply(1.8));
-                                if (frost) world.spawnParticle(Particle.SNOWFLAKE, mouth, 6, 0.3, 0.3, 0.3, 0.05);
+                                if (frost) world.spawnParticle(Particle.SNOWFLAKE, mouth, 6, 0.3, 0.3, 0.3, 0.05); else if (magma) world.spawnParticle(Particle.FLAME, mouth, 6, 0.3, 0.3, 0.3, 0.05);
                                 else world.spawnParticle(Particle.BLOCK, mouth, 6, 0.3, 0.3, 0.3, 0.05, surface.createBlockData());
                             }
                         }
@@ -1636,8 +1663,8 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                     if (ph == 16) { // they burst
                         for (Vector mk : marks) {
                             Location l = mk.toLocation(world);
-                            world.spawnParticle(Particle.BLOCK, l.clone().add(0, 1, 0), 30, 0.3, 1.2, 0.3, 0.1, (frost ? Material.PACKED_ICE : Material.POINTED_DRIPSTONE).createBlockData());
-                            if (frost) world.spawnParticle(Particle.SNOWFLAKE, l.clone().add(0, 1.2, 0), 12, 0.3, 1, 0.3, 0.05);
+                            world.spawnParticle(Particle.BLOCK, l.clone().add(0, 1, 0), 30, 0.3, 1.2, 0.3, 0.1, (frost ? Material.PACKED_ICE : magma ? Material.MAGMA_BLOCK : Material.POINTED_DRIPSTONE).createBlockData());
+                            if (frost) world.spawnParticle(Particle.SNOWFLAKE, l.clone().add(0, 1.2, 0), 12, 0.3, 1, 0.3, 0.05); else if (magma) world.spawnParticle(Particle.LAVA, l.clone().add(0, 1.2, 0), 6, 0.3, 1, 0.3, 0);
                             world.playSound(l, frost ? org.bukkit.Sound.BLOCK_GLASS_BREAK : org.bukkit.Sound.BLOCK_POINTED_DRIPSTONE_BREAK, 1.2f, 0.7f);
                             shots.add(new DShot(mk.clone().add(new Vector(0, 0.6, 0)), new Vector(random.nextGaussian() * 0.05, 0.9, random.nextGaussian() * 0.05), 0.05, dcfg("blast-damage", 6), 60));
                             for (Player p : active()) {
@@ -1666,7 +1693,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                             for (int i = 0; i < 10; i++) {
                                 double a2 = t * 0.25 + i * Math.PI * 0.2, rr = pullR * (1 - ((t * 0.05 + i * 0.1) % 1.0));
                                 Location l = new Location(world, c.getX() + Math.cos(a2) * rr, c.getY() + 0.25, c.getZ() + Math.sin(a2) * rr);
-                                if (frost) world.spawnParticle(Particle.SNOWFLAKE, l, 2, 0.15, 0.1, 0.15, 0.01);
+                                if (frost) world.spawnParticle(Particle.SNOWFLAKE, l, 2, 0.15, 0.1, 0.15, 0.01); else if (magma) world.spawnParticle(Particle.FLAME, l, 1, 0.15, 0.1, 0.15, 0.01);
                                 else world.spawnParticle(Particle.BLOCK, l, 3, 0.15, 0.05, 0.15, 0, surface.createBlockData());
                             }
                             for (int i = 0; i < 20; i++) {
@@ -1681,7 +1708,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                             if (dl > pullR || dl < 0.6) continue;
                             Vector v = p.getVelocity().add(d.normalize().multiply(dcfg("coil-pull", 0.075) * (p.isSneaking() ? 0.5 : 1)));
                             Safe.vel(p, v);
-                            if (t % 20 == 0) { p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 30, frost ? 1 : 0, true, false, false)); if (frost) chill(p); }
+                            if (t % 20 == 0) { p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 30, frost ? 1 : 0, true, false, false)); if (frost || magma) chill(p); }
                         }
                         if (t % 10 == 0) world.playSound(c.toLocation(world), frost ? org.bukkit.Sound.ITEM_ELYTRA_FLYING : org.bukkit.Sound.BLOCK_SAND_BREAK, 1.8f, 0.5f);
                         if (t >= spin) { sub = 1; t = 0; }
@@ -1867,7 +1894,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             flying = false;
             roar(0.6f);
             world.spawnParticle(Particle.BLOCK, hp().toLocation(world), 80, 2, 1, 2, 0.1, surface.createBlockData());
-            for (Player p : active()) p.sendActionBar(legacy(tint() + (phase == 2 ? name() + " thrashes wildly!" : frost ? "Snow Owls circle overhead..." : "Vultures circle overhead...")));
+            for (Player p : active()) p.sendActionBar(legacy(tint() + (phase == 2 ? name() + " thrashes wildly!" : frost ? "Snow Owls circle overhead..." : magma ? "Cinder Wraiths circle overhead..." : "Vultures circle overhead...")));
         }
 
         // ---------- damage ----------
@@ -1930,7 +1957,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                             2, 0.1, 0.1, 0.1, 0, surface.createBlockData());
                 }
                 if (n.life % 3 == 0) bedrockTrail(n.pos.toLocation(world).add(0, 2, 0), dust(), 2f);
-                if (frost && n.life % 2 == 0) world.spawnParticle(Particle.SNOWFLAKE, n.pos.toLocation(world).add(0, 5, 0), 12, 0.8, 4, 0.8, 0.05);
+                if (frost && n.life % 2 == 0) world.spawnParticle(Particle.SNOWFLAKE, n.pos.toLocation(world).add(0, 5, 0), 12, 0.8, 4, 0.8, 0.05); else if (magma && n.life % 2 == 0) world.spawnParticle(Particle.FLAME, n.pos.toLocation(world).add(0, 5, 0), 10, 0.8, 4, 0.8, 0.03);
                 for (Player p : a) {
                     Vector d = p.getLocation().toVector().subtract(n.pos);
                     if (d.getY() < -1 || d.getY() > 12 || d.getX() * d.getX() + d.getZ() * d.getZ() > 2.2) continue;
@@ -2133,7 +2160,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             dune.head().hitbox.damage(event.getDamage() * dcfg("body-hit-multiplier", 1.2), attacker);
             for (Seg sg : dune.segs) { // flash the segment you hit, with a thud, so you know it landed
                 if (!sg.hitbox.equals(event.getEntity())) continue;
-                sg.display.setGlowColorOverride(dune.frost ? Color.AQUA : Color.ORANGE);
+                sg.display.setGlowColorOverride(dune.frost ? Color.AQUA : dune.magma ? Color.RED : Color.ORANGE);
                 sg.display.setGlowing(true);
                 Bukkit.getScheduler().runTaskLater(this, () -> { if (sg.display.isValid()) sg.display.setGlowing(false); }, 4L);
                 sg.display.getWorld().playSound(sg.display.getLocation(), org.bukkit.Sound.ENTITY_TURTLE_HURT, 1.2f, 0.6f);
@@ -2143,7 +2170,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             if (!byPlayer(event)) { event.setCancelled(true); return; } // the head used to take hits from golems, creepers, skeletons
             event.setDamage(event.getDamage() * (1 - dcfg("defense", 0.35)) * dune.healthScale()); // 35% defense; scaled so it takes its full health to kill
             ItemDisplay headModel = dune.head().display; // the model hit NOW (the worm may be gone or different in 3 ticks)
-            headModel.setGlowColorOverride(dune.frost ? Color.AQUA : Color.ORANGE);
+            headModel.setGlowColorOverride(dune.frost ? Color.AQUA : dune.magma ? Color.RED : Color.ORANGE);
             headModel.setGlowing(true);
             Bukkit.getScheduler().runTaskLater(this, () -> { if (headModel.isValid()) headModel.setGlowing(false); }, 3L);
         }
@@ -6640,7 +6667,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) if (hearingBossMusic(p.getUniqueId())) p.stopSound(SoundCategory.MUSIC);
     }
 
-    static final List<String> MORPH_KINDS = List.of("jacob", "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm", "dune", "frostmaw", "off", "release");
+    static final List<String> MORPH_KINDS = List.of("jacob", "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm", "dune", "frostmaw", "magmaw", "off", "release");
     private Morph morph;
     Wild wild;
 
@@ -6648,7 +6675,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     String bossOutName() {
         if (kraken != null) return kraken.title();
         if (jacob != null) return "Diamond Jacob";
-        if (dune != null) return dune.frost ? "The Frostmaw" : "The Dune Devourer";
+        if (dune != null) return dune.name();
         if (wild != null && wild.any() != null) return wild.any().name();
         return null;
     }
@@ -6656,7 +6683,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     /** Is this boss out right now (the music check asks). */
     boolean bossAlive(String kind) {
         return switch (kind) {
-            case "kraken" -> kraken != null; case "jacob" -> jacob != null; case "dune", "frostmaw" -> dune != null;
+            case "kraken" -> kraken != null; case "jacob" -> jacob != null; case "dune", "frostmaw", "magmaw" -> dune != null;
             case "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm" -> wild != null && wild.get(kind) != null;
             default -> false;
         };
@@ -6708,19 +6735,19 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (morph == null) return m;
         Object b = morph.boss;
         if (b == dune && dune != null) { // (the hotbar holds 8 moves: each phase shows its best eight)
-            boolean f = dune.frost;
-            m.add(new MoveSlot(0, f ? "Frost Spit" : "Sand Spit", Material.SAND));
-            m.add(new MoveSlot(1, f ? "Snow Rush" : "Sand Rush", Material.SANDSTONE));
-            if (dune.phase < 3) m.add(new MoveSlot(2, f ? "Blizzard" : "Sandstorm", Material.STRING));
+            boolean f = dune.frost, mg = dune.magma;
+            m.add(new MoveSlot(0, f ? "Frost Spit" : mg ? "Magma Spit" : "Sand Spit", Material.SAND));
+            m.add(new MoveSlot(1, f ? "Snow Rush" : mg ? "Ember Rush" : "Sand Rush", Material.SANDSTONE));
+            if (dune.phase < 3) m.add(new MoveSlot(2, f ? "Blizzard" : mg ? "Ashstorm" : "Sandstorm", Material.STRING));
             m.add(new MoveSlot(5, "Ambush", Material.SUSPICIOUS_SAND));
-            m.add(new MoveSlot(8, f ? "Icicle Spines" : "Spine Volley", Material.POINTED_DRIPSTONE));
+            m.add(new MoveSlot(8, f ? "Icicle Spines" : mg ? "Obsidian Spines" : "Spine Volley", Material.POINTED_DRIPSTONE));
             if (dune.phase >= 2) {
-                m.add(new MoveSlot(3, f ? "Avalanche Slam" : "Ground Slam", Material.ANVIL));
+                m.add(new MoveSlot(3, f ? "Avalanche Slam" : mg ? "Eruption Slam" : "Ground Slam", Material.ANVIL));
                 if (dune.phase == 2) m.add(new MoveSlot(6, "Tremor", Material.COBBLESTONE));
-                m.add(new MoveSlot(9, f ? "Whiteout Coil" : "Sinkhole Coil", Material.LEAD));
+                m.add(new MoveSlot(9, f ? "Whiteout Coil" : mg ? "Lava Coil" : "Sinkhole Coil", Material.LEAD));
             }
             if (dune.phase >= 3) {
-                m.add(new MoveSlot(7, f ? "Frost Breath" : "Sand Breath", Material.WIND_CHARGE));
+                m.add(new MoveSlot(7, f ? "Frost Breath" : mg ? "Fire Breath" : "Sand Breath", Material.WIND_CHARGE));
                 m.add(new MoveSlot(10, "Triple Breach", Material.TRIDENT));
             }
         } else if (b == jacob && jacob != null) {
@@ -6800,15 +6827,15 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
         if (morph != null) { sender.sendMessage(ChatColor.RED + "Someone is already in boss form. (/bossmorph off)"); return true; }
         if (!MORPH_KINDS.contains(kind) || kind.equals("off") || kind.equals("release")) {
-            sender.sendMessage(ChatColor.YELLOW + "/bossmorph <jacob|scourge|umbral|coralia|inkjaw|grandmaw|lament|titan|golem|sandworm|dune|frostmaw>  |  /bossmorph off  |  /bossmorph release");
+            sender.sendMessage(ChatColor.YELLOW + "/bossmorph <jacob|scourge|umbral|coralia|inkjaw|grandmaw|lament|titan|golem|sandworm|dune|frostmaw|magmaw>  |  /bossmorph off  |  /bossmorph release");
             return true;
         }
         boolean busy = switch (kind) {
             case "jacob" -> jacob != null;
-            case "dune", "frostmaw" -> dune != null;
+            case "dune", "frostmaw", "magmaw" -> dune != null;
             default -> wild.get(kind) != null;
         };
-        if (busy) { sender.sendMessage(ChatColor.RED + "That boss is already out. Remove it first (/" + (kind.equals("frostmaw") ? "dune" : Wild.cmd(kind)) + " kill)."); return true; }
+        if (busy) { sender.sendMessage(ChatColor.RED + "That boss is already out. Remove it first (/" + (kind.equals("frostmaw") || kind.equals("magmaw") ? "dune" : Wild.cmd(kind)) + " kill)."); return true; }
         startMorph(p, kind);
         return true;
     }
@@ -6843,7 +6870,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         try {
             switch (kind) {
                 case "jacob" -> { summonJacob(at, null); morph.boss = jacob; }
-                case "dune", "frostmaw" -> { summonDune(p, kind.equals("frostmaw")); morph.boss = dune; }
+                case "dune", "frostmaw", "magmaw" -> { summonDune(p, variant(kind)); morph.boss = dune; }
                 case "golem" -> { Location f = StoneGolem.openFloor(at, 6, 12); morph.boss = wild.summon(kind, f != null ? f : at.clone().add(look.clone().multiply(4)), null); }
                 default -> morph.boss = wild.summon(kind, at.clone().add(look.clone().multiply(4)), null);
             }

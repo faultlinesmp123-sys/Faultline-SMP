@@ -40,26 +40,30 @@ final class OutlawMirror implements Listener {
 
     /** May this player use / carry a Magic Mirror: an ability holder (also one who shows as themself or is in a faction). */
     boolean may(Player p) { return on() && plugin.abilities != null && plugin.abilities.of(p) != null; }
+    /** Admins may KEEP one they took from /adminmenu (they aren't handed one by themselves). */
+    boolean mayKeep(Player p) { return may(p) || p.isOp() || OwnerOnly.is(plugin, p, "items.abilities.admin") || p.hasPermission("items.abilities.admin"); }
+    /** One Outlaw Mirror (for /adminmenu). */
+    ItemStack item() { return FaultlineItems.MagicMirrorItem.create(plugin); }
 
     private boolean mirror(ItemStack it) { return FaultlineItems.MagicMirrorItem.isMagicMirror(plugin, it); }
 
     /** Outlaws: exactly one mirror. Everyone else: none. */
     void sweep(Player p) {
         if (!on() || p.getGameMode() == GameMode.SPECTATOR) return;
-        boolean may = may(p);
+        boolean may = may(p), keep = mayKeep(p);
         int have = 0, removed = 0;
         Inventory inv = p.getInventory();
         for (int i = 0; i < inv.getSize(); i++) {
             ItemStack it = inv.getItem(i);
             if (it == null || !mirror(it)) continue;
-            if (may && have == 0) { have++; if (it.getAmount() > 1) it.setAmount(1); continue; }
+            if (keep && have == 0) { have++; if (it.getAmount() > 1) it.setAmount(1); continue; }
             inv.setItem(i, null); removed++;
         }
         ItemStack cur = p.getItemOnCursor();
-        if (mirror(cur)) { if (may && have == 0) have++; else { p.setItemOnCursor(null); removed++; } }
+        if (mirror(cur)) { if (keep && have == 0) have++; else { p.setItemOnCursor(null); removed++; } }
         Inventory ec = p.getEnderChest();
         for (int i = 0; i < ec.getSize(); i++) if (mirror(ec.getItem(i))) { ec.setItem(i, null); removed++; }
-        if (!may && removed > 0) {
+        if (!keep && removed > 0) {
             p.sendMessage(ChatColor.GRAY + "Your Magic Mirror crumbled to dust: Magic Mirrors are gone.");
             plugin.getLogger().info("[OutlawMirror] removed " + removed + " Magic Mirror(s) from " + p.getName());
         }

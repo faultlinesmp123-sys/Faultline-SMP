@@ -3,7 +3,7 @@
 
     python3 tools/worm_models.py <unpacked FaultlineSMP.zip> [--preview tools/previews]
 
-Writes assets/faultline/models/item/{dune,frostmaw}_{head,head_open,body,tail}.json (same names the plugin shows, same
+Writes assets/faultline/models/item/{dune,frostmaw,magmaw}_{head,head_open,body,tail}.json (same names the plugin shows, same
 size and origin as before: the worm's axis is z, the middle is 8,8; a head's mouth is at +z, a tail's tip at +z) and their
 textures under textures/item/worm/. Deterministic: the same input gives the same files.
 """
@@ -44,6 +44,10 @@ PAL = {
     'frostmaw': dict(dark=(30, 58, 92), mid=(86, 140, 186), light=(170, 214, 240), edge=(240, 250, 255), belly=(214, 234, 246), belly_d=(140, 176, 204),
                      flesh=(24, 40, 100), flesh_l=(90, 130, 220), bone=(236, 248, 255), bone_d=(150, 196, 226), horn=(40, 70, 110), horn_l=(140, 190, 226),
                      glow=(90, 230, 255), glow_l=(230, 255, 255), eye=(120, 255, 255), pit=(14, 26, 48)),
+    # the Magmaw (the Nether's worm): blackstone and basalt plates split by molten seams, magma shards on its back
+    'magmaw': dict(dark=(28, 22, 26), mid=(62, 50, 56), light=(104, 88, 92), edge=(150, 128, 120), belly=(92, 40, 30), belly_d=(52, 22, 20),
+                   flesh=(140, 30, 10), flesh_l=(255, 110, 30), bone=(70, 60, 64), bone_d=(36, 30, 34), horn=(24, 20, 24), horn_l=(84, 72, 76),
+                   glow=(255, 110, 20), glow_l=(255, 220, 90), eye=(255, 200, 40), pit=(30, 6, 4), cry_a=(170, 34, 8), cry_b=(255, 196, 70)),
 }
 
 
@@ -177,7 +181,7 @@ def tex_crystal(p, seed):
         for x in range(T):
             facet = ((x + y) // 9 + (x - y) // 13) % 3
             v = 0.3 + 0.25 * facet + 0.3 * n1[y, x]
-            px[x, y] = lerp(p['mid'], p['edge'], min(1, v))
+            px[x, y] = lerp(p.get('cry_a', p['mid']), p.get('cry_b', p['edge']), min(1, v))
     return im
 
 
@@ -240,7 +244,7 @@ def collar(m, z0, z1, r, tex='armor'):
 
 def body(pre):
     m = Model(pre)
-    frost = pre == 'frostmaw'
+    frost = pre != 'dune'     # the Frostmaw's ice crystals = the Magmaw's molten shards
     trunk(m, 0, 16, 6.0)
     collar(m, 0.4, 5.4, 6.9)                 # the front plate overlaps the one behind it
     collar(m, 9.2, 14.6, 6.5)
@@ -280,7 +284,7 @@ def body(pre):
 
 def head(pre, opened):
     m = Model(pre)
-    frost = pre == 'frostmaw'
+    frost = pre != 'dune'     # the Frostmaw's ice crystals = the Magmaw's molten shards
     # the skull: wide at the back, stepping in toward the snout
     trunk(m, 0, 8, 6.6, 'head')
     collar(m, 0.3, 4.2, 7.3, 'armor')
@@ -349,7 +353,7 @@ def head(pre, opened):
 
 def tail(pre):
     m = Model(pre)
-    frost = pre == 'frostmaw'
+    frost = pre != 'dune'     # the Frostmaw's ice crystals = the Magmaw's molten shards
     trunk(m, 0, 8, 5.4)
     collar(m, 0.4, 4.6, 6.1)
     m.box([8 - 5.6, 8 - 4, 5.4], [8 + 5.6, 8 + 4, 7], 'glow')
@@ -445,7 +449,7 @@ def main():
     tdir = os.path.join(pack, 'assets/faultline/textures/item/worm')
     os.makedirs(tdir, exist_ok=True)
     sheets = []
-    for k, pre in enumerate(('dune', 'frostmaw')):
+    for k, pre in enumerate(('dune', 'frostmaw', 'magmaw')):
         p = PAL[pre]
         s = 1000 * (k + 1)
         texs = {'armor': tex_armor(p, s + 1), 'head': tex_armor(p, s + 2, head=True), 'belly': tex_belly(p, s + 3), 'maw': tex_maw(p, s + 4),
@@ -464,7 +468,7 @@ def main():
     if prev:
         os.makedirs(prev, exist_ok=True)
         w = sheets[0].width
-        out = Image.new('RGB', (w * 4, w * 4))
+        out = Image.new('RGB', (w * 4, w * ((len(sheets) + 3) // 4)))
         for i, s in enumerate(sheets):
             out.paste(s, ((i % 4) * w, (i // 4) * w))
         out.save(os.path.join(prev, 'worm_models.png'))

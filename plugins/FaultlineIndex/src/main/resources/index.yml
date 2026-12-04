@@ -1357,6 +1357,12 @@ entries:
      where: "Rises under someone out in the open on snowy ground (rare), or summon it with a Dune Idol in a snowy area. The ground rumbles first. 1,100 health, 35% defense.",
      does: "The Dune Devourer's frozen cousin, plated in ice and crystal: its hits freeze and slow you. Frost Spit, Snow Rush (icicles launch out of the ground), Blizzard (ice from the sides in a whiteout), Ambush and Icicle Spines (red marks, then ice bursts out of them). Below 55%: Avalanche Slam (ice shards and two Frost Vortexes), Tremor (a freezing shockwave: jump it) and the Whiteout Coil (the snow drags everyone to the middle, then it erupts). Below 25%: Snow Owls, Frost Breath and Triple Breach.",
      drops: ["3 Mythic Goodie Bags|100%", "8-14 Diamonds|100%", "600 XP|100%", "Cross|50%", "Ankh Shield|0.01%"]}
+  - {chapter: bosses, weakness: "Fire Resistance stops its burns. Keep moving, step off the red marks, run out of the Lava Coil, and hit the head each time it surfaces.", id: the_magmaw, name: "The Magmaw", icon: deep_magmaeel, detect-tag: faultline_dune, detect-name: "The Magmaw",
+     where: "Rises under someone on solid ground anywhere in the Nether (rare; three times as often in the Infernal), or use a Magmaw Spawn Egg. The ground rumbles first. 1,100 health, 35% defense.",
+     does: "The Nether's great worm, plated in blackstone and basalt with molten seams: its hits set you alight, and fire and lava can't hurt it. Magma Spit, Ember Rush, Ashstorm, Ambush and Obsidian Spines. Below 55%: Eruption Slam, Tremor (jump it) and the Lava Coil (it drags everyone to the middle, then erupts). Below 25%: Cinder Wraiths, Fire Breath and Triple Breach.",
+     drops: ["3 Mythic Goodie Bags|100%", "8-14 Diamonds|100%", "600 XP|100%", "Cross|50%", "Ankh Shield|0.01%"]}
+  - {chapter: enemies, name: "Cinder Wraith", icon: snow_owl, detect-name: "Cinder Wraith",
+     where: "Called in by the Magmaw.", does: "Circles overhead and dives at you.", drops: ["Nothing|-"]}
   - {chapter: bosses, weakness: "If it Devours you, keep hitting: 4% of its health in hits frees you. Stay off the quicksand and spread out against Sandblast.", id: sandworm_king, name: "The Sandworm King", icon: sandworm_king, detect-tag: faultline_sandworm_king,
      where: "A mini boss of the deserts and badlands (the Deep Desert too). Beat a Sandworm Drum on the sand, or it wakes by itself under someone crossing the sand by day (rare). 900 health (+25% per extra fighter).",
      does: "A colossal worm that swims through the sand and never leaves it. Eruption (a ring under you, then it bursts up there and arcs back down), Slither (it rides the surface at you), Sandstone Boulders, Quicksand (slows you and drags you in), Sandblast (it rears up and sweeps a blinding cone of sand). From 60%: Sandworm Larvae and Devour (a red ring shrinks under you: still in it, you're swallowed; hit it hard to make it spit you out). From 30%: Tremor.",
@@ -1633,7 +1639,7 @@ entries:
 
 achievements:
   - {id: first_blood, name: "First Blood", icon: demon_eye, desc: "Defeat any boss.",
-     defeat: [queen_spider, diamond_jacob, the_abyssal_kraken, captain_rotbeard, the_great_hog, the_bulwark, the_skeleton_captain, ghost_captain, brine_scourge, umbral_leviathan, coralia, old_inkjaw, grandmaw_clam, the_lament, abyssal_titan, deep_goblin, deep_rimeback, deep_drownking, stone_golem],
+     defeat: [queen_spider, diamond_jacob, the_abyssal_kraken, captain_rotbeard, the_great_hog, the_bulwark, the_skeleton_captain, ghost_captain, brine_scourge, umbral_leviathan, coralia, old_inkjaw, grandmaw_clam, the_lament, abyssal_titan, deep_goblin, deep_rimeback, deep_drownking, stone_golem, the_magmaw],
      need: any, reward: {items: ["DIAMOND:8"], xp: 200}}
   - {id: den_delver, name: "Den Delver", icon: queen_spider, desc: "Clear 5 Brood Dens in Spider Nests.",
      stat: brood_dens, count: 5, reward: {items: ["DIAMOND:6", "GOLDEN_APPLE:2"], xp: 600}}

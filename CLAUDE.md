@@ -4579,6 +4579,22 @@ Notes:
   (`getLastSeen`) several times per kill: cached 30 min per player, a quit updates it. Bosses: the restored worm items' tag check
   reads the item's PDC without a meta copy. Checked clean: no unguarded `setVelocity`, no `getHolder()` copies, no
   `Slime.class` spawns.
+- **The Infernal v2 + the Magmaw + the mirror in /adminmenu (World, Bosses, Items, Index; same 2.0.0; FaultlineSMP.zip)**: the
+  Nether isn't dimlocked any more (owner). THE INFERNAL is a Nether biome ~1000 x 1000 (`Infernal.H` 500 = half-size of a
+  power-4 superellipse with noise on its edge, `out(x, z)`), blending into the Nether round it out to `BLEND` 1.8 x that: the
+  floor CLIMBS from the basin (`climb(o)`, up to ~+44) and the ceiling comes down (`roof`: gap 9 + up to ~118 by fbm, pinching
+  shut over the last 0.3 of `out`), so the Nether's own biomes run down into it and it rises back into them; no fringe halls, no
+  passes. Inside: terraces, 3D ledges / overhangs (`vn3` noise, only in spaces 14+ tall), floor-to-ceiling pillars, stalactites,
+  vines, fire. The castle, statue, prison and their sky cuts are unchanged. `VERSION` 25 (chunks repaint; old outer chunks keep
+  their old carving: delete those Nether region files for a clean edge). Walk test 2,679 / 2,679. THE MAGMAW = the Dune worm's
+  third variant (`Dune.magma`, `summonDune(p, 2)`, `variant(s)`): blackstone / basalt plates with molten seams
+  (`tools/worm_models.py` palette `magmaw`, `magmaw_{head,head_open,body,tail}`), NETHERRACK surface, its hits set you alight
+  (`dune.magma-burn-ticks` 80), red bar / glow, flame / ash / lava particles, Cinder Wraiths instead of vultures (spawned 4 up,
+  not 9: caves). Natural: every check a survival player in the Nether on solid ground with 3 air above rolls
+  `dune.magma-spawn-chance` 0.0006 (x3 in `faultline:infernal`). `/dune summon|egg magma`, Magmaw Spawn Egg (MAGMA_CUBE_SPAWN_EGG,
+  PDC `magmaw_egg`), /itemsmenu, boss form `magmaw` (moves renamed), Index `the_magmaw` + Cinder Wraith, First Blood, boss books
+  `the_magmaw`. Pack hash 6576e6fc2049adedbcf560b7dbba49ca6cdbd095. The OUTLAW MIRROR is in /adminmenu slot 13 and admins
+  (op / `items.abilities.admin` / the owner) may keep one (`OutlawMirror.mayKeep`); it's still only handed out to outlaws.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

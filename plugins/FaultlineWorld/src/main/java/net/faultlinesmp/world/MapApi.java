@@ -44,7 +44,7 @@ public final class MapApi {
         int lx = x - Infernal.CX, lz = z - Infernal.CZ;
         try {
             if (InfernalPrison.footprint(lx, lz)) return InfernalPrison.cave(lx - InfernalPrison.PXS, lz, 0) ? 0xE66414 : 0x28232D;
-            if (Infernal.out(lx, lz) >= 1) return -1;
+            if (Infernal.out(lx, lz) >= Infernal.BLEND || Infernal.roof(lx, lz) == 0) return -1;
             if (Infernal.castleBox(lx, Infernal.FLOOR + 4, lz)) return 0x50141E;
             if (Math.hypot(lx - Infernal.PX, lz - Infernal.STATUE_Z) < 40) return 0xDCB43C;
             return Infernal.ground(lx, lz) <= Infernal.LAVA ? 0xF07814 : ((lx ^ lz) & 7) == 0 ? 0x8C1E1E : 0x781414;

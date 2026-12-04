@@ -843,6 +843,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (plugin.legendary != null) { int ls = 10; for (Legendary.Kind k : Legendary.Kind.values()) m.inv.setItem(ls++, plugin.legendary.item(k)); }
         if (plugin.chromeRunner != null) { m.inv.setItem(15, plugin.chromeRunner.chip(1)); m.inv.setItem(16, plugin.chromeRunner.spine()); }
         if (plugin.spiderNest != null) m.inv.setItem(17, plugin.spiderNest.menuItem()); // 1.3.44: carve a Spider Nest under you
+        if (plugin.outlawMirror != null) m.inv.setItem(13, plugin.outlawMirror.item()); // the Outlaw Mirror (admins may keep one)
         // 2.0: row 3 = the kingdom compasses (give one to each king: it points to their abandoned kingdom)
         if (plugin.kingdomCompass != null) for (int k = 1; k <= 5; k++) m.inv.setItem(18 + k + 1, plugin.kingdomCompass.item(k));
         if (plugin.worldBlock != null) m.inv.setItem(18, plugin.worldBlock.tool()); // 2.0: the World Block (only here)

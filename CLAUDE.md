@@ -4595,6 +4595,12 @@ Notes:
   PDC `magmaw_egg`), /itemsmenu, boss form `magmaw` (moves renamed), Index `the_magmaw` + Cinder Wraith, First Blood, boss books
   `the_magmaw`. Pack hash 6576e6fc2049adedbcf560b7dbba49ca6cdbd095. The OUTLAW MIRROR is in /adminmenu slot 13 and admins
   (op / `items.abilities.admin` / the owner) may keep one (`OutlawMirror.mayKeep`); it's still only handed out to outlaws.
+- **Audit (World, Bosses, Index; same 2.0.0)**: the Infernal's 3D ledges left floating rock (clusters of 3 to 8,500 blocks in
+  mid-air): they only grow off the floor or the ceiling now (`thr` 1.08 in the middle; float scan: 0-1 left, an islet in lava).
+  Nether portals are refused only in the biome itself (`noPortal`: `out < 1.05`; v2's blend ring reached ~950 blocks out, all
+  portal-locked). The Magmaw never rises in the prison (`InfernalApi.inPrison`, asked by reflection: `inInfernalPrison`). Index
+  `Weakness.byEntity`: three entries share the tag `faultline_dune`, so dying to the Frostmaw / Magmaw learned the Dune
+  Devourer's weakness: a tag match now also needs the entry's `detect-name` to match the killer's name.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

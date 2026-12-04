@@ -423,7 +423,7 @@ final class Infernal {
                 boolean pillar = col > 0.9 && vn(x / 61.0, z / 61.0, 95) > 0.55;
                 for (int y = floorTop + 1; y < c; y++) {
                     double above = y - floorTop, below = c - y;
-                    double thr = 0.79 - 0.20 * Math.max(0, 1 - above / 10.0) - 0.28 * Math.max(0, 1 - below / 22.0);
+                    double thr = 1.08 - 0.46 * Math.max(0, 1 - above / 9.0) - 0.56 * Math.max(0, 1 - below / 18.0); // only grows off the floor or the ceiling (mid-air blobs floated)
                     double d = vn3(x / 24.0, y / 13.0, z / 24.0, 96) * 0.82 + vn3(x / 8.0, y / 6.0, z / 8.0, 97) * 0.18;
                     if (pillar || d > thr) f.set(x, y, z, y > c - 3 || y < floorTop + 3 ? NETHERRACK : rock(x, y, z));
                 }

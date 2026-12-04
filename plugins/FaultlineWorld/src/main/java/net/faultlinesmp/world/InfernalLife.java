@@ -324,11 +324,11 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
     @EventHandler(ignoreCancelled = true)
     public void onPistonBack(BlockPistonRetractEvent e) { for (Block b : e.getBlocks()) if (inPrison(b.getLocation())) { e.setCancelled(true); return; } }
 
-    /** No Nether portal in the Infernal, its fringe, the base or the prison: none can be lit there, and none leads there. */
+    /** No Nether portal in the Infernal (not its blend ring), the base or the prison: none can be lit there, and none leads there. */
     boolean noPortal(Location l) {
         if (l == null || !ours(l.getWorld())) return false;
         int x = l.getBlockX() - CX, z = l.getBlockZ() - CZ;
-        return Infernal.out(x, z) < Infernal.FRINGE + 0.08 || InfernalPrison.footprint(x, z);
+        return Infernal.out(x, z) < 1.05 || InfernalPrison.footprint(x, z); // the biome itself (v2: its blend ring is ordinary Nether)
     }
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPortalMade(org.bukkit.event.world.PortalCreateEvent e) {

@@ -77,8 +77,16 @@ final class Weakness implements Listener {
 
     FaultlineIndex.Entry byEntity(Entity en) {
         if (en == null) return null;
+        String nm = en.getCustomName() == null ? null : ChatColor.stripColor(en.getCustomName());
+        FaultlineIndex.Entry loose = null; // one tag, several entries (the three great worms): the name picks which
         for (String tag : en.getScoreboardTags())
-            for (FaultlineIndex.Entry e : ix.entries) if (e.creature && e.weakness != null && tag.equals(e.tag)) return e;
+            for (FaultlineIndex.Entry e : ix.entries) if (e.creature && e.weakness != null && tag.equals(e.tag)) {
+                if (e.nameMatch == null || e.nameMatch.equals(nm)) return e;
+                if (loose == null) loose = e;
+            }
+        FaultlineIndex.Entry n = byName(en.getCustomName());
+        if (n != null) return n;
+        if (loose != null) return loose;
         return byName(en.getCustomName());
     }
 

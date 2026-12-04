@@ -846,6 +846,15 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     private NamespacedKey frostEggKey, magmaEggKey;
     /** dune / frost / magma (also frostmaw, magmaw, nether) -> 0 / 1 / 2. */
+    /** FaultlineWorld's InfernalApi.inPrison by reflection (false without it). */
+    private java.lang.reflect.Method prisonCheck; private boolean prisonLooked;
+    boolean inInfernalPrison(Location l) {
+        try {
+            if (!prisonLooked) { prisonLooked = true; org.bukkit.plugin.Plugin w = Bukkit.getPluginManager().getPlugin("FaultlineWorld");
+                if (w != null) prisonCheck = Class.forName("net.faultlinesmp.world.InfernalApi", true, w.getClass().getClassLoader()).getMethod("inPrison", World.class, int.class, int.class, int.class); }
+            return prisonCheck != null && (Boolean) prisonCheck.invoke(null, l.getWorld(), l.getBlockX(), l.getBlockY(), l.getBlockZ());
+        } catch (Throwable t) { prisonCheck = null; return false; }
+    }
     static int variant(String s) { s = s.toLowerCase(); return s.startsWith("frost") || s.equals("snow") ? 1 : s.startsWith("magma") || s.equals("nether") || s.equals("lava") ? 2 : 0; }
     private static boolean inTheSnow(Location loc) {
         String biome = loc.getBlock().getBiome().getKey().getKey();
@@ -884,6 +893,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 // THE MAGMAW: anywhere in the Nether on solid ground with room over it (x3 in the Infernal)
                 Location l = p.getLocation();
                 if (!l.clone().add(0, -1, 0).getBlock().getType().isSolid() || !l.clone().add(0, 3, 0).getBlock().getType().isAir()) continue;
+                if (inInfernalPrison(l)) continue; // never inside the prison
                 String bk = l.getBlock().getBiome().getKey().getKey();
                 double chance = dcfg("magma-spawn-chance", 0.0006) * (bk.contains("infernal") ? 3 : 1);
                 if (random.nextDouble() < chance) { summonDune(p, 2); return; }

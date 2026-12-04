@@ -4612,6 +4612,13 @@ Notes:
   first to Tier N+1 finds nobody above (that goal = `alone-extra-points` +2 points) and nobody beside them (best = done), so
   they need 5 points from Tier N+1 players, or SLOW points off Tier N below 6. The first Tier 6 needs 5 DIFFERENT Tier 6
   opponents (3 once someone is at 7). Tested (scratch `rk/RkTest` 20/20; the test copy drops `final` from LimboBlackMarket).
+- **Keeping a tier is stricter at the top (LimboBlackMarket, Index guide; same 2.0.0)**: `ranked.keep.*` (one number per tier 1..8):
+  `losses-to-drop` [5,5,5,4,4,3,3,2] deaths in a row (`lossesToDrop(t)`; the old flat `ranked.losses-to-drop` key is ignored);
+  from `lower-deaths-from` 6 up a death to someone up to `lower-death-range` 2 tiers below counts too (`countsAsLoss`);
+  `inactive-days` [0,0,0,0,0,14,10,7]: no counted kill on your tier or higher (`Prog.lastDefend`, saved `last-defend`) in that
+  long = down a tier (`decay()` every 10 min over the tier list, offline too; a missing clock starts at that check; promotions /
+  demotions restart it). `/rank` shows the run limit and the time left; a warning on join under 2 days. Tested (scratch
+  `rk/RkTest` 27 checks: 2 deaths at T8, a T7 kill on a T8 counts, a T4 kill on a T7 doesn't, 7 idle days at T8 -> 7).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

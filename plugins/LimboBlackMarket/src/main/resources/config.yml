@@ -43,7 +43,6 @@ bounty:
 ranked:
   enabled: true
   kills-needed: 3
-  losses-to-drop: 5
   loss-reset-on-kill: true          # a kill on your tier or higher breaks the run of deaths
   same-victim-hours: 12             # the same player counts once in this long for you (go fight someone else)
   same-ip-counts: false
@@ -60,7 +59,12 @@ ranked:
     repeat-factor: 0.6              # ...to this much
     daily-factor: 0.85              # and each slow kill in the last 24 h cuts the next one to this much
   max-tier: 8
-  no-lower-points-from: 6           # from this tier up, killing lower tiers never gives points (0 = off)
+  no-lower-points-from: 6
+  keep:                             # KEEPING a tier: one number per tier 1..8, the top is the strictest
+    losses-to-drop: [5, 5, 5, 4, 4, 3, 3, 2]   # deaths in a row before you drop
+    inactive-days: [0, 0, 0, 0, 0, 14, 10, 7]  # no ranked kill on your tier or higher in this long = down a tier (0 = never)
+    lower-deaths-from: 6            # from this tier up, deaths to players just below you count too...
+    lower-death-range: 2            # ...up to this many tiers below           # from this tier up, killing lower tiers never gives points (0 = off)
 
 tiers:
   "1":

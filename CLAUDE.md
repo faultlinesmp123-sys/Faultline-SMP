@@ -4601,6 +4601,9 @@ Notes:
   portal-locked). The Magmaw never rises in the prison (`InfernalApi.inPrison`, asked by reflection: `inInfernalPrison`). Index
   `Weakness.byEntity`: three entries share the tag `faultline_dune`, so dying to the Frostmaw / Magmaw learned the Dune
   Devourer's weakness: a tag match now also needs the entry's `detect-name` to match the killer's name.
+- **Bosses wouldn't enable (same 2.0.0)**: the restored Dune worms' `/dune` command was never put back in Bosses' plugin.yml, so
+  `getCommand("dune")` was null and FaultlineBosses failed to enable on the live server (every boss down). Added. RULE: before a
+  release, check every `getCommand("x")` has a plugin.yml entry (a script over all plugins found only this one).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -43,6 +43,10 @@ commands:
     description: "Admin: summon or remove the Lament (Dark Ocean mini boss), skip to a phase, or give its summon item"
     usage: /lament <summon [world x y z]|kill|phase|item>
     permission: bosses.admin
+  dune:
+    description: "Admin: summon or remove the Dune Devourer, the Frostmaw or the Magmaw, or give their eggs / items"
+    usage: /dune <summon [frost|magma]|kill|egg [frost|magma] [amount] [player]|talon|idol>
+    permission: bosses.admin
   sandworm:
     description: "Admin: summon or remove the Sandworm King (a desert mini boss)"
     usage: /sandworm <summon [world x y z]|kill|phase <2|3>>

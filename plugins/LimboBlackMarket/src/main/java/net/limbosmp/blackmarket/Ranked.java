@@ -396,6 +396,11 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
         if (a.length >= 1 && a[0].equalsIgnoreCase("help")) { help(s); return true; }
+        if (a.length >= 1 && a[0].equalsIgnoreCase("guide")) {
+            if (s instanceof Player p && Bukkit.getPluginCommand("guide") != null) p.performCommand("guide tiers");
+            else help(s);
+            return true;
+        }
         if (a.length >= 1 && a[0].equalsIgnoreCase("best")) {
             int t = a.length >= 2 ? parse(a[1]) : (s instanceof Player p ? tier(p.getUniqueId()) : 1);
             Set<UUID> b = best(t, null);
@@ -465,7 +470,7 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         s.sendMessage(ChatColor.GRAY + "Keeping a tier is harder the higher it is. Deaths in a row to your own tier before you drop: " + ld + ".");
         s.sendMessage(ChatColor.GRAY + "From Tier " + lowerDeathsFrom() + " up, deaths to players up to " + lowerDeathRange() + " tiers below you count too, and you must get a ranked kill on your tier or higher every "
                 + inactiveDays(6) + " / " + inactiveDays(7) + " / " + inactiveDays(8) + " days (Tier 6 / 7 / 8) or you slip a tier.");
-        s.sendMessage(ChatColor.GRAY + "/rank [player] · /rank best [tier] · /rank tiers");
+        s.sendMessage(ChatColor.GRAY + "/rank [player] · /rank best [tier] · /rank tiers · /rank guide (how to get each tier)");
     }
 
     private int parse(String s) { try { return Math.max(1, Math.min(max(), Integer.parseInt(s))); } catch (NumberFormatException e) { return 1; } }
@@ -475,7 +480,7 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender s, Command c, String alias, String[] a) {
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
-            for (String x : List.of("best", "tiers", "help")) if (x.startsWith(a[0].toLowerCase())) out.add(x);
+            for (String x : List.of("best", "tiers", "help", "guide")) if (x.startsWith(a[0].toLowerCase())) out.add(x);
             for (Player p : Bukkit.getOnlinePlayers()) if (p.getName().toLowerCase().startsWith(a[0].toLowerCase())) out.add(p.getName());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("best")) for (int i = 1; i <= max(); i++) out.add(String.valueOf(i));
         return out;

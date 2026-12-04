@@ -4619,6 +4619,9 @@ Notes:
   long = down a tier (`decay()` every 10 min over the tier list, offline too; a missing clock starts at that check; promotions /
   demotions restart it). `/rank` shows the run limit and the time left; a warning on join under 2 days. Tested (scratch
   `rk/RkTest` 27 checks: 2 deaths at T8, a T7 kill on a T8 counts, a T4 kill on a T7 doesn't, 7 idle days at T8 -> 7).
+- **Tier guide (Index guide.yml, LimboBlackMarket; same 2.0.0)**: `/guide tiers` = chapter "Ranked Tiers: Getting Each Tier"
+  (how climbing works, what never counts, each tier's climb + keep rules, short-of-players rules, commands); `/rank guide` opens
+  it. Keep it in step with `ranked.keep.*` / `no-lower-points-from` if those numbers change.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

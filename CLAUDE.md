@@ -4764,6 +4764,10 @@ Notes:
   Kraken entry in index.yml had an unescaped `'` (Kraken's) inside a single-quoted string (the Index's entries didn't load).
   Both fixed. RULE: before a release, parse every .yml inside the built jar (unzip `bundled/*.jar`, `yaml.safe_load` each):
   quote any value containing `: `, and write `''` for an apostrophe inside '...'.
+- **Outlaw Radar nerfed hard (Items, Index; same 2.0.0)**: held = "Someone ~300m ↗" only (no name, no above/below; distance to
+  the nearest 100, "close" under 40), range 500 (`outlaw-radar.range`, an old 1000 reads as 500), the compass needle is
+  re-aimed every 5 s at a spot up to 15% of the distance off; right-click sweep = only how many players are in range, every
+  60 s (`sweep-cooldown-seconds`, an old 20 reads as 60).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

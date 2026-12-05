@@ -39,6 +39,8 @@ final class OutlawRadar implements Listener {
     private final NamespacedKey key, awayKey;
     private final Map<UUID, Long> sweepAt = new HashMap<>();
     private final Map<UUID, Integer> pingIn = new HashMap<>();
+    private final Map<UUID, Location> aims = new HashMap<>();
+    private long ticks;
     private final Set<UUID> pointing = new HashSet<>();
 
     OutlawRadar(FaultlineItems plugin) {
@@ -57,8 +59,8 @@ final class OutlawRadar implements Listener {
         ItemStack it = new ItemStack(Material.COMPASS);
         ItemMeta m = it.getItemMeta();
         m.setDisplayName(ChatColor.DARK_RED + "" + ChatColor.BOLD + "Outlaw Radar");
-        m.setLore(List.of(ChatColor.GRAY + "Hold it: the nearest player, how far,", ChatColor.GRAY + "and which way (the needle points too).",
-                ChatColor.GRAY + "Right-click: sweep for the 5 nearest.", ChatColor.DARK_GRAY + "Drop it to put it away, /radar to get it back."));
+        m.setLore(List.of(ChatColor.GRAY + "Hold it: roughly how far someone is,", ChatColor.GRAY + "and roughly which way (never who).",
+                ChatColor.GRAY + "Right-click: how many players are near.", ChatColor.DARK_GRAY + "Drop it to put it away, /radar to get it back."));
         m.addEnchant(Enchantment.UNBREAKING, 1, true);
         m.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         m.setMaxStackSize(1);
@@ -108,7 +110,7 @@ final class OutlawRadar implements Listener {
     }
 
     private List<Player> nearest(Player me, int n) {
-        double range = plugin.getConfig().getDouble("outlaw-radar.range", 1000);
+        double range = Balance.num(plugin, "outlaw-radar.range", 1000, 500);
         Location at = me.getLocation();
         List<Player> list = new ArrayList<>();
         for (Player o : me.getWorld().getPlayers()) if (target(me, o) && o.getLocation().distanceSquared(at) <= range * range) list.add(o);
@@ -117,10 +119,12 @@ final class OutlawRadar implements Listener {
     }
 
     private void tick() {
+        ticks++;
         if (!on()) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
             if (!holding(p) || !may(p) && !mayKeep(p)) {
+                aims.remove(id);
                 if (pointing.remove(id)) p.setCompassTarget(p.getWorld().getSpawnLocation());
                 continue;
             }
@@ -129,20 +133,25 @@ final class OutlawRadar implements Listener {
                 p.sendActionBar(net.kyori.adventure.text.Component.text("⌖ Nobody within range", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY));
                 continue;
             }
+            // NERFED: no name, no height, the distance only roughly, and the needle drifts (re-aimed every 5 s, off by up to 15%)
             Player t = near.get(0);
             Location a = p.getLocation(), b = t.getLocation();
             double d = a.distance(b);
-            double dy = b.getY() - a.getY();
-            String height = dy > 6 ? " ▲" + (int) dy : dy < -6 ? " ▼" + (int) -dy : "";
-            p.sendActionBar(net.kyori.adventure.text.Component.text("⌖ " + label(t) + "  " + (int) d + "m " + arrow(a, b) + height,
-                    d < 30 ? net.kyori.adventure.text.format.NamedTextColor.RED : d < 120 ? net.kyori.adventure.text.format.NamedTextColor.GOLD
-                            : net.kyori.adventure.text.format.NamedTextColor.YELLOW));
-            p.setCompassTarget(b);
+            String how = d < 40 ? "close" : "~" + (int) (Math.round(d / 100.0) * 100 == 0 ? 100 : Math.round(d / 100.0) * 100) + "m";
+            p.sendActionBar(net.kyori.adventure.text.Component.text("⌖ Someone " + how + " " + arrow(a, b),
+                    net.kyori.adventure.text.format.NamedTextColor.GOLD));
+            Location aim = aims.get(id);
+            if (aim == null || !aim.getWorld().equals(b.getWorld()) || ticks % 10 == 0) {
+                double off = d * 0.15;
+                aim = b.clone().add((Math.random() * 2 - 1) * off, 0, (Math.random() * 2 - 1) * off);
+                aims.put(id, aim);
+            }
+            p.setCompassTarget(aim);
             pointing.add(id);
-            // a ping: every 3 s far away, every half second up close
-            int every = d < 20 ? 1 : d < 60 ? 2 : d < 200 ? 4 : 6;
+            // a ping: slower the further away
+            int every = d < 40 ? 2 : d < 200 ? 4 : 6;
             int left = pingIn.getOrDefault(id, 0) - 1;
-            if (left <= 0) { p.playSound(p, Sound.BLOCK_NOTE_BLOCK_HAT, 0.35f, d < 30 ? 1.8f : 1.2f); left = every; }
+            if (left <= 0) { p.playSound(p, Sound.BLOCK_NOTE_BLOCK_HAT, 0.35f, 1.2f); left = every; }
             pingIn.put(id, left);
         }
     }
@@ -163,24 +172,18 @@ final class OutlawRadar implements Listener {
         if (e.getHand() != EquipmentSlot.HAND) return;
         Player p = e.getPlayer();
         if (!may(p) && !mayKeep(p)) return;
-        long now = System.currentTimeMillis(), cd = (long) (plugin.getConfig().getDouble("outlaw-radar.sweep-cooldown-seconds", 20) * 1000);
+        long now = System.currentTimeMillis(), cd = (long) (Balance.num(plugin, "outlaw-radar.sweep-cooldown-seconds", 20, 60) * 1000);
         Long last = sweepAt.get(p.getUniqueId());
         if (last != null && now - last < cd) {
             p.sendActionBar(net.kyori.adventure.text.Component.text("Radar sweep ready in " + ((cd - (now - last)) / 1000 + 1) + "s", net.kyori.adventure.text.format.NamedTextColor.GRAY));
             return;
         }
         sweepAt.put(p.getUniqueId(), now);
-        List<Player> near = nearest(p, 5);
+        List<Player> near = nearest(p, 50);
         p.playSound(p, Sound.BLOCK_BEACON_POWER_SELECT, 0.6f, 1.6f);
-        if (near.isEmpty()) { p.sendMessage(ChatColor.DARK_RED + "⌖ Radar sweep: " + ChatColor.GRAY + "nobody within range."); return; }
-        p.sendMessage(ChatColor.DARK_RED + "⌖ Radar sweep:");
-        Location a = p.getLocation();
-        for (Player t : near) {
-            Location b = t.getLocation();
-            double dy = b.getY() - a.getY();
-            p.sendMessage(ChatColor.GRAY + "  " + (plugin.abilities != null && plugin.abilities.outlaw(t) ? ChatColor.DARK_RED : ChatColor.WHITE) + label(t) + ChatColor.GRAY + "  " + (int) a.distance(b) + "m " + arrow(a, b)
-                    + (dy > 6 ? " (above)" : dy < -6 ? " (below)" : ""));
-        }
+        int r = (int) Balance.num(plugin, "outlaw-radar.range", 1000, 500);
+        p.sendMessage(ChatColor.DARK_RED + "⌖ Radar sweep: " + ChatColor.GRAY + (near.isEmpty() ? "nobody" : near.size() + (near.size() == 1 ? " player" : " players"))
+                + " within " + r + " blocks.");
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

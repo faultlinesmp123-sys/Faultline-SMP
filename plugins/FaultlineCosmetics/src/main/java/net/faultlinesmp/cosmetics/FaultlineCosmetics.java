@@ -202,7 +202,8 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
             catch (IllegalArgumentException e) { getLogger().warning("Cosmetic " + id + " has no valid slot (HAT, NECK, BACK or BODY), skipped."); continue; }
             String season = c.getString("season", "");
             cosmetics.put(id, new Cosmetic(id, c.getString("name", id), slot, c.getString("source", ""),
-                    season == null || season.isBlank() ? null : season.toLowerCase(Locale.ROOT), c.getInt("price", 0)));
+                    season == null || season.isBlank() ? null : season.toLowerCase(Locale.ROOT),
+                    (int) Math.round(c.getInt("price", 0) * Math.max(0.0, getConfig().getDouble("shop-price-multiplier", 4.0)))));
         }
     }
 

@@ -4657,6 +4657,15 @@ Notes:
   `setSpawnFlags(false, false)` for Faultline_flat, which on 26.x reached every world. Removed (its own CreatureSpawnEvent handler
   already blocks natural spawns there), and on start every Overworld that has monster / animal spawning or the mob-spawning game rule
   switched off gets it back on (logged "[Flat] mob spawning was OFF..."). RULE: never `setSpawnFlags` / gamerules for one world.
+- **Cosmetics harder, Presents open, Mythic netherite nerf, wisps gone (Cosmetics, Items, Events, Index; same 2.0.0)**: Seasonal
+  tokens (Candy / Presents) drop 2%, 1 at a time (was 8%, 1-2; `Seasons.nerf` reads an old 0.08 / 2 as the new value), and every
+  Seasonal Shop price is x`shop-price-multiplier` 4 (FaultlineCosmetics config, applied on load). PRESENTS OPEN: sneak +
+  right-click a token whose season is `openable` (Presents by default) = one used up, `seasons.<id>.open-rewards` rolled top to
+  bottom, first hit wins (`PRESENT_DEFAULT`: 0.4% a random winter cosmetic they don't own (broadcast), 1% Mythic Bag, 3%
+  diamonds, 5% Goodie Bag, emeralds, carrots, iron, cookies, snowballs, else coal). MYTHIC GOODIE BAG: the Netherite Block is
+  its own roll `mythic-goodie-bag.netherite-block-chance` 0.0005 (0.05%, was 10% of the table; an old 0.10 reads as new),
+  Ender Pearls took its 10%. LANTERN WISPS ARE GONE (FaultlineEvents: `lantern-night.wisps.bring-back` false; leftover
+  `faultline_lantern_wisp` displays removed on enable / EntitiesLoadEvent; Index Lamplighter achievement removed). Sky lanterns stay.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

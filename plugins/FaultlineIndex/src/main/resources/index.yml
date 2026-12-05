@@ -261,7 +261,7 @@ entries:
      does: "Open it for 3-5 Diamonds and a random bonus. Tiny chance of an Elytra!"}
   - {chapter: consumables, name: "Mythic Goodie Bag", icon: mythic_goodie_bag, detect: "faultlineitems:mythic_goodie_bag",
      how: "Wardens 10%, Withers 12.5%, fishing 2.5%. Also from bosses, raids, and hard quests.",
-     does: "Open it for top-tier loot: Netherite, Totems, enchanted gear, and more."}
+     does: "Open it for top-tier loot: Diamond Blocks, Totems, Ancient Debris, pearls; a Netherite Block is 1 in 2,000."}
   - {chapter: consumables, name: "Zombie Omen", icon: zombie_omen, detect: "faultlineraids:zombie_omen",
      how: "Always dropped by Zombie Captains. 10% from Trial Chamber chests and vaults.",
      does: "Drink it near a village to start a Zombie Raid (levels I-V). Win for big rewards."}
@@ -1654,8 +1654,6 @@ achievements:
      stat: blood_moon_kills, count: 100, reward: {items: ["DIAMOND:5", "GOLDEN_APPLE:2"], xp: 500}}
   - {id: champion_slayer, name: "Champion Slayer", icon: elite_mob, desc: "Help bring down the Crimson Champion.",
      stat: crimson_champions, count: 1, reward: {items: ["DIAMOND:4"], xp: 400}}
-  - {id: lamplighter, name: "Lamplighter", icon: lantern_of_souls, desc: "Catch 25 Lantern Wisps on Lantern Nights.",
-     stat: lantern_wisps, count: 25, reward: {items: ["EMERALD:16", "GOLDEN_CARROT:16"], xp: 300}}
   - {id: soul_catcher, name: "Soul Catcher", icon: lantern_of_souls, desc: "Catch 25 lost souls during Soul Tides in the Nether.",
      stat: lost_souls, count: 25, reward: {items: ["GOLD_INGOT:16", "QUARTZ:32"], xp: 300}}
   - {id: night_shift, name: "Night Shift", icon: blue_obsidian, desc: "Stay awake through 10 nights in the Nether or the End.",

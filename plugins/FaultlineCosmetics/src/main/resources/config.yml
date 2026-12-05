@@ -105,9 +105,9 @@ seasons:
     token: candy
     token-name: "Candy"
     token-model: season_candy
-    drop-chance: 0.08
+    drop-chance: 0.02
     drop-min: 1
-    drop-max: 2
+    drop-max: 1
   winter:
     name: "Winter"
     color: "&b"
@@ -116,10 +116,13 @@ seasons:
     token: present
     token-name: "Present"
     token-model: season_present
-    drop-chance: 0.08
+    openable: true           # sneak + right-click a Present = open it (open-rewards: "chance;item:MAT:min-max|cmd:...|cosmetic", first hit wins)
+    drop-chance: 0.02
     drop-min: 1
-    drop-max: 2
+    drop-max: 1
 force-season: ""
+# Every Seasonal Shop price in this file is multiplied by this (cosmetics are meant to be hard to get).
+shop-price-multiplier: 4
 
 # Show your own NECK/BACK cosmetics to yourself (seen in third person; a little of it shows when you look down).
 show-own: true

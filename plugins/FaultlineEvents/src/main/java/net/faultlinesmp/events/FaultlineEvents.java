@@ -65,6 +65,7 @@ public final class FaultlineEvents extends JavaPlugin implements Listener, TabEx
             getServer().getPluginManager().registerEvents(e, this);
         }
         getServer().getPluginManager().registerEvents(this, this);
+        LanternNight.sweepWisps();
         realms = new Realms(this);
         getServer().getPluginManager().registerEvents(realms, this);
         if (getCommand("fevent") != null) { getCommand("fevent").setExecutor(this); getCommand("fevent").setTabCompleter(this); }

@@ -61,15 +61,15 @@ final class LanternNight extends Ev {
     @Override ChatColor color() { return ChatColor.GOLD; }
     @Override BarColor barColor() { return BarColor.YELLOW; }
     @Override boolean night() { return true; }
-    @Override String blurb() { return "a calm night: few monsters, sky lanterns, Lantern Wisps to catch for rewards, XP x1.5, double custom drops, cheaper villagers and fireworks at midnight."; }
-    @Override String barText() { return ChatColor.YELLOW + "Catch the Lantern Wisps"; }
+    @Override String blurb() { return "a calm night: few monsters, sky lanterns, XP x1.5, double custom drops, cheaper villagers and fireworks at midnight."; }
+    @Override String barText() { return ChatColor.YELLOW + "Lantern Night"; }
 
     @Override
     void start(boolean announce) {
         collected.clear(); showDone = false; showUntil = 0;
         if (announce) announce(ChatColor.GOLD + "" + ChatColor.BOLD + "Lantern Night",
-                ChatColor.YELLOW + "A calm night. Catch the wisps.",
-                ChatColor.GOLD + "✦ " + ChatColor.BOLD + "Lantern Night!" + ChatColor.YELLOW + " Few monsters tonight, Lantern Wisps to catch, XP x1.5, double drops and cheaper villagers. Fireworks at midnight.",
+                ChatColor.YELLOW + "A calm night.",
+                ChatColor.GOLD + "✦ " + ChatColor.BOLD + "Lantern Night!" + ChatColor.YELLOW + " Few monsters tonight, XP x1.5, double drops and cheaper villagers. Fireworks at midnight.",
                 Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f);
     }
 
@@ -140,6 +140,18 @@ final class LanternNight extends Ev {
         }
     }
 
+    /** Wisps are gone (owner): any wisp still in a loaded world (a reload while one was out) is removed. */
+    static void sweepWisps() {
+        for (World w : Bukkit.getWorlds())
+            for (org.bukkit.entity.Entity e : w.getEntitiesByClass(BlockDisplay.class))
+                if (e.getScoreboardTags().contains(WISP_TAG)) e.remove();
+    }
+
+    @org.bukkit.event.EventHandler
+    public void onLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        for (org.bukkit.entity.Entity x : e.getEntities()) if (x.getScoreboardTags().contains(WISP_TAG)) x.remove();
+    }
+
     @Override
     void second() {
         World w = pl.main();
@@ -147,7 +159,7 @@ final class LanternNight extends Ev {
         int every = Math.max(5, i("wisps.every-seconds", 20));
         for (Player p : pl.players()) {
             if (!FaultlineEvents.survival(p)) continue;
-            if (sec % every == Math.floorMod(p.getUniqueId().hashCode(), every)) {
+            if (b("wisps.bring-back", false) && sec % every == Math.floorMod(p.getUniqueId().hashCode(), every)) {
                 int mine = 0;
                 for (Wisp x : wisps) if (x.owner.equals(p.getUniqueId())) mine++;
                 if (mine < i("wisps.per-player", 2)) wisp(p);

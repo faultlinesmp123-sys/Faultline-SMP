@@ -55,7 +55,8 @@ lantern-night:
   calm: 0.6                 # share of natural monster spawns that never happen
   xp-multiplier: 1.5
   sky-lanterns: {per-player: 14, every-ticks: 30, rise-per-second: 1.6, lifetime-seconds: 45, min-distance: 6, max-distance: 30}
-  wisps:
+  wisps:                    # REMOVED: wisps never spawn (bring-back: true = back)
+    bring-back: false
     per-player: 2
     every-seconds: 20
     lifetime-seconds: 180

@@ -4727,6 +4727,26 @@ Notes:
   cleared, the TOTEM effect (`EntityEffect.TOTEM_RESURRECT` + Regeneration II 45 s, Absorption II 5 s, Fire Resistance 40 s; no
   totem used, no EntityResurrectEvent so TotemLimit doesn't count it), thrown back `knockback` 2.0 (fall distance reset), title
   COUNTERED. One counter per player per 10 ticks (the same swing hitting several hitboxes / forwarded copies).
+- **Kraken overhaul + Old Inkjaw overhaul (Bosses, Index; same 2.0.0)**: KRAKEN: `speed()` x`kraken.speed-boost` 1.2; the SHOOTING
+  ANIMATION `Kraken.fire(aim)` (head snaps back = `fireKick` in `rotBase`, beak open, squash, arm recoil, jig, kick backwards,
+  bubbles) on the Barnacle Barrage, Ink Cloud and the new shots; a slow idle `sway` (yaw/roll in rotBase); `rotModel` = rotBase *
+  facing(0). FIVE ONE-SHOT MOVES (`oneShot`: `damage.one-shot` 10000 MAGIC damage with the hitbox as source = armour /
+  Protection / Resistance don't help, a totem still pops; once per 20 ticks per player): 15 ABYSSAL MAW (beak pull 80 ticks, red
+  ring, snap = dead within bodyR 4.2), 16 KRAKEN'S HARPOON (aim lines on 1/2/3 nearest by phase, frozen for the last 12 ticks,
+  then a lance down each: within 1.5 of the line = dead; also at sea), 17 THE CAGE (8 arms close a sphere r 7 round where the
+  target stood), 18 DEPTH CHARGES (an orb on every fighter (+2 in phase 3), 70 ticks of swelling rings, implode r 4.5), 19 TIDAL
+  GUILLOTINE (a red horizontal layer +-1.6 at the target's eye height, two arms sweep 34 round: change depth). Pool: 16 + 19 from
+  phase 1, 15/17/18 from phase 2, doubled in phase 3; not at sea except 16. AIR BUBBLES seep up off the sea floor
+  (`spawnAir(true)`: `seabedY` + 1.2), rise `air-bubble-rise` 0.014 a tick (ease in over 40), grow from 20% with a wobble, last up to
+  900 ticks; Crushing Depths' bubbles still appear at the fighters' height (`spawnAir(false)`). PINK BUBBLE 75-100 (an old config's
+  150 / 200 reads as 75 / 100), multiplied by `owHealth()` so the overwhelm layer doesn't shrink it. PHASE 3 calls OLD INKJAW
+  (`callInkjaw`, `kraken.inkjaw-in-phase3` true; `Inkjaw.nextWithKraken` set around `wild.summon` so his constructor knows: no music
+  of his own, "answers the Kraken's call"). INKJAW: every arm segment eases toward its pose on its own (`ay/ap`, the tip lags =
+  rubbery whipping arms), a wave down each arm on its own clock, arms flare up like an umbrella on wind-ups (`flare`), stream
+  behind him when he swims fast (`speedNow`), a bob, the shooting kick (`fire`: body back, arms out, ink + bubbles, a push back);
+  speed x`speed-boost` 1.2; NEW moves BARRAGE 7 (3 bursts of 3 ink globs at everyone, `globTick`, `moves.ink-glob` 7 + Blindness),
+  WHIRL 8 (phase 2+: spins, arms flat like blades, pulls in, `moves.whirl` 6), FRENZY 9 (phase 3 or with the Kraken: four warned
+  slams in a row, `moves.frenzy-slam` 9); never the same move twice in a row. Compiled on both APIs; not run in game.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

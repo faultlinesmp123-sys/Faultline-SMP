@@ -2512,18 +2512,29 @@ final class DeepBosses {
     //  OLD INKJAW
     // =====================================================================================================
     static final class Inkjaw extends Swimmer {
-        static final int SLAM = 1, INK = 2, GRIP = 3, BITE = 4, JET = 5, CAGE = 6;
+        static final int SLAM = 1, INK = 2, GRIP = 3, BITE = 4, JET = 5, CAGE = 6, BARRAGE = 7, WHIRL = 8, FRENZY = 9;
         static final int ARMS = 8, SEGS = 3;
         final Wild.Part body;
         final Wild.Part[][] arms = new Wild.Part[ARMS][SEGS];
+        // 2.0 overhaul: every arm segment eases toward its pose on its own (the tip lags the root = rubbery, whipping arms)
+        final float[][] ay = new float[ARMS][SEGS], ap = new float[ARMS][SEGS];
+        boolean posed;
         int slamArm = -1;
-        Location mark, lineTo;
+        Location mark, lineTo, last;
         Player gripped;
-        double gripHp;
+        double gripHp, speedNow;
+        float kick, flare, bob;               // the shot's kick back, arms flared for a wind-up, a slow bob
         final List<Location> cage = new ArrayList<>();
+        final List<Location> frenzy = new ArrayList<>();
+        final List<Object[]> globs = new ArrayList<>(); // {Location pos, Vector vel, int[] life}
+        /** Called up by the Kraken in his phase 3 (FaultlineBosses.Kraken.checkPhase). */
+        boolean withKraken;
+        /** Set just before the Kraken summons him (read in the constructor: started() runs inside summon). */
+        static boolean nextWithKraken;
 
         Inkjaw(Wild w, Location at, Player by) {
             super(w, "inkjaw", at, by, 1.6);
+            withKraken = nextWithKraken; nextWithKraken = false;
             body = rig.add("inkjaw_body", k, pos);
             for (int i = 0; i < ARMS; i++) for (int s = 0; s < SEGS; s++) arms[i][s] = rig.add("inkjaw_tentacle", k * (1 - s * 0.22), pos);
             hitbox(pos, Math.max(2, (int) Math.round(2.6 * k)), "Old Inkjaw");
@@ -2538,7 +2549,8 @@ final class DeepBosses {
 
         @Override String line(String what) {
             return switch (what) {
-                case "spawn" -> ChatColor.RED + "" + ChatColor.BOLD + "Eight arms unfurl from the rocks... OLD INKJAW wants a word.";
+                case "spawn" -> withKraken ? ChatColor.DARK_RED + "" + ChatColor.BOLD + "OLD INKJAW answers the Kraken's call!"
+                        : ChatColor.RED + "" + ChatColor.BOLD + "Eight arms unfurl from the rocks... OLD INKJAW wants a word.";
                 case "phase2" -> ChatColor.RED + "Old Inkjaw flushes a deep, angry red.";
                 case "phase3" -> ChatColor.DARK_RED + "Old Inkjaw thrashes every arm at once!";
                 case "death" -> ChatColor.RED + "Old Inkjaw lets go, at last, and drifts down into the ink.";
@@ -2547,6 +2559,8 @@ final class DeepBosses {
             };
         }
 
+        @Override void started() { if (withKraken) { say(line("spawn")); return; } super.started(); } // the Kraken's music keeps playing
+
         @Override double damageTaken(double amount) {
             if (gripped != null) { gripHp += amount; if (gripHp >= c("grip-break", 40)) releaseGrip(true); }
             return amount;
@@ -2554,38 +2568,71 @@ final class DeepBosses {
 
         @Override
         void bodyTick(List<Player> a) {
-            if (attack < 0 || attack == INK || attack == CAGE || attack == SLAM) swimTo(circle(c("orbit-radius", 9), 2, 0.016), c("speed", 0.3), 6);
+            Location before = pos.clone();
+            if (attack < 0 || attack == INK || attack == CAGE || attack == SLAM || attack == BARRAGE || attack == FRENZY)
+                swimTo(circle(c("orbit-radius", 9), 2, 0.016), c("speed", 0.3) * c("speed-boost", 1.2), 6);
+            speedNow += ((last == null ? 0 : pos.distance(before)) - speedNow) * 0.25;
+            last = pos.clone();
+            kick *= 0.8f;
+            flare += ((attack == SLAM && at < 22 || attack == CAGE && at < 40 || attack == WHIRL || attack == BARRAGE && at < 12 ? 1f : 0f) - flare) * 0.12f;
             pose(0);
             if (gripped != null) gripTick();
+            globTick(a);
         }
 
-        /** Each arm hangs from the body's rim and curls with a slow wave; the slamming arm reaches for its mark. */
+        /** The shooting animation: body snaps back, arms flinch out, a puff of ink and bubbles. */
+        void fire(Vector aim) {
+            kick = 1;
+            Location m = pos.clone().add(0, -0.9 * k, 0);
+            world.spawnParticle(Particle.SQUID_INK, m, 18, 0.3, 0.3, 0.3, 0.06);
+            world.spawnParticle(Particle.BUBBLE, m, 14, 0.4, 0.4, 0.4, 0.1);
+            world.playSound(m, Sound.ENTITY_SQUID_SQUIRT, SoundCategory.HOSTILE, 2.5f, 0.7f);
+            Vector back = aim.clone().normalize().multiply(-0.6);
+            Location n = pos.clone().add(back);
+            if (clear(pos, n, 1)) pos = n;
+        }
+
+        /** Each arm hangs from the body's rim; its segments ease toward their pose one after another (rubbery, whipping). */
         @Override
         void pose(int deathT) {
-            float roll = (float) (deathT > 0 ? Math.min(140, deathT * 2.5) : Math.sin(ticks * 0.06) * 5);
-            float bp = (float) Math.max(-30, Math.min(30, pitch * 0.5)) - (float) (flinchAmt() * 12);
-            body.pose(pos, yaw, bp, roll, null);
+            bob = (float) Math.sin(ticks * 0.05) * 0.12f;
+            float roll = (float) (deathT > 0 ? Math.min(140, deathT * 2.5) : Math.sin(ticks * 0.06) * 5 + Math.sin(ticks * 0.017) * 3);
+            float bp = (float) Math.max(-35, Math.min(35, pitch * 0.5)) - (float) (flinchAmt() * 12) - kick * 28 - flare * 10;
+            Location bodyAt = pos.clone().add(0, bob * k, 0);
+            body.pose(bodyAt, yaw, bp, roll, null);
             Quaternionf bq = RigMath.frame(yaw, bp, roll);
+            boolean fast = speedNow > 0.25 * k || attack == JET;
             for (int i = 0; i < ARMS; i++) {
                 double ang = i * 2 * Math.PI / ARMS;
-                Location root = RigMath.joint(pos, bq, Math.cos(ang) * 0.7, -0.6, Math.sin(ang) * 0.7, k);
+                Location root = RigMath.joint(bodyAt, bq, Math.cos(ang) * 0.7, -0.6, Math.sin(ang) * 0.7, k);
                 Location p = root;
                 double outYaw = yaw + Math.toDegrees(ang) - 90;
                 for (int s = 0; s < SEGS; s++) {
-                    double curl = 45 + Math.sin(ticks * 0.12 + i * 0.8 + s * 0.6) * 18 + s * 12;
-                    float py = (float) outYaw, pp = (float) curl;
-                    if (i == slamArm && attack == SLAM && mark != null) { // this arm reaches for the mark
+                    // the wave runs down each arm (each arm on its own clock), curling more toward the tip
+                    double wave = Math.sin(ticks * 0.11 + i * 0.9 - s * 0.9) * (16 + s * 6);
+                    float py = (float) (outYaw + Math.sin(ticks * 0.07 + i * 1.3 - s * 0.6) * (8 + s * 5));
+                    float pp = (float) (48 + wave + s * 14 - flare * (70 + s * 20)); // a wind-up flares them up and out like an umbrella
+                    if (fast) { py = yaw + 180 + (float) (Math.cos(ang) * 14); pp = (float) (8 + s * 6 + Math.sin(ticks * 0.3 + i) * 6); } // swimming hard: streamed behind
+                    if (deathT > 0) pp = (float) Math.min(120, 40 + deathT * 1.2 + s * 15);
+                    if (kick > 0.2f) pp -= kick * 40; // the shot's recoil throws them out
+                    if (i == slamArm && (attack == SLAM || attack == FRENZY) && mark != null) { // this arm reaches for the mark
                         Vector to = mark.toVector().subtract(p.toVector());
-                        double lift = at < 22 ? -70 : 60;
-                        py = yawOf(flat(to)); pp = (float) (at < 22 ? lift : pitchOf(to));
+                        boolean raise = attack == SLAM ? at < 22 : (at % 14) < 9;
+                        py = yawOf(flat(to)); pp = (float) (raise ? -70 + s * 25 : pitchOf(to));
                     }
                     if (gripped != null && i == 0) { Vector to = gripped.getLocation().add(0, 1, 0).toVector().subtract(p.toVector()); py = yawOf(flat(to)); pp = pitchOf(to); }
+                    if (attack == WHIRL) { py = (float) (outYaw + 90 + at * 9); pp = (float) (10 + s * 8); } // spinning flat like blades
+                    if (!posed) { ay[i][s] = py; ap[i][s] = pp; }
+                    float e = (float) (0.42 - s * 0.11) * (attack == SLAM && i == slamArm && at >= 22 ? 2f : 1f); // the tip lags
+                    ay[i][s] += (float) (((py - ay[i][s]) % 360 + 540) % 360 - 180) * Math.min(1f, e);
+                    ap[i][s] += (pp - ap[i][s]) * Math.min(1f, e);
                     double len = 1.25 * k * (1 - s * 0.22);
-                    arms[i][s].pose(p, py, pp, 0, null);
-                    p = p.clone().add(dir3(py, pp).multiply(len));
+                    arms[i][s].pose(p, ay[i][s], ap[i][s], 0, null);
+                    p = p.clone().add(dir3(ay[i][s], ap[i][s]).multiply(len));
                 }
                 if (i == slamArm) lineTo = p;
             }
+            posed = true;
             if (!hitboxes.isEmpty()) hitboxes.get(0).teleport(pos.clone().add(0, -0.6 * k, 0));
         }
 
@@ -2602,16 +2649,37 @@ final class DeepBosses {
             if (g != null && g.isOnline()) g.sendActionBar(legacy(broke ? ChatColor.GREEN + "The arm lets go!" : ChatColor.GRAY + "It drops you."));
         }
 
+        /** Ink globs in flight (the Ink Barrage). */
+        void globTick(List<Player> a) {
+            for (java.util.Iterator<Object[]> it = globs.iterator(); it.hasNext(); ) {
+                Object[] g = it.next();
+                Location l = (Location) g[0]; Vector v = (Vector) g[1]; int[] life = (int[]) g[2];
+                Location n = l.clone().add(v);
+                boolean done = ++life[0] > 50 || !l.getWorld().equals(world) || n.getBlock().getType().isSolid() || !n.isChunkLoaded();
+                if (!done) { l.setX(n.getX()); l.setY(n.getY()); l.setZ(n.getZ()); }
+                world.spawnParticle(Particle.SQUID_INK, l, 4, 0.15, 0.15, 0.15, 0.01);
+                world.spawnParticle(Particle.DUST, l, 2, 0.1, 0.1, 0.1, 0, new Particle.DustOptions(Color.fromRGB(30, 10, 40), 1.6f));
+                for (Player p : a) if (!done && p.getLocation().add(0, 1, 0).distanceSquared(l) < 1.6 * 1.6) {
+                    hit(p, c("moves.ink-glob", 7), l.toVector(), Guard.BLOCKABLE);
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0));
+                    done = true;
+                }
+                if (done) { world.spawnParticle(Particle.SQUID_INK, l, 20, 0.5, 0.5, 0.5, 0.05); it.remove(); }
+            }
+        }
+
         @Override
         int pick(List<Player> a) {
-            List<Integer> pool = new ArrayList<>(List.of(SLAM, INK, GRIP, BITE, JET));
-            if (phase >= 2) { pool.add(CAGE); pool.add(SLAM); }
-            return pool.get(random.nextInt(pool.size()));
+            List<Integer> pool = new ArrayList<>(List.of(SLAM, INK, GRIP, BITE, JET, BARRAGE));
+            if (phase >= 2) { pool.add(CAGE); pool.add(SLAM); pool.add(WHIRL); pool.add(BARRAGE); }
+            if (phase >= 3 || withKraken) { pool.add(FRENZY); pool.add(FRENZY); }
+            int m; do m = pool.get(random.nextInt(pool.size())); while (m == attack && pool.size() > 1);
+            return m;
         }
 
         @Override
         void startMove(int move, Player t) {
-            hitOnce.clear(); cage.clear();
+            hitOnce.clear(); cage.clear(); frenzy.clear();
             t = targetOr(t); focus = t;
             switch (move) {
                 case SLAM -> { slamArm = random.nextInt(ARMS); mark = t != null ? t.getLocation().add(0, 0.5, 0) : pos.clone(); }
@@ -2621,6 +2689,15 @@ final class DeepBosses {
                     if (t != null) for (int i = 0; i < 8; i++) { double ang = i * Math.PI / 4; cage.add(t.getLocation().add(Math.cos(ang) * 4.5, 0.5, Math.sin(ang) * 4.5)); }
                     mark = t != null ? t.getLocation() : pos.clone();
                     say(ChatColor.RED + "Arms close in around you...");
+                }
+                case WHIRL -> { world.playSound(pos, Sound.ITEM_TRIDENT_RIPTIDE_2, SoundCategory.HOSTILE, 3f, 0.5f); say(ChatColor.RED + "Old Inkjaw spins into an inky whirl!"); }
+                case FRENZY -> {
+                    List<Player> who = active();
+                    for (int i = 0; i < 4; i++) {
+                        Player p = who.isEmpty() ? t : who.get(random.nextInt(who.size()));
+                        frenzy.add(p != null ? p.getLocation().add(random.nextGaussian(), 0.5, random.nextGaussian()) : pos.clone());
+                    }
+                    say(ChatColor.DARK_RED + "" + ChatColor.BOLD + "INK FRENZY!");
                 }
                 default -> { }
             }
@@ -2641,7 +2718,7 @@ final class DeepBosses {
                 }
                 case INK -> {
                     if (at == 8) {
-                        world.playSound(pos, Sound.ENTITY_SQUID_SQUIRT, SoundCategory.HOSTILE, 3f, 0.5f);
+                        fire(new Vector(0, -1, 0));
                         world.spawnParticle(Particle.SQUID_INK, pos, 200, 5, 3, 5, 0.05);
                         for (Player p : within(pos, c("ink-radius", 12))) {
                             p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 100, 0));
@@ -2659,7 +2736,7 @@ final class DeepBosses {
                 }
                 case BITE -> {
                     if (t == null) { end(); return; }
-                    if (at < 16) { swimTo(t.getLocation().add(0, 1, 0), 0.25, 10); return; }
+                    if (at < 16) { flare = Math.max(flare, at / 16f); swimTo(t.getLocation().add(0, 1, 0), 0.25, 10); return; }
                     if (at < 28) { swimTo(t.getLocation().add(0, 1, 0), 0.9, 16); strike(pos.clone().add(0, -1 * k, 0), 2.4 * k, c("moves.bite", 12), Guard.BLOCKABLE, null); }
                     if (at > 34) end();
                 }
@@ -2667,7 +2744,7 @@ final class DeepBosses {
                     if (at < 10) { swimTo(mark, 0.1, 20); return; }
                     Vector d = mark.toVector().subtract(pos.toVector());
                     if (d.lengthSquared() < 1 || at > 40) { end(); return; }
-                    Location n = pos.clone().add(d.normalize().multiply(c("jet-speed", 1.2)));
+                    Location n = pos.clone().add(d.normalize().multiply(c("jet-speed", 1.2) * c("speed-boost", 1.2)));
                     if (clear(pos, n, 1)) pos = n; else { end(); return; }
                     yaw = yawOf(flat(d)); pitch = pitchOf(d);
                     world.spawnParticle(Particle.SQUID_INK, pos, 25, 0.8, 0.8, 0.8, 0.02);
@@ -2694,13 +2771,55 @@ final class DeepBosses {
                     }
                     if (at > 48) end();
                 }
+                case BARRAGE -> { // INK BARRAGE: 3 bursts of ink globs at everyone, each with the shooting kick
+                    if (at < 12) return;
+                    if ((at - 12) % 10 == 0 && at <= 32) {
+                        Location from = pos.clone().add(0, -0.9 * k, 0);
+                        for (Player p : a) {
+                            Vector aim = p.getLocation().add(0, 1, 0).toVector().subtract(from.toVector());
+                            if (aim.lengthSquared() < 0.01) continue;
+                            aim.normalize();
+                            for (int i = -1; i <= 1; i++) globs.add(new Object[] {from.clone(), aim.clone().rotateAroundY(Math.toRadians(i * 8)).multiply(0.85), new int[] {0}});
+                            fire(aim);
+                        }
+                    }
+                    if (at > 44) end();
+                }
+                case WHIRL -> { // the whirl: he spins, arms flat like blades, pulling you in; touching the blades hurts
+                    yaw += 9;
+                    if (at % 3 == 0) for (int i = 0; i < 8; i++) {
+                        double an = Math.toRadians(yaw + i * 45);
+                        world.spawnParticle(Particle.SQUID_INK, pos.clone().add(Math.cos(an) * 3 * k, -0.4 * k, Math.sin(an) * 3 * k), 3, 0.2, 0.2, 0.2, 0.01);
+                    }
+                    for (Player p : within(pos, 14 * Math.max(1, k * 0.6))) {
+                        Vector to = pos.toVector().subtract(p.getLocation().toVector());
+                        double d = to.length();
+                        if (d < 0.2) continue;
+                        Safe.vel(p, p.getVelocity().multiply(0.85).add(to.multiply(0.06 / d)).add(new Vector(-to.getZ(), 0, to.getX()).multiply(0.04 / d)));
+                        if (d < 4 * k && at % 10 == 0) hit(p, c("moves.whirl", 6), pos.toVector(), Guard.HEAVY);
+                    }
+                    if (at > 70) end();
+                }
+                case FRENZY -> { // INK FRENZY: four slams in a row, a fresh arm each time
+                    int i = at / 14, s2 = at % 14;
+                    if (i >= frenzy.size()) { slamArm = -1; end(); return; }
+                    mark = frenzy.get(i);
+                    if (s2 == 0) slamArm = random.nextInt(ARMS);
+                    if (s2 < 9 && s2 % 3 == 0) warnRing(mark, 2.6, Color.RED);
+                    if (s2 == 10) {
+                        world.playSound(mark, Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.HOSTILE, 1.6f, 0.8f);
+                        world.spawnParticle(Particle.BUBBLE_POP, mark, 50, 1.6, 0.8, 1.6, 0.15);
+                        hitOnce.clear();
+                        strike(mark, 2.6, c("moves.frenzy-slam", 9), Guard.HEAVY, new Vector(0, -0.5, 0));
+                    }
+                }
                 default -> end();
             }
         }
 
         @Override void end() { if (attack == GRIP) releaseGrip(false); super.end(); }
 
-        @Override void cleanup() { releaseGrip(false); }
+        @Override void cleanup() { releaseGrip(false); globs.clear(); }
 
         @Override void drops(Player p, Location at) {
             pl.dropLocked(at, p, new ItemStack(Material.INK_SAC, 16 + random.nextInt(16)));
@@ -2710,8 +2829,9 @@ final class DeepBosses {
         @Override
         List<MoveSlot> morphMoves() {
             List<MoveSlot> m = new ArrayList<>(List.of(new MoveSlot(SLAM, "Tentacle Slam", Material.KELP), new MoveSlot(INK, "Ink Cloud", Material.INK_SAC),
-                    new MoveSlot(GRIP, "The Grip", Material.LEAD), new MoveSlot(BITE, "Beak Bite", Material.BONE), new MoveSlot(JET, "Ink Jet", Material.GLOW_INK_SAC)));
-            if (phase >= 2) m.add(new MoveSlot(CAGE, "Tentacle Cage", Material.IRON_BARS));
+                    new MoveSlot(GRIP, "The Grip", Material.LEAD), new MoveSlot(BITE, "Beak Bite", Material.BONE), new MoveSlot(JET, "Ink Jet", Material.GLOW_INK_SAC),
+                    new MoveSlot(BARRAGE, "Ink Barrage", Material.BLACK_DYE)));
+            if (phase >= 2) { m.add(new MoveSlot(CAGE, "Tentacle Cage", Material.IRON_BARS)); m.add(new MoveSlot(WHIRL, "Inky Whirl", Material.WIND_CHARGE)); }
             return m;
         }
     }

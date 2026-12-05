@@ -2581,6 +2581,10 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         int blinkT, nextBlink = 100, hurtT, recoilT, squashT;           // blinks, hit flash, arm recoil, impact squash
         boolean thrusting, rewarded, flashing;
         int sinceJet = 99; float nod, nodV;
+        // 2.0 overhaul: the shooting kick (rears back when he fires), the one-shot moves' state, a drawn bob/sway
+        float fireKick, sway;
+        Vector lanceFrom, lanceDir, cageCenter; final List<Vector> lanceAims = new ArrayList<>(); final List<Vector> charges = new ArrayList<>();
+        double guillotineY;
         Vector moveDir = new Vector(0, 0, 1);
         final Slime hitbox;
         ItemDisplay mantle, beakTop, beakBottom, pupilL, pupilR;
@@ -2744,10 +2748,11 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         }
 
         final class Bubble {
-            final ItemDisplay d; final Vector pos; int age; boolean gone;
+            final ItemDisplay d; final Vector pos; int age; boolean gone; final float sc;
             Bubble(Vector at) {
                 pos = at.clone();
-                d = spawnDisplay(at.toLocation(world), "kraken_air_bubble", (float) (kcfg("air-bubble-scale", 3.0) * hs), 2, Display.Billboard.FIXED);
+                sc = (float) (kcfg("air-bubble-scale", 3.0) * hs);
+                d = spawnDisplay(at.toLocation(world), "kraken_air_bubble", sc * 0.2f, 2, Display.Billboard.FIXED);
                 d.setBrightness(new Display.Brightness(15, 15));
             }
             void pop() {
@@ -2848,7 +2853,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         // ---------- helpers ----------
         String title() { return colossal ? "The Abyssal Kraken" : "The Kraken"; }
 
-        double speed() { return phase == 1 ? kcfg("phase1-speed", 0.6) : phase == 2 ? kcfg("phase2-speed", 0.85) : kcfg("phase3-speed", 1.05); }
+        double speed() { return (phase == 1 ? kcfg("phase1-speed", 0.6) : phase == 2 ? kcfg("phase2-speed", 0.85) : kcfg("phase3-speed", 1.05)) * kcfg("speed-boost", 1.2); }
         int windup(int base) { return (int) Math.round(base * (phase == 1 ? 1.0 : phase == 2 ? 0.8 : 0.65)); }
         Location loc() { return pos.toLocation(world, yaw, 0); }
         boolean finite(Vector v) { return v != null && Double.isFinite(v.getX()) && Double.isFinite(v.getY()) && Double.isFinite(v.getZ()); }
@@ -2860,9 +2865,9 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
          * Positions were computed with it too, which mirrored them front-to-back: his pupils sat on the BACK of his head,
          * his beak behind it, and his siphon bubbled out of the wrong side. Offsets use this (no flip) instead.
          */
-        Quaternionf rotBase() { return new Quaternionf().rotateY((float) -Math.toRadians(yaw)).rotateX(lean - swell * 0.22f + nod).rotateZ(roll); }
+        Quaternionf rotBase() { return new Quaternionf().rotateY((float) -Math.toRadians(yaw) + sway * 0.06f).rotateX(lean - swell * 0.22f + nod - fireKick * 0.38f).rotateZ(roll + sway * 0.05f); }
 
-        Quaternionf rotModel() { return new Quaternionf().rotateY((float) -Math.toRadians(yaw)).rotateX(lean - swell * 0.22f + nod).rotateZ(roll).mul(facing(0)); } // swell: leans back
+        Quaternionf rotModel() { return new Quaternionf(rotBase()).mul(facing(0)); } // swell / a shot: leans back
 
         /** The tip of his siphon (the funnel on his side): his jets and his ink come out of here. */
         Vector siphon() { return pos.clone().add(vec(rotBase().transform(new Vector3f(19, -3, 2).mul(scale / 16f), new Vector3f()))); }
@@ -2918,6 +2923,32 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
         void say(String text) {
             for (Player p : world.getPlayers()) if (p.getLocation().toVector().distanceSquared(pos) < far(80) * far(80)) p.sendActionBar(legacy(text));
+        }
+
+        /** The shooting animation: his head snaps back, the beak flies open, the arms flinch out, a jet of bubbles and a kick backwards. */
+        void fire(Vector aim) {
+            Vector a = safeDir(aim, new Vector(0, 0, 1));
+            fireKick = 1; squashT = 5; beakOpen = 1; recoilT = Math.max(recoilT, 5);
+            jigV += 0.14f;
+            vel.add(a.clone().multiply(-0.22 * ms));
+            Location b = beak().toLocation(world);
+            world.spawnParticle(Particle.BUBBLE, b, colossal ? 40 : 18, 0.4 * k, 0.4 * k, 0.4 * k, 0.12);
+            world.spawnParticle(Particle.CLOUD, b, 6, 0.2 * k, 0.2 * k, 0.2 * k, 0.05);
+            world.playSound(b, Sound.ENTITY_SQUID_SQUIRT, 2.5f, 0.6f);
+        }
+
+        /** The one-shot moves: armour, Protection and Resistance don't save you (a totem still does). */
+        void oneShot(Player p, Vector from) {
+            if (!survival(p) || p.isDead()) return;
+            if (hitCooldown.containsKey(p.getUniqueId())) return;
+            hitCooldown.put(p.getUniqueId(), 20);
+            if (deathMessages != null) deathMessages.note(p, hitbox);
+            dealing = true;
+            try {
+                p.damage(kcfg("damage.one-shot", 10000), org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.MAGIC)
+                        .withCausingEntity(hitbox).withDirectEntity(hitbox).withDamageLocation(from.toLocation(world)).build());
+            } finally { dealing = false; }
+            world.playSound(p.getLocation(), Sound.ENTITY_WARDEN_SONIC_BOOM, 1.5f, 0.6f);
         }
 
         // ---------- the update ----------
@@ -3021,6 +3052,18 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             world.playSound(pos.toLocation(world), Sound.ENTITY_ENDER_DRAGON_GROWL, 3f, phase == 2 ? 0.55f : 0.35f);
             world.playSound(pos.toLocation(world), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 2f, 0.6f);
             say(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + (phase == 2 ? "The Kraken is enraged!" : "The Kraken calls the eels of the deep!"));
+            if (phase == 3 && !atSea && getConfig().getBoolean("kraken.inkjaw-in-phase3", true)) callInkjaw();
+        }
+
+        /** 2.0 overhaul: in his phase 3 the Kraken calls OLD INKJAW out of the rocks to fight beside him. */
+        void callInkjaw() {
+            if (wild == null || wild.get("inkjaw") != null) return;
+            Player near = nearest(active());
+            Location at = pos.toLocation(world).add(Math.cos(Math.toRadians(yaw)) * 10 * k, -2, Math.sin(Math.toRadians(yaw)) * 10 * k);
+            DeepBosses.Inkjaw.nextWithKraken = true;
+            Wild.Boss b;
+            try { b = wild.summon("inkjaw", at, near); } finally { DeepBosses.Inkjaw.nextWithKraken = false; }
+            if (b != null) world.playSound(at, Sound.ENTITY_SQUID_AMBIENT, 3f, 0.3f);
         }
 
         void transitionTick() {
@@ -3084,7 +3127,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 float turn = (float) Math.max(-3 * sp, Math.min(3 * sp, diff));
                 yaw += turn;
                 roll += ((float) Math.max(-0.35, Math.min(0.35, -turn * 0.09)) - roll) * 0.1f; // banks into the turn
-                boolean holdsStill = attack == 3 || attack == 4 || attack == 9 || attack == 11 || attack == 7;
+                boolean holdsStill = attack == 3 || attack == 4 || attack == 9 || attack == 11 || attack == 7 || attack == 15 || attack == 16 || attack == 18;
                 if (!holdsStill && attack != 5) {
                     int cycle = (int) Math.max(20, 40 / sp), c = ticks % cycle;
                     double flat = Math.hypot(to.getX(), to.getZ());
@@ -3288,10 +3331,19 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             for (Bubble b : airs) {
                 if (b.gone) continue;
                 b.age++;
-                b.pos.add(new Vector(Math.sin(b.age * 0.05) * 0.01, 0.03, 0));
-                if (b.age > 300 || b.pos.getY() > surfaceY(b.pos.getX(), b.pos.getZ(), b.pos.getY()) - 2) { b.pop(); continue; }
+                // they seep up off the sea floor and drift up slowly, swaying, growing as they leave the floor
+                double rise = kcfg("air-bubble-rise", 0.014) * (b.age < 40 ? b.age / 40.0 : 1);
+                b.pos.add(new Vector(Math.sin(b.age * 0.045) * 0.012, rise, Math.cos(b.age * 0.037) * 0.01));
+                if (b.age > 900 || b.pos.getY() > surfaceY(b.pos.getX(), b.pos.getZ(), b.pos.getY()) - 2) { b.pop(); continue; }
                 Location l = b.pos.toLocation(world); l.setYaw(0); l.setPitch(0);
                 b.d.teleport(l);
+                if (b.age <= 40 && b.d.isValid()) {
+                    float g = b.sc * (0.2f + 0.8f * (float) Math.sin(Math.min(1, b.age / 40.0) * Math.PI / 2));
+                    float wob = 1 + 0.06f * (float) Math.sin(b.age * 0.4);
+                    b.d.setInterpolationDelay(0);
+                    b.d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(g * wob, g / wob, g * wob), new Quaternionf()));
+                }
+                if (b.age < 40 && b.age % 4 == 0) world.spawnParticle(Particle.BUBBLE_COLUMN_UP, l, 6, 0.4, 0.2, 0.4, 0.02);
                 if (b.age % 10 == 0) world.spawnParticle(Particle.BUBBLE, l, 4, 0.6, 0.6, 0.6, 0.02);
                 for (Player p : a) {
                     if (eye(p).distanceSquared(b.pos) > 2.0 * hs * 2.0 * hs) continue;
@@ -3305,13 +3357,21 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             airs.removeIf(b -> b.gone);
         }
 
-        void spawnAir() {
-            Vector c = colossal ? nearFighter() : pos; // the giant's head is far off: his bubbles rise among the fighters
+        void spawnAir() { spawnAir(true); }
+
+        /** fromFloor: it seeps up off the sea floor (the normal way); else it appears at the fighters' height (Crushing Depths). */
+        void spawnAir(boolean fromFloor) {
+            Vector c = colossal || !fromFloor ? nearFighter() : pos; // the giant's head is far off: his bubbles rise among the fighters
             for (int tries = 0; tries < 8; tries++) {
                 double ang = random.nextDouble() * Math.PI * 2, dist = colossal ? 5 + random.nextDouble() * 10 : 6 + random.nextDouble() * 12;
                 Vector at = c.clone().add(new Vector(Math.cos(ang) * dist, random.nextDouble() * 6 - 4, Math.sin(ang) * dist));
+                if (fromFloor) {
+                    double floor = seabedY(at.getX(), at.getZ(), c.getY() + 4);
+                    if (Double.isFinite(floor) && floor > c.getY() - 60) at.setY(floor + 1.2);
+                }
                 if (!isWater(at.toLocation(world).getBlock())) continue;
                 airs.add(new Bubble(at));
+                world.spawnParticle(Particle.BUBBLE_COLUMN_UP, at.toLocation(world), 20, 0.6, 0.3, 0.6, 0.05);
                 return;
             }
         }
@@ -3324,7 +3384,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
         void popAirNear(Vector c, double r) { for (Bubble b : airs) if (b.pos.distanceSquared(c) < r * r) b.pop(); }
 
-        // ---------- the pink bubble: pop it for 150-200 damage ----------
+        // ---------- the pink bubble: pop it for 75-100 damage ----------
         void pinkTick() {
             if (intro > 0 || transition > 0) return;
             if (pink != null) {
@@ -3360,8 +3420,10 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             world.spawnParticle(Particle.DUST, l, 60, 1, 1, 1, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.8f));
             world.playSound(l, Sound.BLOCK_AMETHYST_BLOCK_BREAK, 2f, 0.7f);
             pink.remove(); pink = null;
-            double dmg = kcfg("pink-damage-min", 150) + random.nextDouble() * (kcfg("pink-damage-max", 200) - kcfg("pink-damage-min", 150));
-            damage(dmg * (colossal ? kcfg("abyssal.pink-multiplier", 3.0) : 1), by, true);
+            double lo = kcfg("pink-damage-min", 75), hi = kcfg("pink-damage-max", 100);
+            if (lo == 150) lo = 75; if (hi == 200) hi = 100; // a server config still on the old 150-200
+            double dmg = lo + random.nextDouble() * Math.max(0, hi - lo);
+            damage(dmg * (colossal ? kcfg("abyssal.pink-multiplier", 3.0) : 1) * owHealth(), by, true); // 75-100 for real (not cut by the overwhelm layer)
             flinch = 1;
         }
 
@@ -3410,6 +3472,13 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 List<Integer> pool = atSea ? new ArrayList<>(List.of(1, 2, 3, 5, 6, 7)) : new ArrayList<>(List.of(1, 2, 3, 4, 5, 6, 7, 8));
                 if (phase == 3) pool.addAll(atSea ? List.of(10, 10, 10) : List.of(9, 10, 11, 9, 10, 11));
                 if (colossal) { pool.add(12); if (phase >= 2) pool.add(13); } // the Abyssal Kraken: Abyssal Clap, Ink Storm
+                // 2.0 overhaul: the five ONE-SHOT moves (15 Maw, 16 Harpoon, 17 Cage, 18 Depth Charges, 19 Guillotine)
+                if (atSea) pool.add(16);
+                else {
+                    pool.add(16); pool.add(19);
+                    if (phase >= 2) { pool.add(15); pool.add(17); pool.add(18); }
+                    if (phase >= 3) { pool.add(15); pool.add(17); pool.add(18); pool.add(19); }
+                }
                 if (minions.size() >= (colossal ? 8 : 4)) pool.removeIf(m -> m == 8);
                 int pick;
                 do pick = pool.get(random.nextInt(pool.size())); while (pick == lastAttack && pool.size() > 1);
@@ -3434,6 +3503,11 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 case 12 -> abyssalClap(target, a);
                 case 13 -> inkStorm(a);
                 case 14 -> riptideSnatch(target);
+                case 15 -> abyssalMaw(a);
+                case 16 -> harpoon(target, a);
+                case 17 -> cage(target, a);
+                case 18 -> depthCharges(a);
+                case 19 -> guillotine(target, a);
                 default -> endAttack(10);
             }
             t++;
@@ -3627,6 +3701,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 inkCenter = colossal ? eye(target) : pos.clone().add(target.getLocation().toVector().subtract(pos).multiply(0.6));
                 inkT = 100;
                 world.playSound(pos.toLocation(world), Sound.ENTITY_SQUID_SQUIRT, 3f, 0.4f);
+                fire(inkCenter.clone().subtract(pos));
                 Vector from = siphon(); // octopuses ink through their siphon
                 Vector dir = safeDir(inkCenter.clone().subtract(from), new Vector(0, 0, 1));
                 double len = Math.min(from.distance(inkCenter), 15 * k);
@@ -3732,6 +3807,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             beakOpen = (t % 20) < 8 ? 1 : 0.3f;
             if (t % 20 == 8 && t <= 48) {
                 world.playSound(pos.toLocation(world), Sound.ENTITY_LLAMA_SPIT, 2.5f, 0.5f);
+                if (!a.isEmpty()) fire(eye(a.get(0)).subtract(beak()));
                 for (Player p : a) {
                     Vector aim = safeDir(eye(p).subtract(beak()), new Vector(0, 0, 1));
                     for (int i = -2; i <= 2; i++) barnacles.add(new Barnacle(beak(), aim.clone().rotateAroundY(Math.toRadians(i * 9)).multiply(colossal ? 1.4 : 0.7)));
@@ -3861,7 +3937,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             if (t == 0) {
                 say(ChatColor.DARK_BLUE + "" + ChatColor.BOLD + "CRUSHING DEPTHS! " + ChatColor.GRAY + "Get inside an air bubble!");
                 world.playSound(pos.toLocation(world), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 2.5f, 0.4f);
-                for (int i = 0; i < 4; i++) spawnAir();
+                for (int i = 0; i < 4; i++) spawnAir(false);
             }
             vel.add(new Vector(0, -0.02 * ms, 0));
             pulse = 0.4f + (float) Math.sin(t * 0.3) * 0.2f;
@@ -3876,6 +3952,200 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 p.sendActionBar(legacy(ChatColor.DARK_BLUE + "The pressure is crushing you!"));
             }
             if (t > 160) endAttack(rest());
+        }
+
+        // ---------- 2.0 overhaul: the five ONE-SHOT moves (each telegraphed, each dodgeable) ----------
+
+        /** 15) Abyssal Maw: his beak opens wide and the sea pours into it. Swim against the pull; inside the maw when it snaps = dead. */
+        void abyssalMaw(List<Player> a) {
+            int pullT = windup(80), snap = pullT + 6;
+            Vector b = beak();
+            double range = 22 * hs, deadR = bodyR(4.2) * Math.max(1, hs * 0.8);
+            if (t == 0) { say(ChatColor.DARK_RED + "" + ChatColor.BOLD + "ABYSSAL MAW! " + ChatColor.GRAY + "Swim away from his beak!"); world.playSound(b.toLocation(world), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 3f, 0.4f); }
+            if (t < pullT) {
+                beakOpen = Math.min(1.4f, t / 20f);
+                swell = Math.max(swell, 0.7f);
+                for (Arm arm : arms) { // his arms fan out and back like a funnel round his mouth
+                    double ang = Math.toRadians(arm.index * 45 + t * 2);
+                    arm.goal = b.clone().add(new Vector(Math.cos(ang) * 11 * k, Math.sin(ang * 0.5) * 3 * k, Math.sin(ang) * 11 * k)); arm.follow = 0.14; arm.wave = 0.5; arm.curl = 0.1;
+                }
+                double pull = (0.035 + 0.06 * t / (double) pullT) * (colossal ? 1.3 : 1);
+                for (Player p : a) {
+                    Vector to = b.clone().subtract(eye(p)); double d = to.length();
+                    if (d > range || d < 0.1) continue;
+                    double m = counter(p, "eelskin_wrap") ? 0.5 : 1;
+                    Safe.vel(p, p.getVelocity().multiply(0.9).add(to.normalize().multiply(pull * m)));
+                }
+                if (t % 2 == 0) for (int i = 0; i < 6; i++) {
+                    Vector r = new Vector(random.nextGaussian(), random.nextGaussian() * 0.5, random.nextGaussian()).normalize().multiply(range * (0.4 + random.nextDouble() * 0.6));
+                    world.spawnParticle(Particle.BUBBLE, b.clone().add(r).toLocation(world), 0, -r.getX() * 0.08, -r.getY() * 0.08, -r.getZ() * 0.08, 1);
+                }
+                if (t % 5 == 0) ring(b, deadR, Color.fromRGB(220, 30, 30));
+            } else if (t == snap) {
+                beakOpen = 0; squashT = 8; jigV += 0.2f;
+                world.playSound(b.toLocation(world), Sound.ENTITY_EVOKER_FANGS_ATTACK, 3f, 0.4f);
+                world.playSound(b.toLocation(world), Sound.ENTITY_GENERIC_EXPLODE, 2f, 0.5f);
+                world.spawnParticle(Particle.BUBBLE_POP, b.toLocation(world), 120, deadR * 0.5, deadR * 0.5, deadR * 0.5, 0.2);
+                for (Player p : a) if (eye(p).distanceSquared(b) < deadR * deadR) oneShot(p, b);
+            } else if (t > snap + 24) endAttack(rest());
+        }
+
+        /** 16) Kraken's Harpoon: he takes aim at up to 3 fighters (a red line), the line freezes, then he fires a bone lance down it. */
+        void harpoon(Player target, List<Player> a) {
+            int aimT = windup(50), lockT = aimT - 12;
+            if (t == 0) {
+                lanceAims.clear();
+                say(ChatColor.DARK_RED + "" + ChatColor.BOLD + "KRAKEN'S HARPOON! " + ChatColor.GRAY + "Get off the red line!");
+                world.playSound(pos.toLocation(world), Sound.ITEM_CROSSBOW_LOADING_START, 3f, 0.4f);
+            }
+            if (t < aimT) {
+                swell = Math.max(swell, 0.6f + t / (float) aimT * 0.4f); beakOpen = 0.3f + t / (float) aimT * 0.5f;
+                for (Arm arm : arms) { arm.goal = arm.root().subtract(safeDir(eye(target).subtract(pos), new Vector(0, 0, 1)).multiply(12 * k)).add(arm.outward().multiply(6 * k)); arm.follow = 0.12; arm.curl = 0.6; } // drawn back like a bowstring
+                Vector from = beak();
+                if (t < lockT) { // tracking
+                    lanceAims.clear();
+                    List<Player> sorted = new ArrayList<>(a);
+                    sorted.sort(java.util.Comparator.comparingDouble(p -> p.getLocation().toVector().distanceSquared(pos)));
+                    for (int i = 0; i < Math.min(phase >= 3 ? 3 : phase == 2 ? 2 : 1, sorted.size()); i++) lanceAims.add(eye(sorted.get(i)));
+                }
+                if (t % 2 == 0) for (Vector aim : lanceAims) {
+                    Vector d = safeDir(aim.clone().subtract(from), new Vector(0, 0, 1));
+                    double len = 40 * hs;
+                    for (double x = 0; x < len; x += 1.0) world.spawnParticle(Particle.DUST, from.clone().add(d.clone().multiply(x)).toLocation(world), 1, 0, 0, 0, 0,
+                            new Particle.DustOptions(t >= lockT ? Color.fromRGB(255, 20, 20) : Color.fromRGB(150, 30, 30), t >= lockT ? 1.6f : 1.0f));
+                }
+                if (t == lockT) world.playSound(pos.toLocation(world), Sound.ITEM_CROSSBOW_LOADING_END, 3f, 0.5f);
+            } else if (t == aimT) {
+                Vector from = beak();
+                for (Vector aim : lanceAims) {
+                    Vector d = safeDir(aim.clone().subtract(from), new Vector(0, 0, 1));
+                    fire(d);
+                    double len = 40 * hs;
+                    for (double x = 0; x < len; x += 0.5) world.spawnParticle(Particle.CRIT, from.clone().add(d.clone().multiply(x)).toLocation(world), 2, 0.05, 0.05, 0.05, 0);
+                    world.playSound(from.toLocation(world), Sound.ITEM_TRIDENT_THROW, 3f, 0.5f);
+                    world.playSound(from.toLocation(world), Sound.ENTITY_WARDEN_SONIC_BOOM, 2f, 1.2f);
+                    for (Player p : a) {
+                        Vector e = eye(p).subtract(from);
+                        double along = e.dot(d);
+                        if (along < 0 || along > len) continue;
+                        if (e.clone().subtract(d.clone().multiply(along)).length() < 1.5 * Math.max(1, hs * 0.7)) oneShot(p, from);
+                    }
+                    if (atSea) seaHit(from.clone().add(d.clone().multiply(Math.min(len, aim.distance(from)))), kcfg("sea.ship-damage.harpoon", 0.05), 3);
+                }
+            } else if (t > aimT + 22) endAttack(rest());
+        }
+
+        /** 17) The Cage: his arms close round where you stood, a sphere of them; inside when they lock = crushed. */
+        void cage(Player target, List<Player> a) {
+            int closeT = windup(56);
+            double r = 7 * hs;
+            if (t == 0) {
+                cageCenter = target.getLocation().toVector().add(new Vector(0, 1, 0));
+                for (Arm arm : arms) arm.busy = true;
+                say(ChatColor.DARK_RED + "" + ChatColor.BOLD + "THE CAGE! " + ChatColor.GRAY + "Get out before his arms close!");
+                world.playSound(cageCenter.toLocation(world), Sound.BLOCK_CHAIN_PLACE, 3f, 0.4f);
+            }
+            double f = Math.min(1, t / (double) closeT);
+            for (Arm arm : arms) { // eight bars of a cage, curling in over the spot
+                double ang = Math.toRadians(arm.index * 45) + t * 0.01;
+                double ring = r * (1.6 - 0.6 * f), lift = (arm.index % 2 == 0 ? 1 : -1) * r * (0.9 - 0.4 * f);
+                arm.goal = cageCenter.clone().add(new Vector(Math.cos(ang) * ring, lift, Math.sin(ang) * ring)); arm.follow = 0.16; arm.wave = 0.25 * (1 - f); arm.curl = 0.9;
+            }
+            if (t < closeT) {
+                if (t % 3 == 0) {
+                    ring(cageCenter, r, Color.fromRGB(220, 30, 30));
+                    ring(cageCenter.clone().add(new Vector(0, r * 0.6, 0)), r * 0.8, Color.fromRGB(220, 30, 30));
+                    ring(cageCenter.clone().add(new Vector(0, -r * 0.6, 0)), r * 0.8, Color.fromRGB(220, 30, 30));
+                }
+                if (t % 10 == 0) world.playSound(cageCenter.toLocation(world), Sound.BLOCK_CHAIN_STEP, 2.5f, 0.5f + (float) f);
+            } else if (t == closeT) {
+                squashT = 6;
+                world.playSound(cageCenter.toLocation(world), Sound.ENTITY_IRON_GOLEM_DEATH, 3f, 0.5f);
+                world.spawnParticle(Particle.BUBBLE_POP, cageCenter.toLocation(world), 150, r * 0.5, r * 0.5, r * 0.5, 0.2);
+                for (Player p : a) if (eye(p).distanceSquared(cageCenter) < r * r) oneShot(p, cageCenter);
+            } else if (t > closeT + 20) { for (Arm arm : arms) arm.busy = false; endAttack(rest()); }
+        }
+
+        /** 18) Depth Charges: he spits glowing charges that sink in among you, swell, and implode. */
+        void depthCharges(List<Player> a) {
+            int spit = 18, blow = spit + 70;
+            double r = 4.5 * hs;
+            if (t == 0) { charges.clear(); say(ChatColor.DARK_RED + "" + ChatColor.BOLD + "DEPTH CHARGES! " + ChatColor.GRAY + "Get clear of the glowing orbs!"); }
+            if (t < spit) { beakOpen = t / (float) spit; pulse = t / (float) spit; }
+            if (t == spit) {
+                for (Player p : a) {
+                    Vector at = p.getLocation().toVector().add(new Vector(random.nextGaussian() * 2, 1, random.nextGaussian() * 2));
+                    charges.add(at);
+                    fire(at.clone().subtract(beak()));
+                }
+                if (phase >= 3) for (int i = 0; i < 2; i++) charges.add(nearFighter().add(new Vector(random.nextGaussian() * 6, 1, random.nextGaussian() * 6)));
+                world.playSound(pos.toLocation(world), Sound.ENTITY_GHAST_SHOOT, 3f, 0.4f);
+                Vector from = beak();
+                for (Vector c : charges) { Vector d = c.clone().subtract(from); for (double x = 0; x < 1; x += 0.05) world.spawnParticle(Particle.GLOW, from.clone().add(d.clone().multiply(x)).toLocation(world), 1, 0, 0, 0, 0); }
+            }
+            if (t > spit && t < blow) {
+                double grow = (t - spit) / (double) (blow - spit);
+                for (Vector c : charges) {
+                    Location l = c.toLocation(world);
+                    world.spawnParticle(Particle.GLOW, l, 6, 0.3, 0.3, 0.3, 0.01);
+                    if (t % 4 == 0) { ring(c, r * grow, Color.fromRGB(255, 60, 60)); ring(c.clone().add(new Vector(0, r * 0.5, 0)), r * grow * 0.8, Color.fromRGB(255, 60, 60)); }
+                    if ((t - spit) % Math.max(3, (int) (16 - 13 * grow)) == 0) world.playSound(l, Sound.BLOCK_NOTE_BLOCK_BIT, 2f, 0.6f + (float) grow);
+                }
+            }
+            if (t == blow) {
+                for (Vector c : charges) {
+                    Location l = c.toLocation(world);
+                    world.spawnParticle(Particle.EXPLOSION_EMITTER, l, 1);
+                    world.spawnParticle(Particle.BUBBLE_POP, l, 100, r * 0.4, r * 0.4, r * 0.4, 0.2);
+                    world.playSound(l, Sound.ENTITY_GENERIC_EXPLODE, 3f, 0.5f);
+                    popAirNear(c, r);
+                    for (Player p : a) if (eye(p).distanceSquared(c) < r * r) oneShot(p, c);
+                }
+            }
+            if (t > blow + 16) { charges.clear(); endAttack(rest()); }
+        }
+
+        /** 19) Tidal Guillotine: a red plane marks the depth you're at; two arms sweep the whole arena through it. Change depth. */
+        void guillotine(Player target, List<Player> a) {
+            int sweepT = windup(64);
+            double half = 1.6, reach = 34 * hs;
+            if (t == 0) {
+                guillotineY = eye(target).getY();
+                say(ChatColor.DARK_RED + "" + ChatColor.BOLD + "TIDAL GUILLOTINE! " + ChatColor.GRAY + "Swim UP or DOWN out of the red layer!");
+                world.playSound(pos.toLocation(world), Sound.ITEM_TRIDENT_RIPTIDE_3, 3f, 0.4f);
+                arms[0].busy = true; arms[4].busy = true;
+            }
+            Vector c = pos.clone().setY(guillotineY);
+            if (t < sweepT) {
+                swell = Math.max(swell, 0.8f);
+                for (int i : new int[] {0, 4}) { // two arms raised high, drawn back
+                    Arm arm = arms[i];
+                    arm.goal = arm.root().add(arm.outward().multiply(8 * k)).add(new Vector(0, 12 * k, 0)); arm.follow = 0.1; arm.wave = 0.4; arm.curl = 0.2;
+                }
+                if (t % 4 == 0) for (int ring = 4; ring < reach; ring += 4) {
+                    int n = (int) (ring * 1.2);
+                    for (int i = 0; i < n; i++) {
+                        double ang = Math.PI * 2 * i / n + t * 0.01;
+                        for (double dy : new double[] {-half, half})
+                            world.spawnParticle(Particle.DUST, c.clone().add(new Vector(Math.cos(ang) * ring, dy, Math.sin(ang) * ring)).toLocation(world), 1, 0, 0, 0, 0,
+                                    new Particle.DustOptions(Color.fromRGB(230, 30, 30), 1.4f));
+                    }
+                }
+            } else if (t < sweepT + 14) {
+                int s2 = t - sweepT;
+                double ang = s2 / 14.0 * Math.PI * 2;
+                for (int j = 0; j < 2; j++) {
+                    Arm arm = arms[j == 0 ? 0 : 4];
+                    double aa = ang + j * Math.PI;
+                    arm.goal = c.clone().add(new Vector(Math.cos(aa) * reach * 0.7, 0, Math.sin(aa) * reach * 0.7)); arm.follow = 0.7; arm.wave = 0.05; arm.curl = 0;
+                    for (double x = 2; x < reach; x += 1.5) world.spawnParticle(Particle.SWEEP_ATTACK, c.clone().add(new Vector(Math.cos(aa) * x, 0, Math.sin(aa) * x)).toLocation(world), 1);
+                }
+                if (s2 == 0) { world.playSound(c.toLocation(world), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 3f, 0.4f); world.playSound(c.toLocation(world), Sound.ENTITY_WARDEN_SONIC_BOOM, 2f, 0.6f); }
+                for (Player p : a) {
+                    Vector e = eye(p);
+                    if (Math.abs(e.getY() - guillotineY) < half && Math.hypot(e.getX() - c.getX(), e.getZ() - c.getZ()) < reach) oneShot(p, c);
+                }
+            } else if (t > sweepT + 30) { arms[0].busy = false; arms[4].busy = false; endAttack(rest()); }
         }
 
         // ---------- eels (phase 3) ----------
@@ -4024,13 +4294,16 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             proxyModel(hitbox, "kraken_b_" + (dying ? "dead" : String.valueOf(Math.max(1, Math.min(3, phase)))) + "_"
                     + (dying ? "idle" : attack >= 0 ? "attack" : thrusting ? "swim" : "idle"));
             flinch *= 0.85f;
+            fireKick *= 0.78f;
+            sway += (((float) Math.sin(ticks * 0.021) + (float) Math.sin(ticks * 0.053 + 0.7) * 0.4f) * (attack < 0 ? 1f : 0.35f) - sway) * 0.08f; // a slow idle sway
             float breath = (float) (Math.sin(ticks * 0.06) + Math.sin(ticks * 0.023 + 1.3) * 0.4) * 0.024f; // never the same breath twice
             nodV += ((thrusting ? pulse * 0.16f : (float) Math.sin(ticks * 0.031) * 0.025f) - nod) * 0.18f; nodV *= 0.78f; nod += nodV; // the jet tips his head forward, it bobs back
             float sq = squashT > 0 ? squashT * 0.04f : 0; if (squashT > 0) squashT--; // the jolt of a slam landing
             // he swells up and leans back before his big attacks, so you can read them coming
             // BUG FIX: when he died mid-wind-up, attack and t froze, so his head stayed swollen through the whole death
             boolean winding = !dying && !leaving && ((attack == 1 && t < windup(34)) || (attack == 12 && t < windup(44)) || (attack == 5 && t < windup(24)) || (attack == 7 && t < windup(26))
-                    || (attack == 10 && t < 20) || (attack == 3 && t < 14));
+                    || (attack == 10 && t < 20) || (attack == 3 && t < 14) || (attack == 16 && t < 50) || (attack == 18 && t < 18)
+                    || (attack == 17 && t < 50) || (attack == 19 && t < 60));
             swell += ((winding ? 1f : 0f) - swell) * 0.12f;
             // BUG FIX: this stepped inside swim(), which doesn't run while he dies or leaves, so the death shudder never
             // showed and any wobble in progress froze his head mid-stretch

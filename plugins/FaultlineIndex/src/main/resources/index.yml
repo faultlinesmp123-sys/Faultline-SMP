@@ -590,7 +590,7 @@ entries:
     icon: kraken
     detect-tag: faultline_kraken
     where: 'Drop a Bait Worm into an Overworld Deep Ocean with at least 15 blocks of water. It sinks for 8 seconds, vanishes... then he rises.'
-    does: '2,200 health, 30% defense. Stay near his air bubbles to breathe, and pop the pink bubble for big damage. Leave the water and he smashes you. Phase 1: Tentacle Slam, Crushing Grip (hit the tentacle to break free), Ink Cloud, Whirlpool, Beak Bite, Barnacle Barrage, Tidal Surge and Spawn of the Deep. Phase 2 (66%) is faster. Phase 3 (33%) brings eels, the Abyssal Vortex, the Eight-Arm Barrage and Crushing Depths (only the air bubbles are safe). His bigger self, the Abyssal Kraken, lives in the Dark Ocean.'
+    does: '2,200 health, 30% defense. Stay near his air bubbles to breathe (they seep up off the sea floor and rise slowly), and pop the pink bubble for 75-100 damage. Leave the water and he smashes you. Phase 1: Tentacle Slam, Crushing Grip (hit the tentacle to break free), Ink Cloud, Whirlpool, Beak Bite, Barnacle Barrage, Tidal Surge and Spawn of the Deep. Phase 2 (66%) is faster. Phase 3 (33%) brings eels, the Abyssal Vortex, the Eight-Arm Barrage and Crushing Depths (only the air bubbles are safe), and OLD INKJAW comes out of the rocks to fight beside him. FIVE ONE-SHOT MOVES, each with a red warning: Abyssal Maw (his beak sucks you in: swim away before it snaps), Kraken's Harpoon (a red aiming line, then a bone lance: get off the line), the Cage (his arms close round where you stood: get out), Depth Charges (glowing orbs implode: get clear) and the Tidal Guillotine (a red layer at your depth: swim up or down out of it). A totem still saves you. His bigger self, the Abyssal Kraken, lives in the Dark Ocean.'
     drops:
     - 18 Mythic Goodie Bags|100%
     - 16-24 Diamonds|100%
@@ -1322,7 +1322,7 @@ entries:
      drops: ["4-6 Mythic Goodie Bags|100%", "3 Goodie Bags|100%", "1,500 XP|100%", "3 Dark Loot Bags|100%", "A Dark Loot rare|50%"]}
   - {chapter: bosses, weakness: "Its ink blinds you up close: keep your distance and strike right after its Slam.", id: old_inkjaw, name: "Old Inkjaw", icon: old_inkjaw, detect-tag: faultline_old_inkjaw,
      where: "A mini boss anywhere in the Dark Ocean. Use Inkjaw Bait (Lampsquid, 2%), or it finds you (0.1% every 5 minutes). 500 health (+20% per extra fighter).",
-     does: "A giant octopus. Tentacle Slam, Ink Cloud, the Grip, Beak Bite; NEW: Ink Jet (a dash leaving a trail of ink) and Tentacle Cage.",
+     does: "A giant octopus. Tentacle Slam, Ink Cloud, the Grip, Beak Bite, Ink Jet (a dash leaving a trail of ink), Ink Barrage (bursts of ink globs that blind), and from phase 2 Tentacle Cage and the Inky Whirl (he spins and pulls you into his arms). In phase 3, or when the Kraken calls him in HIS phase 3, Ink Frenzy: four slams in a row.",
      drops: ["4-6 Mythic Goodie Bags|100%", "3 Goodie Bags|100%", "1,500 XP|100%", "16-31 Ink Sacs|100%", "Dark Loot Bag|100%", "A Dark Loot rare|10%"]}
   - {chapter: bosses, weakness: "When it Shells Up it takes 85% less: back off and wait, then hit it when the shell opens.", id: grandmaw_clam, name: "The Grandmaw Clam", icon: grandmaw_clam, detect-tag: faultline_grandmaw_clam,
      where: "A mini boss of the surface area ONLY: the open sea floor of the Dark Ocean, never in the caves or the Abyss. Use a Glistening Pearl near the sand (Clam, 2%), or it finds you (0.1% every 5 minutes). 900 health (+25% per extra fighter).",

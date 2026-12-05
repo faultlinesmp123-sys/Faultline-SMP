@@ -4437,6 +4437,8 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 }
             }
             case "sword" -> { // Ember Dash
+                // EXPLOIT FIX: dashing while gliding (hang glider or elytra) was a free rocket boost every 8 s
+                if (p.isGliding()) { p.sendActionBar(legacy(ChatColor.GRAY + "You can't Ember Dash while gliding.")); return; }
                 if (now < jacobItemCooldown.getOrDefault(p.getUniqueId(), 0L)) return;
                 jacobItemCooldown.put(p.getUniqueId(), now + 8000);
                 Vector dir = p.getLocation().getDirection().setY(0);

@@ -125,13 +125,26 @@ final class Climbers implements Listener {
 
     // ================================================================ tick
 
+    private final java.util.Map<java.util.UUID, Double> gliderSpeed = new java.util.HashMap<>();
+
     private void tick() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.isGliding() && isGlider(p.getInventory().getChestplate())) {
                 Vector v = p.getVelocity();
                 double max = cfg("glider.max-speed", 1.1);
-                if (v.length() > max) Safe.vel(p, v.normalize().multiply(max));
-            }
+                double len = v.length();
+                // EXPLOIT FIX: abilities (Ember Dash, wind charges, dashes) pushed a hang glider along like a rocket. Gliding
+                // alone only gains a little speed a tick (diving), so a sudden jump is undone and any upward kick removed.
+                Double prev = gliderSpeed.get(p.getUniqueId());
+                double jump = cfg("glider.max-gain-per-tick", 0.15);
+                if (prev != null && len > prev + jump) {
+                    double keep = prev + 0.02;
+                    v = v.normalize().multiply(keep);
+                    if (v.getY() > 0) v.setY(Math.min(v.getY(), 0.05));
+                    Safe.vel(p, v); len = keep;
+                } else if (len > max) { Safe.vel(p, v.normalize().multiply(max)); len = max; }
+                gliderSpeed.put(p.getUniqueId(), Math.min(len, max));
+            } else gliderSpeed.remove(p.getUniqueId());
             if (p.getVehicle() instanceof Goat goat && mine(goat, p)) ride(p, goat);
         }
     }
@@ -319,7 +332,7 @@ final class Climbers implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
-        barbReady.remove(e.getPlayer().getUniqueId());
+        barbReady.remove(e.getPlayer().getUniqueId()); gliderSpeed.remove(e.getPlayer().getUniqueId());
         if (e.getPlayer().getVehicle() instanceof Goat g && !g.hasAI()) { g.setAI(true); g.removePassenger(e.getPlayer()); }
     }
 

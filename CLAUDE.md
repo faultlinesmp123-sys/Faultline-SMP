@@ -4702,6 +4702,10 @@ Notes:
   pathfinder|skyward|spurs`, /itemsmenu, Index. BALANCE: every accessory speed bonus together is capped at `mobility.speed-cap`
   +15%, jump at `jump-cap` +15%, step at `step-cap` +0.5 (a negative modifier `mobility_*_cap` removes the excess); ability
   cooldowns x`combat-cooldown-multiplier` 2 in combat; Rocket Boots hold at most `boots.rocket-combat-charges` 4 while tagged.
+- **Hang glider exploit (Bosses, Items; same 2.0.0)**: the Ember Blade's Ember Dash pushed a gliding player along every 8 s (a free
+  rocket, worst with the hang glider). Ember Dash is refused while gliding (any elytra). `Climbers.tick`: a hang glider's speed may
+  only rise `glider.max-gain-per-tick` 0.15 a tick over last tick's (`gliderSpeed`); a bigger jump from any outside push (abilities,
+  wind charges) is undone and its upward kick removed. Mobility accessories already skip gliding players.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

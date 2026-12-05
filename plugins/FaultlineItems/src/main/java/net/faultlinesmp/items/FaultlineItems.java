@@ -351,6 +351,14 @@ public final class FaultlineItems extends JavaPlugin {
         if (getCommand("mapboard") != null) { getCommand("mapboard").setExecutor(mapBoard); getCommand("mapboard").setTabCompleter(mapBoard); }
         outlawMirror = new OutlawMirror(this);
         getServer().getPluginManager().registerEvents(outlawMirror, this);
+        outlawRadar = new OutlawRadar(this); // 2.0: every outlaw carries a radar to find people
+        getServer().getPluginManager().registerEvents(outlawRadar, this);
+        if (getCommand("mirror") != null) getCommand("mirror").setExecutor((sender, cmd, label, args) -> {
+            if (sender instanceof Player pl) outlawMirror.command(pl); else sender.sendMessage("Players only.");
+            return true; });
+        if (getCommand("radar") != null) getCommand("radar").setExecutor((sender, cmd, label, args) -> {
+            if (sender instanceof Player pl) outlawRadar.command(pl); else sender.sendMessage("Players only.");
+            return true; });
 
         // Cloud Potion
         getServer().getPluginManager().registerEvents(new CloudPotionListener(this), this);
@@ -1107,6 +1115,7 @@ public final class FaultlineItems extends JavaPlugin {
     Abilities abilities;
     Hiding hiding;
     OutlawMirror outlawMirror;
+    OutlawRadar outlawRadar;
     MapBoard mapBoard;
     Shroud shroud;
     KingdomCompass kingdomCompass;

@@ -4666,6 +4666,13 @@ Notes:
   its own roll `mythic-goodie-bag.netherite-block-chance` 0.0005 (0.05%, was 10% of the table; an old 0.10 reads as new),
   Ender Pearls took its 10%. LANTERN WISPS ARE GONE (FaultlineEvents: `lantern-night.wisps.bring-back` false; leftover
   `faultline_lantern_wisp` displays removed on enable / EntitiesLoadEvent; Index Lamplighter achievement removed). Sky lanterns stay.
+- **Mirror can be put away + the Outlaw Radar (Items, Index; same 2.0.0)**: dropping the outlaw Magic Mirror PUTS IT AWAY
+  (`OutlawMirror.onDrop`: the dropped item is removed = no ground copies, player PDC `faultlineitems:mirror_put_away` stops the
+  hand-out) until `/mirror`. `Items/OutlawRadar.java` (`outlaw-radar:` enabled / range 1000 / sweep-cooldown-seconds 20): every
+  outlaw carries one COMPASS (PDC `faultlineitems:outlaw_radar`, handed out / removed from non-outlaws like the mirror, admins may
+  keep one: /adminmenu slot 14); HELD = the nearest player in the world (not you, vanished, creative / spectator, hidden outlaws):
+  name, distance, arrow, above/below in the action bar, `setCompassTarget` (reset to spawn when let go), a ping that speeds up;
+  RIGHT-CLICK = the 5 nearest in chat; dropping puts it away until `/radar`. Index entry "Outlaw Radar" (icon umbral_sonar).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

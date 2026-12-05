@@ -138,7 +138,10 @@ entries:
   # ---------------------------------------------------------------- WEAPONS & TOOLS
   - {chapter: weapons, name: "Magic Mirror", icon: magic_mirror, detect: "faultlineitems:magic_mirror",
      how: "It can't be crafted any more. Only outlaws carry one: it appears in their pack by itself.",
-     does: "Takes an outlaw to their base, back to the Overworld, to the world's spawn or home. It never breaks, can't be dropped, and crumbles in anyone else's hands."}
+     does: "Takes an outlaw to their base, back to the Overworld, to the world's spawn or home. It never breaks and crumbles in anyone else's hands. Drop it to put it away; /mirror brings it back."}
+  - {chapter: weapons, name: "Outlaw Radar", icon: umbral_sonar, detect: "faultlineitems:outlaw_radar",
+     how: "Only outlaws carry one: it appears in their pack by itself.",
+     does: "Held: the nearest player within 1000 blocks, how far, which way and above or below; the needle points at them. Right-click: a sweep for the 5 nearest. Drop it to put it away; /radar brings it back."}
   - {chapter: weapons, name: "Sniper Scope", icon: hawkeye_monocle, detect: "faultlineitems:sniper_scope_item",
      how: "Hard to craft: a Spyglass in the middle, Diamond Blocks left and right, a Netherite Ingot above, an Eye of Ender below, Amethyst Shards in the corners. Or a very rare drop from Pillagers (0.25%).",
      does: "Not an accessory: fit it onto a bow or crossbow in an anvil (10 levels). Sneak with that bow in your hand: the view zooms right in like a sniper scope, the action bar shows your target, its distance and its health, and a full-power shot flies 60% faster and flatter (same damage)."}

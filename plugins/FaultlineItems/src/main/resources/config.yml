@@ -1337,6 +1337,12 @@ boss-armor:
   jacob-chance: 0.15
   prot4-share: 0.4
 
+# The Outlaw Radar: every outlaw carries one. Held = the nearest player (name, distance, arrow, needle); right-click = the 5 nearest.
+outlaw-radar:
+  enabled: true
+  range: 1000
+  sweep-cooldown-seconds: 20
+
 # 2.0: the Magic Mirror is for OUTLAWS only (it appears in their pack; nobody else can hold one).
 # base: where "The Outlaws' Base" goes (empty world = the first Nether, the Infernal castle's gate).
 outlaw-mirror:

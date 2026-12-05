@@ -23,16 +23,18 @@ import org.bukkit.persistence.PersistentDataType;
  * /givemirror, and any mirror a non-outlaw carries is deleted. Every ability holder (an outlaw) carries exactly ONE, handed
  * out by itself (join, every 5 s), that never breaks: the outlaws' base (the castle in the Infernal), back to the Overworld
  * (where they last stood there, saved when the mirror takes them out of it), the Overworld's spawn, or home (bed).
- * It can't be dropped and doesn't drop on death (they'd get a new one anyway).
+ * Dropping it PUTS IT AWAY (it vanishes, no ground item = no copies) and it isn't handed back until /mirror. It doesn't drop
+ * on death (they'd get a new one anyway).
  */
 final class OutlawMirror implements Listener {
 
     private final FaultlineItems plugin;
-    private final NamespacedKey backKey;
+    private final NamespacedKey backKey, awayKey;
 
     OutlawMirror(FaultlineItems plugin) {
         this.plugin = plugin;
         this.backKey = new NamespacedKey(plugin, "mirror_back");
+        this.awayKey = new NamespacedKey(plugin, "mirror_put_away");
         Bukkit.getScheduler().runTaskTimer(plugin, () -> { for (Player p : Bukkit.getOnlinePlayers()) { try { sweep(p); } catch (RuntimeException ignored) { } } }, 100L, 100L);
     }
 
@@ -67,7 +69,7 @@ final class OutlawMirror implements Listener {
             p.sendMessage(ChatColor.GRAY + "Your Magic Mirror crumbled to dust: Magic Mirrors are gone.");
             plugin.getLogger().info("[OutlawMirror] removed " + removed + " Magic Mirror(s) from " + p.getName());
         }
-        if (may && have == 0 && !p.isDead() && inv.firstEmpty() >= 0) {
+        if (may && have == 0 && !p.isDead() && inv.firstEmpty() >= 0 && !p.getPersistentDataContainer().has(awayKey)) {
             inv.addItem(FaultlineItems.MagicMirrorItem.create(plugin));
             p.sendMessage(ChatColor.LIGHT_PURPLE + "A Magic Mirror settles into your pack. " + ChatColor.GRAY + "Right-click it: the outlaws' base, the Overworld, home.");
         }
@@ -92,9 +94,25 @@ final class OutlawMirror implements Listener {
         } catch (Throwable ignored) { }
     }
 
-    @EventHandler(ignoreCancelled = true)
+    /** Dropping it puts it away: the dropped item vanishes, and no new one is handed out until /mirror. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent e) {
-        if (on() && mirror(e.getItemDrop().getItemStack())) { e.setCancelled(true); e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("The mirror won't leave you.")); }
+        if (!on() || !mirror(e.getItemDrop().getItemStack())) return;
+        Player p = e.getPlayer();
+        e.getItemDrop().remove();
+        p.getPersistentDataContainer().set(awayKey, PersistentDataType.BYTE, (byte) 1);
+        p.getWorld().spawnParticle(org.bukkit.Particle.PORTAL, p.getLocation().add(0, 1, 0), 20, 0.3, 0.4, 0.3, 0.2);
+        p.sendMessage(ChatColor.LIGHT_PURPLE + "You put the Magic Mirror away. " + ChatColor.GRAY + "Type " + ChatColor.WHITE + "/mirror" + ChatColor.GRAY + " to get it back.");
+    }
+
+    /** /mirror: give it back after it was put away. */
+    void command(Player p) {
+        if (!may(p)) { p.sendMessage(ChatColor.RED + "Only outlaws carry a Magic Mirror."); return; }
+        p.getPersistentDataContainer().remove(awayKey);
+        for (ItemStack it : p.getInventory().getContents()) if (mirror(it)) { p.sendMessage(ChatColor.GRAY + "You already have it."); return; }
+        if (p.getInventory().firstEmpty() < 0) { p.sendMessage(ChatColor.RED + "Make room in your inventory first."); return; }
+        p.getInventory().addItem(FaultlineItems.MagicMirrorItem.create(plugin));
+        p.sendMessage(ChatColor.LIGHT_PURPLE + "The Magic Mirror is back in your pack.");
     }
 
     @EventHandler(priority = EventPriority.HIGH)

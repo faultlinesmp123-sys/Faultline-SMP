@@ -17,6 +17,10 @@ commands:
     aliases: [outlawhide]
   mapboard:
     description: Map Boards (admins) - list, give <overworld|nether|depths>, remove <id>, redraw
+  mirror:
+    description: Outlaws - get your Magic Mirror back after dropping (putting away) it
+  radar:
+    description: Outlaws - get your Outlaw Radar back after dropping (putting away) it
   hide:
     description: Outlaws - /hide vanish (you start hidden), /hide off show yourself, /hide shroud hide deeper, /hide status
     aliases: [unhide, outlaw]

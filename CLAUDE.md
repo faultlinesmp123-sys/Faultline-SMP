@@ -4755,6 +4755,10 @@ Notes:
   `/grace no`, `/grace end` (twice within 30 s; never restarted); staff (`kingdoms.admin`) `/grace give <player> [days]`,
   `remove`, `reset` (may choose again), `list`. `/bedrockcheck install` falls back to `bedrock-packs.fallback-branch`
   (default this dev branch) for any file `main` answers 404 for (main has no bedrock/ folder).
+- **Phantoms only in the Farlands (Items, same 2.0.0, `MobThrottle.onPhantom`, `mob-spawning.phantoms-farlands-only` true)**:
+  a NATURAL / PATROL / REINFORCEMENTS phantom spawn outside the Farlands (`Farlands.in`) is cancelled at LOWEST; plugin
+  phantoms (vultures, snow owls, cinder wraiths, bosses: CUSTOM / eggs / commands) aren't touched. Storm Phantoms (WildMobs,
+  natural phantoms in the sky isles) no longer appear.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

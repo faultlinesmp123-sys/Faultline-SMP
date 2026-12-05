@@ -50,6 +50,15 @@ final class MobThrottle implements Listener, CommandExecutor {
         if (light > limit) e.setCancelled(true);
     }
 
+    /** Phantoms only spawn in the Farlands (mob-spawning.phantoms-farlands-only): vanilla's insomnia spawns elsewhere are refused.
+     *  Plugin phantoms (vultures, owls, bosses: CUSTOM / eggs / commands) aren't touched. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPhantom(CreatureSpawnEvent e) {
+        if (e.getEntityType() != org.bukkit.entity.EntityType.PHANTOM || !CUT.contains(e.getSpawnReason())) return;
+        if (!plugin.getConfig().getBoolean("mob-spawning.phantoms-farlands-only", true)) return;
+        if (!Farlands.in(e.getLocation())) e.setCancelled(true);
+    }
+
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onSpawn(CreatureSpawnEvent e) {
         if (!(e.getEntity() instanceof Enemy) || !CUT.contains(e.getSpawnReason())) return;

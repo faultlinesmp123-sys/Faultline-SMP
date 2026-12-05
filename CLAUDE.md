@@ -4776,6 +4776,14 @@ Notes:
   10 s). Items `MaceRules.unbundle` / `OldGear.stripInside` and Index `Watch.illegal` read data components / the read-only PDC first
   and only copy item meta when there's something to look at. Measured in MockBukkit (11 plugins, 20 players with full shulker
   inventories): 1.41 -> 1.27 ms/tick. For the live server's real lag, ask for a spark profile link.
+- **THE FARLANDS BUFF (Items, Raids; same 2.0.0)**: the owner: "buff the farlands by a shit ton". Through `FarNerf` (Items) and a
+  `BUFF` table in Raids' `Elites.cfg` (any older default in a server config reads as the new value): every Farlands monster +150%
+  health / +100% damage (`farlands.mob-health` / `mob-damage`, was +50% / +40%), Rim Depth up to another +150% / +100% at the border,
+  Blood Rain 10% (+125% / +75%), Wall Crawlers 45% of spiders, packs 45%, max 6 near, drop 14; ghasts 40% (max 3 each), sieges 8%,
+  Faceless / Echo Storm 4% (Faceless hits 10). SPAWNS: the Farlands have their own cut `mob-spawning.farlands-reduce` 0 (an old 0.5
+  reads as 0) and the general `reduce` no longer applies there = full vanilla spawning. Raids: Elites 60% of Farlands Mutants too
+  (`farlands-chance`), raid units 25% of spawns, spawn band 14 blocks of your height, Elite Captains 8% with x2.5 health. Elites stack:
+  a Farlands Elite zombie is ~x5 health, x3 damage before Rim Depth. Insanity / nausea / the dread events' rates were NOT raised.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

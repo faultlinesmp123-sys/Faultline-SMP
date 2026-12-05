@@ -64,9 +64,8 @@ final class MobThrottle implements Listener, CommandExecutor {
         if (!(e.getEntity() instanceof Enemy) || !CUT.contains(e.getSpawnReason())) return;
         if (!plugin.getConfig().getBoolean("mob-spawning.enabled", true)) return; // off = no cut at all (the Farlands' extra one too)
         if (InfernalMusic.inDome(plugin, e.getLocation())) return;   // the Infernal keeps all its blazes
-        double r = reduce();
-        // the Farlands get an extra cut on top (owner: too many mobs out there)
-        if (Farlands.in(e.getLocation())) r = 1 - (1 - r) * (1 - Math.max(0, Math.min(1, plugin.getConfig().getDouble("mob-spawning.farlands-reduce", 0.5))));
+        // the Farlands have their own cut (FARLANDS BUFF: 0 = every spawn), everywhere else the general one
+        double r = Farlands.in(e.getLocation()) ? Math.max(0, Math.min(1, FarNerf.get(plugin, "mob-spawning.farlands-reduce", 0.5))) : reduce();
         if (r > 0 && ThreadLocalRandom.current().nextDouble() < r) e.setCancelled(true);
     }
 

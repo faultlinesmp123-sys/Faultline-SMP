@@ -89,7 +89,21 @@ final class Elites implements Listener {
         scaleKey = new NamespacedKey(plugin, "elite_scale");
     }
 
-    private double cfg(String path, double def) { return plugin.getConfig().getDouble("elites." + path, def); }
+    /** FARLANDS BUFF (owner: "buff the farlands by a shit ton"): a server config still on an old default reads as the new value. */
+    private static final java.util.Map<String, double[]> BUFF = java.util.Map.of(
+            "farlands-raid-chance", new double[]{0.25, 0.15},
+            "captain.chance", new double[]{0.08, 0.03},
+            "captain.health-multiplier", new double[]{2.5, 1.5},
+            "farlands-chance", new double[]{0.6, 0.35},
+            "farlands-spawn-height", new double[]{14, 8});
+
+    private double cfg(String path, double def) {
+        double[] t = BUFF.get(path);
+        if (t == null) return plugin.getConfig().getDouble("elites." + path, def);
+        double v = plugin.getConfig().getDouble("elites." + path, t[0]);
+        for (int i = 1; i < t.length; i++) if (Math.abs(v - t[i]) < 1e-9) return t[0];
+        return v;
+    }
 
     private boolean on() { return plugin.getConfig().getBoolean("elites.enabled", true); }
 

@@ -674,10 +674,10 @@ far-chests:              # Farlands loot chests on the ground 4000-10000 out (ol
   chance-far: 0.05        # per chunk at 10000 out (and better loot)
 farlands:
   enabled: true
-  mob-health: 0.25        # every monster out there: +25% health
-  mob-damage: 0.25        # and +25% damage (FaultlineRaids makes every one of them an Elite or a Mutant)
-  crawlers: {spider-share: 0.3, pack-chance: 0.3, max-near: 4, health: 34, damage: 6, drop-damage: 9}
-  ghasts: {chance: 0.25, max: 2}
+  mob-health: 1.5         # every monster out there: +150% health (Farlands buff)
+  mob-damage: 1.0         # and +100% damage (FaultlineRaids makes every one of them an Elite or a Mutant)
+  crawlers: {spider-share: 0.45, pack-chance: 0.45, max-near: 6, health: 34, damage: 6, drop-damage: 14}
+  ghasts: {chance: 0.4, max: 3}
   mimics: {enabled: true, chance: 0.005, cooldown-minutes: 45, max: 2, delay-seconds: 60, hush-radius: 96}   # RARE: every monster vanishes, a minute of silence, then "<name> joined the game" and an offline player's mimic comes for you; /farlands mimic [now]
   echoes: {enabled: true, share: 0.35, expire-days: 3, health: 80, damage: 9, xp: 120}
   trader: {chance-per-minute: 0.04, minutes: 15}
@@ -688,7 +688,7 @@ farlands:
   spooky: true                 # far-off creepy sounds, ash in the air, silent lightning
   spooky-lightning-chance: 0.2
 farlands-night:               # 2.0 (FarlandsNight.java): the Warden of the Rim is gone
-  blood-rain: {enabled: true, check-minutes: 5, chance: 0.08, minutes: 8, mob-health: 0.5, mob-damage: 0.3}   # a Rim Sigil starts one too
+  blood-rain: {enabled: true, check-minutes: 5, chance: 0.10, minutes: 8, mob-health: 1.25, mob-damage: 0.75}   # a Rim Sigil starts one too
   collapse: {enabled: true, chance: 0.04, cooldown-seconds: 20, delay-ticks: 40, max-blocks: 40}
   watchers: {enabled: true, every-seconds: 30, chance: 0.35, seconds: 60, vanish-distance: 24, stare-degrees: 7, return-chance: 0.15}
 chrome-runner:                     # 1.3.38: admin only (/chromerunner summon, Overclocked Chip)
@@ -1278,7 +1278,7 @@ farlands-dread:
   chunk-rot: {chance: 0.06, cooldown-seconds: 180}
   long-night: {chance: 0.02, minutes: 10, cooldown-hours: 3, cap: 10, insanity-per-second: 0.4}   # rolled every 10 min
   echo-storm: {chance: 0.03, minutes: 8}   # rolled every 10 min
-  faceless: {chance: 0.03, cooldown-minutes: 20, max: 2, min-depth: 0.35, health: 80, damage: 7, speed: 0.55, reach: 1.6, view-cos: 0.5, sigil-chance: 0.1, lantern-chance: 0.25}
+  faceless: {chance: 0.04, cooldown-minutes: 20, max: 2, min-depth: 0.35, health: 80, damage: 10, speed: 0.55, reach: 1.6, view-cos: 0.5, sigil-chance: 0.1, lantern-chance: 0.25}
   wrong-depth: 0.7        # past this Rim Depth compasses spin, /coords lies, the screen goes red
   sleep: {enabled: true, chance: 0.35, after-seconds: 4, min-distance: 25, max-distance: 70, insanity: 15}
   lantern: {radius: 8, start-minutes: 10, max-hours: 4}
@@ -1288,8 +1288,8 @@ outer-rim:
   enabled: true
   depth:
     bar: true               # a "Rim Depth" boss bar in the Farlands (0% at its edge, 100% at the border)
-    health: 0.6             # monsters spawning at 100% depth: +60% health...
-    damage: 0.4             # ...and +40% damage (scaled by depth)
+    health: 1.5             # monsters spawning at 100% depth: +150% health...
+    damage: 1.0             # ...and +100% damage (scaled by depth)
   storm:
     check-minutes: 8
     chance: 0.15
@@ -1315,7 +1315,7 @@ no-nausea: true
 mob-spawning:
   enabled: true
   reduce: 0.65               # share of natural hostile spawns cancelled everywhere (an old 0.5 reads as 0.65)
-  farlands-reduce: 0.5       # an extra cut on what's left, in the Farlands only
+  farlands-reduce: 0.0       # the Farlands' own spawn cut (0 = every spawn; the general cut doesn't apply there)
   torches-stop-spawns: true   # no hostile spawns where torch / block light reaches (our biome waves and the Farlands too)
   light-limit: 0
   phantoms-farlands-only: true  # natural phantoms (no sleep) only spawn in the Farlands; plugin phantoms (vultures, bosses) untouched

@@ -34,37 +34,37 @@ entries:
   - {chapter: accessories, name: "Alpine Harness", icon: featherfall_charm, detect: "faultlineitems:alpine_harness",
      how: "Craft: 4 Leads and 4 String (LTL / T T / LTL). Mountain Zombies sometimes carry one (10% drop).",
      does: "40% less fall damage, and a fall that would kill you leaves you on 1 heart instead (once a minute)."}
-  - {chapter: accessories, name: "Sprinter's Anklet", icon: hermes_boots, detect: "faultlineitems:sprinters_anklet",
+  - {chapter: accessories, name: "Sprinter's Anklet", icon: sprinters_anklet, detect: "faultlineitems:sprinters_anklet",
      how: "Craft: Sugar, Leather and a Rabbit's Foot (SLS / LRL / SLS).",
      does: "+7% speed while sprinting. Movement accessories stack only so far: speed bonuses from all accessories stop at +15%, jump at +15%."}
-  - {chapter: accessories, name: "Leaper's Band", icon: four_leaf_clover, detect: "faultlineitems:leapers_band",
+  - {chapter: accessories, name: "Leaper's Band", icon: leapers_band, detect: "faultlineitems:leapers_band",
      how: "Craft: Gold Ingots, Slime Blocks and a Rabbit's Foot (GSG / SRS / GSG).",
      does: "Jump 12% higher, and fall one more block without taking damage. Movement accessories stack only so far: speed bonuses from all accessories stop at +15%, jump at +15%."}
-  - {chapter: accessories, name: "Zephyr Feather", icon: windrunner_band, detect: "faultlineitems:zephyr_feather",
+  - {chapter: accessories, name: "Zephyr Feather", icon: zephyr_feather, detect: "faultlineitems:zephyr_feather",
      how: "3% from Breezes (trial chambers).",
      does: "Press jump again in mid-air for a second jump (8 s cooldown, 16 s while in PvP combat)."}
-  - {chapter: accessories, name: "Blink Sash", icon: wind_ward, detect: "faultlineitems:blink_sash",
+  - {chapter: accessories, name: "Blink Sash", icon: blink_sash, detect: "faultlineitems:blink_sash",
      how: "Craft: Phantom Membranes, Wind Charges and an Eye of Ender (PWP / WEW / PWP).",
      does: "Double-tap sneak to dash where you're looking (10 s cooldown, 20 s in PvP combat)."}
-  - {chapter: accessories, name: "Wallrunner's Grips", icon: climbing_claws, detect: "faultlineitems:wallrunner_grips",
+  - {chapter: accessories, name: "Wallrunner's Grips", icon: wallrunner_grips, detect: "faultlineitems:wallrunner_grips",
      how: "Craft: Leather, Iron Ingots, Slime Balls and a Diamond (LIL / SDS / LIL).",
      does: "Sprint along a wall in the air to run on it for about a second; press jump to kick off it."}
-  - {chapter: accessories, name: "Featherweight Cloak", icon: featherfall_charm, detect: "faultlineitems:featherweight_cloak",
+  - {chapter: accessories, name: "Featherweight Cloak", icon: featherweight_cloak, detect: "faultlineitems:featherweight_cloak",
      how: "Craft: Phantom Membranes, Feathers and White Wool (PFP / PWP / PFP).",
      does: "Hold sneak while falling to drift down slowly. No fall damage when you land that way."}
-  - {chapter: accessories, name: "Tidal Fins", icon: shield_of_the_ocean, detect: "faultlineitems:tidal_fins",
+  - {chapter: accessories, name: "Tidal Fins", icon: tidal_fins, detect: "faultlineitems:tidal_fins",
      how: "Craft: Prismarine Shards, Nautilus Shells, Prismarine Crystals and a Heart of the Sea. 0.5% from Drowned.",
      does: "You swim much faster (about two levels of Depth Strider)."}
-  - {chapter: accessories, name: "Stepper's Charm", icon: spectre_boots, detect: "faultlineitems:steppers_charm",
+  - {chapter: accessories, name: "Stepper's Charm", icon: steppers_charm, detect: "faultlineitems:steppers_charm",
      how: "Craft: Quartz, Stone Brick Stairs and a Gold Block (QSQ / SGS / QSQ).",
      does: "Walk up full blocks without jumping (doesn't stack with the Mountain Leggings)."}
-  - {chapter: accessories, name: "Pathfinder's Charm", icon: rocket_boots, detect: "faultlineitems:pathfinders_charm",
+  - {chapter: accessories, name: "Pathfinder's Charm", icon: pathfinders_charm, detect: "faultlineitems:pathfinders_charm",
      how: "Craft: Soul Sand, Leather, Honeycomb and a Compass (SLS / HCH / SLS).",
      does: "Soul sand, mud, honey and powder snow don't slow you down."}
-  - {chapter: accessories, name: "Skyward Charm", icon: harpy_ring, detect: "faultlineitems:skyward_charm",
+  - {chapter: accessories, name: "Skyward Charm", icon: skyward_charm, detect: "faultlineitems:skyward_charm",
      how: "Craft: Gunpowder, Phantom Membranes and a Firework Rocket (GPG / PFP / GPG).",
      does: "Firework rockets boost your elytra 40% longer."}
-  - {chapter: accessories, name: "Rider's Spurs", icon: moon_stone, detect: "faultlineitems:riders_spurs",
+  - {chapter: accessories, name: "Rider's Spurs", icon: riders_spurs, detect: "faultlineitems:riders_spurs",
      how: "Craft: Gold Ingots, Iron Ingots and a Saddle (G G / ISI / G).",
      does: "Horses, camels, striders and pigs you ride go 15% faster."}
   - {chapter: accessories, name: "Climbing Claws", icon: climbing_claws, detect: "faultlineitems:climbing_claws",

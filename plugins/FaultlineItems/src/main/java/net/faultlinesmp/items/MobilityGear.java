@@ -111,9 +111,29 @@ final class MobilityGear implements Listener {
         for (int i = 0; i < p.lore.length; i++) lore[i] = ChatColor.GREEN + p.lore[i];
         ItemStack it = FaultlineItems.NewAccessoryItems.make(plugin, p.base, p.color + "" + ChatColor.BOLD + p.name, key(p), lore);
         ItemMeta im = it.getItemMeta();
-        im.setItemModel(p.base.getKey()); // the vanilla look (no pack art needed)
+        im.setItemModel(model(p));
         it.setItemMeta(im);
         return it;
+    }
+
+    /** Our own icon once the pack players download has it, else the base item's vanilla look. */
+    private NamespacedKey model(Piece p) {
+        Boolean has = plugin.packHas("assets/faultline/items/" + p.id + ".json");
+        return Boolean.TRUE.equals(has) ? new NamespacedKey("faultline", p.id) : p.base.getKey();
+    }
+
+    /** Old copies (vanilla look) get our icon once the pack has it: join, every 10 s. */
+    private void remodel(Player pl) {
+        for (ItemStack it : pl.getInventory().getContents()) {
+            if (it == null || !it.hasItemMeta()) continue;
+            for (Piece p : Piece.values()) {
+                if (!it.getPersistentDataContainer().has(key(p))) continue;
+                NamespacedKey want = model(p);
+                ItemMeta im = it.getItemMeta();
+                if (!want.equals(im.getItemModel())) { im.setItemModel(want); it.setItemMeta(im); }
+                break;
+            }
+        }
     }
 
     boolean wearing(Player p, Piece piece) { return plugin.getAccessoryManager().hasEquipped(p, key(piece)); }
@@ -174,8 +194,12 @@ final class MobilityGear implements Listener {
 
     // ---------------------------------------------------------------- attributes (every 10 ticks) + the caps
 
+    private int slowCount;
+
     private void slow() {
+        boolean remodel = slowCount++ % 20 == 0;
         for (Player p : Bukkit.getOnlinePlayers()) {
+            if (remodel) { try { remodel(p); } catch (RuntimeException ignored) { } }
             boolean run = wearing(p, Piece.ANKLET) && p.isSprinting();
             mod(p, Attribute.MOVEMENT_SPEED, ankletMod, run ? cfg("anklet-speed", 0.07) : 0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
             boolean leap = wearing(p, Piece.LEAPER);

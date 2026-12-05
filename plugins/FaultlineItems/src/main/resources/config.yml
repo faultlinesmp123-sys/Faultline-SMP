@@ -396,7 +396,7 @@ wardrobe:
 item-textures:
   enabled: true
   url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineSMP.zip"
-  hash: "4529535ebacfda72c938d5b960736cccae16c80c"
+  hash: "5ce509cb7521c97c4c8b2689864c430d5485e025"
   # The Dark Ocean's music, a second pack sent beside the main one (empty url = not sent)
   music-url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineDeepMusic.zip"
   music-hash: "4811347b03b0b660c71a626754a373e3ec638678"

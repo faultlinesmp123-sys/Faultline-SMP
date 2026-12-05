@@ -1222,3 +1222,36 @@ mimic_player:
 upgraded_grindstone:
   large: 59480
   small: 58456
+sprinters_anklet:
+  large: 59481
+  small: 58457
+leapers_band:
+  large: 59482
+  small: 58458
+zephyr_feather:
+  large: 59483
+  small: 58459
+blink_sash:
+  large: 59484
+  small: 58460
+wallrunner_grips:
+  large: 59485
+  small: 58461
+featherweight_cloak:
+  large: 59486
+  small: 58462
+tidal_fins:
+  large: 59487
+  small: 58463
+steppers_charm:
+  large: 59488
+  small: 58464
+pathfinders_charm:
+  large: 59489
+  small: 58465
+skyward_charm:
+  large: 59490
+  small: 58466
+riders_spurs:
+  large: 59491
+  small: 58467

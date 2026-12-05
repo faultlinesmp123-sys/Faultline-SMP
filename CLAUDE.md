@@ -4706,6 +4706,10 @@ Notes:
   rocket, worst with the hang glider). Ember Dash is refused while gliding (any elytra). `Climbers.tick`: a hang glider's speed may
   only rise `glider.max-gain-per-tick` 0.15 a tick over last tick's (`gliderSpeed`); a bigger jump from any outside push (abilities,
   wind charges) is undone and its upward kick removed. Mobility accessories already skip gliding players.
+- **Accessory art (Items, Index; same 2.0.0; FaultlineSMP.zip)**: the owner's own 16x16 textures for the Hermes / Rocket / Spectre
+  Boots (item + Index icon). The 11 mobility accessories have their own icons (`faultline:<id>`, item + Index icon, glyphs
+  small 58457-58467 / large 59481-59491); `MobilityGear.model` only uses them once `packHas` sees them in the pack players
+  download (else the base item's vanilla look), and old copies are switched over every 10 s / in inventories.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

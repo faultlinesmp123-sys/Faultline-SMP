@@ -4720,6 +4720,13 @@ Notes:
   Krampus, the Lantern Wraith, the Crimson Champion, the Chrome Runner, the Zombie Giant): their hits x damage (projectiles by
   shooter), damage taken / health (BigHealth's `hp_scale` read for the enrage share), enrage below 25% (tag `faultline_enraged`);
   their move timing is their own plugin's. `enabled: false` = all off.
+- **Mace counter (Bosses, same 2.0.0, `Overwhelm.onMace`, `bosses.mace-counter.*`)**: a player's melee hit holding a MACE on any
+  boss (our bodies / hitboxes / Bedrock stand-ins `OUR_BODIES` + the other-boss tags) is zeroed AND cancelled at LOWEST (some boss
+  handlers forward the damage without checking cancelled), then a tick later the COUNTER: shield-block + anvil + sonic boom, a flash
+  and crit ring at the hit, a red line back to the player, a sonic boom on them, the player put on `leave-health` 1 with absorption
+  cleared, the TOTEM effect (`EntityEffect.TOTEM_RESURRECT` + Regeneration II 45 s, Absorption II 5 s, Fire Resistance 40 s; no
+  totem used, no EntityResurrectEvent so TotemLimit doesn't count it), thrown back `knockback` 2.0 (fall distance reset), title
+  COUNTERED. One counter per player per 10 ticks (the same swing hitting several hitboxes / forwarded copies).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

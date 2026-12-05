@@ -19,6 +19,12 @@ bosses:
     enrage-at: 0.25      # below 25% health: ENRAGED
     enrage-damage: 1.25  # enraged hits x1.25 more
     enrage-tempo: 0.7    # enraged move gaps x0.7 more
+  # A melee hit with a MACE on any boss is parried: no damage, a counter, and the player is left on 1 health with the
+  # totem effect (no totem used, doesn't count toward the totem limit)
+  mace-counter:
+    enabled: true
+    leave-health: 1.0
+    knockback: 2.0
   model-flip: true
 
 kraken:

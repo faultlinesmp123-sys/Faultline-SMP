@@ -37,10 +37,27 @@ final class CosmeticForms {
             buttons.add("§l" + slot.label + "§r\n§8" + (w == null ? "nothing on" : "wearing " + strip(w.name())) + " · " + have + " owned");
             act.add(() -> slot(p, slot));
         }
+        buttons.add("§3§lLook at yourself§r\n§8a copy of you, wearing it all"); act.add(() -> pl.mirror.show(p));
+        buttons.add("§6§lOutfits§r\n§8save and swap 3 outfits"); act.add(() -> outfits(p));
+        buttons.add("§dRandom outfit"); act.add(() -> { pl.randomOutfit(p); home(p); });
+        buttons.add(d.hideOthers ? "§7Others' cosmetics: §cHIDDEN" : "§7Others' cosmetics: §2SHOWN"); act.add(() -> { pl.setHideOthers(p, !d.hideOthers); home(p); });
         if (!worn.isEmpty()) { buttons.add("§cTake everything off"); act.add(() -> { pl.takeOff(p, null); home(p); }); }
         Seasons.Season season = pl.seasons.current();
         if (season != null) { buttons.add(c(season.color()) + "§l" + strip(season.name()) + " Shop"); act.add(() -> shop(p)); }
         return BedrockForms.menu(pl, p, "Cosmetics", s.toString().trim(), buttons, i -> { if (i < act.size()) act.get(i).run(); }, null);
+    }
+
+    void outfits(Player p) {
+        FaultlineCosmetics.Data d = pl.data(p.getUniqueId());
+        List<String> buttons = new ArrayList<>(List.of("§l« Back"));
+        List<Runnable> act = new ArrayList<>(List.of(() -> home(p)));
+        for (int i = 1; i <= FaultlineCosmetics.OUTFITS; i++) {
+            int n = i;
+            var o = d.outfits.get(n);
+            if (o != null) { buttons.add("§6Wear outfit " + n + "\n§8" + (o.isEmpty() ? "nothing on" : o.size() + " pieces")); act.add(() -> { pl.wearOutfit(p, n); home(p); }); }
+            buttons.add("§7Save what I wear as outfit " + n); act.add(() -> { pl.saveOutfit(p, n); outfits(p); });
+        }
+        BedrockForms.menu(pl, p, "Outfits", "Save up to " + FaultlineCosmetics.OUTFITS + " outfits and swap between them.", buttons, i -> { if (i < act.size()) act.get(i).run(); }, null);
     }
 
     void slot(Player p, FaultlineCosmetics.Slot slot) {

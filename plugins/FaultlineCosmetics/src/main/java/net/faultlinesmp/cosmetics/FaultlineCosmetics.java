@@ -52,7 +52,11 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         final LinkedHashSet<String> unlocked = new LinkedHashSet<>();
         final EnumMap<Slot, String> equipped = new EnumMap<>(Slot.class);
         boolean hidden; // the Wardrobe's eye button: keep the outfit, show none of it
+        boolean hideOthers; // this player doesn't want to see anyone else's cosmetics
+        final TreeMap<Integer, EnumMap<Slot, String>> outfits = new TreeMap<>(); // saved outfits 1..OUTFITS
     }
+
+    static final int OUTFITS = 3;
 
     private static FaultlineCosmetics instance;
     final LinkedHashMap<String, Cosmetic> cosmetics = new LinkedHashMap<>();
@@ -60,6 +64,7 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
     private File dataFile;
     boolean dirty;
     Renderer renderer;
+    Mirror mirror;
     final CosmeticForms forms = new CosmeticForms(this);
     Seasons seasons;
 
@@ -72,8 +77,10 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         dataFile = new File(getDataFolder(), "players.yml");
         loadData();
         renderer = new Renderer(this);
+        mirror = new Mirror(this);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(renderer, this);
+        getServer().getPluginManager().registerEvents(mirror, this);
         getServer().getPluginManager().registerEvents(seasons, this);
         renderer.start();
         Bukkit.getScheduler().runTaskTimer(this, () -> { if (dirty) saveData(); }, 600L, 600L);
@@ -82,6 +89,7 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (mirror != null) mirror.stop();
         if (renderer != null) renderer.stop();
         if (dirty) saveData();
         SafeYaml.flush(); // let data files still being written finish
@@ -165,9 +173,12 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         if (d.hidden == hidden) return;
         d.hidden = hidden;
         instance.dirty = true;
-        instance.renderer.refresh(p);
+        instance.changed(p);
         p.playSound(p, hidden ? Sound.ITEM_ARMOR_EQUIP_LEATHER : Sound.ITEM_ARMOR_EQUIP_GOLD, 0.8f, hidden ? 0.8f : 1.1f);
     }
+
+    /** The Wardrobe's / anyone's "look at yourself": the turning copy of you (the Mirror). */
+    public static boolean wardrobeMirror(Player p) { return instance != null && instance.mirror.show(p); }
 
     /** Opens the seasonal shop; false when no season is on. */
     public static boolean wardrobeShop(Player p) {
@@ -231,6 +242,19 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
                 try { d.equipped.put(Slot.valueOf(s), eq.getString(s)); } catch (IllegalArgumentException ignored) { }
             }
             d.hidden = y.getBoolean(key + ".hidden", false);
+            d.hideOthers = y.getBoolean(key + ".hide-others", false);
+            ConfigurationSection of = y.getConfigurationSection(key + ".outfits");
+            if (of != null) for (String n : of.getKeys(false)) {
+                int i;
+                try { i = Integer.parseInt(n); } catch (NumberFormatException ex) { continue; }
+                if (i < 1 || i > OUTFITS) continue;
+                EnumMap<Slot, String> o = new EnumMap<>(Slot.class);
+                ConfigurationSection os = of.getConfigurationSection(n);
+                if (os != null) for (String sl : os.getKeys(false)) {
+                    try { o.put(Slot.valueOf(sl), os.getString(sl)); } catch (IllegalArgumentException ignored) { }
+                }
+                d.outfits.put(i, o);
+            }
             data.put(id, d);
         }
     }
@@ -239,9 +263,14 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         YamlConfiguration y = new YamlConfiguration();
         for (Map.Entry<UUID, Data> e : data.entrySet()) {
             Data d = e.getValue();
-            if (d.unlocked.isEmpty() && d.equipped.isEmpty()) continue;
+            if (d.unlocked.isEmpty() && d.equipped.isEmpty() && !d.hideOthers && d.outfits.isEmpty()) continue;
             String k = e.getKey().toString();
             if (d.hidden) y.set(k + ".hidden", true);
+            if (d.hideOthers) y.set(k + ".hide-others", true);
+            for (Map.Entry<Integer, EnumMap<Slot, String>> o : d.outfits.entrySet()) {
+                if (o.getValue().isEmpty()) { y.set(k + ".outfits." + o.getKey(), new LinkedHashMap<>()); continue; }
+                for (Map.Entry<Slot, String> q : o.getValue().entrySet()) y.set(k + ".outfits." + o.getKey() + "." + q.getKey().name(), q.getValue());
+            }
             y.set(k + ".unlocked", new ArrayList<>(d.unlocked));
             for (Map.Entry<Slot, String> q : d.equipped.entrySet()) y.set(k + ".equipped." + q.getKey().name(), q.getValue());
         }
@@ -269,6 +298,76 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         return d != null && d.hidden ? new EnumMap<>(Slot.class) : worn(id);
     }
 
+    boolean hidesOthers(Player viewer) { Data d = data.get(viewer.getUniqueId()); return d != null && d.hideOthers; }
+
+    /** After the player changes what they wear: everyone sees it, and they get a look at themselves. */
+    void changed(Player p) {
+        renderer.refresh(p);
+        mirror.outfitChanged(p);
+    }
+
+    /** Switches other players' cosmetics off / on for this viewer only. */
+    void setHideOthers(Player p, boolean off) {
+        Data d = data(p.getUniqueId());
+        if (d.hideOthers == off) return;
+        d.hideOthers = off;
+        dirty = true;
+        renderer.viewerChanged(p);
+        p.playSound(p, Sound.UI_BUTTON_CLICK, 0.6f, off ? 0.8f : 1.2f);
+        msg(p, off ? "&7You won't see other players' cosmetics now. &8(/cosmetics others to see them again)" : "&aYou see other players' cosmetics again.");
+    }
+
+    /** Saves what you wear as outfit n (1..3). */
+    void saveOutfit(Player p, int n) {
+        Data d = data(p.getUniqueId());
+        d.outfits.put(n, new EnumMap<>(d.equipped));
+        dirty = true;
+        p.playSound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.4f);
+        msg(p, "&aOutfit " + n + " saved" + (d.equipped.isEmpty() ? " (empty)." : ": &f" + describeOutfit(d.equipped)));
+    }
+
+    /** Puts on outfit n (only what you still own; an empty outfit takes everything off). */
+    boolean wearOutfit(Player p, int n) {
+        Data d = data(p.getUniqueId());
+        EnumMap<Slot, String> o = d.outfits.get(n);
+        if (o == null) { msg(p, "&7Outfit " + n + " is empty. &8Shift-click it in /cosmetics (or /cosmetics outfit " + n + " save) to save what you wear."); return false; }
+        d.equipped.clear();
+        for (Map.Entry<Slot, String> q : o.entrySet()) {
+            Cosmetic c = cosmetics.get(q.getValue());
+            if (c != null && c.slot() == q.getKey() && d.unlocked.contains(c.id())) d.equipped.put(q.getKey(), c.id());
+        }
+        d.hidden = false;
+        dirty = true;
+        changed(p);
+        p.playSound(p, Sound.ITEM_ARMOR_EQUIP_GOLD, 0.8f, 1.2f);
+        msg(p, "&aWearing outfit " + n + (d.equipped.isEmpty() ? " (nothing)." : ": &f" + describeOutfit(d.equipped)));
+        return true;
+    }
+
+    /** A random cosmetic you own in every slot (a slot you own nothing for stays empty). */
+    void randomOutfit(Player p) {
+        Data d = data(p.getUniqueId());
+        Random r = new Random();
+        boolean any = false;
+        for (Slot s : Slot.values()) {
+            List<Cosmetic> own = cosmetics.values().stream().filter(c -> c.slot() == s && d.unlocked.contains(c.id())).toList();
+            if (own.isEmpty()) { d.equipped.remove(s); continue; }
+            d.equipped.put(s, own.get(r.nextInt(own.size())).id());
+            any = true;
+        }
+        if (!any) { msg(p, "&7You don't own any cosmetics yet."); return; }
+        d.hidden = false;
+        dirty = true;
+        changed(p);
+        p.playSound(p, Sound.ENTITY_ITEM_PICKUP, 0.7f, 0.7f);
+    }
+
+    private String describeOutfit(EnumMap<Slot, String> o) {
+        List<String> names = new ArrayList<>();
+        for (String id : o.values()) { Cosmetic c = cosmetics.get(id); names.add(c == null ? id : c.name() + "&f"); }
+        return String.join("&7, &f", names);
+    }
+
     boolean showOwn() { return getConfig().getBoolean("show-own", true); }
     int resendTicks() { return Math.max(10, getConfig().getInt("resend-ticks", 40)); }
 
@@ -284,7 +383,8 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
 
     private static final int[] LIST = {12, 13, 14, 15, 16, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 39, 40, 41, 42, 43};
     private static final int[] SLOT_AT = {10, 19, 28, 37}; // HAT, NECK, BACK, BODY
-    private static final int PREV = 48, INFO = 49, NEXT = 50, TAKE_OFF = 46, SHOP = 52;
+    private static final int PREV = 48, INFO = 49, NEXT = 50, TAKE_OFF = 46, SHOP = 52, MIRROR = 47, OTHERS = 53, RANDOM = 45;
+    private static final int[] OUTFIT_AT = {3, 4, 5};
 
     static final class Menu implements InventoryHolder {
         final UUID owner; final int page; final Map<Integer, String> ids = new HashMap<>();
@@ -332,6 +432,25 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         if (page < pages - 1) inv.setItem(NEXT, button(Material.ARROW, "&eNext page"));
         if (!worn.isEmpty()) inv.setItem(TAKE_OFF, button(Material.BARRIER, "&cTake everything off"));
         inv.setItem(SHOP, shopButton(p));
+        inv.setItem(MIRROR, button(Material.ARMOR_STAND, "&b&lLook at yourself",
+            "&7A copy of you, wearing everything,", "&7turns in front of you for a few seconds.", "&8(it also shows after you change your outfit)"));
+        inv.setItem(OTHERS, d.hideOthers
+            ? button(Material.ENDER_PEARL, "&7Other players' cosmetics: &cHIDDEN", "&7You see their real armour.", "&eClick to see them again.")
+            : button(Material.ENDER_EYE, "&7Other players' cosmetics: &aSHOWN", "&eClick to hide them", "&7(only for you)."));
+        inv.setItem(RANDOM, button(Material.FIREWORK_STAR, "&dRandom outfit", "&7A random cosmetic you own", "&7in every slot."));
+        for (int i = 0; i < OUTFITS; i++) {
+            EnumMap<Slot, String> o = d.outfits.get(i + 1);
+            List<String> lore = new ArrayList<>();
+            if (o == null) lore.add("&8Empty.");
+            else if (o.isEmpty()) lore.add("&7Nothing on.");
+            else for (Map.Entry<Slot, String> q : o.entrySet()) { Cosmetic c = cosmetics.get(q.getValue()); lore.add("&7" + q.getKey().label + ": &f" + (c == null ? q.getValue() : c.name())); }
+            lore.add("");
+            if (o != null) lore.add("&eClick to wear it.");
+            lore.add("&eShift-click to save what you wear now.");
+            ItemStack it = button(o == null ? Material.GRAY_DYE : Material.LIME_DYE, "&6Outfit " + (i + 1), lore.toArray(new String[0]));
+            it.setAmount(i + 1);
+            inv.setItem(OUTFIT_AT[i], it);
+        }
         p.openInventory(inv);
     }
 
@@ -434,7 +553,7 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         if (c.id().equals(d.equipped.get(c.slot()))) d.equipped.remove(c.slot());
         else d.equipped.put(c.slot(), c.id());
         dirty = true;
-        renderer.refresh(p);
+        changed(p);
         p.playSound(p, Sound.ITEM_ARMOR_EQUIP_GOLD, 0.8f, 1.1f);
     }
 
@@ -444,7 +563,7 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         if (!any) return;
         if (s == null) d.equipped.clear(); else d.equipped.remove(s);
         dirty = true;
-        renderer.refresh(p);
+        changed(p);
         p.playSound(p, Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 0.8f);
     }
 
@@ -489,13 +608,20 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         if (raw == PREV) { openMenu(p, m.page - 1); return; }
         if (raw == SHOP) { if (seasons.current() != null) openShop(p); return; }
         if (raw == NEXT) { openMenu(p, m.page + 1); return; }
+        if (raw == MIRROR) { p.closeInventory(); mirror.show(p); return; }
+        if (raw == OTHERS) { setHideOthers(p, !d.hideOthers); openMenu(p, m.page); return; }
+        if (raw == RANDOM) { randomOutfit(p); openMenu(p, m.page); return; }
+        for (int i = 0; i < OUTFITS; i++) if (raw == OUTFIT_AT[i]) {
+            if (e.isShiftClick()) saveOutfit(p, i + 1); else wearOutfit(p, i + 1);
+            openMenu(p, m.page); return;
+        }
         if (raw == TAKE_OFF && !d.equipped.isEmpty()) {
-            d.equipped.clear(); dirty = true; renderer.refresh(p);
+            d.equipped.clear(); dirty = true; changed(p);
             p.playSound(p, Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 0.8f);
             openMenu(p, m.page); return;
         }
         for (Slot s : Slot.values()) if (raw == SLOT_AT[s.ordinal()] && d.equipped.remove(s) != null) {
-            dirty = true; renderer.refresh(p);
+            dirty = true; changed(p);
             p.playSound(p, Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 0.8f);
             openMenu(p, m.page); return;
         }
@@ -512,7 +638,7 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         if (id.equals(d.equipped.get(c.slot()))) d.equipped.remove(c.slot());
         else d.equipped.put(c.slot(), id);
         dirty = true;
-        renderer.refresh(p);
+        changed(p);
         p.playSound(p, Sound.ITEM_ARMOR_EQUIP_GOLD, 0.8f, 1.1f);
         openMenu(p, m.page);
     }
@@ -535,6 +661,7 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         if (cmd.getName().equalsIgnoreCase("cosmetics") || !admin) {
             if (sender instanceof Player p) {
                 try {
+                    if (args.length > 0 && playerSub(p, args)) return true;
                     boolean shop = args.length > 0 && args[0].equalsIgnoreCase("shop");
                     if (forms.use(p) && (shop ? forms.shop(p) : forms.home(p))) return true; // Bedrock: native menus
                     boolean all = args.length > 0 && args[0].equalsIgnoreCase("all");
@@ -552,6 +679,8 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
             else msg(sender, "&cOnly players can open the cosmetics menu.");
             return true;
         }
+        if (args.length > 0 && sender instanceof Player ap && !List.of("unlock", "lock", "list", "reload", "season", "tokens", "shop").contains(args[0].toLowerCase(Locale.ROOT))
+                && playerSub(ap, args)) return true;
         if (args.length == 0) { if (sender instanceof Player p) { if (!(forms.use(p) && forms.home(p))) openMenu(p, 0); return true; } usage(sender); return true; }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "shop" -> { if (sender instanceof Player p) openShop(p); }
@@ -622,6 +751,49 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
         return true;
     }
 
+    /** /cosmetics mirror | others [on|off] | outfit <1-3> [save] | random | help. True = handled. */
+    private boolean playerSub(Player p, String[] args) {
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "mirror", "view", "look", "preview", "me" -> { mirror.show(p); return true; }
+            case "others", "hideothers", "showothers" -> {
+                Data d = data(p.getUniqueId());
+                boolean off = args.length > 1 ? args[1].equalsIgnoreCase("off") || args[1].equalsIgnoreCase("hide")
+                        : args[0].equalsIgnoreCase("hideothers") || (!args[0].equalsIgnoreCase("showothers") && !d.hideOthers);
+                setHideOthers(p, off);
+                return true;
+            }
+            case "outfit", "outfits" -> {
+                if (args.length < 2) {
+                    Data d = data(p.getUniqueId());
+                    for (int i = 1; i <= OUTFITS; i++) {
+                        EnumMap<Slot, String> o = d.outfits.get(i);
+                        msg(p, "&6Outfit " + i + ": &f" + (o == null ? "&8empty" : o.isEmpty() ? "nothing on" : describeOutfit(o)));
+                    }
+                    msg(p, "&7/cosmetics outfit <1-" + OUTFITS + "> &8to wear one, &7/cosmetics outfit <n> save &8to save what you wear.");
+                    return true;
+                }
+                int n;
+                try { n = Integer.parseInt(args[1]); } catch (NumberFormatException ex) { n = -1; }
+                if (n < 1 || n > OUTFITS) { msg(p, "&cOutfits are 1 to " + OUTFITS + "."); return true; }
+                if (args.length > 2 && args[2].equalsIgnoreCase("save")) saveOutfit(p, n);
+                else if (args.length > 2 && args[2].equalsIgnoreCase("clear")) { data(p.getUniqueId()).outfits.remove(n); dirty = true; msg(p, "&7Outfit " + n + " cleared."); }
+                else wearOutfit(p, n);
+                return true;
+            }
+            case "random" -> { randomOutfit(p); return true; }
+            case "help" -> {
+                msg(p, "&6/cosmetics &7- your wardrobe");
+                msg(p, "&6/cosmetics mirror &7- see yourself in what you wear");
+                msg(p, "&6/cosmetics outfit <1-" + OUTFITS + "> [save] &7- saved outfits");
+                msg(p, "&6/cosmetics random &7- a random outfit from what you own");
+                msg(p, "&6/cosmetics others &7- hide / show other players' cosmetics (only for you)");
+                msg(p, "&6/cosmetics shop &7- the Seasonal Shop");
+                return true;
+            }
+            default -> { return false; }
+        }
+    }
+
     private static String describe(Collection<String> ids) { return ids.isEmpty() ? "none" : String.join(", ", ids); }
 
     private void usage(CommandSender s) {
@@ -645,7 +817,16 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-        if (cmd.getName().equalsIgnoreCase("cosmetics") || !sender.hasPermission("faultlinecosmetics.admin")) return List.of();
+        if (cmd.getName().equalsIgnoreCase("cosmetics") || !sender.hasPermission("faultlinecosmetics.admin")) {
+            List<String> o = new ArrayList<>();
+            if (args.length == 1) o.addAll(List.of("mirror", "outfit", "random", "others", "shop", "all", "help"));
+            else if (args.length == 2 && args[0].equalsIgnoreCase("outfit")) for (int i = 1; i <= OUTFITS; i++) o.add(String.valueOf(i));
+            else if (args.length == 3 && args[0].equalsIgnoreCase("outfit")) o.addAll(List.of("save", "clear"));
+            else if (args.length == 2 && args[0].equalsIgnoreCase("others")) o.addAll(List.of("on", "off"));
+            String last = args[args.length - 1].toLowerCase(Locale.ROOT);
+            o.removeIf(x -> !x.startsWith(last));
+            return o;
+        }
         List<String> opts = new ArrayList<>();
         if (args.length == 1) opts.addAll(List.of("unlock", "lock", "list", "reload", "season", "tokens", "shop"));
         else if (args.length == 2 && args[0].equalsIgnoreCase("season")) { opts.addAll(seasons.seasons.keySet()); opts.add("off"); opts.add("auto"); }

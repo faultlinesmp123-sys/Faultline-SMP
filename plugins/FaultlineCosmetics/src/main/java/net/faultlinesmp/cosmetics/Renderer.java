@@ -59,7 +59,8 @@ final class Renderer implements Listener {
     private final FaultlineCosmetics plugin;
     private final NamespacedKey tag;
     private final Map<UUID, EnumMap<Slot, ItemDisplay>> displays = new HashMap<>();
-    private final Map<UUID, float[]> lastPose = new HashMap<>();  // yaw, sneaking, scale: skip unchanged transforms
+    private final Map<UUID, float[]> lastPose = new HashMap<>();
+    private final Set<UUID> maskedNow = new HashSet<>();     // went invisible / shrouded: their cosmetics are off  // yaw, sneaking, scale: skip unchanged transforms
     private BukkitTask tick, resend;
     private Object floodgate, geyser;
     private Method floodgateCheck, geyserCheck;
@@ -116,7 +117,7 @@ final class Renderer implements Listener {
     }
 
     /** The item a viewer is shown in the wearer's armor slot. Geyser matches its item model to the Bedrock mapping. */
-    private static ItemStack fakeItem(Cosmetic c) {
+    static ItemStack fakeItem(Cosmetic c) {
         ItemStack it = new ItemStack(Material.PAPER);
         ItemMeta im = it.getItemMeta();
         im.setItemModel(c.slot() == Slot.BODY ? c.icon() : c.worn());
@@ -130,22 +131,55 @@ final class Renderer implements Listener {
         return it;
     }
 
+    /** An elytra (or anything that glides) in the chest slot: a BODY cosmetic over it would hide the wings in flight. */
+    static boolean glider(ItemStack it) {
+        if (it == null || it.getType().isAir()) return false;
+        if (it.getType() == Material.ELYTRA) return true;
+        try { return it.hasData(io.papermc.paper.datacomponent.DataComponentTypes.GLIDER); } catch (Throwable t) { return false; }
+    }
+
+    /** Invisible (potions, outlaws) or shrouded: a cosmetic would float in the air and give away who it is. */
+    static boolean masked(Player p) {
+        return p.hasPotionEffect(PotionEffectType.INVISIBILITY) || p.hasMetadata("faultline_shrouded") || p.getGameMode() == GameMode.SPECTATOR;
+    }
+
+    /** What others are shown on this wearer right now. */
+    EnumMap<Slot, Cosmetic> shownNow(Player wearer) {
+        return masked(wearer) ? new EnumMap<>(Slot.class) : plugin.shown(wearer.getUniqueId());
+    }
+
     /** Shows one viewer what the wearer has on. */
     private void sendFakes(Player wearer, Player viewer, EnumMap<Slot, Cosmetic> worn) {
-        if (viewer.equals(wearer) || worn.isEmpty() || !viewer.canSee(wearer)) return;
+        if (viewer.equals(wearer) || worn.isEmpty() || !viewer.canSee(wearer) || plugin.hidesOthers(viewer)) return;
         boolean bedrock = isBedrock(viewer);
+        boolean wings = glider(wearer.getEquipment().getItem(EquipmentSlot.CHEST));
         Map<EquipmentSlot, ItemStack> items = new EnumMap<>(EquipmentSlot.class);
         for (Map.Entry<Slot, Cosmetic> e : worn.entrySet()) {
             Slot s = e.getKey();
+            if (s == Slot.BODY && wings) { items.put(EquipmentSlot.CHEST, wearer.getEquipment().getItem(EquipmentSlot.CHEST)); continue; }
             if (s == Slot.HAT || s == Slot.BODY || bedrock) items.put(fakeSlot(s), fakeItem(e.getValue()));
         }
         if (!items.isEmpty()) viewer.sendEquipmentChange(wearer, items);
     }
 
     void sendFakes(Player wearer) {
-        EnumMap<Slot, Cosmetic> worn = plugin.shown(wearer.getUniqueId());
+        EnumMap<Slot, Cosmetic> worn = shownNow(wearer);
         if (worn.isEmpty()) return;
         for (Player v : wearer.getTrackedBy()) sendFakes(wearer, v, worn);
+    }
+
+    /** One viewer switched other players' cosmetics off / on: their real armour (or the cosmetics) again, for that viewer only. */
+    void viewerChanged(Player viewer) {
+        boolean off = plugin.hidesOthers(viewer);
+        for (Player w : Bukkit.getOnlinePlayers()) {
+            if (w.equals(viewer)) continue;
+            if (off) {
+                Map<EquipmentSlot, ItemStack> real = new EnumMap<>(EquipmentSlot.class);
+                for (Slot s : Slot.values()) real.put(fakeSlot(s), w.getEquipment().getItem(fakeSlot(s)));
+                if (viewer.canSee(w)) viewer.sendEquipmentChange(w, real);
+            } else sendFakes(w, viewer, shownNow(w));
+            syncVisibility(w);
+        }
     }
 
     /** Puts the wearer's real armor back on for everyone watching (for slots that are no longer faked). */
@@ -158,7 +192,8 @@ final class Renderer implements Listener {
 
     /** Re-applies everything for a wearer: call after they change what they wear. */
     void refresh(Player wearer) {
-        EnumMap<Slot, Cosmetic> worn = plugin.shown(wearer.getUniqueId());
+        EnumMap<Slot, Cosmetic> worn = shownNow(wearer);
+        if (masked(wearer)) maskedNow.add(wearer.getUniqueId()); else maskedNow.remove(wearer.getUniqueId());
         EnumSet<Slot> off = EnumSet.allOf(Slot.class);
         off.removeAll(worn.keySet());
         restore(wearer, off);
@@ -185,7 +220,8 @@ final class Renderer implements Listener {
 
     private void tick() {
         for (Player p : Bukkit.getOnlinePlayers()) {
-            EnumMap<Slot, Cosmetic> worn = plugin.shown(p.getUniqueId());
+            if (masked(p) != maskedNow.contains(p.getUniqueId())) refresh(p); // turned invisible / visible: armour back / cosmetics back
+            EnumMap<Slot, Cosmetic> worn = shownNow(p);
             worn.keySet().removeIf(s -> s != Slot.NECK && s != Slot.BACK);
             if (worn.isEmpty() || hidden(p)) { removeDisplays(p.getUniqueId()); continue; }
             EnumMap<Slot, ItemDisplay> mine = displays.computeIfAbsent(p.getUniqueId(), k -> new EnumMap<>(Slot.class));
@@ -221,7 +257,7 @@ final class Renderer implements Listener {
     }
 
     /** Model center (8,8,8) on the torso center, facing the body's direction, leaning when sneaking. */
-    private static Transformation pose(float bodyYaw, boolean sneaking, float scale) {
+    static Transformation pose(float bodyYaw, boolean sneaking, float scale) {
         float yawRad = (float) Math.toRadians(bodyYaw);
         Vector3f center = sneaking
             ? new Vector3f(0, NECK_SNEAK_Y - 6 * PX * (float) Math.cos(SNEAK_TILT), -6 * PX * (float) Math.sin(SNEAK_TILT))
@@ -253,7 +289,7 @@ final class Renderer implements Listener {
 
     private boolean shouldSee(Player viewer, Player wearer) {
         if (viewer.equals(wearer)) return plugin.showOwn();
-        return !isBedrock(viewer) && viewer.canSee(wearer);
+        return !isBedrock(viewer) && viewer.canSee(wearer) && !plugin.hidesOthers(viewer);
     }
 
     /** Hides/shows a wearer's displays per viewer (Bedrock viewers, vanished players, show-own). */
@@ -296,7 +332,7 @@ final class Renderer implements Listener {
     public void onTrack(PlayerTrackEntityEvent e) {
         if (!(e.getEntity() instanceof Player wearer)) return;
         Player viewer = e.getPlayer();
-        later(viewer, 2, () -> { if (wearer.isOnline()) sendFakes(wearer, viewer, plugin.shown(wearer.getUniqueId())); });
+        later(viewer, 2, () -> { if (wearer.isOnline()) sendFakes(wearer, viewer, shownNow(wearer)); });
     }
 
     @EventHandler
@@ -315,5 +351,5 @@ final class Renderer implements Listener {
     public void onWorld(PlayerChangedWorldEvent e) { later(e.getPlayer(), 5, () -> refresh(e.getPlayer())); }
 
     @EventHandler
-    public void onQuit(PlayerQuitEvent e) { removeDisplays(e.getPlayer().getUniqueId()); }
+    public void onQuit(PlayerQuitEvent e) { removeDisplays(e.getPlayer().getUniqueId()); maskedNow.remove(e.getPlayer().getUniqueId()); }
 }

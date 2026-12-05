@@ -4680,6 +4680,19 @@ Notes:
   Slowness I 1.5 s, knockback 0.5), Disengage arrow 3 (6), Call to Arms = ONE soldier, cap 3 (6); the War Horn every 30 s (15) =
   Speed I 4 s only (`war-horn-strength` false brings back Strength); Shieldbearers block `shield-block-chance` 0.5 of frontal
   arrows (all); Shieldbearers / Wither Brutes carry wooden swords. These units are shared, so Skeleton Raids are easier too.
+- **Cosmetics: the Mirror, outfits, audit (Cosmetics, Items; same 2.0.0)**: you can't see your own HAT / BODY (fake armour is never
+  sent to the wearer), so `Cosmetics/Mirror.java` (`mirror:` enabled / on-change / seconds 12 / spin-degrees-per-tick 2.2): a MANNEQUIN
+  (tag `faultline_cosmetic_mirror`, `setVisibleByDefault(false)` + shown only to its owner) with your skin, real armour and every
+  cosmetic (HAT / BODY as the same `Renderer.fakeItem` equipment, NECK / BACK as ItemDisplays posed with `Renderer.pose`; Bedrock
+  owners get the LEGS / FEET stand-ins) appears 2.6 blocks in front of you and turns; re-dressed every 10 ticks; gone after 12 s,
+  14 blocks away, another world, or a click. Shown when you CLOSE a cosmetics menu after changing your outfit (`changed()` ->
+  `outfitChanged`; switching Wardrobe tabs waits for the last close; Bedrock forms / commands show it at once), `/cosmetics mirror`,
+  the menu's armor stand, the Wardrobe's slot 26 (`wardrobeMirror`). OUTFITS: 3 saved (`Data.outfits`, players.yml `outfits.N.SLOT`;
+  menu slots 3-5 click = wear, shift = save; `/cosmetics outfit <1-3> [save|clear]`), RANDOM outfit (slot 45, `/cosmetics random`),
+  HIDE OTHERS (`hide-others`, slot 53, `/cosmetics others [on|off]`: that viewer gets everyone's real armour, no displays;
+  `Renderer.viewerChanged`), Bedrock home form has all four. AUDIT FIXES (`Renderer`): a BODY cosmetic over an ELYTRA hid the wings in
+  flight (`glider()` = real chestplate shown instead); cosmetics on an INVISIBLE / shrouded / spectator wearer (`masked`) floated in the
+  air and gave anonymous outlaws away: nothing is shown and their real armour goes back (state change caught in `tick`, `maskedNow`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.
@@ -4791,7 +4804,7 @@ stand-ins, models or effects. A yes is cached; a no is re-asked after 5 s. What 
 - Drawing: HAT/BODY = a fake helmet/chestplate sent to other players (BODY uses an equipment asset `faultline:<id>`).
   NECK/BACK = an ItemDisplay following the torso for Java viewers; Bedrock viewers get a fake LEGS/FEET item that the
   Bedrock pack draws on the body bone instead. Fake armor is never sent to the wearer (it would land in their own slots),
-  so a player can't see their own Hat/Body cosmetic in third person.
+  so a player can't see their own Hat/Body cosmetic in third person (the Mirror shows them).
 - Art comes from `tools/cosmetics_assets.py <java-out> <bedrock-out> --preview tools/previews`. Merge the Java output into
   `FaultlineSMP.zip` (and update the hash). The Bedrock output lives in `bedrock/`: `FaultlineCosmetics.mcpack` goes in
   `plugins/Geyser-Spigot/packs/`, `faultline_cosmetics_mappings.json` in `plugins/Geyser-Spigot/custom_mappings/`

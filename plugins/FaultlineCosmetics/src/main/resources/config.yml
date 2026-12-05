@@ -134,3 +134,11 @@ resend-ticks: 40
 
 # Bedrock players get /cosmetics as native menus (Floodgate/Geyser forms) instead of the chest menu.
 bedrock-forms: true
+
+# The Mirror: a copy of you (skin, armour, every cosmetic) turns in front of you, seen only by you, so you can see your
+# own hat and body cosmetics. Shows when you close a cosmetics menu after changing your outfit, or with /cosmetics mirror.
+mirror:
+  enabled: true
+  on-change: true
+  seconds: 12
+  spin-degrees-per-tick: 2.2

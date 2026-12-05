@@ -57,7 +57,7 @@ final class Wardrobe implements Listener {
     static final String[] TABS = {"accessories", "hat", "neck", "back", "body"};
     static final String[] TAB_NAMES = {"Accessories", "Hat", "Neck", "Back", "Body"};
     static final int[] TAB_AT = {0, 9, 18, 27, 36};
-    static final int TAKE_ALL = 45, UP = 2, DOWN = 47, EYE = 8, SHOP = 17, HELP = 53;
+    static final int TAKE_ALL = 45, UP = 2, DOWN = 47, EYE = 8, SHOP = 17, HELP = 53, MIRROR = 26;
     static final int[] LIST = {1, 10, 19, 28, 37, 46};
     static final int[] ARMOR = {3, 12, 21, 30};
     static final EquipmentSlot[] ARMOR_SLOT = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
@@ -154,6 +154,9 @@ final class Wardrobe implements Listener {
         inv.setItem(SHOP, button(bedrock ? Material.EMERALD : Material.PAPER, bedrock, ChatColor.GOLD + "Seasonal Shop",
                 ChatColor.GRAY + "Halloween and Winter cosmetics,", ChatColor.GRAY + "bought with that season's tokens."));
         inv.setItem(TAKE_ALL, button(bedrock ? Material.BARRIER : Material.PAPER, bedrock, ChatColor.RED + "Take every cosmetic off"));
+        if (cos) inv.setItem(MIRROR, button(Material.ARMOR_STAND, true, ChatColor.AQUA + "" + ChatColor.BOLD + "Look at yourself",
+                ChatColor.GRAY + "A copy of you, wearing everything,", ChatColor.GRAY + "turns in front of you for a few seconds.",
+                ChatColor.DARK_GRAY + "(it also shows when you close this", ChatColor.DARK_GRAY + "after changing your cosmetics)"));
         inv.setItem(HELP, button(bedrock ? Material.BOOK : Material.PAPER, bedrock, ChatColor.GOLD + "The Wardrobe",
                 ChatColor.GRAY + "Left: your 3 accessories, and your", ChatColor.GRAY + "cosmetics by slot (the tabs).",
                 ChatColor.GRAY + "Middle: your armour; put pieces on", ChatColor.GRAY + "and take them off here.",
@@ -262,6 +265,7 @@ final class Wardrobe implements Listener {
         if (slot == DOWN && m.tab > 0) { m.scroll += 3; click(p); fill(p, m); return; }
         if (slot == EYE && Cosmetics.present()) { Cosmetics.setHidden(p, !Cosmetics.hidden(p.getUniqueId())); fill(p, m); return; }
         if (slot == TAKE_ALL && Cosmetics.present()) { Cosmetics.takeOff(p, null); fill(p, m); return; }
+        if (slot == MIRROR && Cosmetics.present()) { saveAccessories(p, m); p.closeInventory(); Cosmetics.mirror(p); return; }
         if (slot == SHOP && Cosmetics.present()) {
             saveAccessories(p, m);
             if (!Cosmetics.shop(p)) {
@@ -481,5 +485,6 @@ final class Wardrobe implements Listener {
         static boolean hidden(UUID id) { return Boolean.TRUE.equals(call("wardrobeHidden", new Class<?>[]{UUID.class}, id)); }
         static void setHidden(Player p, boolean h) { call("wardrobeSetHidden", new Class<?>[]{Player.class, boolean.class}, p, h); }
         static boolean shop(Player p) { return Boolean.TRUE.equals(call("wardrobeShop", new Class<?>[]{Player.class}, p)); }
+        static boolean mirror(Player p) { return Boolean.TRUE.equals(call("wardrobeMirror", new Class<?>[]{Player.class}, p)); }
     }
 }

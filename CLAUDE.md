@@ -4759,6 +4759,11 @@ Notes:
   a NATURAL / PATROL / REINFORCEMENTS phantom spawn outside the Farlands (`Farlands.in`) is cancelled at LOWEST; plugin
   phantoms (vultures, snow owls, cinder wraiths, bosses: CUSTOM / eggs / commands) aren't touched. Storm Phantoms (WildMobs,
   natural phantoms in the sky isles) no longer appear.
+- **Broken YAML took two plugins down (Kingdoms, Index; same 2.0.0)**: the `/grace` usage line in Kingdoms' plugin.yml had an
+  unquoted `: ` (whole plugin.yml unreadable = FaultlineKingdoms didn't load: no factions, PvP rules, tab prefixes), and the
+  Kraken entry in index.yml had an unescaped `'` (Kraken's) inside a single-quoted string (the Index's entries didn't load).
+  Both fixed. RULE: before a release, parse every .yml inside the built jar (unzip `bundled/*.jar`, `yaml.safe_load` each):
+  quote any value containing `: `, and write `''` for an apostrophe inside '...'.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

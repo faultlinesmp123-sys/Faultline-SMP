@@ -18,7 +18,8 @@ commands:
   mapboard:
     description: Map Boards (admins) - list, give <overworld|nether|depths>, remove <id>, redraw
   hide:
-    description: Outlaws - show yourself as a normal player again (tab list, name, skin, your own armour), or hide again
+    description: Outlaws - /hide vanish (you start hidden), /hide off show yourself, /hide shroud hide deeper, /hide status
+    aliases: [unhide, outlaw]
   ability:
     description: Your ability (admins - list, remove, give)
     aliases: [abilities]

@@ -2188,6 +2188,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDuneFight(EntityDamageByEntityEvent event) {
+        if (event.getEntity().getScoreboardTags().contains(VULTURE_TAG)) birdHit(event.getEntity().getUniqueId()); // it flinches
         if (dune == null) return;
         Player attacker = event.getDamager() instanceof Player p ? p
                 : event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player s ? s : null;
@@ -2306,15 +2307,13 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         double health = wild ? getConfig().getDouble("vultures.health", 14) : dcfg("vulture-health", 14); // the worm's own use dune.vulture-health
         if (hp != null) { hp.setBaseValue(health); v.setHealth(Math.min(health, hp.getValue())); }
         v.setAnchorLocation(at.clone()); // circle over where they appear (not wherever the game decides)
-        // they used to be plain phantoms with a hidden name: now a real bird, with flapping wings
-        boolean owl = "Snow Owl".equals(name);
+        // 2.0: a JOINTED RIG (body, head, two-piece wings, tail, talons; tools/bird_models.py), not a two-frame flip-book
         hideForGood(v);
-        float s = (float) getConfig().getDouble("vultures.model-scale", 1.3);
-        ItemDisplay look = spawnDisplay(v.getLocation(), owl ? "snow_owl_up" : "vulture_up", s, 2, Display.Billboard.FIXED);
-        look.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
-        look.setViewRange(6f);
-        birds.put(v.getUniqueId(), new Bird(v, look, owl ? "snow_owl" : "vulture", s));
-        proxy(v, look, EntityType.PHANTOM, 1.0); // Bedrock players (who can't see models) see a plain phantom
+        double ms = getConfig().getDouble("vultures.model-scale", 1.0);
+        float s = (float) (Math.abs(ms - 1.3) < 1e-9 ? 1.0 : ms); // the rig is bigger than the old model: an old 1.3 reads as 1.0
+        BirdRig rig = new BirdRig(this, v, BirdRig.of(name), s);
+        birds.put(v.getUniqueId(), new Bird(v, rig));
+        proxy(v, rig.main(), EntityType.PHANTOM, 1.0); // Bedrock players (who can't see models) see a plain phantom
         return v;
     }
 
@@ -2322,32 +2321,27 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         return (ok ? ChatColor.GREEN + " \u2714 " : ChatColor.RED + " \u2716 ") + ChatColor.GRAY + what;
     }
 
-    /** A Vulture or Snow Owl's model, riding along with its (invisible) phantom. */
+    /** A Vulture / Snow Owl / Cinder Wraith: its (invisible) phantom and the rig drawn on it. */
     static final class Bird {
-        final org.bukkit.entity.Phantom body; final ItemDisplay look; final String model; final float scale; boolean up;
-        Bird(org.bukkit.entity.Phantom body, ItemDisplay look, String model, float scale) { this.body = body; this.look = look; this.model = model; this.scale = scale; }
+        final org.bukkit.entity.Phantom body; final BirdRig rig;
+        Bird(org.bukkit.entity.Phantom body, BirdRig rig) { this.body = body; this.rig = rig; }
     }
     private final Map<UUID, Bird> birds = new HashMap<>();
-    private int birdTicks;
 
-    /** Every tick: each bird's model follows its phantom, faces where it flies, and flaps. */
+    /** Every tick: each rig follows its phantom; a dead one folds and falls out of the sky first. */
     private void birdTick() {
-        birdTicks++;
         for (Iterator<Bird> it = birds.values().iterator(); it.hasNext(); ) {
             Bird b = it.next();
-            if (!b.body.isValid() || b.body.isDead()) { if (b.look.isValid()) b.look.remove(); it.remove(); continue; }
-            if (!b.look.isValid()) { b.body.remove(); it.remove(); continue; }
-            Location at = b.body.getLocation();
-            float yaw = at.getYaw(), pitch = at.getPitch();
-            at.setYaw(0); at.setPitch(0);
-            b.look.teleport(at.add(0, 0.25, 0));
-            b.look.setInterpolationDelay(0);
-            b.look.setTransformation(new Transformation(new Vector3f(),
-                    new Quaternionf().rotateY((float) Math.toRadians(-yaw)).rotateX((float) Math.toRadians(pitch)).mul(facing(0)), // BUG FIX: they flew tail-first
-                    new Vector3f(b.scale, b.scale, b.scale), new Quaternionf()));
-            if (birdTicks % 5 == 0) { b.up = !b.up; b.look.setItemStack(modelItem(b.model + (b.up ? "_up" : "_down"))); }
+            if (b.body.isDead() && !b.rig.dying()) b.rig.die();
+            else if (!b.body.isValid() && !b.rig.dying()) { b.rig.remove(); it.remove(); continue; }
+            boolean alive;
+            try { alive = b.rig.tick(); } catch (RuntimeException ex) { b.rig.remove(); if (b.body.isValid()) b.body.remove(); it.remove(); throw ex; }
+            if (!alive) { if (b.body.isValid() && !b.body.isDead()) b.body.remove(); it.remove(); }
         }
     }
+
+    /** A bird was hit: it flinches. */
+    void birdHit(UUID id) { Bird b = birds.get(id); if (b != null) b.rig.hit(); }
 
     /** Every 20 seconds: a chance for Vultures to show up over each player out in a desert. */
     private void vultureSpawnTick() {

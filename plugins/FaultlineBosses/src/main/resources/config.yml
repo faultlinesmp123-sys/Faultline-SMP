@@ -288,7 +288,7 @@ dune:
 
 # Wild Vultures over deserts and badlands (Snow Owls over the snow): every 20 s per player out there.
 vultures:
-  model-scale: 1.3
+  model-scale: 1.0
   enabled: true
   chance: 0.1
   sandstorm-chance: 0.5

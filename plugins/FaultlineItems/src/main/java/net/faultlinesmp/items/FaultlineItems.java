@@ -488,7 +488,9 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new SerialCraft(this), this); // 2.0: serialed items fit our recipes again
         { Engineer en = new Engineer(this, abilities); abilities.engineer = en; getServer().getPluginManager().registerEvents(en, this); } // 2.0: turrets, walls, fast building
         getServer().getPluginManager().registerEvents(abilities, this);
-        for (String c : new String[]{"adminmenu", "ability", "hide"}) if (getCommand(c) != null) { getCommand(c).setExecutor(abilities); getCommand(c).setTabCompleter(abilities); }
+        hiding = new Hiding(this); // 2.0: /hide for outlaws (hidden automatically), Shadow Sense, Hush, Exposed bar
+        if (getCommand("hide") != null) { getCommand("hide").setExecutor(hiding); getCommand("hide").setTabCompleter(hiding); }
+        for (String c : new String[]{"adminmenu", "ability"}) if (getCommand(c) != null) { getCommand(c).setExecutor(abilities); getCommand(c).setTabCompleter(abilities); }
         shroud = new Shroud(this); // 2.0: outlaws out of tab / commands, and /shroud (chat + Discord as ???)
         if (getCommand("shroud") != null) { getCommand("shroud").setExecutor(shroud); getCommand("shroud").setTabCompleter(shroud); }
         getServer().getPluginManager().registerEvents(new GlideGuard(this), this); // 1.3.40: no gliding without an elytra
@@ -791,6 +793,7 @@ public final class FaultlineItems extends JavaPlugin {
         if (wildMobs != null) wildMobs.shutdown();
         if (outerRim != null) outerRim.shutdown();
         if (shroud != null) try { shroud.disable(); } catch (RuntimeException ignored) { }
+        if (hiding != null) try { hiding.disable(); } catch (RuntimeException ignored) { }
         if (abilities != null) try { abilities.disable(); } catch (RuntimeException ignored) { }
         if (legendary != null) try { legendary.disable(); } catch (RuntimeException ignored) { }
         if (worldBlock != null) try { worldBlock.disable(); } catch (RuntimeException ignored) { }
@@ -1102,6 +1105,7 @@ public final class FaultlineItems extends JavaPlugin {
     CombatTag combatTag;
     Truce truce;
     Abilities abilities;
+    Hiding hiding;
     OutlawMirror outlawMirror;
     MapBoard mapBoard;
     Shroud shroud;

@@ -76,6 +76,9 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
 
     private boolean outlaw(Player p) { return plugin.abilities != null && plugin.abilities.outlaw(p); }
 
+    /** Kept in the shroud by the owner (can't come out). */
+    boolean isForced(Player p) { return p != null && forced.contains(p.getUniqueId()); }
+
     /** Shrouded right now (and still allowed to be). */
     boolean is(Player p) { return p != null && on.contains(p.getUniqueId()) && enabled() && (outlaw(p) || owner(p)); }
 
@@ -105,7 +108,9 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
 
     void toggle(Player p) {
         if (!enabled()) { p.sendMessage(ChatColor.GRAY + "The shroud is turned off on this server."); return; }
-        if (!outlaw(p) && !owner(p)) { p.sendMessage(ChatColor.GRAY + "Only outlaws can shroud themselves."); return; }
+        if (!outlaw(p) && !owner(p) && plugin.abilities != null && plugin.abilities.outlawHolder(p) && plugin.abilities.isOpen(p.getUniqueId())
+                && plugin.hiding != null && !on.contains(p.getUniqueId())) plugin.hiding.hide(p, false); // /shroud while showing = hide first
+        if (!outlaw(p) && !owner(p)) { p.sendMessage(ChatColor.GRAY + "Only hidden outlaws can shroud themselves" + (plugin.abilities != null && plugin.abilities.outlawHolder(p) ? " (you're in a faction)." : ".")); return; }
         if (forced.contains(p.getUniqueId())) { p.sendMessage(ChatColor.DARK_PURPLE + "You're kept in the shroud by an admin."); return; }
         set(p, !on.contains(p.getUniqueId()));
     }
@@ -128,10 +133,11 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
         else if (p.hasMetadata(META)) p.removeMetadata(META, plugin);
         for (Player o : Bukkit.getOnlinePlayers()) if (!o.equals(p)) list(o, p, !(unlist && !sees(o)));
         Team t = team();
+        boolean tagless = hid || outlaw(p) && p.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
         if (t != null) {
             boolean in = t.hasEntry(p.getName());
-            if (hid && !in && Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(p.getName()) == null) t.addEntry(p.getName());
-            else if (!hid && in) t.removeEntry(p.getName());
+            if (tagless && !in && Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(p.getName()) == null) t.addEntry(p.getName());
+            else if (!tagless && in) t.removeEntry(p.getName());
         }
     }
 

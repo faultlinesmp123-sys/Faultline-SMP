@@ -42,8 +42,29 @@ final class FlatWorld implements Listener {
         world.getWorldBorder().setCenter(0.5, 0.5);
         world.getWorldBorder().setSize(plugin.getConfig().getDouble("flat-world.border-size", HALF * 2.0));
         world.setSpawnLocation(0, GROUND + 1, 0);
-        world.setSpawnFlags(false, false);                   // no monsters, no animals
+        // NO setSpawnFlags(false, false) here: on 26.x it reached EVERY world (no mobs spawned in the Overworld). onSpawn
+        // below already stops natural spawns in this world; spawning is switched back on everywhere it was cut off.
+        respawnMobs(world);
+        for (World w : Bukkit.getWorlds()) if (w.getEnvironment() == World.Environment.NORMAL && !w.equals(world)) respawnMobs(w);
         plugin.getLogger().info("[Flat] " + NAME + " is up: flat at y " + GROUND + ", border +-" + HALF + ", admins only (/fworld flat).");
+    }
+
+    /** Monster + animal spawning on, and the mob spawning game rule back on, if something switched them off. */
+    @SuppressWarnings({"deprecation", "removal"})
+    private void respawnMobs(World w) {
+        try {
+            if (!w.getAllowMonsters() || !w.getAllowAnimals()) {
+                w.setSpawnFlags(true, true);
+                plugin.getLogger().warning("[Flat] mob spawning was OFF in " + w.getName() + ": switched back on");
+            }
+        } catch (Throwable ignored) { }
+        try {
+            Boolean rule = w.getGameRuleValue(org.bukkit.GameRule.DO_MOB_SPAWNING);
+            if (Boolean.FALSE.equals(rule)) {
+                w.setGameRule(org.bukkit.GameRule.DO_MOB_SPAWNING, true);
+                plugin.getLogger().warning("[Flat] the mob spawning game rule was OFF in " + w.getName() + ": switched back on");
+            }
+        } catch (Throwable ignored) { }
     }
 
     World world() { return world; }

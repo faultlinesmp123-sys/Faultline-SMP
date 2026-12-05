@@ -137,11 +137,77 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     }
 
     private boolean fetchingMask;
+    private int blackTries;
+
+    /**
+     * The ALL-BLACK skin with a white "?" on the face (outlaw_skin.png in the jar). A skin only shows on other players when
+     * Mojang signed it, and only MineSkin signs uploaded skins: the server uploads it to api.mineskin.org (an API key in
+     * `abilities.outlaws.mask-skin.mineskin-key` if MineSkin asks for one; free at account.mineskin.org) and, once it comes
+     * back signed, every outlaw wears it. Tried on start and every 5 min (6 tries); /ability maskskin black tries again.
+     */
+    void blackMask(CommandSender s) {
+        if (fetchingMask) { if (s != null) s.sendMessage(ChatColor.GRAY + "Already asking MineSkin..."); return; }
+        fetchingMask = true;
+        blackTries++;
+        if (s != null) s.sendMessage(ChatColor.GRAY + "Asking MineSkin to sign the black ? skin...");
+        String key = plugin.getConfig().getString("abilities.outlaws.mask-skin.mineskin-key", "");
+        byte[] png;
+        try (java.io.InputStream in = plugin.getResource("outlaw_skin.png")) { png = in == null ? null : in.readAllBytes(); }
+        catch (java.io.IOException ex) { png = null; }
+        if (png == null) { fetchingMask = false; if (s != null) s.sendMessage(ChatColor.RED + "outlaw_skin.png is missing from the jar."); return; }
+        final byte[] img = png;
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            String value = null, sig = null, why;
+            try {
+                String b = "----faultline" + System.nanoTime();
+                java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+                java.nio.charset.Charset u = java.nio.charset.StandardCharsets.UTF_8;
+                for (String[] f : new String[][]{{"variant", "classic"}, {"visibility", "unlisted"}, {"name", "faultline-outlaw"}})
+                    body.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"" + f[0] + "\"\r\n\r\n" + f[1] + "\r\n").getBytes(u));
+                body.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"outlaw.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(u));
+                body.write(img);
+                body.write(("\r\n--" + b + "--\r\n").getBytes(u));
+                java.net.http.HttpRequest.Builder rq = java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://api.mineskin.org/v2/generate"))
+                        .timeout(java.time.Duration.ofSeconds(60))
+                        .header("User-Agent", "FaultlineSMP-Outlaws/2.0").header("Accept", "application/json")
+                        .header("Content-Type", "multipart/form-data; boundary=" + b)
+                        .POST(java.net.http.HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
+                if (key != null && !key.isBlank()) rq.header("Authorization", "Bearer " + key.trim());
+                java.net.http.HttpResponse<String> r = java.net.http.HttpClient.newHttpClient().send(rq.build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+                java.util.regex.Matcher mv = java.util.regex.Pattern.compile("\"value\"\\s*:\\s*\"([^\"]+)\"").matcher(r.body());
+                java.util.regex.Matcher ms = java.util.regex.Pattern.compile("\"signature\"\\s*:\\s*\"([^\"]+)\"").matcher(r.body());
+                if (mv.find()) value = mv.group(1);
+                if (ms.find()) sig = ms.group(1);
+                String body2 = r.body() == null ? "" : r.body().replaceAll("\\s+", " ");
+                why = "HTTP " + r.statusCode() + (body2.length() > 160 ? ": " + body2.substring(0, 160) : body2.isEmpty() ? "" : ": " + body2);
+            } catch (Exception ex) { why = ex.toString(); }
+            final String v = value, g = sig, w = why;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                fetchingMask = false;
+                if (v == null || g == null) {
+                    plugin.getLogger().warning("[Abilities] MineSkin didn't sign the black outlaw skin (" + w + "). "
+                            + (key == null || key.isBlank() ? "Get a free API key at account.mineskin.org, put it in abilities.outlaws.mask-skin.mineskin-key and run /ability maskskin black." : ""));
+                    if (s != null) s.sendMessage(ChatColor.RED + "MineSkin said no: " + w + ChatColor.GRAY
+                            + (key == null || key.isBlank() ? " Set a free API key (account.mineskin.org) in abilities.outlaws.mask-skin.mineskin-key, then /ability maskskin black." : ""));
+                    if (maskSkin() == null && blackTries >= 6) autoMaskSkin(); // falls back to the ? head account
+                    return;
+                }
+                setMaskSkin(v, g);
+                plugin.getConfig().set("abilities.outlaws.mask-skin.black-done", true);
+                plugin.saveConfig();
+                plugin.getLogger().info("[Abilities] outlaws now wear the black ? skin.");
+                if (s != null) s.sendMessage(ChatColor.GREEN + "Outlaws now wear the black ? skin.");
+            });
+        });
+    }
 
     /** No mask skin set = fetch `abilities.outlaws.mask-skin.account` (default MHF_Question: Mojang's own question-mark
      *  head account) by itself, so outlaws wear a ? without anyone typing /ability maskskin. */
     private void autoMaskSkin() {
-        if (maskSkin() != null || fetchingMask) return;
+        if (fetchingMask) return;
+        if (plugin.getConfig().getBoolean("abilities.outlaws.mask-skin.black", true) && !plugin.getConfig().getBoolean("abilities.outlaws.mask-skin.black-done", false)
+                && blackTries < 6) { blackMask(null); return; }
+        if (maskSkin() != null) return;
         String acc = plugin.getConfig().getString("abilities.outlaws.mask-skin.account", "MHF_Question");
         if (acc == null || acc.isBlank()) return;
         fetchingMask = true;
@@ -209,9 +275,12 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     void grant(UUID id, String name, Kind k) {
         owned.put(id, k);
         names.put(id, name);
+        open.remove(id); // a new outlaw is HIDDEN straight away (an old /hide off doesn't carry over)
+        invisBackAt.remove(id);
         save();
         Player p = Bukkit.getPlayer(id);
         if (p != null) { strip(p); apply(p); if (engineer != null) engineer.syncRecipes(p); }
+        if (p != null && outlaw(p) && plugin.hiding != null) plugin.hiding.welcome(p);
         plugin.getLogger().info("[Abilities] " + name + " now has " + k.title);
     }
 
@@ -220,6 +289,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (k == null) return false;
         String n = names.remove(id);
         invisBackAt.remove(id);
+        open.remove(id);
         save();
         Player p = Bukkit.getPlayer(id);
         if (p != null) { strip(p); unmask(p); if (engineer != null) engineer.syncRecipes(p); p.sendMessage(ChatColor.GRAY + "Your " + k.title + " ability was removed by an admin."); }
@@ -344,6 +414,20 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
      *  ability but aren't outlaws (real name, skin, tab line, armour; no forced invisibility). */
     private final Set<UUID> open = new HashSet<>(), inFaction = new HashSet<>();
     boolean plain(UUID id) { return open.contains(id) || inFaction.contains(id); }
+    /** /hide off: showing as themselves (saved). */
+    boolean isOpen(UUID id) { return open.contains(id); }
+    /** An ability holder in a faction (not an outlaw while they're in it). */
+    boolean inFactionNow(UUID id) { return inFaction.contains(id); }
+    /** Has an outlaw ability at all (hidden or not). */
+    boolean outlawHolder(Player p) { return p != null && outlaw(of(p)); }
+    /** /hide (false) and /hide off (true): saved, applied at once. */
+    void setOpen(Player p, boolean show) {
+        if (show) open.add(p.getUniqueId()); else open.remove(p.getUniqueId());
+        save();
+        apply(p);
+    }
+    /** When this outlaw fades back after a totem pop (ms), -1 = at respawn, 0 = not exposed. */
+    long exposedUntil(UUID id) { Long t = invisBackAt.get(id); return t == null ? 0 : t; }
     /** An outlaw right now: has an outlaw ability, isn't in a faction and hasn't unhidden with /hide. */
     boolean outlaw(Player p) { return p != null && outlaw(of(p)) && !plain(p.getUniqueId()); }
     private java.lang.reflect.Method kingdomOf;
@@ -382,6 +466,17 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     static final String OLD_MASK = ChatColor.RED + "???";
     static final String OLD_MASK2 = ChatColor.DARK_RED + "Outlaw " + ChatColor.RED + "???";
 
+    private final Map<UUID, Long> maskedAt = new HashMap<>();
+
+    /** The player's profile shows the mask now (the wanted textures, or none when there's no mask skin). */
+    private static boolean wearing(Player p, com.destroystokyo.paper.profile.ProfileProperty want) {
+        try {
+            String have = null;
+            for (com.destroystokyo.paper.profile.ProfileProperty pp : p.getPlayerProfile().getProperties()) if ("textures".equals(pp.getName())) have = pp.getValue();
+            return want == null ? have == null : want.getValue().equals(have);
+        } catch (Throwable t) { return true; }
+    }
+
     /** Which mask skin each outlaw is wearing now ("" = none / the default skin). */
     private final Map<UUID, String> maskedWith = new HashMap<>();
 
@@ -399,14 +494,19 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (!MASK.equals(p.getPlayerListName())) p.setPlayerListName(MASK);
         com.destroystokyo.paper.profile.ProfileProperty want = maskSkin();
         String key = want == null ? "" : want.getValue();
-        if (skins.containsKey(p.getUniqueId()) && key.equals(maskedWith.get(p.getUniqueId()))) return;
+        if (skins.containsKey(p.getUniqueId()) && key.equals(maskedWith.get(p.getUniqueId())) && wearing(p, want)) return;
+        // Floodgate (Bedrock players) and skin plugins put a skin back AFTER join, over the mask: check it every second and
+        // mask again, at most every 5 s (a profile change re-sends the player to everyone)
+        Long last = maskedAt.get(p.getUniqueId());
+        if (last != null && System.currentTimeMillis() - last < 5000) return;
+        maskedAt.put(p.getUniqueId(), System.currentTimeMillis());
         try {
             com.destroystokyo.paper.profile.PlayerProfile prof = p.getPlayerProfile();
-            if (!skins.containsKey(p.getUniqueId())) {
-                com.destroystokyo.paper.profile.ProfileProperty tex = null;
-                for (com.destroystokyo.paper.profile.ProfileProperty pp : prof.getProperties()) if ("textures".equals(pp.getName())) tex = pp;
-                skins.put(p.getUniqueId(), tex); // null = there was none (still counts as done)
-            }
+            com.destroystokyo.paper.profile.ProfileProperty tex = null;
+            for (com.destroystokyo.paper.profile.ProfileProperty pp : prof.getProperties()) if ("textures".equals(pp.getName())) tex = pp;
+            boolean mine = tex != null && want != null && want.getValue().equals(tex.getValue());
+            // the real skin to give back later: the first one we saw, or a newer one Floodgate / a skin plugin put on since
+            if (!skins.containsKey(p.getUniqueId()) || tex != null && !mine) skins.put(p.getUniqueId(), mine ? null : tex);
             maskedWith.put(p.getUniqueId(), key);
             if (want != null) prof.setProperty(want); else prof.removeProperty("textures");
             p.setPlayerProfile(prof);
@@ -531,7 +631,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     }
 
     @EventHandler
-    public void onQuit(PlayerQuitEvent e) { frostReady.remove(e.getPlayer().getUniqueId()); skins.remove(e.getPlayer().getUniqueId()); maskedWith.remove(e.getPlayer().getUniqueId()); }
+    public void onQuit(PlayerQuitEvent e) { frostReady.remove(e.getPlayer().getUniqueId()); skins.remove(e.getPlayer().getUniqueId()); maskedWith.remove(e.getPlayer().getUniqueId()); maskedAt.remove(e.getPlayer().getUniqueId()); }
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
@@ -931,16 +1031,6 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             openMenu(p);
             return true;
         }
-        if (cmd.getName().equalsIgnoreCase("hide")) { // outlaws: show yourself as a normal player (tab, name, skin, armour) / hide again
-            if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
-            if (!outlaw(of(p))) { p.sendMessage(ChatColor.RED + "Unknown command."); return true; }
-            if (inFaction.contains(p.getUniqueId())) { p.sendMessage(ChatColor.GRAY + "You're in a faction, so you're not an outlaw: you already show as yourself. Your ability still works."); return true; }
-            if (open.remove(p.getUniqueId())) p.sendMessage(ChatColor.DARK_PURPLE + "You're hidden again: ??? in the tab list, invisible, the outlaw trim.");
-            else { open.add(p.getUniqueId()); p.sendMessage(ChatColor.GREEN + "You show as yourself now: your name and skin in the tab list, your own armour, no invisibility. " + ChatColor.GRAY + "/hide again to go back into hiding."); }
-            save();
-            apply(p);
-            return true;
-        }
         // /ability
         if (a.length > 0 && a[0].equalsIgnoreCase("pvp") && s instanceof Player pp) {
             if (!is(of(pp), Kind.FROST)) pp.sendMessage(ChatColor.GRAY + "Only Bedrock Combat can switch combat.");
@@ -983,9 +1073,11 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             case "maskskin", "skin" -> {
                 if (a.length < 2) {
                     s.sendMessage(ChatColor.GRAY + "Outlaw skin: " + (maskSkin() == null ? "none (the default skin)" : "set") + ChatColor.DARK_GRAY
-                            + ". /ability maskskin <account name> | <value> <signature> | clear");
+                            + ". /ability maskskin black | <account name> | <value> <signature> | clear");
                     return true;
                 }
+                if (a[1].equalsIgnoreCase("black")) { blackTries = 0; blackMask(s); return true; }
+                plugin.getConfig().set("abilities.outlaws.mask-skin.black-done", true); // an admin's own choice: never replaced by itself
                 if (a[1].equalsIgnoreCase("clear") || a[1].equalsIgnoreCase("none")) { setMaskSkin("", ""); s.sendMessage(ChatColor.YELLOW + "Outlaws wear the default skin again."); return true; }
                 if (a.length >= 3) { setMaskSkin(a[1], a[2]); s.sendMessage(ChatColor.GREEN + "Outlaw skin set."); return true; }
                 fetchMaskSkin(s, a[1]);
@@ -1010,6 +1102,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (!OwnerOnly.is(plugin, s, ADMIN)) return a.length == 1 && s instanceof Player p && is(of(p), Kind.FROST) ? List.of("pvp") : List.of();
         List<String> out = new ArrayList<>();
         if (a.length == 1) out.addAll(List.of("list", "remove", "give", "item", "maskskin"));
+        else if (a.length == 2 && a[0].equalsIgnoreCase("maskskin")) out.addAll(List.of("black", "clear"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("remove")) out.addAll(names.values());
         else if (a.length == 2 && a[0].equalsIgnoreCase("give")) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         else if (a.length == 2 && a[0].equalsIgnoreCase("item") || a.length == 3 && a[0].equalsIgnoreCase("give")) for (Kind k : Kind.values()) out.add(k.id);

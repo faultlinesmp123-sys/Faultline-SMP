@@ -4629,6 +4629,34 @@ Notes:
   `kill-heals` 1 (not a full reset any more; `loss-reset-on-kill` is gone); 0 = drop, full health at the new tier. /rank shows
   hearts. `/guide tiers` = "Ranked Tiers: Get & Keep" (every tier's get + lose). `release/RANKED_GUIDE_DISCORD.md` = the same guide
   as 3 Discord messages (each under 2000 characters). Tested (scratch `rk/RkTest`). Keep all three in step with the config.
+- **/hide overhaul, the black ? skin, vultures as rigs, mobs spawn again (Items, Bosses, World; same 2.0.0; FaultlineSMP.zip)**:
+  /hide (`Items/Hiding.java`; aliases unhide, outlaw) was BACKWARDS: outlaws start hidden, so typing /hide SHOWED them. Now
+  `/hide` = into hiding (already hidden: status; Bedrock: a form with Show myself / Shroud / How it works, since Bedrock has no F
+  key for the shroud), `/hide off` or `/unhide` = show yourself, `/hide shroud`, `/hide status`, `/hide help`. `Abilities.grant`
+  clears the old `open` flag (a new outlaw is ALWAYS hidden) and `Hiding.welcome` plays the intro. BEDROCK OUTLAWS: Floodgate puts
+  the Bedrock skin back AFTER join, over the mask: `Abilities.mask` checks every second that the profile still wears the mask
+  (`wearing`) and masks again (at most every 5 s, `maskedAt`), keeping the newest real skin to give back; every invisible hidden
+  outlaw is in the no-name-tag team `fl_shroud` (Bedrock clients draw invisible players' name tags). EXTRAS while hidden: SMOKE
+  VEIL (ink + smoke burst going in, a flash coming out), SHADOW SENSE (someone staring at you within 24 blocks in sight = an eye,
+  where from and how far in your action bar + a faint heartbeat; `abilities.outlaws.shadow-sense`), HUSH (sneaking = no footsteps:
+  the entity silent flag, cleared on quit / disable / join; `abilities.outlaws.hush`), EXPOSED (after a player pops your totem, a
+  private red boss bar counts down to fading back). THE BLACK ? SKIN: `outlaw_skin.png` is in the Items jar; a skin must be
+  Mojang-signed, so the server uploads it to api.mineskin.org/v2/generate itself (`Abilities.blackMask`, multipart; on start and
+  every 5 min, 6 tries; `abilities.outlaws.mask-skin.black` true, `mineskin-key` = a free key from account.mineskin.org if
+  MineSkin asks for one; success sets `mask-skin.value/signature` + `black-done: true`; MHF_Question stays the fallback);
+  `/ability maskskin black` tries again; any other /ability maskskin marks black-done (an admin's choice is kept). Untested live
+  (MineSkin is blocked from the build container). VULTURES / SNOW OWLS / CINDER WRAITHS (`Bosses/BirdRig.java`, models from
+  `tools/bird_models.py` = 8 parts each `faultline:bird/<sp>_<part>`, every part round its own joint; JOINTS there = `BirdRig.Species`):
+  were a 2-frame flip-book. Now the phantom is invisible and a rig rides it: heading/pitch from its real movement (eased), banking
+  into turns, soaring on a slight V with flexing tips and the head scanning the ground, flapping when climbing / slow / now and then
+  (fast downstroke, the hand folds back on the upstroke, the body bobs), diving tucked, flaring with talons out at the bottom of a
+  swoop, the head turned to its target, a flinch when hit (`birdHit`), and death = folds and tumbles out of the sky, then bursts into
+  feathers / ash. Pose LOD: every 2 ticks within 48, 5 within 96, else 20. `vultures.model-scale` 1.0 (an old 1.3 reads as 1.0).
+  BedrockFx `BODY` skips `bird/.*` (Bedrock sees the phantom stand-in). Checked: scratch `bird/BirdDump` (MockBukkit, every part's
+  real matrix per tick through soar / climb / dive / strike / death) + `bird/render.py`. NO MOBS IN THE OVERWORLD: `FlatWorld` called
+  `setSpawnFlags(false, false)` for Faultline_flat, which on 26.x reached every world. Removed (its own CreatureSpawnEvent handler
+  already blocks natural spawns there), and on start every Overworld that has monster / animal spawning or the mob-spawning game rule
+  switched off gets it back on (logged "[Flat] mob spawning was OFF..."). RULE: never `setSpawnFlags` / gamerules for one world.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

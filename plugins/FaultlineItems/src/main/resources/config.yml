@@ -395,7 +395,7 @@ wardrobe:
 item-textures:
   enabled: true
   url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineSMP.zip"
-  hash: "6576e6fc2049adedbcf560b7dbba49ca6cdbd095"
+  hash: "4529535ebacfda72c938d5b960736cccae16c80c"
   # The Dark Ocean's music, a second pack sent beside the main one (empty url = not sent)
   music-url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineDeepMusic.zip"
   music-hash: "4811347b03b0b660c71a626754a373e3ec638678"
@@ -712,12 +712,16 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     head-on-death: true          # killed by a player (or combat logging) with no totem = their real head drops, 100% (a dupe kick never)
     anonymous: true                #   "Outlaw ???" (bold) in the tab list, the mask skin, "??? has died" / "??? was slain by X"
     mask-skin:                     #   the "?" skin outlaws wear. MUST be SIGNED (the game shows unsigned skins as Steve/Alex).
+      black: true                  #   the ALL-BLACK skin with a white "?" (outlaw_skin.png): the server gets it signed at api.mineskin.org
+      mineskin-key: ""             #   ... a free MineSkin API key (account.mineskin.org) if MineSkin asks for one; then /ability maskskin black
       account: MHF_Question        #   empty value below = fetched from this account by itself (Mojang's question-mark head)
       value: ""                    #   set in game: /ability maskskin <account wearing it>, or paste value + signature from
       signature: ""                #   mineskin.org (upload release/outlaw_skin.png). Empty = the default skin.
     trim: true                     #   while invisible, everyone else sees their armour with a REDSTONE VEX trim (real armour once visible)
     hide-from-tab: true            #   outlaws aren't in the tab list at all (admins = op / items.outlaw.see still see them)
     hide-from-commands: true       #   a non-admin naming an outlaw in a command (/tpa, /msg, /tp...) = "No player was found"
+    shadow-sense: true             #   hidden: someone staring right at you within 24 = an eye + where from in your action bar
+    hush: true                     #   hidden + sneaking = no footsteps
   shroud:                          # /shroud (or sneak + F looking straight up), outlaws only: chat as ???, no join / leave /
     enabled: true                  #   death lines, nothing on Discord (the Index bridge writes ??? for their name)
   leap:                            # Leaping: higher jumps, a bigger mace slam

@@ -31,7 +31,7 @@ import java.util.*;
  * HELD (either hand): the nearest player in your world within `range` 1000 = their name, distance, an arrow and above/below in
  * the action bar, the compass needle points at them, and a ping that speeds up as you close in. RIGHT-CLICK = a sweep: the 5
  * nearest with distance and direction in chat (`sweep-cooldown-seconds` 20). Never shows: you, vanished staff, creative /
- * spectator players, other HIDDEN outlaws. Dropping it puts it away (it vanishes) until /radar. Anyone else's radar is deleted.
+ * spectator players; other HIDDEN outlaws show as "Outlaw ???". Dropping it puts it away (it vanishes) until /radar. Anyone else's radar is deleted.
  */
 final class OutlawRadar implements Listener {
 
@@ -99,8 +99,12 @@ final class OutlawRadar implements Listener {
         if (o.equals(me) || !o.getWorld().equals(me.getWorld()) || o.isDead()) return false;
         if (o.getGameMode() == GameMode.CREATIVE || o.getGameMode() == GameMode.SPECTATOR) return false;
         if (o.hasMetadata("vanished") || (plugin.vanish != null && plugin.vanish.vanished(o))) return false;
-        if (plugin.abilities != null && plugin.abilities.outlaw(o)) return false;
         return true;
+    }
+
+    /** How a target is named: a HIDDEN outlaw stays anonymous ("Outlaw ???"), everyone else by name. */
+    private String label(Player o) {
+        return plugin.abilities != null && plugin.abilities.outlaw(o) ? "Outlaw ???" : o.getName();
     }
 
     private List<Player> nearest(Player me, int n) {
@@ -130,7 +134,7 @@ final class OutlawRadar implements Listener {
             double d = a.distance(b);
             double dy = b.getY() - a.getY();
             String height = dy > 6 ? " ▲" + (int) dy : dy < -6 ? " ▼" + (int) -dy : "";
-            p.sendActionBar(net.kyori.adventure.text.Component.text("⌖ " + t.getName() + "  " + (int) d + "m " + arrow(a, b) + height,
+            p.sendActionBar(net.kyori.adventure.text.Component.text("⌖ " + label(t) + "  " + (int) d + "m " + arrow(a, b) + height,
                     d < 30 ? net.kyori.adventure.text.format.NamedTextColor.RED : d < 120 ? net.kyori.adventure.text.format.NamedTextColor.GOLD
                             : net.kyori.adventure.text.format.NamedTextColor.YELLOW));
             p.setCompassTarget(b);
@@ -174,7 +178,7 @@ final class OutlawRadar implements Listener {
         for (Player t : near) {
             Location b = t.getLocation();
             double dy = b.getY() - a.getY();
-            p.sendMessage(ChatColor.GRAY + "  " + ChatColor.WHITE + t.getName() + ChatColor.GRAY + "  " + (int) a.distance(b) + "m " + arrow(a, b)
+            p.sendMessage(ChatColor.GRAY + "  " + (plugin.abilities != null && plugin.abilities.outlaw(t) ? ChatColor.DARK_RED : ChatColor.WHITE) + label(t) + ChatColor.GRAY + "  " + (int) a.distance(b) + "m " + arrow(a, b)
                     + (dy > 6 ? " (above)" : dy < -6 ? " (below)" : ""));
         }
     }

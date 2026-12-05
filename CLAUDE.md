@@ -4670,7 +4670,7 @@ Notes:
   (`OutlawMirror.onDrop`: the dropped item is removed = no ground copies, player PDC `faultlineitems:mirror_put_away` stops the
   hand-out) until `/mirror`. `Items/OutlawRadar.java` (`outlaw-radar:` enabled / range 1000 / sweep-cooldown-seconds 20): every
   outlaw carries one COMPASS (PDC `faultlineitems:outlaw_radar`, handed out / removed from non-outlaws like the mirror, admins may
-  keep one: /adminmenu slot 14); HELD = the nearest player in the world (not you, vanished, creative / spectator, hidden outlaws):
+  keep one: /adminmenu slot 14); HELD = the nearest player in the world (not you, vanished, creative / spectator; hidden outlaws show as "Outlaw ???"):
   name, distance, arrow, above/below in the action bar, `setCompassTarget` (reset to spawn when let go), a ping that speeds up;
   RIGHT-CLICK = the 5 nearest in chat; dropping puts it away until `/radar`. Index entry "Outlaw Radar" (icon umbral_sonar).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.

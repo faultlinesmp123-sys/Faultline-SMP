@@ -19,6 +19,10 @@ commands:
     description: "Alliance chat: your faction + its allies (treaties). /ac alone toggles it"
     usage: /ac [message]
     aliases: [allychat]
+  grace:
+    description: "New-player grace: pick 3-7 real days of no PvP, see the time left, or end it early"
+    usage: /grace [3-7|no|end]  (staff: give <player> <days> | remove <player> | reset <player> | list)
+    aliases: [newbiegrace, protection]
   factions:
     description: "Admin: /factions grace <all|1-5> <on|off> [time], set <player> <1-5|none|auto>, tp <1-5|outlaws|all> [player], sync, reload"
     usage: /factions <grace|set|ff|treaty|tp|spy|sync|status|reload>

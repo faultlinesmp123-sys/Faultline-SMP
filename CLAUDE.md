@@ -4747,6 +4747,14 @@ Notes:
   speed x`speed-boost` 1.2; NEW moves BARRAGE 7 (3 bursts of 3 ink globs at everyone, `globTick`, `moves.ink-glob` 7 + Blindness),
   WHIRL 8 (phase 2+: spins, arms flat like blades, pulls in, `moves.whirl` 6), FRENZY 9 (phase 3 or with the Kraken: four warned
   slams in a row, `moves.frenzy-slam` 9); never the same move twice in a row. Compiled on both APIs; not run in game.
+- **New-player grace + Bedrock install fallback (Kingdoms, Items; same 2.0.0)**: `Kingdoms/NewbieGrace.java` (`newbie-grace:`
+  enabled / min-days 3 / max-days 7 / eligible-minutes 120 / ask-after-seconds 8, data `newbie_grace.yml` uuid -> until ms, 0 =
+  answered no / ended): a player on their first join (or with no answer yet and under 120 min played) is asked once (Java:
+  clickable [3 days]..[7 days] [No thanks], Bedrock: a form; re-asked each join until they answer) for 3-7 REAL days of grace:
+  `FaultlineKingdoms.blocked` refuses PvP both ways and `protectedNow` counts it. `/grace` (time left / ask again), `/grace <n>`,
+  `/grace no`, `/grace end` (twice within 30 s; never restarted); staff (`kingdoms.admin`) `/grace give <player> [days]`,
+  `remove`, `reset` (may choose again), `list`. `/bedrockcheck install` falls back to `bedrock-packs.fallback-branch`
+  (default this dev branch) for any file `main` answers 404 for (main has no bedrock/ folder).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

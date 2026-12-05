@@ -224,6 +224,7 @@ final class BedrockCheck implements CommandExecutor {
         File packs = new File(gf, "packs"), maps = new File(gf, "custom_mappings"), old = new File(packs, "old");
         s.sendMessage(ChatColor.YELLOW + "Downloading the Bedrock packs from the '" + branch + "' branch...");
         List<Expected> exp = expected();
+        String fallback = plugin.getConfig().getString("bedrock-packs.fallback-branch", "claude/transfer-chat-history-kh4u9w");
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             List<String> msgs = new ArrayList<>();
             HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -236,8 +237,13 @@ final class BedrockCheck implements CommandExecutor {
                 for (String name : all) {
                     File dest = new File(name.endsWith(".mcpack") ? packs : maps, name);
                     File tmp = new File(dest.getParentFile(), name + ".download");
-                    HttpRequest req = HttpRequest.newBuilder(URI.create(REPO + branch + "/bedrock/" + name)).timeout(Duration.ofMinutes(3)).GET().build();
-                    HttpResponse<java.nio.file.Path> res = http.send(req, HttpResponse.BodyHandlers.ofFile(tmp.toPath()));
+                    HttpResponse<java.nio.file.Path> res = null;
+                    // main has no bedrock/ folder unless someone uploaded it: then the dev branch, where the tools write them
+                    for (String b : new LinkedHashSet<>(List.of(branch, fallback))) {
+                        HttpRequest req = HttpRequest.newBuilder(URI.create(REPO + b + "/bedrock/" + name)).timeout(Duration.ofMinutes(3)).GET().build();
+                        res = http.send(req, HttpResponse.BodyHandlers.ofFile(tmp.toPath()));
+                        if (res.statusCode() == 200) break;
+                    }
                     if (res.statusCode() != 200) { tmp.delete(); msgs.add(bad(name + ": GitHub answered " + res.statusCode() + " (is it on the '" + branch + "' branch?)")); continue; }
                     if (name.endsWith(".mcpack")) {
                         Found fd = read(tmp);

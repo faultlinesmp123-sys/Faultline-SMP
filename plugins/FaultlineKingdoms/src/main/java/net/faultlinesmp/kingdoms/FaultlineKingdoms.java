@@ -75,6 +75,7 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
     final KingdomForms forms = new KingdomForms(this);
     HeadTags headTags;
     KingdomChat chat;
+    NewbieGrace newbie;
     /** 1.4.0 treaties: "1-2" -> forced on/off by staff (else the vote). */
     final Map<String, Boolean> treatyForced = new LinkedHashMap<>();
     /** Treaties in force now ("1-2", "1-3", "2-3"), and when one was broken (PvP stays off a few minutes after). */
@@ -93,6 +94,9 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(headTags, this);
         chat = new KingdomChat(this); // 1.4.0: /kc, /ac, kingdom Discord channels
         getServer().getPluginManager().registerEvents(chat, this);
+        newbie = new NewbieGrace(this); // a 3-7 real-day grace period new players can choose
+        getServer().getPluginManager().registerEvents(newbie, this);
+        if (getCommand("grace") != null) { getCommand("grace").setExecutor(newbie); getCommand("grace").setTabCompleter(newbie); }
         checkTreaties(false);
         discord = new DiscordLink(this);
         gateway = new DiscordGateway(this, discord);
@@ -265,6 +269,7 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
     public static boolean protectedNow(Player p) {
         if (instance == null) return false;
         int k = kingdomOf(p.getUniqueId());
+        if (instance.newbie != null && instance.newbie.on() && instance.newbie.protectedNow(p.getUniqueId())) return true;
         return instance.graceOn("all") || (k > 0 && instance.graceOn(String.valueOf(k)));
     }
 
@@ -496,6 +501,10 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
         if (getConfig().getBoolean("guest.pvp-protected", true)) {
             if (isGuest(victim.getUniqueId())) return victim.getName() + " is a Special Guest: they can't be hurt.";
             if (isGuest(attacker.getUniqueId())) return "Special Guests can't fight players.";
+        }
+        if (newbie != null && newbie.on()) {
+            if (newbie.protectedNow(victim.getUniqueId())) return victim.getName() + " is on new-player grace: they can't be hurt.";
+            if (newbie.protectedNow(attacker.getUniqueId())) return "You're on new-player grace: you can't hurt players (/grace end to stop it).";
         }
         if (graceOn("all")) return "It's a grace period: no PvP.";
         int va = kingdomOf(victim.getUniqueId()), aa = kingdomOf(attacker.getUniqueId());

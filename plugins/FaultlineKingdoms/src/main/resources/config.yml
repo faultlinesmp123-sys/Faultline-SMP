@@ -65,3 +65,12 @@ bedrock-forms: true
 # 2.0: Special Guests can't be hurt by players and can't hurt players.
 guest:
   pvp-protected: true
+
+# New players are asked once if they want a grace period of min-days..max-days REAL days (/grace): nobody can hurt them and
+# they can't hurt players. Asked on first join, and on each join until they answer while under eligible-minutes of play time.
+newbie-grace:
+  enabled: true
+  min-days: 3
+  max-days: 7
+  eligible-minutes: 120
+  ask-after-seconds: 8

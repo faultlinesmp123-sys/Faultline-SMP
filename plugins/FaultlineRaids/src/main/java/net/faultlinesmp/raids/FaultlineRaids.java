@@ -289,6 +289,12 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
         return getConfig().getDouble(key, def);
     }
 
+    /** A balance change: a server config still holding the OLD default reads as the new one (an owner-picked value stays). */
+    private double nerf(String key, double oldDef, double newDef) {
+        double v = getConfig().getDouble(key, newDef);
+        return Math.abs(v - oldDef) < 1e-9 ? newDef : v;
+    }
+
     /** Where an admin is looking (30 blocks), else where they stand. */
     static Location aimed(Player p) {
         org.bukkit.block.Block b;
@@ -751,8 +757,8 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
     private void spawnSkeletonChampion(ZombieRaid raid, Location spot) {
         LivingEntity boss = spawnKind(Kind.BONE_COMMANDER, spot);
         if (boss == null) { winRaid(raid); return; }
-        setAttr(boss, Attribute.MAX_HEALTH, cfg("skeleton-raid.champion-health", 300));
-        boss.setHealth(cfg("skeleton-raid.champion-health", 300));
+        setAttr(boss, Attribute.MAX_HEALTH, nerf("skeleton-raid.champion-health", 300, 150));
+        boss.setHealth(nerf("skeleton-raid.champion-health", 300, 150));
         boss.addScoreboardTag(CHAMPION_TAG); // uses his moves faster
         setAttr(boss, Attribute.SCALE, 1.4);
         setAttr(boss, Attribute.KNOCKBACK_RESISTANCE, 0.8);
@@ -919,8 +925,8 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             sk.setShouldBurnInDay(false); // raids can happen in daylight (a night army is set to burn again below)
             setAttr(mob, Attribute.FOLLOW_RANGE, 48);
             double hp = switch (kind) { // the Skeleton Army is tougher than regular skeletons
-                case SKEL_SOLDIER, FROST_ARCHER, BOG_ARCHER, BONE_RIDER -> cfg("skeleton-army.soldier-health", 30);
-                case SHIELDBEARER -> cfg("skeleton-army.shieldbearer-health", 36);
+                case SKEL_SOLDIER, FROST_ARCHER, BOG_ARCHER, BONE_RIDER -> nerf("skeleton-army.soldier-health", 30, 20);
+                case SHIELDBEARER -> nerf("skeleton-army.shieldbearer-health", 36, 24);
                 default -> 0;
             };
             if (hp > 0) { setAttr(mob, Attribute.MAX_HEALTH, hp); mob.setHealth(hp); }
@@ -940,18 +946,18 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
                 if (gear != null) {
                     gear.setHelmet(new ItemStack(Material.IRON_HELMET));
                     gear.setChestplate(new ItemStack(Material.CHAINMAIL_CHESTPLATE));
-                    gear.setItemInMainHand(new ItemStack(Material.STONE_SWORD)); // swords make a skeleton fight up close
+                    gear.setItemInMainHand(new ItemStack(Material.WOODEN_SWORD)); // swords make a skeleton fight up close
                     gear.setItemInOffHand(new ItemStack(Material.SHIELD));
                 }
                 mob.addScoreboardTag(SHIELD_TAG);
                 mob.setCustomName(ChatColor.GRAY + "Shieldbearer");
             }
             case WITHER_BRUTE -> {
-                setAttr(mob, Attribute.MAX_HEALTH, cfg("skeleton-army.wither-brute-health", 60));
-                mob.setHealth(cfg("skeleton-army.wither-brute-health", 60));
+                setAttr(mob, Attribute.MAX_HEALTH, nerf("skeleton-army.wither-brute-health", 60, 40));
+                mob.setHealth(nerf("skeleton-army.wither-brute-health", 60, 40));
                 setAttr(mob, Attribute.SCALE, 1.2);
                 setAttr(mob, Attribute.KNOCKBACK_RESISTANCE, 0.5);
-                if (gear != null) gear.setItemInMainHand(new ItemStack(Material.STONE_SWORD));
+                if (gear != null) gear.setItemInMainHand(new ItemStack(Material.WOODEN_SWORD));
                 mob.setCustomName(ChatColor.DARK_GRAY + "" + ChatColor.BOLD + "Wither Brute");
             }
             case BONE_RIDER -> {
@@ -972,13 +978,13 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
                 }
             }
             case BONE_COMMANDER -> {
-                setAttr(mob, Attribute.MAX_HEALTH, cfg("skeleton-army.commander-health", 80));
-                mob.setHealth(cfg("skeleton-army.commander-health", 80));
+                setAttr(mob, Attribute.MAX_HEALTH, nerf("skeleton-army.commander-health", 80, 50));
+                mob.setHealth(nerf("skeleton-army.commander-health", 80, 50));
                 if (gear != null) {
                     gear.setHelmet(commanderBanner()); // the banner doubles as sun protection
                     gear.setChestplate(new ItemStack(Material.IRON_CHESTPLATE));
                     ItemStack bow = new ItemStack(Material.BOW);
-                    bow.addUnsafeEnchantment(Enchantment.POWER, 3);
+                    bow.addUnsafeEnchantment(Enchantment.POWER, 1);
                     gear.setItemInMainHand(bow);
                     gear.setHelmetDropChance(0f);
                     gear.setChestplateDropChance(0f);
@@ -1830,7 +1836,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
         }
         if (night && !wasNight && main.getDifficulty() != Difficulty.PEACEFUL) {
             for (Player p : main.getPlayers()) { // the Skeleton Army rolls separately from the Zombie Army
-                if (!survival(p) || random.nextDouble() >= cfg("skeleton-army.chance-per-night", 0.05)) continue;
+                if (!survival(p) || random.nextDouble() >= nerf("skeleton-army.chance-per-night", 0.05, 0.03)) continue;
                 UUID id = p.getUniqueId();
                 long delay = 20L * (30 + random.nextInt(91));
                 Bukkit.getScheduler().runTaskLater(this, () -> {
@@ -1840,7 +1846,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             }
         }
         wasNight = night;
-        if (seconds % (int) cfg("skeleton-army.war-horn-seconds", 15) == 0) warHornTick();
+        if (seconds % (int) nerf("skeleton-army.war-horn-seconds", 15, 30) == 0) warHornTick();
         commanderTick();
     }
 
@@ -1874,7 +1880,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
         }
         if (near != null) captain.setTarget(near);
 
-        int army = 3 + random.nextInt(3);
+        int army = 2 + random.nextInt(2); // 2-3 soldiers (was 3-5)
         for (int i = 0; i < army; i++) {
             Location at = spot.clone().add(random.nextInt(5) - 2, 0, random.nextInt(5) - 2);
             if (!at.getBlock().isPassable()) at = spot;
@@ -1909,7 +1915,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             Location at = spot.clone().add(random.nextInt(5) - 2, 0, random.nextInt(5) - 2);
             if (!at.getBlock().isPassable()) at = spot;
             Kind k = i == 0 ? Kind.SHIELDBEARER : i == 1 ? Kind.SKEL_SOLDIER
-                    : random.nextDouble() < cfg("skeleton-army.rider-chance", 0.25) ? Kind.BONE_RIDER
+                    : random.nextDouble() < nerf("skeleton-army.rider-chance", 0.25, 0.1) ? Kind.BONE_RIDER
                     : random.nextBoolean() ? Kind.SKEL_SOLDIER : Kind.FROST_ARCHER;
             LivingEntity soldier = spawnKind(k, at);
             if (soldier == null) continue;
@@ -1958,12 +1964,12 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
                 int cd = commanderCooldown.getOrDefault(c.getUniqueId(), 3) - 1;
                 if (cd > 0) { commanderCooldown.put(c.getUniqueId(), cd); continue; }
                 boolean champion = c.getScoreboardTags().contains(CHAMPION_TAG);
-                double every = cfg("skeleton-army.move-seconds", 6) * (champion ? 0.6 : 1);
+                double every = nerf("skeleton-army.move-seconds", 6, 12) * (champion ? 0.6 : 1);
                 commanderCooldown.put(c.getUniqueId(), Math.max(2, (int) Math.round(every)));
                 double dist = c.getLocation().distance(target.getLocation());
                 if (dist < 4.5) { disengage(c, target); continue; }
                 int pick = random.nextInt(3);
-                if (pick == 2 && armyNear(c) >= (int) cfg("skeleton-army.call-cap", 6)) pick = random.nextInt(2);
+                if (pick == 2 && armyNear(c) >= (int) nerf("skeleton-army.call-cap", 6, 3)) pick = random.nextInt(2);
                 switch (pick) {
                     case 0 -> arrowRain(c, target);
                     case 1 -> piercingShot(c, target);
@@ -1996,13 +2002,13 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTaskLater(this, () -> {
             if (!c.isValid() || c.isDead()) return;
             w.playSound(spot, Sound.ENTITY_ARROW_SHOOT, 2f, 0.5f);
-            int n = (int) cfg("skeleton-army.arrow-rain-arrows", 14);
+            int n = (int) nerf("skeleton-army.arrow-rain-arrows", 14, 6);
             for (int i = 0; i < n; i++) {
                 double a = random.nextDouble() * Math.PI * 2, r = random.nextDouble() * 3;
                 Location from = spot.clone().add(Math.cos(a) * r, 14 + random.nextDouble() * 3, Math.sin(a) * r);
                 org.bukkit.entity.Arrow arrow = w.spawnArrow(from, new Vector(0, -1, 0), 1.8f, 2f);
                 arrow.setShooter(c);
-                arrow.setDamage(cfg("skeleton-army.arrow-rain-damage", 4));
+                arrow.setDamage(nerf("skeleton-army.arrow-rain-damage", 4, 2));
                 arrow.setPickupStatus(org.bukkit.entity.AbstractArrow.PickupStatus.DISALLOWED);
             }
         }, 30L);
@@ -2024,8 +2030,8 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             if (dir.lengthSquared() < 0.01) return;
             org.bukkit.entity.Arrow arrow = c.getWorld().spawnArrow(eye.add(dir.clone().normalize()), dir.normalize(), 3.2f, 0f);
             arrow.setShooter(c);
-            arrow.setDamage(cfg("skeleton-army.piercing-shot-damage", 12));
-            arrow.setPierceLevel(3);
+            arrow.setDamage(nerf("skeleton-army.piercing-shot-damage", 12, 5));
+            arrow.setPierceLevel(1);
             arrow.setCritical(true);
             arrow.setGlowing(true);
             arrow.setPickupStatus(org.bukkit.entity.AbstractArrow.PickupStatus.DISALLOWED);
@@ -2037,11 +2043,11 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onPiercingHit(EntityDamageByEntityEvent event) {
         if (event.getDamager().getScoreboardTags().contains(PIERCING_TAG) && event.getEntity() instanceof Player p) {
-            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 0));
             // heavy knockback along the arrow's path (arrows no longer carry their own knockback in 1.21)
             Vector push = event.getDamager().getVelocity().setY(0);
             if (push.lengthSquared() > 0.01) {
-                Vector kb = push.normalize().multiply(cfg("skeleton-army.piercing-shot-knockback", 1.2)).setY(0.4);
+                Vector kb = push.normalize().multiply(nerf("skeleton-army.piercing-shot-knockback", 1.2, 0.5)).setY(0.4);
                 Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) Safe.vel(p, p.getVelocity().add(kb)); });
             }
         }
@@ -2051,7 +2057,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
     private void callToArms(LivingEntity c) {
         boolean raid = c.getScoreboardTags().contains(RAID_TAG);
         c.getWorld().playSound(c.getLocation(), Sound.ENTITY_SKELETON_HORSE_AMBIENT, 1.5f, 0.5f);
-        for (Kind k : new Kind[]{Kind.SHIELDBEARER, Kind.SKEL_SOLDIER}) {
+        for (Kind k : new Kind[]{random.nextBoolean() ? Kind.SHIELDBEARER : Kind.SKEL_SOLDIER}) { // one soldier (was two)
             Location at = c.getLocation().add(random.nextInt(5) - 2, 0, random.nextInt(5) - 2);
             if (!at.getBlock().isPassable()) at = c.getLocation();
             c.getWorld().spawnParticle(Particle.BLOCK, at, 30, 0.4, 0.2, 0.4, 0.1, at.clone().subtract(0, 1, 0).getBlock().getBlockData());
@@ -2067,7 +2073,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
     private void disengage(LivingEntity c, Player target) {
         Vector away = c.getLocation().toVector().subtract(target.getLocation().toVector()).setY(0);
         if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
-        Safe.vel(c, away.normalize().multiply(cfg("skeleton-army.disengage-strength", 1.1)).setY(0.55));
+        Safe.vel(c, away.normalize().multiply(nerf("skeleton-army.disengage-strength", 1.1, 0.8)).setY(0.55));
         c.getWorld().spawnParticle(Particle.POOF, c.getLocation(), 12, 0.3, 0.1, 0.3, 0.02);
         c.getWorld().playSound(c.getLocation(), Sound.ENTITY_SKELETON_STEP, 1.5f, 0.6f);
         Bukkit.getScheduler().runTaskLater(this, () -> {
@@ -2077,7 +2083,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             if (dir.lengthSquared() < 0.01) return;
             org.bukkit.entity.Arrow arrow = c.getWorld().spawnArrow(eye.add(dir.clone().normalize()), dir.normalize(), 2.4f, 1f);
             arrow.setShooter(c);
-            arrow.setDamage(cfg("skeleton-army.disengage-arrow-damage", 6));
+            arrow.setDamage(nerf("skeleton-army.disengage-arrow-damage", 6, 3));
             arrow.setPickupStatus(org.bukkit.entity.AbstractArrow.PickupStatus.DISALLOWED);
             c.getWorld().playSound(c.getLocation(), Sound.ENTITY_SKELETON_SHOOT, 1.5f, 1f);
         }, 6L);
@@ -2088,7 +2094,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
     public void onArmyShoot(org.bukkit.event.entity.EntityShootBowEvent event) {
         if (!(event.getEntity() instanceof org.bukkit.entity.AbstractSkeleton) || !isRaidMob(event.getEntity())) return;
         if (event.getProjectile() instanceof org.bukkit.entity.AbstractArrow arrow) {
-            arrow.setDamage(arrow.getDamage() * cfg("skeleton-army.arrow-damage-multiplier", 1.3));
+            arrow.setDamage(arrow.getDamage() * nerf("skeleton-army.arrow-damage-multiplier", 1.3, 0.8));
         }
     }
 
@@ -2112,8 +2118,9 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
                 w.spawnParticle(Particle.NOTE, commander.getEyeLocation().add(0, 0.6, 0), 6, 0.4, 0.2, 0.4, 1);
                 for (Entity e : commander.getNearbyEntities(16, 8, 16)) {
                     if (!(e instanceof LivingEntity ally) || !isRaidMob(ally)) continue;
-                    ally.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 160, 0));
-                    ally.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 160, 0));
+                    ally.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, 0));
+                    if (getConfig().getBoolean("skeleton-army.war-horn-strength", false))
+                        ally.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 80, 0));
                 }
             }
         }
@@ -2128,6 +2135,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
         Vector toShooter = from.toVector().subtract(bearer.getLocation().toVector()).setY(0);
         if (toShooter.lengthSquared() < 0.01) return;
         if (bearer.getLocation().getDirection().setY(0).normalize().dot(toShooter.normalize()) < 0.3) return; // hit from the side or behind
+        if (random.nextDouble() >= cfg("skeleton-army.shield-block-chance", 0.5)) return; // only blocks some of them now
         event.setCancelled(true);
         proj.remove();
         bearer.getWorld().playSound(bearer.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1f, 1f);

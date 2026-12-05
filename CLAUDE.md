@@ -4673,6 +4673,13 @@ Notes:
   keep one: /adminmenu slot 14); HELD = the nearest player in the world (not you, vanished, creative / spectator; hidden outlaws show as "Outlaw ???"):
   name, distance, arrow, above/below in the action bar, `setCompassTarget` (reset to spawn when let go), a ping that speeds up;
   RIGHT-CLICK = the 5 nearest in chat; dropping puts it away until `/radar`. Index entry "Outlaw Radar" (icon umbral_sonar).
+- **The Skeleton Army nerfed to the ground (Raids, same 2.0.0)**: `FaultlineRaids.nerf(key, old, new)` (a server config still on the
+  old default reads as the new one): 3% a night (was 5%), 2-3 soldiers (was 3-5), Bone Riders 10% (25%); health soldiers 20
+  (30, = vanilla), Shieldbearers 24 (36), Wither Brutes 40 (60), the Commander 50 (80), the raid champion 150 (300); their arrows
+  x0.8 (x1.3); the Commander's bow Power I (III), a move every 12 s (6), Arrow Rain 6 x 2 (14 x 4), Piercing Shot 5 (12, pierce 1,
+  Slowness I 1.5 s, knockback 0.5), Disengage arrow 3 (6), Call to Arms = ONE soldier, cap 3 (6); the War Horn every 30 s (15) =
+  Speed I 4 s only (`war-horn-strength` false brings back Strength); Shieldbearers block `shield-block-chance` 0.5 of frontal
+  arrows (all); Shieldbearers / Wither Brutes carry wooden swords. These units are shared, so Skeleton Raids are easier too.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

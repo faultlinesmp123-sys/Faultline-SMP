@@ -169,6 +169,21 @@
     "display_name": "Vitamins"
    }
   ],
+  "minecraft:brown_dye": [
+   {
+    "type": "definition",
+    "model": "faultline:pathfinders_charm",
+    "bedrock_identifier": "faultline:pathfinders_charm",
+    "bedrock_options": {
+     "icon": "faultline.pathfinders_charm",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Pathfinder's Charm"
+   }
+  ],
   "minecraft:chest": [
    {
     "type": "definition",
@@ -423,6 +438,19 @@
      "minecraft:max_stack_size": 16
     },
     "display_name": "Ranger Emblem"
+   },
+   {
+    "type": "definition",
+    "model": "faultline:zephyr_feather",
+    "bedrock_identifier": "faultline:zephyr_feather",
+    "bedrock_options": {
+     "icon": "faultline.zephyr_feather",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Zephyr Feather"
    }
   ],
   "minecraft:fishing_rod": [
@@ -466,6 +494,18 @@
      "minecraft:max_stack_size": 16
     },
     "display_name": "Cleft Horn"
+   },
+   {
+    "type": "definition",
+    "model": "faultline:talon",
+    "bedrock_identifier": "faultline:talon",
+    "bedrock_options": {
+     "icon": "faultline.talon",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 64
+    }
    },
    {
     "type": "definition",
@@ -591,6 +631,19 @@
      "minecraft:max_stack_size": 16
     },
     "display_name": "Harpy Ring"
+   },
+   {
+    "type": "definition",
+    "model": "faultline:riders_spurs",
+    "bedrock_identifier": "faultline:riders_spurs",
+    "bedrock_options": {
+     "icon": "faultline.riders_spurs",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Rider's Spurs"
    }
   ],
   "minecraft:grindstone": [
@@ -608,6 +661,21 @@
     "display_name": "Upgraded Grindstone"
    }
   ],
+  "minecraft:gunpowder": [
+   {
+    "type": "definition",
+    "model": "faultline:skyward_charm",
+    "bedrock_identifier": "faultline:skyward_charm",
+    "bedrock_options": {
+     "icon": "faultline.skyward_charm",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Skyward Charm"
+   }
+  ],
   "minecraft:heart_of_the_sea": [
    {
     "type": "definition",
@@ -621,6 +689,18 @@
      "minecraft:max_stack_size": 16
     },
     "display_name": "Abyssal Diving Gear"
+   },
+   {
+    "type": "definition",
+    "model": "faultline:dune_idol",
+    "bedrock_identifier": "faultline:dune_idol",
+    "bedrock_options": {
+     "icon": "faultline.dune_idol",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 64
+    }
    },
    {
     "type": "definition",
@@ -678,6 +758,19 @@
    }
   ],
   "minecraft:leather": [
+   {
+    "type": "definition",
+    "model": "faultline:backpack",
+    "bedrock_identifier": "faultline:backpack",
+    "bedrock_options": {
+     "icon": "faultline.backpack",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Backpack"
+   },
    {
     "type": "definition",
     "model": "faultline:black_belt",
@@ -742,6 +835,19 @@
      "minecraft:max_stack_size": 1
     },
     "display_name": "Smelter's Glove"
+   },
+   {
+    "type": "definition",
+    "model": "faultline:wallrunner_grips",
+    "bedrock_identifier": "faultline:wallrunner_grips",
+    "bedrock_options": {
+     "icon": "faultline.wallrunner_grips",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Wallrunner's Grips"
    }
   ],
   "minecraft:leather_boots": [
@@ -965,6 +1071,18 @@
      "minecraft:max_stack_size": 1
     },
     "display_name": "Ancient Core"
+   },
+   {
+    "type": "definition",
+    "model": "faultline:ancient_gear_part",
+    "bedrock_identifier": "faultline:ancient_gear_part",
+    "bedrock_options": {
+     "icon": "faultline.ancient_gear_part",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 64
+    }
    },
    {
     "type": "definition",
@@ -1201,6 +1319,19 @@
   "minecraft:phantom_membrane": [
    {
     "type": "definition",
+    "model": "faultline:blink_sash",
+    "bedrock_identifier": "faultline:blink_sash",
+    "bedrock_options": {
+     "icon": "faultline.blink_sash",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Blink Sash"
+   },
+   {
+    "type": "definition",
     "model": "faultline:climbing_claws",
     "bedrock_identifier": "faultline:climbing_claws",
     "bedrock_options": {
@@ -1398,6 +1529,19 @@
      "minecraft:max_stack_size": 1
     },
     "display_name": "Ricochet Charm"
+   },
+   {
+    "type": "definition",
+    "model": "faultline:tidal_fins",
+    "bedrock_identifier": "faultline:tidal_fins",
+    "bedrock_options": {
+     "icon": "faultline.tidal_fins",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Tidal Fins"
    }
   ],
   "minecraft:quartz": [
@@ -1426,6 +1570,19 @@
      "minecraft:max_stack_size": 16
     },
     "display_name": "Salt Ration"
+   },
+   {
+    "type": "definition",
+    "model": "faultline:steppers_charm",
+    "bedrock_identifier": "faultline:steppers_charm",
+    "bedrock_options": {
+     "icon": "faultline.steppers_charm",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Stepper's Charm"
    }
   ],
   "minecraft:rabbit_foot": [
@@ -1495,6 +1652,19 @@
      "minecraft:max_stack_size": 16
     },
     "display_name": "Silk Ward"
+   },
+   {
+    "type": "definition",
+    "model": "faultline:sprinters_anklet",
+    "bedrock_identifier": "faultline:sprinters_anklet",
+    "bedrock_options": {
+     "icon": "faultline.sprinters_anklet",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Sprinter's Anklet"
    }
   ],
   "minecraft:shulker_shell": [
@@ -1510,6 +1680,36 @@
      "minecraft:max_stack_size": 16
     },
     "display_name": "Gravity Stone"
+   }
+  ],
+  "minecraft:slime_ball": [
+   {
+    "type": "definition",
+    "model": "faultline:leapers_band",
+    "bedrock_identifier": "faultline:leapers_band",
+    "bedrock_options": {
+     "icon": "faultline.leapers_band",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Leaper's Band"
+   }
+  ],
+  "minecraft:spider_eye": [
+   {
+    "type": "definition",
+    "model": "faultline:brood_eye",
+    "bedrock_identifier": "faultline:brood_eye",
+    "bedrock_options": {
+     "icon": "faultline.brood_eye",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Broodmother's Eye"
    }
   ],
   "minecraft:splash_potion": [
@@ -1592,6 +1792,19 @@
     "components": {
      "minecraft:max_stack_size": 64
     }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:umbrella",
+    "bedrock_identifier": "faultline:umbrella",
+    "bedrock_options": {
+     "icon": "faultline.umbrella",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Umbrella"
    }
   ],
   "minecraft:string": [
@@ -1637,6 +1850,21 @@
      "minecraft:max_stack_size": 16
     },
     "display_name": "Wind Ward"
+   }
+  ],
+  "minecraft:white_wool": [
+   {
+    "type": "definition",
+    "model": "faultline:featherweight_cloak",
+    "bedrock_identifier": "faultline:featherweight_cloak",
+    "bedrock_options": {
+     "icon": "faultline.featherweight_cloak",
+     "allow_offhand": true
+    },
+    "components": {
+     "minecraft:max_stack_size": 1
+    },
+    "display_name": "Featherweight Cloak"
    }
   ]
  }

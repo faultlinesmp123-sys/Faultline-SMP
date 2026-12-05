@@ -4710,6 +4710,16 @@ Notes:
   Boots (item + Index icon). The 11 mobility accessories have their own icons (`faultline:<id>`, item + Index icon, glyphs
   small 58457-58467 / large 59481-59491); `MobilityGear.model` only uses them once `packHas` sees them in the pack players
   download (else the base item's vanilla look), and old copies are switched over every 10 s / in inventories.
+- **Overwhelming bosses (Bosses, same 2.0.0, `bosses.overwhelm:`)**: one layer over every boss's own numbers. OURS: hits x`damage`
+  1.5 in `FaultlineBosses.hurt` (after `damage-multiplier`), damage taken / `health` 1.75 (Wild.Boss.damage, Kraken / Jacob
+  `damage`, the Dune head's EntityDamageEvent), move gaps x`tempo` 0.7 (Wild `end()`, Kraken `rest()`, Jacob `recover`; the Dune
+  chains moves with no gap), and below `enrage-at` 25% ENRAGED (`enraged` flag per boss, `announceEnrage` = title + growl to
+  everyone within 64): hits x`enrage-damage` 1.25 and gaps x`enrage-tempo` 0.7 more. OTHER PLUGINS' bosses (`Overwhelm.java`, by
+  tag: `bosses.overwhelm.other-boss-tags`, default `DEFAULT_TAGS` = Queen / nest / abyssal queen, Bulwark, Great Hog, Rotbeard,
+  Bone Commander / Champion, Zombie Captain, the 3 pirate bosses, Captain Hollow, Grubnash, the Rimeback, the Drowned King,
+  Krampus, the Lantern Wraith, the Crimson Champion, the Chrome Runner, the Zombie Giant): their hits x damage (projectiles by
+  shooter), damage taken / health (BigHealth's `hp_scale` read for the enrage share), enrage below 25% (tag `faultline_enraged`);
+  their move timing is their own plugin's. `enabled: false` = all off.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

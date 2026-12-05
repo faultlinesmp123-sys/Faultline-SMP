@@ -1121,7 +1121,8 @@ final class Wild implements Listener {
             updateBar();
         }
 
-        void end() { attack = -1; cd = nextCd(); }
+        boolean enraged;
+        void end() { attack = -1; cd = Math.max(4, (int) Math.round(nextCd() * pl.owTempo() * (enraged ? pl.owEnrageTempo() : 1))); }
 
         int nextCd() {
             double base = phase == 3 ? c("move-gap-ticks.phase3", 34) : phase == 2 ? c("move-gap-ticks.phase2", 46) : c("move-gap-ticks.phase1", 60);
@@ -1198,7 +1199,7 @@ final class Wild implements Listener {
 
         void hit(Player p, double dmg, Vector from, Guard g) {
             if (!survival(p) || p.isDead()) return;
-            pl.hurt(p, dmg * c("damage-multiplier", 1.0), source(), from, g);
+            pl.hurt(p, dmg * c("damage-multiplier", 1.0) * (enraged ? pl.owEnrageDamage() : 1), source(), from, g);
         }
 
         /** Everyone within r of a spot (ground level, the column above it). */
@@ -1219,11 +1220,15 @@ final class Wild implements Listener {
                 if (!survival(by)) return;
                 fighters.add(by.getUniqueId());
             }
-            amount = damageTaken(amount);
+            amount = damageTaken(amount) / pl.owHealth();
             if (amount <= 0) return;
             if (amount >= 4) flinch = 8; // a real hit: the body recoils (each boss's pose reads it)
             hitFlash();
             hp -= amount;
+            if (!enraged && hp > 0 && pl.enragedAt(hp / maxHp)) {
+                enraged = true;
+                if (SPECIMEN == null) pl.announceEnrage(center(), name());
+            }
             if (hp <= 0) { hp = 0; defeat(); }
         }
 

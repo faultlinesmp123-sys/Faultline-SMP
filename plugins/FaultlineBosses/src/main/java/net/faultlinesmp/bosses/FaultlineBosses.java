@@ -336,6 +336,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             Bukkit.removeRecipe(new NamespacedKey(this, old));
         removeLeftovers();
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(new Overwhelm(this), this);
         getServer().getPluginManager().registerEvents(bedrockFx, this);
         deathMessages = new DeathMessages(this);
         getServer().getPluginManager().registerEvents(deathMessages, this);
@@ -381,6 +382,31 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     private double cfg(String key, double def) {
         return getConfig().getDouble("bosses." + key, getConfig().getDouble("demon-eye." + key, def)); // 2.0.0: was under demon-eye
+    }
+
+    // ===================== OVERWHELM (every boss harder) =====================
+    // One layer on top of each boss's own numbers (bosses.overwhelm.*): their hits land harder, they take longer to kill
+    // (damage taken is divided by `health`, so health caps don't matter), they wait less between moves, and below
+    // `enrage-at` of their health they ENRAGE: harder hits, even shorter gaps, a title for everyone near.
+    boolean owOn() { return getConfig().getBoolean("bosses.overwhelm.enabled", true); }
+    double ow(String k, double def) { return owOn() ? getConfig().getDouble("bosses.overwhelm." + k, def) : 1.0; }
+    double owDamage() { return ow("damage", 1.5); }
+    double owHealth() { return Math.max(0.1, ow("health", 1.75)); }
+    double owTempo() { return Math.max(0.2, ow("tempo", 0.7)); }
+    double owEnrageAt() { return owOn() ? getConfig().getDouble("bosses.overwhelm.enrage-at", 0.25) : 0; }
+    double owEnrageDamage() { return ow("enrage-damage", 1.25); }
+    double owEnrageTempo() { return Math.max(0.2, ow("enrage-tempo", 0.7)); }
+    boolean enragedAt(double share) { return share > 0 && share < owEnrageAt(); }
+
+    /** The enrage moment: title, roar, red sparks for everyone within 64. */
+    void announceEnrage(Location c, String name) {
+        if (c == null || c.getWorld() == null) return;
+        c.getWorld().playSound(c, org.bukkit.Sound.ENTITY_ENDER_DRAGON_GROWL, org.bukkit.SoundCategory.HOSTILE, 3f, 0.6f);
+        c.getWorld().spawnParticle(Particle.DUST, c, 120, 3, 2, 3, 0, new Particle.DustOptions(Color.fromRGB(200, 20, 20), 2.2f));
+        for (Player p : c.getWorld().getPlayers()) if (p.getLocation().distanceSquared(c) < 64 * 64)
+            p.showTitle(net.kyori.adventure.title.Title.title(legacy(ChatColor.DARK_RED + "" + ChatColor.BOLD + "ENRAGED"),
+                    legacy(ChatColor.RED + name + ChatColor.GRAY + " fights with everything it has left"),
+                    net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(150), java.time.Duration.ofMillis(1600), java.time.Duration.ofMillis(400))));
     }
 
     static boolean survival(Player p) {
@@ -511,6 +537,14 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (source != null && source.getScoreboardTags().contains(KRAKEN_ABYSSAL_TAG)) amount *= kcfg("abyssal.damage-multiplier", 1.5); // the Abyssal Kraken hits harder still
         if (source != null && source.getScoreboardTags().contains(JACOB_TAG)) amount *= jcfg("damage-multiplier", 1.0) / Math.max(0.01, cfg("damage-multiplier", 1.0));
         amount *= cfg("damage-multiplier", 1.0);
+        amount *= owDamage();
+        if (source != null && owOn()) {
+            Set<String> tg = source.getScoreboardTags();
+            boolean mad = (kraken != null && (tg.contains(KRAKEN_TAG) || tg.contains(KRAKEN_ABYSSAL_TAG)) && kraken.enraged)
+                    || (jacob != null && tg.contains(JACOB_TAG) && jacob.enraged)
+                    || (dune != null && tg.contains(DUNE_TAG) && dune.enraged);
+            if (mad) amount *= owEnrageDamage();
+        }
         if (guard != Guard.UNBLOCKABLE && facingBlock(p, from)) {
             shieldHit(p, amount, guard == Guard.HEAVY);
             if (guard == Guard.BLOCKABLE) return;
@@ -1105,6 +1139,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         }
 
         Seg head() { return segs.get(0); }
+        boolean enraged;
 
         /** The head hitbox's real max health (the server may cap it below the configured health). */
         double hitboxMax() {
@@ -2178,7 +2213,11 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             }
         } else if (!event.isCancelled()) {
             if (!byPlayer(event)) { event.setCancelled(true); return; } // the head used to take hits from golems, creepers, skeletons
-            event.setDamage(event.getDamage() * (1 - dcfg("defense", 0.35)) * dune.healthScale()); // 35% defense; scaled so it takes its full health to kill
+            event.setDamage(event.getDamage() * (1 - dcfg("defense", 0.35)) * dune.healthScale() / owHealth()); // 35% defense; scaled so it takes its full health to kill
+            if (!dune.enraged && dune.head().hitbox instanceof LivingEntity hb) {
+                double after = hb.getHealth() - event.getFinalDamage();
+                if (enragedAt(after / Math.max(1, dune.hitboxMax()))) { dune.enraged = true; announceEnrage(hb.getLocation(), ChatColor.stripColor(dune.name())); }
+            }
             ItemDisplay headModel = dune.head().display; // the model hit NOW (the worm may be gone or different in 3 ticks)
             headModel.setGlowColorOverride(dune.frost ? Color.AQUA : dune.magma ? Color.RED : Color.ORANGE);
             headModel.setGlowing(true);
@@ -3326,9 +3365,13 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             flinch = 1;
         }
 
+        boolean enraged;
+
         void damage(double amount, Player by, boolean exact) {
             if (dying || intro > 0 || transition > 0) return;
+            amount /= owHealth();
             hp -= exact ? amount : amount * (1 - defense);
+            if (!enraged && enragedAt(hp / maxHp)) { enraged = true; announceEnrage(pos.toLocation(world), colossal ? "The Abyssal Kraken" : "The Kraken"); }
             flinch = Math.max(flinch, 0.5f);
             hurtT = 10; recoilT = 6;
             if (by != null) join(by);
@@ -3396,7 +3439,11 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             t++;
         }
 
-        int rest() { int r = phase == 1 ? 50 : phase == 2 ? 36 : 26; return colossal ? (int) Math.round(r * kcfg("abyssal.rest-multiplier", 0.75)) : r; }
+        int rest() {
+            int r = phase == 1 ? 50 : phase == 2 ? 36 : 26;
+            double m = (colossal ? kcfg("abyssal.rest-multiplier", 0.75) : 1) * owTempo() * (enraged ? owEnrageTempo() : 1);
+            return Math.max(4, (int) Math.round(r * m));
+        }
 
         /** Arms that aren't doing anything drift and curl around him. */
         void idleArms() {
@@ -4599,6 +4646,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         Vector pos;
         float yaw, scale;
         double hp, maxHp;
+        boolean enraged;
         int state = ARRIVE, ticks, st, attack = -1, lastAttack = -1, t, recover = 40, failStreak, lastSeen, orbTimer, spiderTimer, pearlCd, flinch;
         final Slime hitbox;
         Slime birdBox;
@@ -5157,7 +5205,8 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
         void end(int rest) {
             attack = -1; t = 0;
-            recover = (int) Math.round(rest * (phase() == 4 ? 0.6 : phase() == 3 ? 0.8 : 1.0) * jcfg("rest-multiplier", 1.0));
+            recover = Math.max(4, (int) Math.round(rest * (phase() == 4 ? 0.6 : phase() == 3 ? 0.8 : 1.0) * jcfg("rest-multiplier", 1.0)
+                    * owTempo() * (enraged ? owEnrageTempo() : 1)));
             if (state == P1) pose = riderPose(false);
             else recoverT = 14; // no snapping back to the idle: he comes out of the move over ~3/4 s (walk/idle ease toward it)
         }
@@ -5785,7 +5834,9 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         // ---------- taking damage, and the phases ----------
         void damage(double amount, Player by, boolean exact) {
             if (cut != null || state == ARRIVE || state >= DEFEAT || state == CUT1 || state == CUT2 || state == CUT3) return;
+            amount /= owHealth();
             hp -= exact ? amount : amount * (1 - jcfg("defense", 0.0));
+            if (!enraged && enragedAt(hp / maxHp)) { enraged = true; announceEnrage(pos.toLocation(world), "Diamond Jacob"); }
             flinch = 6;
             if (by != null) fighters.add(by.getUniqueId());
             double per = maxHp / 4;

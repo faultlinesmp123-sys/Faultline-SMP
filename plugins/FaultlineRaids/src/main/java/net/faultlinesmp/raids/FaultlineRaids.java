@@ -1940,7 +1940,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
 
     private List<LivingEntity> commanders() {
         long now = System.currentTimeMillis();
-        if (now - commandersScannedAt > 10000) {
+        if (commandersScannedAt == 0) {               // LAG: one full scan at start; after that commanders come in through noteCommander + EntitiesLoadEvent
             commandersScannedAt = now;
             commanders.clear();
             for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) if (e.getScoreboardTags().contains(COMMANDER_TAG)) commanders.add(e.getUniqueId());
@@ -1954,6 +1954,11 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
 
     /** A commander that just appeared (a raid wave, an egg) is picked up straight away. */
     void noteCommander(LivingEntity e) { commanders.add(e.getUniqueId()); }
+
+    @org.bukkit.event.EventHandler
+    public void onCommanderLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        for (org.bukkit.entity.Entity x : e.getEntities()) if (x instanceof LivingEntity le && x.getScoreboardTags().contains(COMMANDER_TAG)) commanders.add(le.getUniqueId());
+    }
 
     private void commanderTick() {
         {

@@ -936,15 +936,27 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
 
     /** Why this item can't come from survival, or null. Our own plugins' items (a faultline/limbo PDC key) are fine. */
     String illegal(ItemStack it) {
-        ItemMeta meta = it.hasItemMeta() ? it.getItemMeta() : null;
-        if (meta != null) for (NamespacedKey k : meta.getPersistentDataContainer().getKeys()) {
-            if (ours(k.getNamespace())) return null;
-        }
-        if (meta != null) {
-            try { if (meta.hasItemModel() && ours(meta.getItemModel().getNamespace())) return null; } catch (RuntimeException | LinkageError ignored) { }
+        // LAG: no meta copy unless the item really needs a closer look (read-only PDC + components first)
+        boolean hasMeta = it.hasItemMeta();
+        if (hasMeta) {
+            try { for (NamespacedKey k : it.getPersistentDataContainer().getKeys()) if (ours(k.getNamespace())) return null; } catch (RuntimeException | LinkageError ignored) { }
+            try {
+                net.kyori.adventure.key.Key model = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.ITEM_MODEL);
+                if (model != null && ours(model.namespace())) return null;
+            } catch (RuntimeException | LinkageError ignored) { }
         }
         if (illegal.contains(it.getType())) return "can't be had in survival";
         if (it.getAmount() > it.getMaxStackSize()) return "stacked to " + it.getAmount() + " (max " + it.getMaxStackSize() + ")";
+        if (!hasMeta) return null;
+        boolean deep;
+        try {
+            deep = it.hasData(io.papermc.paper.datacomponent.DataComponentTypes.UNBREAKABLE)
+                    || it.hasData(io.papermc.paper.datacomponent.DataComponentTypes.ATTRIBUTE_MODIFIERS)
+                    || it.hasData(io.papermc.paper.datacomponent.DataComponentTypes.STORED_ENCHANTMENTS)
+                    || !it.getEnchantments().isEmpty();
+        } catch (RuntimeException | LinkageError e) { deep = true; }
+        if (!deep) return null;
+        ItemMeta meta = it.getItemMeta();
         if (meta == null) return null;
         if (meta.isUnbreakable()) return "unbreakable";
         Map<Enchantment, Integer> en = new HashMap<>(meta.getEnchants());

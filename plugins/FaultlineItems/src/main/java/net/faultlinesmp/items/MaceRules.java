@@ -210,7 +210,26 @@ final class MaceRules implements Listener {
         return bundleInvolved && (e.getClick() == ClickType.RIGHT || e.getClick() == ClickType.LEFT);
     }
 
-    static boolean isBundle(ItemStack it) { return it != null && it.getItemMeta() instanceof BundleMeta; }
+    static boolean isBundle(ItemStack it) { return it != null && it.getType().name().endsWith("BUNDLE"); }   // LAG: the material, not a meta copy
+
+    /** LAG: a look inside a bundle / shulker item through its data component (no meta copy). True when a locked item is
+     *  inside, or the component can't be read (then the slow path decides). */
+    private boolean lockedInside(ItemStack it) {
+        try {
+            List<ItemStack> list;
+            if (it.getType().name().endsWith("SHULKER_BOX")) {
+                io.papermc.paper.datacomponent.item.ItemContainerContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONTAINER);
+                if (c == null) return it.hasItemMeta();
+                list = c.contents();
+            } else {
+                io.papermc.paper.datacomponent.item.BundleContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.BUNDLE_CONTENTS);
+                if (c == null) return it.hasItemMeta();
+                list = c.contents();
+            }
+            for (ItemStack in : list) if (locked(in)) return true;
+            return false;
+        } catch (Throwable t) { return true; }
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDrag(InventoryDragEvent e) {
@@ -562,8 +581,8 @@ final class MaceRules implements Listener {
         List<ItemStack> out = new ArrayList<>();
         for (int i = 0; i < contents.length; i++) {
             ItemStack it = contents[i];
-            if (!isBundle(it)) continue;
-            BundleMeta bm = (BundleMeta) it.getItemMeta();
+            if (!isBundle(it) || !lockedInside(it)) continue;
+            if (!(it.getItemMeta() instanceof BundleMeta bm)) continue;
             List<ItemStack> keep = new ArrayList<>();
             boolean changed = false;
             for (ItemStack in : bm.getItems()) {
@@ -577,7 +596,7 @@ final class MaceRules implements Listener {
         // 2.0: shulker box items in the inventory, and the ender chest, give their maces back too
         for (int i = 0; i < contents.length; i++) {
             ItemStack it = contents[i];
-            if (it == null || !it.getType().name().endsWith("SHULKER_BOX")) continue;
+            if (it == null || !it.getType().name().endsWith("SHULKER_BOX") || !lockedInside(it)) continue;
             if (!(it.getItemMeta() instanceof org.bukkit.inventory.meta.BlockStateMeta bsm) || !(bsm.getBlockState() instanceof org.bukkit.block.ShulkerBox box)) continue;
             boolean changed = false;
             for (int k = 0; k < box.getInventory().getSize(); k++) {

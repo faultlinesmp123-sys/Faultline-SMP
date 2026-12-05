@@ -4768,6 +4768,14 @@ Notes:
   the nearest 100, "close" under 40), range 500 (`outlaw-radar.range`, an old 1000 reads as 500), the compass needle is
   re-aimed every 5 s at a spot up to 15% of the distance off; right-click sweep = only how many players are in range, every
   60 s (`sweep-cooldown-seconds`, an old 20 reads as 60).
+- **Lag pass (World, Raids, Items, Index; same 2.0.0)**: the Infernal's chunk painting (`InfernalLife`) was done on the main
+  thread, a whole chunk at a time, with `paint-ms-per-tick` 30 (more than half a tick). `Infernal.paint` / `oldPasses` are pure,
+  so they run on a 2-thread pool (`painter`, at most 4 chunks in flight); the main thread only APPLIES the result: compares each
+  block with a `ChunkSnapshot` and sets just the ones that differ, resuming across ticks (`Job.i`), within `paint-ms-per-tick` 8
+  (an old 30 reads as 8). Raids: Bone Commanders are found by one scan at start + `EntitiesLoadEvent` (no full entity scan every
+  10 s). Items `MaceRules.unbundle` / `OldGear.stripInside` and Index `Watch.illegal` read data components / the read-only PDC first
+  and only copy item meta when there's something to look at. Measured in MockBukkit (11 plugins, 20 players with full shulker
+  inventories): 1.41 -> 1.27 ms/tick. For the live server's real lag, ask for a spark profile link.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

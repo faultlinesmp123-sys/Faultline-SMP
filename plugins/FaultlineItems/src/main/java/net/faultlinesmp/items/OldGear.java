@@ -152,9 +152,27 @@ final class OldGear implements Listener {
         }
     }
 
+    private static boolean worthOpening(ItemStack it) {
+        try {
+            List<ItemStack> list;
+            if (it.getType().name().endsWith("SHULKER_BOX")) {
+                io.papermc.paper.datacomponent.item.ItemContainerContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONTAINER);
+                if (c == null) return true;
+                list = c.contents();
+            } else {
+                io.papermc.paper.datacomponent.item.BundleContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.BUNDLE_CONTENTS);
+                if (c == null) return true;
+                list = c.contents();
+            }
+            for (ItemStack in : list) if (in != null && (why(in) != null || holds(in.getType()))) return true;
+            return false;
+        } catch (Throwable t) { return true; }
+    }
+
     /** Old gear inside a bundle or a shulker box item (the item itself stays). */
     static int stripInside(ItemStack it, List<ItemStack> back) {
         if (it == null || !holds(it.getType()) || !it.hasItemMeta()) return 0;
+        if (!worthOpening(it)) return 0;      // LAG: a look through the data component first (no meta copy of the whole box)
         int n = 0;
         var meta = it.getItemMeta();
         if (meta instanceof BundleMeta bm && bm.hasItems()) {

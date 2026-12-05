@@ -108,60 +108,95 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         queue.add(ck(ch.getX(), ch.getZ()));
     }
 
+    // LAG: painting a chunk = working out every block (Infernal.paint, pure) + setting up to ~60k blocks. The working-out runs
+    // on a background thread; the main thread only puts the blocks in, a slice at a time within paint-ms-per-tick (8; 1.x's
+    // 30 reads as 8), comparing against a snapshot of the chunk (no Block object per position).
+    private final java.util.concurrent.ExecutorService painter = java.util.concurrent.Executors.newFixedThreadPool(2, r -> { Thread t = new Thread(r, "Faultline-Infernal-paint"); t.setDaemon(true); return t; });
+    private final ArrayDeque<Job> ready = new ArrayDeque<>();
+    private final java.util.concurrent.ConcurrentLinkedQueue<Job> done2 = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private int inFlight;
+    private Job job;                                   // the chunk being put in now
+    private static final class Job { int cx, cz; Integer before; Infernal.Buf f, old; ChunkSnapshot snap; int i; Chunk ch; }
+
+    private int budgetMs() {
+        int b = plugin.getConfig().getInt("infernal.paint-ms-per-tick", 8);
+        return b == 30 ? 8 : Math.max(1, b);
+    }
+
     private void tick() {
         World w = world();
         if (w == null || !Infernal.ready) return;
-        long t0 = System.nanoTime();
-        int budget = plugin.getConfig().getInt("infernal.paint-ms-per-tick", 30);
-        while (!queue.isEmpty() && (System.nanoTime() - t0) / 1_000_000 < budget) {
+        long t0 = System.nanoTime(), budget = budgetMs() * 1_000_000L;
+        // hand chunks to the background painters (a few at a time)
+        while (!queue.isEmpty() && inFlight < 4) {
             long k = queue.iterator().next(); queue.remove(k);
             int cx = (int) (k >> 32), cz = (int) k;
             if (!w.isChunkLoaded(cx, cz)) continue;          // it comes back through onChunk
-            try { paint(w.getChunkAt(cx, cz)); }
-            catch (Throwable t) { plugin.getLogger().warning("[Infernal] couldn't paint chunk " + cx + ", " + cz + ": " + t); }
+            Job j = new Job(); j.cx = cx; j.cz = cz;
+            j.before = w.getChunkAt(cx, cz).getPersistentDataContainer().get(done, PersistentDataType.INTEGER);
+            inFlight++;
+            int bx = (cx << 4) - CX, bz = (cz << 4) - CZ;
+            painter.execute(() -> {
+                try { j.f = Infernal.paint(bx, bz); if (j.before != null && j.before < 24 && !Infernal.PASSES) j.old = Infernal.oldPasses(bx, bz); }
+                catch (Throwable t) { plugin.getLogger().warning("[Infernal] couldn't work out chunk " + cx + ", " + cz + ": " + t); }
+                done2.add(j);
+            });
         }
-        if (queue.isEmpty() && !wanted.isEmpty()) {
+        for (Job j; (j = done2.poll()) != null; ) { inFlight--; if (j.f != null) ready.add(j); }
+        while (System.nanoTime() - t0 < budget) {
+            if (job == null) {
+                job = ready.poll();
+                if (job == null) break;
+                if (!w.isChunkLoaded(job.cx, job.cz)) { job = null; continue; }
+                job.ch = w.getChunkAt(job.cx, job.cz);
+                job.snap = job.ch.getChunkSnapshot(false, false, false);
+            }
+            try {
+                if (apply(job, t0, budget)) { finish(job); job = null; }
+            } catch (Throwable t) { plugin.getLogger().warning("[Infernal] couldn't paint chunk " + job.cx + ", " + job.cz + ": " + t); job = null; }
+        }
+        if (queue.isEmpty() && inFlight == 0 && ready.isEmpty() && job == null && !wanted.isEmpty()) {
             for (int i = 0; i < 2 && !wanted.isEmpty(); i++) { long k = wanted.poll(); w.getChunkAtAsync((int) (k >> 32), (int) k, true).thenAccept(this::consider); }   // a chunk that was already loaded fires no load event
             if (buildFor != null && (wanted.size() % 200 == 0 || wanted.isEmpty()))
                 buildFor.sendMessage(ChatColor.GOLD + "[Infernal] " + (wanted.isEmpty() ? "Done: every chunk is built." : (wantedTotal - wanted.size()) + " / " + wantedTotal + " chunks"));
         }
     }
 
-    private void paint(Chunk ch) {
-        int bx = (ch.getX() << 4) - CX, bz = (ch.getZ() << 4) - CZ;
-        Infernal.Buf f = Infernal.paint(bx, bz);
-        World w = ch.getWorld();
-        int minY = w.getMinHeight(), maxY = w.getMaxHeight();
-        Integer before = ch.getPersistentDataContainer().get(done, PersistentDataType.INTEGER);
-        boolean hadDome = before != null && before < 15;               // painted when the Infernal was a dome: its wall and roof stood over the Nether's roof
-        if (false && !shallowWarned) { shallowWarned = true; plugin.getLogger().severe("[Infernal] the Nether only goes down to y " + minY + ": the prison (built under the bedrock, down to y " + (InfernalPrison.Y0 + PY - 4) + ") can't be made yet. The datapack that deepens the Nether was just installed: RESTART the server once more, then /fworld infernal build."); }
-        for (int y = Math.max(Infernal.YMIN + 1, minY); y < Math.min(256, maxY); y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
-            BlockData d = f.a[Infernal.Buf.idx(x, y, z)];
+    /** Puts the job's blocks in from where it stopped; true once the whole chunk is done. */
+    private boolean apply(Job j, long t0, long budget) {
+        Chunk ch = j.ch; World w = ch.getWorld();
+        int minY = Math.max(Infernal.YMIN + 1, w.getMinHeight()), maxY = Math.min(256, w.getMaxHeight());
+        boolean hadDome = j.before != null && j.before < 15;
+        int total = (maxY - minY) * 256;
+        while (j.i < total) {
+            int y = minY + j.i / 256, z = (j.i >> 4) & 15, x = j.i & 15;
+            j.i++;
+            BlockData d = j.f.a[Infernal.Buf.idx(x, y, z)];
             if (d == null) {
-                if (hadDome && y >= 128) { Block b = ch.getBlock(x, y, z); if (!b.getType().isAir()) b.setType(Material.AIR, false); }
-                continue;
+                if (j.old != null) {
+                    BlockData od = j.old.a[Infernal.Buf.idx(x, y, z)];
+                    if (od != null && !od.getMaterial().isAir() && j.snap.getBlockType(x, y, z) == od.getMaterial())
+                        ch.getBlock(x, y, z).setType(y <= Infernal.LAVA ? Material.LAVA : Material.AIR, false);
+                }
+                if (hadDome && y >= 128 && !j.snap.getBlockType(x, y, z).isAir()) ch.getBlock(x, y, z).setType(Material.AIR, false);
+            } else {
+                BlockData now = j.snap.getBlockData(x, y, z);
+                if (now.getMaterial() != d.getMaterial() || !now.matches(d)) ch.getBlock(x, y, z).setBlockData(d, false);
             }
-            Block b = ch.getBlock(x, y, z);
-            if (b.getType() != d.getMaterial() || !b.getBlockData().matches(d)) b.setBlockData(d, false);
+            if ((j.i & 255) == 0 && System.nanoTime() - t0 >= budget) return false;
         }
-        // the PATHS out of the Infernal are gone: what they built in a chunk painted before is cleared (their tunnels stay holes)
-        if (before != null && before < 24 && !Infernal.PASSES) {
-            Infernal.Buf old = Infernal.oldPasses(bx, bz);
-            for (int y = Math.max(Infernal.YMIN + 1, minY); y < Math.min(256, maxY); y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
-                BlockData od = old.a[Infernal.Buf.idx(x, y, z)];
-                if (od == null || od.getMaterial().isAir() || f.a[Infernal.Buf.idx(x, y, z)] != null) continue;
-                Block b = ch.getBlock(x, y, z);
-                if (b.getType() == od.getMaterial()) b.setType(y <= Infernal.LAVA ? Material.LAVA : Material.AIR, false);
-            }
-        }
-        // the biome: the Infernal's own everywhere but the prison, which keeps the plain Nether's (and so its music)
-        org.bukkit.block.Biome inf = biome("faultline:infernal", "minecraft:basalt_deltas"), plain = biome("minecraft:nether_wastes", "minecraft:nether_wastes");
+        return true;
+    }
+
+    private void finish(Job j) {
+        Chunk ch = j.ch; World w = ch.getWorld();
+        int bx = (ch.getX() << 4) - CX, bz = (ch.getZ() << 4) - CZ, minY = w.getMinHeight(), maxY = w.getMaxHeight();
+        org.bukkit.block.Biome inf = biome("faultline:infernal", "minecraft:basalt_deltas");
         for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) {
             int lx = bx + x + 2, lz = bz + z + 2, wx = ch.getX() * 16 + x, wz = ch.getZ() * 16 + z;
-            if (inf == null || Infernal.out(lx, lz) >= Infernal.BLEND && !InfernalPrison.cave(lx - InfernalPrison.PXS, lz, 14)) continue;      // the lake cavern too: one space, one biome
-            for (int y = Math.max(Infernal.CRUST - 2, minY); y < Math.min(256, maxY); y += 4) w.setBiome(wx, y, wz, inf);      // from its crust up; under it (and the prison under the bedrock) the Nether's own
+            if (inf == null || Infernal.out(lx, lz) >= Infernal.BLEND && !InfernalPrison.cave(lx - InfernalPrison.PXS, lz, 14)) continue;
+            for (int y = Math.max(Infernal.CRUST - 2, minY); y < Math.min(256, maxY); y += 4) w.setBiome(wx, y, wz, inf);
         }
-        if (false) return;                    // not deep enough yet: this chunk is painted again after the restart
         ch.getPersistentDataContainer().set(done, PersistentDataType.INTEGER, VERSION);
         if (ch.getX() == (Infernal.HARBOR_X + CX) >> 4 && ch.getZ() == (Infernal.HARBOR_Z + CZ) >> 4) Bukkit.getScheduler().runTaskLater(plugin, () -> navySpawn(w, false), 40L);
         try { w.refreshChunk(ch.getX(), ch.getZ()); } catch (Throwable ignored) { }

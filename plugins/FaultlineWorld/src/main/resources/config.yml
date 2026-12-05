@@ -60,7 +60,7 @@ nether-border-size: 13000
 infernal:
   enabled: true
   world: ""               # the Nether world's name ("" = the first Nether world)
-  paint-ms-per-tick: 30
+  paint-ms-per-tick: 8
 prison:
   breakable: false        # false = nothing in the prison can be mined or built on by anyone (staff in creative can); true = an iron pickaxe or better breaks it
   scanner: true           # pickaxes, pearls, chorus fruit and explosives trip the alarm in the scanner hall

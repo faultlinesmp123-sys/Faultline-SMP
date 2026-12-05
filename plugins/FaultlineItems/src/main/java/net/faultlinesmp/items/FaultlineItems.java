@@ -404,6 +404,8 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(rangerGear, this);
         trinkets = new TrinketGear(this); // 1.2.28: nine more accessories
         getServer().getPluginManager().registerEvents(trinkets, this);
+        mobility = new MobilityGear(this); // 2.0: eleven movement accessories + the stacking caps
+        getServer().getPluginManager().registerEvents(mobility, this);
         sit = new Sit(this);
         getServer().getPluginManager().registerEvents(sit, this); // 1.2.18
         getCommand("sit").setExecutor(sit);
@@ -823,6 +825,7 @@ public final class FaultlineItems extends JavaPlugin {
         if (race != null) try { race.shutdown(); } catch (RuntimeException ignored) { }
         if (rangerGear != null) try { rangerGear.shutdown(); } catch (RuntimeException ignored) { }
         if (trinkets != null) try { trinkets.shutdown(); } catch (RuntimeException ignored) { }
+        if (mobility != null) try { mobility.shutdown(); } catch (RuntimeException ignored) { }
         if (sit != null) try { sit.shutdown(); } catch (RuntimeException ignored) { }
         if (emotes != null) try { emotes.shutdown(); } catch (RuntimeException ignored) { }
         if (camera != null) try { camera.shutdown(); } catch (RuntimeException ignored) { }
@@ -1141,6 +1144,7 @@ public final class FaultlineItems extends JavaPlugin {
     RangerGear rangerGear;
     RangerGear getRangerGear() { return rangerGear; }
     TrinketGear trinkets;
+    MobilityGear mobility;
     TrinketGear getTrinkets() { return trinkets; }
     Race race;
     Sit sit;
@@ -6610,6 +6614,9 @@ public final class FaultlineItems extends JavaPlugin {
                 // Charges are remembered even with the boots off, so taking them off and back
                 // on mid-air no longer hands out a fresh set.
                 if (!BootsItems.is(boots, plugin.getRocketBootsKey()) && !BootsItems.is(boots, plugin.getSpectreBootsKey())) continue;
+                // 2.0 balance: fewer bursts while PvP-tagged (flying out of every fight)
+                int combatCharges = plugin.getConfig().getInt("boots.rocket-combat-charges", 4);
+                if (st[0] > combatCharges && plugin.riptideLock != null && plugin.riptideLock.inCombat(player)) st[0] = combatCharges;
                 if (landed || player.isGliding() || player.isFlying()) continue;
                 if (!armed.contains(id)) continue; // not double-tapped yet
                 if (!jumpHeld.getOrDefault(id, false)) {
@@ -6731,6 +6738,7 @@ public final class FaultlineItems extends JavaPlugin {
             ACCESSORY_TYPES.put("lostmirror", pl -> pl.getMirrorGear().item()); // (not an accessory since 1.2.66; kept so old give commands still work)
             for (RangerGear.Piece rp : RangerGear.Piece.values()) ACCESSORY_TYPES.put(rp.command, pl -> pl.getRangerGear().item(rp)); ACCESSORY_TYPES.put("scope", pl -> pl.getRangerGear().scopeItem()); // (an anvil attachment, not an accessory) // 1.2.27
             for (TrinketGear.Piece tp : TrinketGear.Piece.values()) ACCESSORY_TYPES.put(tp.command, pl -> pl.getTrinkets().item(tp)); // 1.2.28
+            for (MobilityGear.Piece mp : MobilityGear.Piece.values()) ACCESSORY_TYPES.put(mp.command, pl -> pl.mobility.item(mp)); // 2.0
             ACCESSORY_TYPES.put("broodeye", pl -> pl.spiderForm.item()); // 1.3.47
 
             DARKNESS_TYPES.put("final", DarknessPotionItem::createFinal);
@@ -6860,7 +6868,19 @@ public final class FaultlineItems extends JavaPlugin {
                 pl -> pl.getTrinkets().item(TrinketGear.Piece.THUMB),
                 pl -> pl.getTrinkets().item(TrinketGear.Piece.TREASURE),
                 pl -> pl.getTrinkets().item(TrinketGear.Piece.SMELTER),
-                pl -> pl.getTrinkets().item(TrinketGear.Piece.FEATHERFALL));
+                pl -> pl.getTrinkets().item(TrinketGear.Piece.FEATHERFALL),
+                // mobility (2.0)
+                pl -> pl.mobility.item(MobilityGear.Piece.ANKLET),
+                pl -> pl.mobility.item(MobilityGear.Piece.LEAPER),
+                pl -> pl.mobility.item(MobilityGear.Piece.ZEPHYR),
+                pl -> pl.mobility.item(MobilityGear.Piece.SASH),
+                pl -> pl.mobility.item(MobilityGear.Piece.GRIPS),
+                pl -> pl.mobility.item(MobilityGear.Piece.CLOAK),
+                pl -> pl.mobility.item(MobilityGear.Piece.FINS),
+                pl -> pl.mobility.item(MobilityGear.Piece.STEPPER),
+                pl -> pl.mobility.item(MobilityGear.Piece.PATHFINDER),
+                pl -> pl.mobility.item(MobilityGear.Piece.SKYWARD),
+                pl -> pl.mobility.item(MobilityGear.Piece.SPURS));
 
         static Map<String, Function<FaultlineItems, ItemStack>> single(Function<FaultlineItems, ItemStack> factory) {
             return Map.of("", factory);

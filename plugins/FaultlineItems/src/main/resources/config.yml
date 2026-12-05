@@ -382,6 +382,7 @@ boots:
   hermes-trade-emeralds: 45  # Armorer trade: this + 1 Green Dye
   rocket-trade-emeralds: 60  # Armorer trade: this + 1 Harpy Ring
   rocket-charges: 7          # flight "charges" per jump (like Terraria)
+  rocket-combat-charges: 4   # at most this many while PvP-tagged
   rocket-charge-ticks: 3     # length of each charge (20 ticks = 1 second; 0.17s is about 3)
   rocket-lift: 0.42          # upward push while a charge burns
   spectre-anvil-levels: 10   # XP levels to combine Hermes + Rocket into Spectre Boots
@@ -1361,3 +1362,28 @@ map-board:
   overworld: {world: "", center-x: 0, center-z: 0, size: 20000}
   nether: {world: "", center-x: 0, center-z: 0, size: 13000}
   depths: {world: "", center-x: 0, center-z: 0, size: 6144}
+
+# Mobility accessories (2.0). The caps count EVERY accessory: their speed bonuses together (these + Harpy Ring, Frost Flare,
+# Shield of the Ocean, Ranger's Oath) stop at speed-cap, jump bonuses (Leaper's Band + Goat Hoof) at jump-cap, step at step-cap.
+mobility:
+  speed-cap: 0.15
+  jump-cap: 0.15
+  step-cap: 0.5
+  combat-cooldown-multiplier: 2.0   # double jump / dash cooldowns while PvP-tagged
+  anklet-speed: 0.07
+  leaper-jump: 0.12
+  leaper-safe-fall: 1
+  double-jump-power: 0.55
+  double-jump-cooldown: 8
+  dash-power: 1.15
+  dash-cooldown: 10
+  wallrun-ticks: 24
+  walljump-push: 0.45
+  walljump-up: 0.5
+  cloak-fall-speed: 0.12
+  fins-water-efficiency: 0.45
+  stepper-step: 0.5
+  skyward-boost: 0.4
+  spurs-speed: 0.15
+  zephyr-breeze-chance: 0.03
+  fins-drowned-chance: 0.005

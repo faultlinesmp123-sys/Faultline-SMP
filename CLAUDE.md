@@ -4693,6 +4693,15 @@ Notes:
   `Renderer.viewerChanged`), Bedrock home form has all four. AUDIT FIXES (`Renderer`): a BODY cosmetic over an ELYTRA hid the wings in
   flight (`glider()` = real chestplate shown instead); cosmetics on an INVISIBLE / shrouded / spectator wearer (`masked`) floated in the
   air and gave anonymous outlaws away: nothing is shown and their real armour goes back (state change caught in `tick`, `maskedNow`).
+- **Mobility accessories + movement caps (Items, Index; same 2.0.0, `Items/MobilityGear.java`, `mobility:`)**: 11 accessories
+  (vanilla item models): Sprinter's Anklet (+7% speed sprinting), Leaper's Band (jump +12%, safe fall +1), Zephyr Feather
+  (mid-air double jump, 8 s; Breezes 3%, no recipe), Blink Sash (double-tap sneak = dash, 10 s), Wallrunner Grips (wall run
+  24 ticks, jump kicks off), Featherweight Cloak (hold sneak falling = glide down, no fall damage), Tidal Fins (water speed;
+  Drowned 0.5% + recipe), Stepper's Charm (step +0.5), Pathfinder's Charm (no slowdown on soul sand / honey), Skyward Charm
+  (elytra rockets +40%), Rider's Spurs (ridden mount +15%). `/giveaccessory anklet|leaper|zephyr|sash|grips|cloak|fins|stepper|
+  pathfinder|skyward|spurs`, /itemsmenu, Index. BALANCE: every accessory speed bonus together is capped at `mobility.speed-cap`
+  +15%, jump at `jump-cap` +15%, step at `step-cap` +0.5 (a negative modifier `mobility_*_cap` removes the excess); ability
+  cooldowns x`combat-cooldown-multiplier` 2 in combat; Rocket Boots hold at most `boots.rocket-combat-charges` 4 while tagged.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

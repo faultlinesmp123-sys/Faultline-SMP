@@ -83,6 +83,7 @@ final class MobilityGear implements Listener {
 
     private final FaultlineItems plugin;
     private final Map<Piece, NamespacedKey> keys = new EnumMap<>(Piece.class);
+    private final NamespacedKey waterSwim, waterCap, waterSpeed;
     private final NamespacedKey ankletMod, leaperMod, leaperFall, finsMod, stepMod, pathMod, spurMod, speedCap, jumpCap, stepCap;
     private final Random random = new Random();
 
@@ -96,7 +97,7 @@ final class MobilityGear implements Listener {
         for (Piece p : Piece.values()) keys.put(p, new NamespacedKey(plugin, p.id));
         ankletMod = k("mobility_anklet"); leaperMod = k("mobility_leaper"); leaperFall = k("mobility_leaper_fall");
         finsMod = k("mobility_fins"); stepMod = k("mobility_stepper"); pathMod = k("mobility_pathfinder"); spurMod = k("mobility_spurs");
-        speedCap = k("mobility_speed_cap"); jumpCap = k("mobility_jump_cap"); stepCap = k("mobility_step_cap");
+        speedCap = k("mobility_speed_cap"); waterSwim = k("mobility_water_swim"); waterCap = k("mobility_water_cap"); waterSpeed = k("mobility_water_speed"); jumpCap = k("mobility_jump_cap"); stepCap = k("mobility_step_cap");
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::slow, 10L, 10L);
         recipes();
@@ -210,12 +211,39 @@ final class MobilityGear implements Listener {
             boolean leap = wearing(p, Piece.LEAPER);
             mod(p, Attribute.JUMP_STRENGTH, leaperMod, leap ? cfg("leaper-jump", 0.12) : 0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
             mod(p, Attribute.SAFE_FALL_DISTANCE, leaperFall, leap ? cfg("leaper-safe-fall", 1) : 0, AttributeModifier.Operation.ADD_NUMBER);
-            mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, finsMod, wearing(p, Piece.FINS) ? cfg("fins-water-efficiency", 0.45) : 0, AttributeModifier.Operation.ADD_NUMBER);
+            mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, finsMod, wearing(p, Piece.FINS) ? Balance.num(plugin, "mobility.fins-water-efficiency", 0.45, 0.1) : 0, AttributeModifier.Operation.ADD_NUMBER);
             mod(p, Attribute.STEP_HEIGHT, stepMod, wearing(p, Piece.STEPPER) ? cfg("stepper-step", 0.5) : 0, AttributeModifier.Operation.ADD_NUMBER);
             mod(p, Attribute.MOVEMENT_EFFICIENCY, pathMod, wearing(p, Piece.PATHFINDER) ? 1.0 : 0, AttributeModifier.Operation.ADD_NUMBER);
             caps(p);
+            water(p);
             spurs(p);
         }
+    }
+
+    /** Water speed nerf (water-speed: config): Diving Gear / Tidecaller no longer give Dolphin's Grace, every swim bonus of ours
+     *  adds up to at most water-speed.efficiency-cap, and in water our MOVEMENT_SPEED bonuses (abilities, accessories) are cancelled. */
+    private void water(Player p) {
+        boolean on = plugin.getConfig().getBoolean("water-speed.enabled", true);
+        double swim = 0;
+        if (on) {
+            try { if (plugin.getDivingGear() != null && plugin.getDivingGear().swimmer(p)) swim += plugin.getConfig().getDouble("water-speed.diving-gear", 0.06); } catch (RuntimeException ignored) { }
+            try { if (plugin.enchants != null && plugin.enchants.level(p.getInventory().getBoots(), "tidecaller") > 0) swim += plugin.getConfig().getDouble("water-speed.tidecaller", 0.06); } catch (RuntimeException ignored) { }
+        }
+        mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, waterSwim, swim, AttributeModifier.Operation.ADD_NUMBER);
+        AttributeInstance eff = p.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY);
+        double ours = 0;
+        if (eff != null) for (AttributeModifier m : eff.getModifiers())
+            if (m.getKey().getNamespace().equals(waterCap.getNamespace()) && !m.getKey().equals(waterCap) && m.getAmount() > 0) ours += m.getAmount();
+        double max = plugin.getConfig().getDouble("water-speed.efficiency-cap", 0.12);
+        mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, waterCap, on && ours > max + 1e-9 ? -(ours - max) : 0, AttributeModifier.Operation.ADD_NUMBER);
+        double bonus = 0;
+        boolean wet = on && (p.isInWater() || p.isSwimming());
+        AttributeInstance sp = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (wet && sp != null) for (AttributeModifier m : sp.getModifiers())
+            if (m.getKey().getNamespace().equals(waterSpeed.getNamespace()) && !m.getKey().equals(waterSpeed)
+                    && m.getOperation() == AttributeModifier.Operation.MULTIPLY_SCALAR_1) bonus += m.getAmount();
+        double keep = plugin.getConfig().getDouble("water-speed.land-speed-kept", 0);
+        mod(p, Attribute.MOVEMENT_SPEED, waterSpeed, bonus > 1e-9 ? -bonus * (1 - keep) : 0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
     }
 
     /** One rule for every accessory: the bonuses add up to at most the cap (an extra negative modifier takes the rest off). */
@@ -381,10 +409,10 @@ final class MobilityGear implements Listener {
     public void onQuit(PlayerQuitEvent e) { clear(e.getPlayer()); }
 
     private void clear(Player p) {
-        for (NamespacedKey k : List.of(ankletMod, speedCap)) mod(p, Attribute.MOVEMENT_SPEED, k, 0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
+        for (NamespacedKey k : List.of(ankletMod, speedCap, waterSpeed)) mod(p, Attribute.MOVEMENT_SPEED, k, 0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
         for (NamespacedKey k : List.of(leaperMod, jumpCap)) mod(p, Attribute.JUMP_STRENGTH, k, 0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
         mod(p, Attribute.SAFE_FALL_DISTANCE, leaperFall, 0, AttributeModifier.Operation.ADD_NUMBER);
-        mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, finsMod, 0, AttributeModifier.Operation.ADD_NUMBER);
+        for (NamespacedKey k : List.of(finsMod, waterSwim, waterCap)) mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, k, 0, AttributeModifier.Operation.ADD_NUMBER);
         for (NamespacedKey k : List.of(stepMod, stepCap)) mod(p, Attribute.STEP_HEIGHT, k, 0, AttributeModifier.Operation.ADD_NUMBER);
         mod(p, Attribute.MOVEMENT_EFFICIENCY, pathMod, 0, AttributeModifier.Operation.ADD_NUMBER);
         UUID m = spurred.remove(p.getUniqueId());

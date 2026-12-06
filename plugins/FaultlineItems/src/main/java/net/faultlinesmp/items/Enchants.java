@@ -88,7 +88,7 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
         add(new Def("arrowguard", "Arrowguard", 2, Kind.CHEST, ChatColor.GRAY, "Less damage from arrows and other projectiles."));
         add(new Def("thornhide", "Thornhide", 2, Kind.LEGS, ChatColor.DARK_GREEN, "Hits you take in melee cut the attacker back."));
         add(new Def("swiftstride", "Swiftstride", 2, Kind.BOOTS, ChatColor.AQUA, "You move faster."));
-        add(new Def("tidecaller", "Tidecaller", 1, Kind.BOOTS, ChatColor.DARK_AQUA, "Swim like a dolphin."));
+        add(new Def("tidecaller", "Tidecaller", 1, Kind.BOOTS, ChatColor.DARK_AQUA, "Swim a little faster."));
         add(new Def("autosmelt", "Autosmelt", 1, Kind.PICKAXE, ChatColor.GOLD, "Raw iron, gold and copper come out as ingots."));
         add(new Def("clearsight", "Clearsight", 1, Kind.HELMET, ChatColor.YELLOW, "Blindness and Darkness can't touch you (the Abyss's own dark still can)."));
     }
@@ -598,7 +598,7 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
             vitality(p, level(p.getInventory().getChestplate(), "vitality"));
             ItemStack boots = p.getInventory().getBoots();
             swift(p, level(boots, "swiftstride"));
-            if (level(boots, "tidecaller") > 0 && p.isInWater() && System.currentTimeMillis() - lastPvp.getOrDefault(p.getUniqueId(), 0L) > tune("tidecaller.pvp-off-seconds", 10) * 1000) p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, 40, 0, true, false, true));
+            if (level(boots, "tidecaller") > 0 && p.isInWater() && plugin.getConfig().getBoolean("water-speed.dolphins-grace", false) && System.currentTimeMillis() - lastPvp.getOrDefault(p.getUniqueId(), 0L) > tune("tidecaller.pvp-off-seconds", 10) * 1000) p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, 40, 0, true, false, true));
         }
         // Bleed: 1 damage a second while it lasts (from whoever cut them, so kills are credited)
         for (var it = bleeding.entrySet().iterator(); it.hasNext(); ) {

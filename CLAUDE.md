@@ -4803,6 +4803,15 @@ Notes:
   : empty` fallback. Profile (scratch `prof/Prof`, 11 plugins, 20 players): 1.56 -> 1.36 ms/tick in MockBukkit; the component
   savings only show on a real server. Tested (scratch `dg2/DgT`: a copy inside a shulker deleted by the slow path, and the fast
   path's position lookup deleting exactly the copy).
+- **Water speed nerfed hard (Items, Index; same 2.0.0, `MobilityGear.water`, `water-speed:` enabled / efficiency-cap 0.12 /
+  diving-gear 0.06 / tidecaller 0.06 / land-speed-kept 0 / dolphins-grace false)**: Diving Gear (Flipper, Gear, Abyssal, Suit) and
+  Tidecaller boots no longer give Dolphin's Grace (`water-speed.dolphins-grace` brings it back); each gives a small
+  WATER_MOVEMENT_EFFICIENCY bonus (`mobility_water_swim`) instead. Tidal Fins 0.45 -> 0.1, Shield of the Ocean swim 0.3 -> 0.06
+  (`Balance.num`: old defaults read as new). Every faultlineitems swim-efficiency modifier together is capped at 0.12
+  (`mobility_water_cap` negative). In water (isInWater / swimming) every faultlineitems MULTIPLY_SCALAR_1 MOVEMENT_SPEED bonus
+  (abilities' Swiftwind / Sovereign speed, accessory speed, net of the speed cap) is cancelled by `mobility_water_speed`
+  (checked every 10 ticks). Swiftness potions (Warlord) only reach water speed through efficiency, now small. Not touched: the
+  Manta Glider's wake (a Deep creature), vanilla Depth Strider, Riptide.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

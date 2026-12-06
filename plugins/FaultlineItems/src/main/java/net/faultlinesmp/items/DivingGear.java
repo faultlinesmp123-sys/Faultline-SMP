@@ -213,6 +213,9 @@ final class DivingGear implements Listener {
         return r;
     }
 
+    /** Water speed nerf: does this player wear a swimming piece (MobilityGear gives a small capped swim bonus instead of Dolphin's Grace). */
+    boolean swimmer(Player p) { return has(p, Piece.FLIPPER, Piece.GEAR, Piece.ABYSSAL, Piece.SUIT); }
+
     private boolean has(Player p, Piece... any) {
         for (Piece piece : any) {
             if (piece == Piece.SUIT) { if (!inCombat(p) && wearsSuit(p)) return true; continue; } // off for a while after a player hits you
@@ -273,7 +276,7 @@ final class DivingGear implements Listener {
             int tier = tier(p);
             p.getPersistentDataContainer().set(tierKey, PersistentDataType.INTEGER, tier); // for a future underwater boss
             boolean underwater = p.isInWater() && p.getEyeLocation().getBlock().getType() == Material.WATER;
-            if (p.isInWater() && has(p, Piece.FLIPPER, Piece.GEAR, Piece.ABYSSAL, Piece.SUIT))
+            if (p.isInWater() && plugin.getConfig().getBoolean("water-speed.dolphins-grace", false) && has(p, Piece.FLIPPER, Piece.GEAR, Piece.ABYSSAL, Piece.SUIT))
                 p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, 40, 0, true, false, true));
             // light underwater (Abyssal): night vision while submerged, taken back when you surface
             // FaultlineDeep's Abyss is pitch black: no night vision while it darkens you (metadata faultline_abyss_dark)

@@ -3612,7 +3612,7 @@ public final class FaultlineItems extends JavaPlugin {
                 // to 0 (range 0-1), so this ADDS a flat amount — a multiplier on 0
                 // would do nothing. 0.3 is roughly one level of Depth Strider.
                 applyModifier(player, Attribute.WATER_MOVEMENT_EFFICIENCY, swimKey,
-                        plugin.getConfig().getDouble("shield-of-the-ocean.swim-efficiency-boost", 0.3),
+                        Balance.num(plugin, "shield-of-the-ocean.swim-efficiency-boost", 0.3, 0.06),
                         AttributeModifier.Operation.ADD_NUMBER, equipped);
             }
         }

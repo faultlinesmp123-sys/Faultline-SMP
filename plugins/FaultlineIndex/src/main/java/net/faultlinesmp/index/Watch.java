@@ -911,9 +911,9 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
             if (it == null || it.getType().isAir()) continue;
             String why = illegal(it);
             count(it, counts);
-            if (why == null && it.getItemMeta() instanceof BlockStateMeta bsm && Tag.SHULKER_BOXES.isTagged(it.getType())) {
+            if (why == null && Tag.SHULKER_BOXES.isTagged(it.getType())) {
                 try {
-                    if (bsm.getBlockState() instanceof ShulkerBox sb) for (ItemStack in : sb.getInventory().getContents()) {
+                    for (ItemStack in : boxContents(it)) {
                         if (in == null || in.getType().isAir()) continue;
                         count(in, counts);
                         String w2 = illegal(in);
@@ -930,6 +930,17 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
         }
         if (!forced && enabled("value")) valueCheck(p, counts);
         return found;
+    }
+
+    /** A shulker box item's contents from its container component (lag pass: no meta copy of the whole box); empty box = none. */
+    private static List<ItemStack> boxContents(ItemStack it) {
+        try {
+            io.papermc.paper.datacomponent.item.ItemContainerContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONTAINER);
+            return c == null ? List.of() : c.contents();
+        } catch (Throwable t) {
+            if (it.getItemMeta() instanceof BlockStateMeta bsm && bsm.getBlockState() instanceof ShulkerBox sb) return java.util.Arrays.asList(sb.getInventory().getContents());
+            return List.of();
+        }
     }
 
     private void count(ItemStack it, Map<Material, Integer> counts) { if (value.containsKey(it.getType())) counts.merge(it.getType(), it.getAmount(), Integer::sum); }

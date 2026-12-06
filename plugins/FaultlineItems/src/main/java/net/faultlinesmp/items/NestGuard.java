@@ -69,10 +69,10 @@ final class NestGuard implements Listener {
         try {
             if (box) {
                 io.papermc.paper.datacomponent.item.ItemContainerContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONTAINER);
-                inside = c == null ? slowContents(it) : c.contents(); // no component = empty (or a server that doesn't fill it)
+                inside = c == null ? (it.hasItemMeta() ? slowContents(it) : List.of()) : c.contents(); // no component + plain item = empty
             } else {
                 io.papermc.paper.datacomponent.item.BundleContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.BUNDLE_CONTENTS);
-                inside = c == null ? slowContents(it) : c.contents();
+                inside = c == null ? (it.hasItemMeta() ? slowContents(it) : List.of()) : c.contents();
             }
         } catch (Throwable t) {
             inside = slowContents(it); // component API missing: read the meta

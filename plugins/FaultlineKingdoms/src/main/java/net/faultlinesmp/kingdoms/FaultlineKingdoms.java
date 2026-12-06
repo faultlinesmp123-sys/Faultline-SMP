@@ -681,8 +681,8 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
                     for (Member m : members.values()) if (m.guest) sb.append(sb.length() == 0 ? "" : ", ").append(m.name);
                     return msg(sender, ChatColor.LIGHT_PURPLE + "Special Guests: " + ChatColor.WHITE + (sb.length() == 0 ? "none" : sb) + ChatColor.GRAY + "  (/factions guest <player> [on|off])");
                 }
-                @SuppressWarnings("deprecation") OfflinePlayer op = Bukkit.getOfflinePlayer(args[1]);
-                if (!op.hasPlayedBefore() && !op.isOnline()) return msg(sender, ChatColor.RED + "Never seen " + args[1] + " on this server.");
+                OfflinePlayer op = Bukkit.getPlayerExact(args[1]) != null ? Bukkit.getPlayerExact(args[1]) : Bukkit.getOfflinePlayerIfCached(args[1]); // never a blocking web lookup
+                if (op == null || !op.hasPlayedBefore() && !op.isOnline()) return msg(sender, ChatColor.RED + "Never seen " + args[1] + " on this server.");
                 Member m = members.computeIfAbsent(op.getUniqueId(), x -> new Member());
                 if (m.name == null) m.name = op.getName();
                 boolean on = args.length > 2 ? args[2].equalsIgnoreCase("on") || args[2].equalsIgnoreCase("true") : !m.guest;
@@ -691,8 +691,8 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
             }
             case "set" -> { // /kingdoms set <player> <1-5|none|auto|guest>
                 if (args.length < 3) return msg(sender, ChatColor.RED + "/factions set <player> <1-5|none|auto|guest>");
-                @SuppressWarnings("deprecation") OfflinePlayer op = Bukkit.getOfflinePlayer(args[1]);
-                if (!op.hasPlayedBefore() && !op.isOnline()) return msg(sender, ChatColor.RED + "Never seen " + args[1] + " on this server.");
+                OfflinePlayer op = Bukkit.getPlayerExact(args[1]) != null ? Bukkit.getPlayerExact(args[1]) : Bukkit.getOfflinePlayerIfCached(args[1]); // never a blocking web lookup
+                if (op == null || !op.hasPlayedBefore() && !op.isOnline()) return msg(sender, ChatColor.RED + "Never seen " + args[1] + " on this server.");
                 if (args[2].equalsIgnoreCase("guest")) {
                     Member m = members.computeIfAbsent(op.getUniqueId(), x -> new Member());
                     if (m.name == null) m.name = op.getName();

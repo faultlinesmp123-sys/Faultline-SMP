@@ -157,11 +157,11 @@ final class OldGear implements Listener {
             List<ItemStack> list;
             if (it.getType().name().endsWith("SHULKER_BOX")) {
                 io.papermc.paper.datacomponent.item.ItemContainerContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONTAINER);
-                if (c == null) return true;
+                if (c == null) return it.hasItemMeta();
                 list = c.contents();
             } else {
                 io.papermc.paper.datacomponent.item.BundleContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.BUNDLE_CONTENTS);
-                if (c == null) return true;
+                if (c == null) return it.hasItemMeta();
                 list = c.contents();
             }
             for (ItemStack in : list) if (in != null && (why(in) != null || holds(in.getType()))) return true;

@@ -638,7 +638,7 @@ public final class FaultlineItems extends JavaPlugin {
         // Queen Spider (cave boss) + Spider Staff (uses the Necromancer minion system below)
         this.queenSpiderManager = new QueenSpiderManager(this);
         getServer().getPluginManager().registerEvents(queenSpiderManager, this);
-        Bukkit.getScheduler().runTaskTimer(this, () -> { try { queenSpiderManager.sweepAll(); } catch (RuntimeException ignored) { } }, 60L, 200L); // 1.3.51
+        Bukkit.getScheduler().runTaskTimer(this, () -> { try { queenSpiderManager.sweepAll(); } catch (RuntimeException ignored) { } }, 60L, 2400L); // 1.3.51 (every 2 min: a full scan of every world; loads + startup catch the rest)
         getServer().getScheduler().runTaskTimer(this, queenSpiderManager::tick, 1L, 1L); // 1.3.44: every tick (the rig)
         HitBox.init(this); // 1.3.49
         BigHealth.init(this); // 1.3.53

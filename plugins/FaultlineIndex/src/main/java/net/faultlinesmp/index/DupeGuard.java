@@ -151,16 +151,39 @@ final class DupeGuard implements Listener, CommandExecutor {
             List<ItemStack> list = null;
             if (it.getType().name().endsWith("SHULKER_BOX")) {
                 io.papermc.paper.datacomponent.item.ItemContainerContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONTAINER);
-                if (c == null) return true; // no component read: the slow path decides
+                if (c == null) return it.hasItemMeta(); // no component read: the slow path decides
                 list = c.contents();
             } else {
                 io.papermc.paper.datacomponent.item.BundleContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.BUNDLE_CONTENTS);
-                if (c == null) return true; // no component read: the slow path decides
+                if (c == null) return it.hasItemMeta(); // no component read: the slow path decides
                 list = c.contents();
             }
             for (ItemStack in : list) if (uid(in) != null) return true;
             return false;
         } catch (Throwable t) { return true; }
+    }
+
+    /** Serials inside a shulker / bundle read from its component; empty for anything else; null = unreadable (slow path). */
+    private List<String> innerUids(ItemStack it) {
+        if (it == null || !it.hasItemMeta()) return List.of();
+        String n = it.getType().name();
+        boolean box = n.endsWith("SHULKER_BOX");
+        if (!box && !n.endsWith("BUNDLE")) return List.of();
+        try {
+            List<ItemStack> list;
+            if (box) {
+                io.papermc.paper.datacomponent.item.ItemContainerContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONTAINER);
+                if (c == null) return null; // no component read: the slow path (positions known) decides
+                list = c.contents();
+            } else {
+                io.papermc.paper.datacomponent.item.BundleContents c = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.BUNDLE_CONTENTS);
+                if (c == null) return null;
+                list = c.contents();
+            }
+            List<String> out = null;
+            for (ItemStack in : list) { String u = uid(in); if (u != null) { if (out == null) out = new ArrayList<>(2); out.add(u); } }
+            return out == null ? List.of() : out;
+        } catch (Throwable t) { return null; }
     }
 
     /** Every serial in these inventories (slots + one level of shulker / bundle contents). Gives untagged tracked items a serial. */
@@ -175,6 +198,10 @@ final class DupeGuard implements Listener, CommandExecutor {
                 String id = uid(it);
                 if (id == null && assign && tracked(it)) { id = newId(); inv.setItem(i, withUid(it.clone(), id)); }
                 if (id != null) out.add(new Hit(id, inv, i, -1));
+                // lag pass: serials come from the container / bundle component (no meta copy of the whole box); the copy's
+                // position inside is only worked out when one is caught (nested -2, resolved in copy()).
+                List<String> fast = innerUids(it);
+                if (fast != null) { for (String n : fast) out.add(new Hit(n, inv, i, -2)); continue; }
                 List<ItemStack> in = inside(it);
                 for (int j = 0; j < in.size(); j++) { String n = uid(in.get(j)); if (n != null) out.add(new Hit(n, inv, i, j)); }
             }
@@ -277,6 +304,13 @@ final class DupeGuard implements Listener, CommandExecutor {
         boolean pardon = now < graceUntil || (culprit != null && culprit.hasPermission("faultlineindex.dupeguard.exempt"))
                 || (owner != null && kitGrace.getOrDefault(owner.getUniqueId(), 0L) > now);
         String what;
+        if (h.nested == -2) { // position inside the box wasn't read in the scan: find the item with that serial now
+            List<ItemStack> in = inside(slot);
+            int at = -1;
+            for (int j = 0; j < in.size(); j++) if (h.uid.equals(uid(in.get(j)))) { at = j; break; }
+            if (at < 0) return;
+            h = new Hit(h.uid, h.inv, h.slot, at);
+        }
         if (h.nested < 0) {
             what = slot.getType().name().toLowerCase(Locale.ROOT);
             if (pardon) h.inv.setItem(h.slot, withUid(slot.clone(), newId()));

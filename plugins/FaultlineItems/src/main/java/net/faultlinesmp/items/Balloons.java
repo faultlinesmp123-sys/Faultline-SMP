@@ -486,8 +486,8 @@ final class Balloons implements Listener, org.bukkit.command.CommandExecutor {
                     if (!admin) { sender.sendMessage(ChatColor.RED + "Only admins can take down every balloon."); return true; }
                     UUID only = null;
                     if (args.length > 2) {
-                        var op = Bukkit.getOfflinePlayer(args[2]);
-                        if (op.getName() == null && !op.hasPlayedBefore()) { sender.sendMessage(ChatColor.RED + "No player " + args[2] + "."); return true; }
+                        org.bukkit.OfflinePlayer op = Bukkit.getPlayerExact(args[2]) != null ? Bukkit.getPlayerExact(args[2]) : Bukkit.getOfflinePlayerIfCached(args[2]);
+                        if (op == null || op.getName() == null && !op.hasPlayedBefore()) { sender.sendMessage(ChatColor.RED + "No player " + args[2] + "."); return true; }
                         only = op.getUniqueId();
                     }
                     int n = 0;

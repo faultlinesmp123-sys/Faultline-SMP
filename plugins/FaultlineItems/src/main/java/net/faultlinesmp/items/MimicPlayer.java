@@ -6212,8 +6212,8 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
             UUID who = null; String whoName = "wherever players hang out";
             if (a.length > 1 && !a[1].equalsIgnoreCase("any")) {
                 Player online = Bukkit.getPlayerExact(a[1]);
-                OfflinePlayer op = online != null ? online : Bukkit.getOfflinePlayer(a[1]);
-                if (op.getName() == null && online == null) { s.sendMessage(ChatColor.RED + "No player " + a[1] + "."); return true; }
+                OfflinePlayer op = online != null ? online : Bukkit.getOfflinePlayerIfCached(a[1]);
+                if (op == null || op.getName() == null && online == null) { s.sendMessage(ChatColor.RED + "No player " + a[1] + "."); return true; }
                 who = op.getUniqueId(); whoName = op.getName() == null ? a[1] : op.getName();
             }
             int n = 0;

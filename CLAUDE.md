@@ -4789,6 +4789,20 @@ Notes:
   at it flew behind them. While he rides (ARRIVE / P1) his and the hawk's hitboxes sit where the model is DRAWN (the position 2
   ticks back, `Jacob.lagged`) and are bigger: `jacob.hitbox-scale-flying` 3.0 (else `hitbox-scale` 2.3), `bird-hitbox-scale-flying`
   2.0 (else 1.4). RULE: a fast boss drawn with display teleport smoothing puts its hitbox at the drawn (lagged) spot.
+- **Whole-server audit + lag pass (Items, Index, Kingdoms, Ships, Cosmetics; same 2.0.0)**: swept all 12 plugins for every
+  pattern above (missing plugin.yml commands, unguarded setVelocity, Slime class spawns, meta-copy PDC reads, getHolder() copies,
+  particles without data, unsafe data-file loads, entity scans on timers): all clean. Fixed: the Queen's orphan sweep scanned every
+  entity in every world every 10 s (now every 2 min; startup + EntitiesLoadEvent catch the rest); DupeGuard reads serials inside
+  shulkers / bundles from the data component (`innerUids`, Hit nested -2) and only copies the box's meta to find a copy's position
+  once one is caught (it copied every box holding a serial every second); the Watch's 30 s illegal-item scan reads shulker contents
+  from the component (`boxContents`); MobilityGear's per-tick loop only runs for wearers of the Grips / Zephyr / Cloak (`tickers`,
+  refreshed every 10 ticks); by-name player lookups that could block on a Mojang web call (`/factions set|guest`, `/ship crew`,
+  `/balloon remove`, `/mimicplayer hunt`) use online players + `getOfflinePlayerIfCached`; null top-inventory guards in the
+  cosmetics Mirror and /start. MOCKBUKKIT CAVEAT: it doesn't fill item data components (getData(CONTAINER) is null on full boxes),
+  so it always takes the slow meta path and profiles of component code there are wrong; KEEP the `c == null -> hasItemMeta() ? slow
+  : empty` fallback. Profile (scratch `prof/Prof`, 11 plugins, 20 players): 1.56 -> 1.36 ms/tick in MockBukkit; the component
+  savings only show on a real server. Tested (scratch `dg2/DgT`: a copy inside a shulker deleted by the slow path, and the fast
+  path's position lookup deleting exactly the copy).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

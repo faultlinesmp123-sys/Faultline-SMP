@@ -67,7 +67,7 @@ final class Mirror implements Listener {
         View v = views.get(p.getUniqueId());
         if (v != null) { dress(p, v); v.until = Math.max(v.until, now() + seconds()); return; }
         changed.add(p.getUniqueId());
-        if (p.getOpenInventory().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING)
+        if ((p.getOpenInventory().getTopInventory() == null || p.getOpenInventory().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING))
             Bukkit.getScheduler().runTask(plugin, () -> { if (changed.remove(p.getUniqueId()) && p.isOnline()) show(p); });
     }
 
@@ -232,7 +232,7 @@ final class Mirror implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             // they opened another menu straight away (switching tabs): wait for that one to close
             if (!p.isOnline()) return;
-            if (p.getOpenInventory().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) { changed.add(p.getUniqueId()); return; }
+            if ((p.getOpenInventory().getTopInventory() != null && p.getOpenInventory().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING)) { changed.add(p.getUniqueId()); return; }
             show(p);
         }, 2L);
     }

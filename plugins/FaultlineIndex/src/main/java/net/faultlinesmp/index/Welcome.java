@@ -95,7 +95,7 @@ final class Welcome implements Listener, CommandExecutor {
         long delay = Math.max(5, plugin.getConfig().getLong("welcome.first-join-delay-seconds", 20)) * 20L;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline() || p.isDead()) return;
-            if (p.getOpenInventory().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) return; // busy with something
+            if ((p.getOpenInventory().getTopInventory() != null && p.getOpenInventory().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING)) return; // busy with something
             open(p);
             p.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "Welcome to Faultline! " + ChatColor.YELLOW + "This is everything there is to do here. " + ChatColor.GRAY + "/start opens it again any time.");
         }, delay);

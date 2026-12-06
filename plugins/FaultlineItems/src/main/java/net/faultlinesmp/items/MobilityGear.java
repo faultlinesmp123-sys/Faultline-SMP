@@ -196,9 +196,14 @@ final class MobilityGear implements Listener {
 
     private int slowCount;
 
+    /** Lag pass: players wearing a per-tick piece (Grips, Zephyr, Cloak), refreshed every 10 ticks; tick() skips everyone else. */
+    private final Set<UUID> tickers = new HashSet<>();
+
     private void slow() {
         boolean remodel = slowCount++ % 20 == 0;
+        tickers.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
+            if (wearing(p, Piece.GRIPS) || wearing(p, Piece.ZEPHYR) || wearing(p, Piece.CLOAK)) tickers.add(p.getUniqueId());
             if (remodel) { try { remodel(p); } catch (RuntimeException ignored) { } }
             boolean run = wearing(p, Piece.ANKLET) && p.isSprinting();
             mod(p, Attribute.MOVEMENT_SPEED, ankletMod, run ? cfg("anklet-speed", 0.07) : 0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
@@ -270,6 +275,7 @@ final class MobilityGear implements Listener {
         long now = System.currentTimeMillis();
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
+            if (!tickers.contains(id)) { jumpHeld.remove(id); drifting.remove(id); continue; }
             boolean ground = p.isOnGround();
             boolean jump;
             try { jump = p.getCurrentInput().isJump(); } catch (Throwable t) { continue; }

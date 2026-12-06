@@ -2026,7 +2026,8 @@ public final class FaultlineShips extends JavaPlugin implements Listener {
                     return true;
                 }
                 if (args.length < 3) { sender.sendMessage(ChatColor.RED + "/ship crew <add|remove> <player>"); return true; }
-                var target = Bukkit.getOfflinePlayer(args[2]);
+                org.bukkit.OfflinePlayer target = Bukkit.getPlayerExact(args[2]) != null ? Bukkit.getPlayerExact(args[2]) : Bukkit.getOfflinePlayerIfCached(args[2]); // no web lookup
+                if (target == null) { sender.sendMessage(ChatColor.RED + "No player " + args[2] + " has played here."); return true; }
                 if (args[1].equalsIgnoreCase("add")) { crew.add(target.getUniqueId()); sender.sendMessage(ChatColor.GREEN + args[2] + " is now in your crew."); }
                 else if (args[1].equalsIgnoreCase("remove")) { crew.remove(target.getUniqueId()); sender.sendMessage(ChatColor.YELLOW + args[2] + " is off your crew."); }
                 dirty = true;

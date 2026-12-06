@@ -4927,6 +4927,13 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         ItemDisplay held, bird;
         boolean birdUp, ablaze;
         Vector birdPos, birdVel = new Vector();
+        final java.util.ArrayDeque<Vector> birdTrail = new java.util.ArrayDeque<>(), riderTrail = new java.util.ArrayDeque<>();
+        /** Where the model is drawn: the position 2 ticks ago (display teleports are smoothed over 2 ticks). */
+        Vector lagged(java.util.ArrayDeque<Vector> trail, Vector now) {
+            trail.addLast(now.clone());
+            while (trail.size() > 3) trail.removeFirst();
+            return trail.peekFirst().clone();
+        }
         // the great hawk is a jointed rig now: body (= bird), head, tail, two wings
         ItemDisplay birdHead, birdTail, birdWingR, birdWingL;
         float birdYaw, birdPitch, birdRoll, birdHeadYaw, flapPh, flapA, sweepA, tailFanB;
@@ -6472,14 +6479,30 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 drawPart(birdTail, birdAt(0, 0.5f, -7).toLocation(world), new Quaternionf(bb).rotateX(-0.15f).mul(flip), bs * (1 + tailFanB), bs);
                 drawPart(birdWingR, birdAt(3, 2.5f, 1).toLocation(world), new Quaternionf(bb).rotateY(-sweepA).rotateZ(flapA).mul(flip), bs, bs);
                 drawPart(birdWingL, birdAt(-3, 2.5f, 1).toLocation(world), new Quaternionf(bb).rotateY(sweepA).rotateZ(-flapA).mul(flip), bs, bs);
-                if (birdBox != null && birdBox.isValid()) birdBox.teleport(bl.clone().subtract(0, birdBox.getHeight() / 2, 0));
+                // BUG FIX (phase 1 had "no hitbox"): the hawk flies up to 1.6 blocks a tick and its model is drawn with a
+                // 2-tick teleport smoothing, so what players SEE trails the real position by 2-3 blocks; arrows aimed at the
+                // model flew behind the hitbox. The boxes now sit where the model is drawn (2 ticks back) and are bigger up there.
+                Vector seenBird = lagged(birdTrail, birdPos);
+                if (birdBox != null && birdBox.isValid()) {
+                    AttributeInstance bsc = birdBox.getAttribute(Attribute.SCALE);
+                    double want = jcfg(state == P1 ? "bird-hitbox-scale-flying" : "bird-hitbox-scale", state == P1 ? 2.0 : 1.4);
+                    if (bsc != null && Math.abs(bsc.getBaseValue() - want) > 0.01) bsc.setBaseValue(want);
+                    birdBox.teleport(seenBird.toLocation(world).subtract(0, birdBox.getHeight() / 2, 0));
+                }
                 if (state == P1 || state == ARRIVE || (state == CUT1 && !birdDown)) { // he rides on its back (and tilts with it)
                     pos = birdAt(0, 5.5f, -1.5f);
                     yaw = birdYaw;
                     if (state == P1 && attack >= 1 && attack <= 4) { Player tgt = nearest(active()); if (tgt != null) { Vector to = tgt.getLocation().toVector().subtract(pos); yaw = (float) Math.toDegrees(Math.atan2(-to.getX(), to.getZ())); } }
                 }
             }
-            hitbox.teleport(pos.toLocation(world).add(0, 0.2, 0));
+            Vector seenPos = state == P1 || state == ARRIVE ? lagged(riderTrail, pos) : pos;
+            if (state != P1 && state != ARRIVE) riderTrail.clear();
+            AttributeInstance hsc = hitbox.getAttribute(Attribute.SCALE);
+            if (hsc != null) {
+                double want = jcfg(state == P1 ? "hitbox-scale-flying" : "hitbox-scale", state == P1 ? 3.0 : 2.3) * scale / 1.15;
+                if (Math.abs(hsc.getBaseValue() - want) > 0.01) hsc.setBaseValue(want);
+            }
+            hitbox.teleport(seenPos.toLocation(world).add(0, 0.2, 0));
             // the walk cycle follows the ground he actually covers (a pearl or a cutscene jump doesn't count)
             if (lastDrawPos != null) {
                 double moved = Math.hypot(pos.getX() - lastDrawPos.getX(), pos.getZ() - lastDrawPos.getZ());

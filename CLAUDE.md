@@ -4784,6 +4784,11 @@ Notes:
   reads as 0) and the general `reduce` no longer applies there = full vanilla spawning. Raids: Elites 60% of Farlands Mutants too
   (`farlands-chance`), raid units 25% of spawns, spawn band 14 blocks of your height, Elite Captains 8% with x2.5 health. Elites stack:
   a Farlands Elite zombie is ~x5 health, x3 damage before Rim Depth. Insanity / nausea / the dread events' rates were NOT raised.
+- **Jacob's phase 1 hitbox (Bosses, same 2.0.0)**: players said he "has no hitbox in phase 1". The hawk flies up to 1.6 blocks a
+  tick and the model's displays are smoothed over 2 ticks, so the model trailed the real hitboxes by 2-3 blocks and arrows aimed
+  at it flew behind them. While he rides (ARRIVE / P1) his and the hawk's hitboxes sit where the model is DRAWN (the position 2
+  ticks back, `Jacob.lagged`) and are bigger: `jacob.hitbox-scale-flying` 3.0 (else `hitbox-scale` 2.3), `bird-hitbox-scale-flying`
+  2.0 (else 1.4). RULE: a fast boss drawn with display teleport smoothing puts its hitbox at the drawn (lagged) spot.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

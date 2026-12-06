@@ -1472,8 +1472,8 @@ public final class FaultlineItems extends JavaPlugin {
 
             List<String> lore = new ArrayList<>();
             lore.add(ChatColor.GRAY + "Right-click to open the mirror.");
-            lore.add(ChatColor.GRAY + "It sets you down on dry land");
-            lore.add(ChatColor.GRAY + "near the middle of the world.");
+            lore.add(ChatColor.GRAY + "Step through to the Overworld");
+            lore.add(ChatColor.GRAY + "or the Nether (never your bed).");
             lore.add("");
             lore.add(ChatColor.DARK_RED + "Outlaws only. " + ChatColor.DARK_GRAY + "It never breaks.");
             meta.setLore(lore);
@@ -1496,10 +1496,10 @@ public final class FaultlineItems extends JavaPlugin {
     static class MagicMirrorGuiHolder implements InventoryHolder {
 
         /** Overhaul: every slot lands you on dry ground near 0,0 (OutlawMirror.toLand). Slot -> quadrant. */
-        public static final int SLOT_ANY = 22, SLOT_NW = 10, SLOT_NE = 12, SLOT_SW = 14, SLOT_SE = 16;
+        public static final int SLOT_ANY = 21, SLOT_NETHER = 23, SLOT_NW = 10, SLOT_NE = 12, SLOT_SW = 14, SLOT_SE = 16;
 
         static int quadrant(int slot) {
-            return switch (slot) { case SLOT_ANY -> 0; case SLOT_NW -> 1; case SLOT_NE -> 2; case SLOT_SW -> 3; case SLOT_SE -> 4; default -> -1; };
+            return switch (slot) { case SLOT_ANY -> 0; case SLOT_NW -> 1; case SLOT_NE -> 2; case SLOT_SW -> 3; case SLOT_SE -> 4; case SLOT_NETHER -> 5; default -> -1; };
         }
 
         private Inventory inventory;
@@ -1509,15 +1509,17 @@ public final class FaultlineItems extends JavaPlugin {
             ItemStack pane = namedItem(Material.PURPLE_STAINED_GLASS_PANE, " ", List.of());
             for (int i = 0; i < 27; i++) inventory.setItem(i, pane);
             inventory.setItem(4, namedItem(Material.FILLED_MAP, ChatColor.LIGHT_PURPLE + "Where the mirror goes",
-                    List.of(ChatColor.GRAY + "Only dry land in the Overworld,", ChatColor.GRAY + range + ".",
-                            ChatColor.GRAY + "Never water, lava or leaves.", ChatColor.DARK_GRAY + "Stand still while it channels.")));
-            String[][] q = {{"North-West", "-x, -z"}, {"North-East", "+x, -z"}, {"South-West", "-x, +z"}, {"South-East", "+x, +z"}};
+                    List.of(ChatColor.GRAY + "Dry land in the Overworld or", ChatColor.GRAY + "solid ground in the Nether,", ChatColor.GRAY + range + ".",
+                            ChatColor.GRAY + "Never water, lava or leaves.", ChatColor.RED + "It can't take you to your bed.", ChatColor.DARK_GRAY + "Stand still while it channels.")));
+            String[][] q = {{"Overworld: North-West", "-x, -z"}, {"Overworld: North-East", "+x, -z"}, {"Overworld: South-West", "-x, +z"}, {"Overworld: South-East", "+x, +z"}};
             int[] slots = {SLOT_NW, SLOT_NE, SLOT_SW, SLOT_SE};
             Material[] icons = {Material.SPRUCE_SAPLING, Material.BIRCH_SAPLING, Material.ACACIA_SAPLING, Material.JUNGLE_SAPLING};
             for (int i = 0; i < 4; i++)
                 inventory.setItem(slots[i], namedItem(icons[i], ChatColor.AQUA + q[i][0], List.of(ChatColor.GRAY + "Somewhere dry in that corner (" + q[i][1] + ").")));
-            inventory.setItem(SLOT_ANY, namedItem(Material.GRASS_BLOCK, ChatColor.GREEN + "Anywhere",
-                    List.of(ChatColor.GRAY + "A random spot of dry land.")));
+            inventory.setItem(SLOT_ANY, namedItem(Material.GRASS_BLOCK, ChatColor.GREEN + "The Overworld",
+                    List.of(ChatColor.GRAY + "A random spot of dry land", ChatColor.GRAY + "anywhere in the box.")));
+            inventory.setItem(SLOT_NETHER, namedItem(Material.NETHERRACK, ChatColor.RED + "The Nether",
+                    List.of(ChatColor.GRAY + "A safe spot of solid ground", ChatColor.GRAY + "in the Nether, away from lava.")));
             return inventory;
         }
 

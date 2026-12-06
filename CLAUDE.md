@@ -4822,6 +4822,11 @@ Notes:
   DUPEGUARD GROUND TWINS: a staff inventory restore after a death gave the player copies whose originals still lay on the ground,
   and dropping one = "DUPED ... kicked". A twin only counts when the original item entity is under `dupe-guard.twin-window-ticks`
   60 ticks old (real portal / chunk / lag dupes make both at once); older = the copy gets its own serial, no alert, no kick.
+- **Mirror: Overworld or Nether, never the bed (Items, Index; same 2.0.0)**: the outlaw Magic Mirror menu has The Overworld
+  (slot 21, anywhere) + the four Overworld quadrants and THE NETHER (slot 23, `OutlawMirror.NETHER` = quad 5): a random spot in
+  `outlaw-mirror.nether` (default x/z -500..500) of `nether-world` (empty = the first Nether), `netherLand` = the first safe
+  floor scanning y 32..118 (solid, not BAD, 2 passable non-liquid blocks above, no lava beside the feet). No bed trip (the
+  BED target is unreachable from the menu).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

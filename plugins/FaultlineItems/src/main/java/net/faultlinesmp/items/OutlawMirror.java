@@ -22,7 +22,8 @@ import org.bukkit.persistence.PersistentDataType;
  * THE OUTLAWS' MAGIC MIRROR (2.0; config `outlaw-mirror:`). The Magic Mirror is gone for everybody else: no recipe, no
  * /givemirror, and any mirror a non-outlaw carries is deleted. Every ability holder (an outlaw) carries exactly ONE, handed
  * out by itself (join, every 5 s), that never breaks. OVERHAUL: its ONLY trip is to a random safe LAND spot in the Overworld
- * within `outlaw-mirror.land.*` (default x and z -500..500), anywhere or in a chosen quadrant (no base / spawn / bed / back).
+ * within `outlaw-mirror.land.*` (default x and z -500..500), anywhere or in a chosen quadrant, or a safe spot in the Nether
+ * (`outlaw-mirror.nether.*`, same box). Never their bed / spawn / base.
  * Dropping it PUTS IT AWAY (it vanishes, no ground item = no copies) and it isn't handed back until /mirror. It doesn't drop
  * on death (they'd get a new one anyway).
  */
@@ -129,19 +130,37 @@ final class OutlawMirror implements Listener {
         return Bukkit.getWorlds().get(0);
     }
 
-    /** Quadrants: 0 anywhere, 1 north-west, 2 north-east, 3 south-west, 4 south-east (north = -z). */
-    static final String[] QUAD_NAMES = {"anywhere", "the north-west", "the north-east", "the south-west", "the south-east"};
+    /** Quadrants: 0 anywhere, 1 north-west, 2 north-east, 3 south-west, 4 south-east (north = -z); 5 = the Nether. */
+    static final String[] QUAD_NAMES = {"anywhere", "the north-west", "the north-east", "the south-west", "the south-east", "the Nether"};
+    static final int NETHER = 5;
+
+    private World nether() {
+        World w = Bukkit.getWorld(plugin.getConfig().getString("outlaw-mirror.nether-world", ""));
+        if (w != null) return w;
+        for (World o : Bukkit.getWorlds()) if (o.getEnvironment() == World.Environment.NETHER) return o;
+        return null;
+    }
 
     /** The mirror's only trip: a random SAFE LAND spot in the Overworld within the land box (and the quadrant). The search
      *  loads / generates one chunk at a time off the main thread, up to `land.tries` spots; nothing found = no trip. */
     boolean toLand(Player p, int quad) {
-        World w = overworld();
-        int minX = lc("min-x", -500), maxX = lc("max-x", 500), minZ = lc("min-z", -500), maxZ = lc("max-z", 500);
+        World w;
+        int minX, maxX, minZ, maxZ;
+        if (quad == NETHER) {
+            w = nether();
+            if (w == null) { p.sendMessage(ChatColor.RED + "There's no Nether for the mirror to reach."); return false; }
+            String n = "outlaw-mirror.nether.";
+            minX = plugin.getConfig().getInt(n + "min-x", -500); maxX = plugin.getConfig().getInt(n + "max-x", 500);
+            minZ = plugin.getConfig().getInt(n + "min-z", -500); maxZ = plugin.getConfig().getInt(n + "max-z", 500);
+        } else {
+            w = overworld();
+            minX = lc("min-x", -500); maxX = lc("max-x", 500); minZ = lc("min-z", -500); maxZ = lc("max-z", 500);
+        }
         if (minX > maxX || minZ > maxZ) { p.sendMessage(ChatColor.RED + "The mirror's landing area is set up wrong (tell staff)."); return false; }
         int midX = (minX + maxX) / 2, midZ = (minZ + maxZ) / 2;
         if (quad == 1 || quad == 3) maxX = midX; else if (quad == 2 || quad == 4) minX = midX;
         if (quad == 1 || quad == 2) maxZ = midZ; else if (quad == 3 || quad == 4) minZ = midZ;
-        p.sendMessage(ChatColor.LIGHT_PURPLE + "The mirror searches for solid ground in " + QUAD_NAMES[Math.max(0, Math.min(4, quad))] + "...");
+        p.sendMessage(ChatColor.LIGHT_PURPLE + "The mirror searches for solid ground in " + QUAD_NAMES[Math.max(0, Math.min(5, quad))] + "...");
         attempt(p, w, minX, maxX, minZ, maxZ, Math.max(1, lc("tries", 24)));
         return true;
     }
@@ -167,6 +186,7 @@ final class OutlawMirror implements Listener {
 
     /** The top of this column if it's dry, safe ground with 2 free blocks above, else null. */
     static Location land(World w, int x, int z) {
+        if (w.getEnvironment() == World.Environment.NETHER) return netherLand(w, x, z);
         Block top = w.getHighestBlockAt(x, z, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES);
         if (top.getY() <= w.getMinHeight() + 1 || top.getY() + 2 >= w.getMaxHeight()) return null;
         org.bukkit.Material m = top.getType();
@@ -178,6 +198,23 @@ final class OutlawMirror implements Listener {
         String biome = w.getBiome(x, top.getY(), z).getKey().getKey();
         if (biome.contains("ocean") || biome.contains("river") || biome.contains("great_sea")) return null;
         return new Location(w, x + 0.5, top.getY() + 1, z + 0.5);
+    }
+
+    /** The Nether has a roof: the first safe floor going up from just over the lava sea (y 32) to under the roof (y 120). */
+    static Location netherLand(World w, int x, int z) {
+        for (int y = 32; y <= 118; y++) {
+            Block floor = w.getBlockAt(x, y - 1, z), feet = w.getBlockAt(x, y, z), head = w.getBlockAt(x, y + 1, z);
+            org.bukkit.Material m = floor.getType();
+            if (!m.isSolid() || floor.isLiquid() || BAD.contains(m)) continue;
+            if (!feet.isPassable() || !head.isPassable() || feet.isLiquid() || head.isLiquid()) continue;
+            if (BAD.contains(feet.getType()) || BAD.contains(head.getType())) continue;
+            boolean lavaNear = false;
+            for (int dx = -1; dx <= 1 && !lavaNear; dx++) for (int dz = -1; dz <= 1; dz++)
+                if (w.getBlockAt(x + dx, y, z + dz).getType() == org.bukkit.Material.LAVA) { lavaNear = true; break; }
+            if (lavaNear) continue;
+            return new Location(w, x + 0.5, y, z + 0.5);
+        }
+        return null;
     }
 
     private static final java.util.Set<org.bukkit.Material> BAD = java.util.EnumSet.of(org.bukkit.Material.LAVA, org.bukkit.Material.MAGMA_BLOCK,

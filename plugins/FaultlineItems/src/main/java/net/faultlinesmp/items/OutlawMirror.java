@@ -23,7 +23,8 @@ import org.bukkit.persistence.PersistentDataType;
  * /givemirror, and any mirror a non-outlaw carries is deleted. Every ability holder (an outlaw) carries exactly ONE, handed
  * out by itself (join, every 5 s), that never breaks. OVERHAUL: its ONLY trip is to a random safe LAND spot in the Overworld
  * within `outlaw-mirror.land.*` (default x and z -500..500), anywhere or in a chosen quadrant, or a safe spot in the Nether
- * (`outlaw-mirror.nether.*`, same box). Never their bed / spawn / base.
+ * (`outlaw-mirror.nether.*`, same box), or THE OUTLAWS' BASE (`outlaw-mirror.outlaw-base` "world;x;y;z", default the Infernal
+ * castle's gate; `/mirror setbase` for admins). Never their bed / spawn.
  * Dropping it PUTS IT AWAY (it vanishes, no ground item = no copies) and it isn't handed back until /mirror. It doesn't drop
  * on death (they'd get a new one anyway).
  */
@@ -132,7 +133,7 @@ final class OutlawMirror implements Listener {
 
     /** Quadrants: 0 anywhere, 1 north-west, 2 north-east, 3 south-west, 4 south-east (north = -z); 5 = the Nether. */
     static final String[] QUAD_NAMES = {"anywhere", "the north-west", "the north-east", "the south-west", "the south-east", "the Nether"};
-    static final int NETHER = 5;
+    static final int NETHER = 5, BASE = 6;
 
     private World nether() {
         World w = Bukkit.getWorld(plugin.getConfig().getString("outlaw-mirror.nether-world", ""));
@@ -144,6 +145,7 @@ final class OutlawMirror implements Listener {
     /** The mirror's only trip: a random SAFE LAND spot in the Overworld within the land box (and the quadrant). The search
      *  loads / generates one chunk at a time off the main thread, up to `land.tries` spots; nothing found = no trip. */
     boolean toLand(Player p, int quad) {
+        if (quad == BASE) return toBase(p);
         World w;
         int minX, maxX, minZ, maxZ;
         if (quad == NETHER) {
@@ -163,6 +165,52 @@ final class OutlawMirror implements Listener {
         p.sendMessage(ChatColor.LIGHT_PURPLE + "The mirror searches for solid ground in " + QUAD_NAMES[Math.max(0, Math.min(5, quad))] + "...");
         attempt(p, w, minX, maxX, minZ, maxZ, Math.max(1, lc("tries", 24)));
         return true;
+    }
+
+    /** The outlaws' base: `outlaw-mirror.outlaw-base` "world;x;y;z[;yaw]", empty = the Infernal castle's gate in the first Nether. */
+    Location base() {
+        String raw = plugin.getConfig().getString("outlaw-mirror.outlaw-base", "");
+        try {
+            if (raw != null && !raw.isBlank()) {
+                String[] a = raw.split(";");
+                World w = Bukkit.getWorld(a[0]);
+                if (w != null) return new Location(w, Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]),
+                        a.length > 4 ? Float.parseFloat(a[4]) : 0f, 0f);
+            }
+        } catch (RuntimeException ignored) { }
+        World n = nether();
+        return n == null ? null : new Location(n, 4906.5, 35, -4896.5);
+    }
+
+    private boolean toBase(Player p) {
+        Location to = base();
+        if (to == null) { p.sendMessage(ChatColor.RED + "The outlaws' base isn't set (tell staff: /mirror setbase)."); return false; }
+        p.sendMessage(ChatColor.LIGHT_PURPLE + "The mirror pulls you home...");
+        to.getWorld().getChunkAtAsync(to.getBlockX() >> 4, to.getBlockZ() >> 4, true).thenAccept(c -> {
+            if (!p.isOnline()) return;
+            Location at = to.clone();
+            // never into a wall: rise to the first 2 free blocks over solid ground (up to 24)
+            for (int i = 0; i < 24; i++) {
+                if (at.getBlock().isPassable() && at.clone().add(0, 1, 0).getBlock().isPassable()) break;
+                at.add(0, 1, 0);
+            }
+            if (p.teleport(at)) {
+                p.getWorld().playSound(at, org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.6f);
+                p.getWorld().spawnParticle(org.bukkit.Particle.REVERSE_PORTAL, at.clone().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.05);
+                p.sendMessage(ChatColor.DARK_RED + "Welcome back to the outlaws' base.");
+            }
+        });
+        return true;
+    }
+
+    /** /mirror setbase (admins): the base = where they stand. */
+    void setBase(Player p) {
+        Location l = p.getLocation();
+        String v = l.getWorld().getName() + ";" + Math.round(l.getX() * 10) / 10.0 + ";" + Math.round(l.getY() * 10) / 10.0 + ";"
+                + Math.round(l.getZ() * 10) / 10.0 + ";" + Math.round(l.getYaw());
+        plugin.getConfig().set("outlaw-mirror.outlaw-base", v);
+        plugin.saveConfig();
+        p.sendMessage(ChatColor.GREEN + "The outlaws' base is here now: " + ChatColor.WHITE + v);
     }
 
     private void attempt(Player p, World w, int minX, int maxX, int minZ, int maxZ, int left) {

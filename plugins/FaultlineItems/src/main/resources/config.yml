@@ -1355,6 +1355,8 @@ outlaw-mirror:
   # ...or a safe spot of solid ground in the Nether inside this box (nether-world empty = the first Nether). Never their bed.
   nether-world: ""
   nether: {min-x: -500, max-x: 500, min-z: -500, max-z: 500}
+  # ...or home to the outlaws' base: "world;x;y;z;yaw" (empty = the Infernal castle's gate in the first Nether). /mirror setbase
+  outlaw-base: ""
 
 # 2.0 MAP BOARDS (items only in /adminmenu): a wall of maps showing a whole world, with every player's face on it.
 # size = maps across and high (4 = 4x4 blocks, 512 pixels). <kind>.size = blocks across the whole picture.

@@ -354,7 +354,13 @@ public final class FaultlineItems extends JavaPlugin {
         outlawRadar = new OutlawRadar(this); // 2.0: every outlaw carries a radar to find people
         getServer().getPluginManager().registerEvents(outlawRadar, this);
         if (getCommand("mirror") != null) getCommand("mirror").setExecutor((sender, cmd, label, args) -> {
-            if (sender instanceof Player pl) outlawMirror.command(pl); else sender.sendMessage("Players only.");
+            if (!(sender instanceof Player pl)) { sender.sendMessage("Players only."); return true; }
+            if (args.length > 0 && args[0].equalsIgnoreCase("setbase")) {
+                if (pl.isOp() || OwnerOnly.is(this, pl, "items.abilities.admin") || pl.hasPermission("items.abilities.admin")) outlawMirror.setBase(pl);
+                else pl.sendMessage(ChatColor.RED + "Only admins can set the outlaws' base.");
+                return true;
+            }
+            outlawMirror.command(pl);
             return true; });
         if (getCommand("radar") != null) getCommand("radar").setExecutor((sender, cmd, label, args) -> {
             if (sender instanceof Player pl) outlawRadar.command(pl); else sender.sendMessage("Players only.");
@@ -1499,10 +1505,10 @@ public final class FaultlineItems extends JavaPlugin {
     static class MagicMirrorGuiHolder implements InventoryHolder {
 
         /** Overhaul: every slot lands you on dry ground near 0,0 (OutlawMirror.toLand). Slot -> quadrant. */
-        public static final int SLOT_ANY = 21, SLOT_NETHER = 23, SLOT_NW = 10, SLOT_NE = 12, SLOT_SW = 14, SLOT_SE = 16;
+        public static final int SLOT_ANY = 21, SLOT_NETHER = 23, SLOT_BASE = 22, SLOT_NW = 10, SLOT_NE = 12, SLOT_SW = 14, SLOT_SE = 16;
 
         static int quadrant(int slot) {
-            return switch (slot) { case SLOT_ANY -> 0; case SLOT_NW -> 1; case SLOT_NE -> 2; case SLOT_SW -> 3; case SLOT_SE -> 4; case SLOT_NETHER -> 5; default -> -1; };
+            return switch (slot) { case SLOT_ANY -> 0; case SLOT_NW -> 1; case SLOT_NE -> 2; case SLOT_SW -> 3; case SLOT_SE -> 4; case SLOT_NETHER -> 5; case SLOT_BASE -> 6; default -> -1; };
         }
 
         private Inventory inventory;
@@ -1512,7 +1518,7 @@ public final class FaultlineItems extends JavaPlugin {
             ItemStack pane = namedItem(Material.PURPLE_STAINED_GLASS_PANE, " ", List.of());
             for (int i = 0; i < 27; i++) inventory.setItem(i, pane);
             inventory.setItem(4, namedItem(Material.FILLED_MAP, ChatColor.LIGHT_PURPLE + "Where the mirror goes",
-                    List.of(ChatColor.GRAY + "Dry land in the Overworld or", ChatColor.GRAY + "solid ground in the Nether,", ChatColor.GRAY + range + ".",
+                    List.of(ChatColor.GRAY + "Dry land in the Overworld,", ChatColor.GRAY + "solid ground in the Nether (" + range + "),", ChatColor.GRAY + "or back to the outlaws' base.",
                             ChatColor.GRAY + "Never water, lava or leaves.", ChatColor.RED + "It can't take you to your bed.", ChatColor.DARK_GRAY + "Stand still while it channels.")));
             String[][] q = {{"Overworld: North-West", "-x, -z"}, {"Overworld: North-East", "+x, -z"}, {"Overworld: South-West", "-x, +z"}, {"Overworld: South-East", "+x, +z"}};
             int[] slots = {SLOT_NW, SLOT_NE, SLOT_SW, SLOT_SE};
@@ -1523,6 +1529,8 @@ public final class FaultlineItems extends JavaPlugin {
                     List.of(ChatColor.GRAY + "A random spot of dry land", ChatColor.GRAY + "anywhere in the box.")));
             inventory.setItem(SLOT_NETHER, namedItem(Material.NETHERRACK, ChatColor.RED + "The Nether",
                     List.of(ChatColor.GRAY + "A safe spot of solid ground", ChatColor.GRAY + "in the Nether, away from lava.")));
+            inventory.setItem(SLOT_BASE, namedItem(Material.CRYING_OBSIDIAN, ChatColor.DARK_RED + "" + ChatColor.BOLD + "The Outlaws' Base",
+                    List.of(ChatColor.GRAY + "Back home to the outlaws' base.")));
             return inventory;
         }
 

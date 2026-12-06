@@ -4844,6 +4844,10 @@ Notes:
   (wild minions, Rotbeard, the skeleton champion / brute / commander, Halcyon guards, Captain Hollow, mimics, chest Mimics,
   Skeleton Knights, dire wolves) is clamped to the real max (a config over 1024 would have thrown on the live server).
   `/allevents` / `Quiet.off()` are read at most once a second (they're asked on every spawn and on per-tick checks).
+- **The mirror goes home (Items, Index; same 2.0.0)**: the outlaw Magic Mirror menu has THE OUTLAWS' BASE (slot 22, crying
+  obsidian, `OutlawMirror.BASE` = quad 6, `toBase`): `outlaw-mirror.outlaw-base` "world;x;y;z;yaw" (empty = the Infernal castle's
+  gate 4906.5 35 -4896.5 in the first Nether), chunk loaded async, lifted to 2 free blocks if it lands in a wall. Admins set it to
+  where they stand with `/mirror setbase` (written to the config). Same channel / cooldown / combat lock as the other trips.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

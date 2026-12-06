@@ -18,7 +18,8 @@ commands:
   mapboard:
     description: Map Boards (admins) - list, give <overworld|nether|depths>, remove <id>, redraw
   mirror:
-    description: Outlaws - get your Magic Mirror back after dropping (putting away) it
+    description: "Outlaws - get your Magic Mirror back after dropping (putting away) it; admins: /mirror setbase"
+    usage: /mirror [setbase]
   radar:
     description: Outlaws - get your Outlaw Radar back after dropping (putting away) it
   hide:

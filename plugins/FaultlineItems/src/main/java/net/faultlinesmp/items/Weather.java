@@ -125,7 +125,7 @@ final class Weather implements Listener, CommandExecutor, org.bukkit.command.Tab
         }
         if (ticks % 1200 != 0 || !plugin.getConfig().getBoolean("weather.enabled", true)) return;
         // never on top of a FaultlineEvents event (Blood Moon, fog...): one sky event at a time
-        if (plugin.faultlineEvent() != null) return;
+        if (plugin.faultlineEvent() != null || AllEvents.off()) return;
         for (World w : Bukkit.getWorlds()) {
             if (!FaultlineItems.surfaceWorld(w)) continue;
             long t = w.getTime();

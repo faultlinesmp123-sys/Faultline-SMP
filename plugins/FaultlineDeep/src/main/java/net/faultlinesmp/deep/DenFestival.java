@@ -59,6 +59,7 @@ final class DenFestival {
 
     boolean active() {
         if (!pl.getConfig().getBoolean("den.festival.enabled", true)) return false;
+        if (Quiet.off()) return false;
         if (forced.equals("on")) return true;
         if (forced.equals("off")) return false;
         List<Integer> days = pl.getConfig().getIntegerList("den.festival.days");

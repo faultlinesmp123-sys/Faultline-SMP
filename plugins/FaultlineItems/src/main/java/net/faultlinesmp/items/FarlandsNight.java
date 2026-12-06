@@ -230,7 +230,7 @@ final class FarlandsNight implements Listener {
     void bloodTick() {
         if (tick >= nextBloodCheck) {
             nextBloodCheck = tick + (int) Math.max(1200, cfg("blood-rain.check-minutes", 5) * 1200);
-            if (!bloodRain() && flag("blood-rain.enabled") && !far.playersOut().isEmpty() && random.nextDouble() < cfg("blood-rain.chance", 0.08)) startBlood(null);
+            if (!bloodRain() && !AllEvents.off() && flag("blood-rain.enabled") && !far.playersOut().isEmpty() && random.nextDouble() < cfg("blood-rain.chance", 0.08)) startBlood(null);
         }
         if (bloodUntil != 0 && tick >= bloodUntil) { stopBlood(true); return; }
         if (!bloodRain() || tick % 4 != 0) return;

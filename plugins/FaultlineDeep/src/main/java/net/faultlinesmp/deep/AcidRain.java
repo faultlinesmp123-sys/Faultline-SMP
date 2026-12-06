@@ -70,7 +70,7 @@ final class AcidRain {
 
     void tick() {
         secs++;
-        if (!pl.getConfig().getBoolean("acid-rain.enabled", true) || pl.world == null) { if (active) stop(false); return; }
+        if (!pl.getConfig().getBoolean("acid-rain.enabled", true) || pl.world == null || Quiet.off()) { if (active) stop(false); return; }
         if (!active) {
             int every = (int) Math.max(1, cfg("check-minutes", 5) * 60);
             if (secs % every == 0) {

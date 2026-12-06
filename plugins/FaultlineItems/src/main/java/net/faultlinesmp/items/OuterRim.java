@@ -179,7 +179,7 @@ final class OuterRim implements Listener {
         boolean storm = now < stormUntil;
         if (now >= nextStormCheck) {
             nextStormCheck = now + (long) (cfg("storm.check-minutes", 8) * 60000);
-            if (!storm && !out().isEmpty() && rnd.nextDouble() < cfg("storm.chance", 0.15)) {
+            if (!storm && !AllEvents.off() && !out().isEmpty() && rnd.nextDouble() < cfg("storm.chance", 0.15)) {
                 stormUntil = now + (long) (cfg("storm.minutes", 2) * 60000);
                 for (Player p : out()) if (!safe(p)) { p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.5f); p.sendActionBar(ChatColor.GRAY + "" + ChatColor.MAGIC + "xx" + ChatColor.GRAY + " static " + ChatColor.MAGIC + "xx"); }
             }
@@ -198,7 +198,7 @@ final class OuterRim implements Listener {
                 fakeReady.put(p.getUniqueId(), now + 4 * 60000L);
                 fake(p);
             }
-            if (siege == null && d > 0.15 && ticks % 600 == 0 && now >= siegeReady.getOrDefault(p.getUniqueId(), 0L) && rnd.nextDouble() < cfg("siege.chance", 0.06)) {
+            if (siege == null && !AllEvents.off() && d > 0.15 && ticks % 600 == 0 && now >= siegeReady.getOrDefault(p.getUniqueId(), 0L) && rnd.nextDouble() < cfg("siege.chance", 0.06)) {
                 siegeReady.put(p.getUniqueId(), now + (long) (cfg("siege.cooldown-minutes", 60) * 60000));
                 startSiege(p);
             }
@@ -538,6 +538,12 @@ final class OuterRim implements Listener {
     }
 
     private static void give(Player p, ItemStack it) { for (ItemStack left : p.getInventory().addItem(it).values()) p.getWorld().dropItemNaturally(p.getLocation(), left); }
+
+    /** /allevents off: end a siege and the static storm. */
+    void quiet() {
+        if (siege != null) siege.end(false);
+        stormUntil = 0;
+    }
 
     boolean startSiege(Player p) {
         if (siege != null) return false;

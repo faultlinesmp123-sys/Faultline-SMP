@@ -451,6 +451,7 @@ final class Life implements Listener {
 
     boolean acidRainNow(World w) {
         long now = System.currentTimeMillis();
+        if (Quiet.off()) { rainUntil = 0; return false; } // FaultlineItems' /allevents off
         if (now < rainUntil) return true;
         if (nextRain == 0) nextRain = now + 1000L * 60 * plugin.getConfig().getInt("wasteland.acid-rain-every-minutes", 25);
         if (now > nextRain) {

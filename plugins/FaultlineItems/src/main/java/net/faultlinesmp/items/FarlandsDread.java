@@ -158,16 +158,16 @@ final class FarlandsDread implements Listener {
         List<Player> out = far().playersOut();
         // the Long Night: one roll every 10 minutes while someone's out there
         if (!longNight() && tick % 12000 == 0 && !out.isEmpty() && tick >= longNightReady
-                && rnd.nextDouble() < cfg("long-night.chance", 0.02)) startLongNight();
+                && !AllEvents.off() && rnd.nextDouble() < cfg("long-night.chance", 0.02)) startLongNight();
         if (longNight()) longNightTick(out);
         else if (!inLongNight.isEmpty()) endLongNight();
         // the Echo Storm
-        if (tick % 12000 == 6000 && !out.isEmpty() && !far().echoStorm() && rnd.nextDouble() < cfg("echo-storm.chance", 0.03)) startEchoStorm();
+        if (tick % 12000 == 6000 && !out.isEmpty() && !far().echoStorm() && !AllEvents.off() && rnd.nextDouble() < cfg("echo-storm.chance", 0.03)) startEchoStorm();
         for (Player p : out) {
             UUID id = p.getUniqueId();
             if (OuterRim.safe(p)) continue;
             if (tick % 600 == 0 && !still(p) && !far().hushed(p) && tick >= stillReady.getOrDefault(id, 0)
-                    && rnd.nextDouble() < cfg("stillness.chance", 0.05)) startStill(p);
+                    && !AllEvents.off() && rnd.nextDouble() < cfg("stillness.chance", 0.05)) startStill(p);
             if (tick % (int) (cfg("displace.every-minutes", 5) * 1200) == 900 && rnd.nextDouble() < cfg("displace.chance", 0.05)) displace(p);
             if (tick % 600 == 300 && tick >= rotReady.getOrDefault(id, 0) && rnd.nextDouble() < cfg("chunk-rot.chance", 0.06)) {
                 rotReady.put(id, tick + (int) (cfg("chunk-rot.cooldown-seconds", 180) * 20));

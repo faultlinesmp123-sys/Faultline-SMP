@@ -170,6 +170,7 @@ final class Realms implements Listener {
         List<Player> here = r.players();
         if (here.isEmpty()) { if (r.bar != null) r.bar.removeAll(); return; } // the clock stands still with nobody there
         r.clock++;
+        if (r.night && Quiet.off()) { dawn(r, false, false); return; }
         if (!r.night && r.clock >= r.dayLen()) dusk(r, null, true);
         else if (r.night && r.clock >= r.dayLen() + r.nightLen()) { dawn(r, true, false); return; }
         if (r.clock % 30 == 0) r.save();
@@ -209,6 +210,7 @@ final class Realms implements Listener {
 
     /** Night falls. forced = that event (or "night" for a quiet one); null = roll. */
     void dusk(Realm r, String forced, boolean announce) {
+        if (forced == null && Quiet.off()) { if (r.night) dawn(r, false, false); r.clock = 0; r.save(); return; }
         if (r.night) dawn(r, false, false);
         r.clock = r.dayLen();
         r.night = true;

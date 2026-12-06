@@ -116,7 +116,7 @@ final class Ocean implements Listener {
                 p.playSound(l, Sound.AMBIENT_UNDERWATER_ENTER, SoundCategory.AMBIENT, 1f, 0.6f);
             } else if (!in) inSulphur.remove(p.getUniqueId());
             // it always rains over the Sulphur Sea (only for the players in it: their own weather), and stops when they leave
-            if (in && pl.getConfig().getBoolean("sulphur.always-raining", true)) {
+            if (in && !Quiet.off() && pl.getConfig().getBoolean("sulphur.always-raining", true)) {
                 if (p.getPlayerWeather() != org.bukkit.WeatherType.DOWNFALL) p.setPlayerWeather(org.bukkit.WeatherType.DOWNFALL);
                 rained.add(p.getUniqueId());
             } else if (rained.remove(p.getUniqueId())) p.resetPlayerWeather();
@@ -233,7 +233,7 @@ final class Ocean implements Listener {
      * that player only, every 4 ticks), on top of the real rain. Bedrock sees the same particles.
      */
     void greenRain() {
-        if (inSulphur.isEmpty() || !pl.getConfig().getBoolean("sulphur.always-raining", true)) return;
+        if (inSulphur.isEmpty() || Quiet.off() || !pl.getConfig().getBoolean("sulphur.always-raining", true)) return;
         int n = (int) cfg("sulphur.green-rain-particles", 40);
         if (pl.acidRain != null && pl.acidRain.active) n *= 3; // the Acid Rain: a downpour
         org.bukkit.block.data.BlockData lime = org.bukkit.Material.LIME_CONCRETE_POWDER.createBlockData();
@@ -464,6 +464,7 @@ final class Ocean implements Listener {
     void events() {
         long now = System.currentTimeMillis();
         boolean anyone = !pl.world.getPlayers().isEmpty();
+        if (Quiet.off()) { if (event != null) stop(false); return; }
         if (event == null) {
             if (anyone && now >= nextEvent && pl.getConfig().getBoolean("events.enabled", true))
                 start(random.nextBoolean() ? "pressure" : "undertow");

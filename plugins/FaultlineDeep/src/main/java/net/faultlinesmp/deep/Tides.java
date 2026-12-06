@@ -60,6 +60,7 @@ final class Tides {
         secs++;
         World w = pl.world;
         if (w == null) return;
+        if (Quiet.off()) { if (active != null) stop(); return; }
         if (active == null) {
             if (!pl.getConfig().getBoolean("tides.enabled", true) || secs % (int) Math.max(60, cfg("check-minutes", 15) * 60) != 0) return;
             if (pl.bloom != null && pl.bloom.active || pl.acidRain != null && pl.acidRain.active) return;

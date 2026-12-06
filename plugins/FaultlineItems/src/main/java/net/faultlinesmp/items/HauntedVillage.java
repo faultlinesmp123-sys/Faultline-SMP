@@ -118,7 +118,7 @@ final class HauntedVillage implements Listener {
             if (p.getGameMode() == GameMode.SURVIVAL && p.getWorld().getEnvironment() == World.Environment.NORMAL && FaultlineItems.surfaceWorld(p.getWorld()) && night(p.getWorld())) ps.add(p);
         Collections.shuffle(ps);
         for (Player p : ps) {
-            if (random.nextDouble() >= cfg("chance", 0.15)) continue;
+            if (AllEvents.off() || random.nextDouble() >= cfg("chance", 0.15)) continue;
             Location v = village(p.getLocation());
             if (v == null || v.distanceSquared(p.getLocation()) > 160 * 160) continue;
             start(v, false);

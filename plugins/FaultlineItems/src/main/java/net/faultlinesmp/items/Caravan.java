@@ -86,7 +86,7 @@ final class Caravan implements Listener, CommandExecutor {
     private void tick() {
         try {
             if (camp == null) {
-                if (plugin.getConfig().getBoolean("caravan.enabled", true) && System.currentTimeMillis() >= nextAt) {
+                if (plugin.getConfig().getBoolean("caravan.enabled", true) && !AllEvents.off() && System.currentTimeMillis() >= nextAt) {
                     nextAt = System.currentTimeMillis() + (long) (cfg("every-minutes", 480) * 60000);
                     arrive(null);
                 }

@@ -50,7 +50,7 @@ final class Bloom {
     void tick() {
         secs++;
         World w = pl.world;
-        if (w == null || !pl.getConfig().getBoolean("bloom.enabled", true)) { if (active) stop(); return; }
+        if (w == null || !pl.getConfig().getBoolean("bloom.enabled", true) || Quiet.off()) { if (active) stop(); return; }
         if (!active) {
             if (secs % (int) Math.max(1, cfg("check-minutes", 10) * 60) != 0) return;
             boolean anyone = false;

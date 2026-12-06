@@ -158,7 +158,8 @@ public final class FaultlineEvents extends JavaPlugin implements Listener, TabEx
             if (active != null) {
                 if (!active.night()) { secondsLeft--; endsAt = System.currentTimeMillis() + secondsLeft * 1000L; }
                 boolean over = active.night() ? !n : secondsLeft <= 0;
-                if (over) { end(true); }
+                if (Quiet.off()) { end(false); getLogger().info("Event stopped: /allevents is off"); }
+                else if (over) { end(true); }
                 else { active.second(); updateBar(); }
             } else if (wasNight != null && n != wasNight && getConfig().getBoolean("enabled", true)) {
                 roll(n ? "dusk" : "dawn");
@@ -168,6 +169,7 @@ public final class FaultlineEvents extends JavaPlugin implements Listener, TabEx
     }
 
     private void roll(String when) {
+        if (Quiet.off()) return;
         World w = main();
         long survivors = Bukkit.getOnlinePlayers().stream().filter(p -> eventWorld(p.getWorld()) && survival(p)).count();
         if (survivors < getConfig().getInt("min-players", 1)) return;

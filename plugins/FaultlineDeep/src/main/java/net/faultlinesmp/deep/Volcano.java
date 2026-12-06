@@ -219,6 +219,7 @@ final class Volcano implements Listener {
         World w = pl.world;
         if (w == null) return;
         if (state.equals("cooled") && System.currentTimeMillis() >= healAt) { heal(); return; }
+        if (Quiet.off()) { stop(); return; }
         if (state.equals("none")) {
             if (!pl.getConfig().getBoolean("volcano.enabled", true) || secs % (int) Math.max(60, cfg("check-minutes", 30) * 60) != 0) return;
             List<Player> sunlit = new ArrayList<>();

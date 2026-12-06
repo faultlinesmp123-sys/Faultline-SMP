@@ -4827,6 +4827,16 @@ Notes:
   `outlaw-mirror.nether` (default x/z -500..500) of `nether-world` (empty = the first Nether), `netherLand` = the first safe
   floor scanning y 32..118 (solid, not BAD, 2 passable non-liquid blocks above, no lava beside the feet). No bed trip (the
   BED target is unreachable from the menu).
+- **/allevents: one switch for every weather + event (Items, Events, Deep, World; same 2.0.0)**: `Items/AllEvents.java`,
+  `/allevents [off|on|status]` (aliases noevents, eventsoff; `items.allevents` op). The flag is the main world's PDC
+  `faultlineitems:events_off` (survives restarts); Events / Deep / World read it through their own `Quiet.off()`. While OFF: every
+  Overworld's rain / thunder cleared each second (clear duration topped up), PATROL spawns, natural wandering traders and
+  `RaidTriggerEvent` cancelled; nothing of ours rolls AND anything running stops within a second, admin starts included:
+  FaultlineEvents (roll, the running event, Nether / End nights stay day), Items Weather, Blood Rain, Long Night, Echo Storm,
+  Stillness, Farlands always-rain (player weather back to clear), the Caravan, rim sieges / static storms, Krampus, Haunted
+  Villages, Deep pressure / undertow, Acid Rain + Sulphur rain, eclipse / red tide, Bloom, Migration, volcanoes, the
+  Glimmertide + Den Festival (`active()` false), the Wasteland's acid rain. Whirlpools and bosses aren't events (untouched).
+  `/allevents on` = everything back (vanilla weather resumes on its own timer).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

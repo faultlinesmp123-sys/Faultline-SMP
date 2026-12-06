@@ -506,7 +506,7 @@ final class Krampus implements Listener {
         if (!plugin.getConfig().getBoolean("krampus.enabled", true) || !season()) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getGameMode() != GameMode.SURVIVAL || p.getWorld().getEnvironment() != World.Environment.NORMAL || !FaultlineItems.surfaceWorld(p.getWorld())) continue;
-            if (!HauntedVillage.night(p.getWorld()) || random.nextDouble() >= cfg("natural-chance", 0.003)) continue;
+            if (AllEvents.off() || !HauntedVillage.night(p.getWorld()) || random.nextDouble() >= cfg("natural-chance", 0.003)) continue;
             if (summon(p) != null) return;
         }
     }

@@ -52,6 +52,7 @@ final class Migration {
         ticks += 2;
         World w = pl.world;
         if (w == null || !pl.getConfig().getBoolean("migration.enabled", true)) return;
+        if (Quiet.off()) { if (active) end(false, null); return; }
         if (!active) {
             if (ticks % 200 == 0 && System.currentTimeMillis() >= nextAt) {
                 List<Player> sunlit = new ArrayList<>();

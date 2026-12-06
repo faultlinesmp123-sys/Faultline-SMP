@@ -142,6 +142,7 @@ final class Glimmertide implements Listener {
 
     boolean active() {
         if (!pl.getConfig().getBoolean("glimmertide.enabled", true)) return false;
+        if (Quiet.off()) return false;
         if (forced.equals("on")) return true;
         if (forced.equals("off")) return false;
         long now = System.currentTimeMillis(); // the date check parses every window: once a second is plenty

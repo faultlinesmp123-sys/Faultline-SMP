@@ -161,6 +161,10 @@ commands:
     description: "Give the Mirror..?? (the Kraken's accessory, the way to the abandoned kingdom)"
     usage: /givelostmirror [amount] [player]
     permission: items.givelostmirror
+  allevents:
+    aliases: [noevents, eventsoff]
+    description: "Turn every weather and event on or off (vanilla rain, raids, patrols + all Faultline events)"
+    usage: "/allevents [off|on|status]"
   fweather:
     aliases: [weatherevent]
     description: "Weather events now (admins: start/stop sandstorm, eclipse)"
@@ -287,6 +291,8 @@ commands:
     usage: /givedisc <id|random> [player]
     permission: items.fgear
 permissions:
+  items.allevents:
+    default: op
   items.mobspawns:
     default: op
   items.dimlock:

@@ -710,7 +710,7 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
      */
     void spookyTick() {
         boolean night = plugin.getConfig().getBoolean("farlands.always-night", true);
-        boolean rain = plugin.getConfig().getBoolean("farlands.always-rain", true);
+        boolean rain = plugin.getConfig().getBoolean("farlands.always-rain", true) && !AllEvents.off();
         boolean spook = plugin.getConfig().getBoolean("farlands.spooky", true);
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
@@ -725,6 +725,7 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
             if (rain && wx == WeatherType.DOWNFALL) try { snowy = p.getLocation().getBlock().getTemperature() < 0.15; } catch (Throwable ignored) { }
             if (snowy) { wx = WeatherType.CLEAR; fakeRain(p); }
             if (rain && p.getPlayerWeather() != wx) p.setPlayerWeather(wx);
+            else if (AllEvents.off() && p.getPlayerWeather() == WeatherType.DOWNFALL) p.setPlayerWeather(WeatherType.CLEAR);
             if (plugin.farlandsDread != null && plugin.farlandsDread.still(p)) continue;   // the Stillness: no ash, no sounds
             if (!spook) continue;
             Location l = p.getLocation();

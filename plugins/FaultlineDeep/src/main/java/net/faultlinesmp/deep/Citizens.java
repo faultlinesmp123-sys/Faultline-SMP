@@ -502,7 +502,7 @@ final class Citizens implements Listener {
         v.setCustomNameVisible(false);
         if (p.job == Job.GUARD) {
             DeepMobs.attr(v, Attribute.MAX_HEALTH, cfg("guard-health", 40));
-            v.setHealth(cfg("guard-health", 40));
+            v.setHealth(Math.min(cfg("guard-health", 40), v.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()));
         }
         v.setRecipes(Trades.of(p, pl));
         p.v = v;

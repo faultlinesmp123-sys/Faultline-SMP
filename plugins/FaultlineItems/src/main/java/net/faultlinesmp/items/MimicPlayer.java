@@ -513,7 +513,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         v.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, false));
         double hp = cfg("health", 0) > 0 ? cfg("health", 0) : m.gear.maxHealth; // a real player's health
         attr(v, Attribute.MAX_HEALTH, hp);
-        v.setHealth(hp);
+        v.setHealth(Math.min(hp, v.getAttribute(Attribute.MAX_HEALTH).getValue()));
         attr(v, Attribute.MOVEMENT_SPEED, skill.speed());
         attr(v, Attribute.FOLLOW_RANGE, Math.min(2048, range()));
         attr(v, Attribute.ATTACK_DAMAGE, 0);

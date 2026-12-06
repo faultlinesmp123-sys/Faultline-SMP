@@ -1351,7 +1351,7 @@ final class Wild implements Listener {
                 e.setCustomName(name);
                 e.setCustomNameVisible(false);
                 AttributeInstance mh = e.getAttribute(Attribute.MAX_HEALTH);
-                if (mh != null) { mh.setBaseValue(health); e.setHealth(health); }
+                if (mh != null) { mh.setBaseValue(health); e.setHealth(Math.min(health, mh.getValue())); }
                 if (more != null) more.accept(e);
             });
             minions.add(m);

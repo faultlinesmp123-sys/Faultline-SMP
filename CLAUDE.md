@@ -4837,6 +4837,13 @@ Notes:
   Villages, Deep pressure / undertow, Acid Rain + Sulphur rain, eclipse / red tide, Bloom, Migration, volcanoes, the
   Glimmertide + Den Festival (`active()` false), the Wasteland's acid rain. Whirlpools and bosses aren't events (untouched).
   `/allevents on` = everything back (vanilla weather resumes on its own timer).
+- **Audit (Items, Bosses, Raids, Deep, Ships, Events, World; same 2.0.0)**: checked clean: every getCommand has a plugin.yml
+  entry, every setVelocity goes through a finite check (or is a zero / finite vector), no Slime class spawns, FLASH / EFFECT
+  particles carry their data, no `getHolder()` copies or meta-copy PDC reads, data files load through SafeYaml, no entity scans on
+  timers (the rest are startup / boss-end / event cleanups). Fixed: health set straight from a config value right after its max
+  (wild minions, Rotbeard, the skeleton champion / brute / commander, Halcyon guards, Captain Hollow, mimics, chest Mimics,
+  Skeleton Knights, dire wolves) is clamped to the real max (a config over 1024 would have thrown on the live server).
+  `/allevents` / `Quiet.off()` are read at most once a second (they're asked on every spawn and on per-tick checks).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

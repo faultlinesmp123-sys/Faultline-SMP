@@ -758,7 +758,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
         LivingEntity boss = spawnKind(Kind.BONE_COMMANDER, spot);
         if (boss == null) { winRaid(raid); return; }
         setAttr(boss, Attribute.MAX_HEALTH, nerf("skeleton-raid.champion-health", 300, 150));
-        boss.setHealth(nerf("skeleton-raid.champion-health", 300, 150));
+        boss.setHealth(Math.min(nerf("skeleton-raid.champion-health", 300, 150), boss.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()));
         boss.addScoreboardTag(CHAMPION_TAG); // uses his moves faster
         setAttr(boss, Attribute.SCALE, 1.4);
         setAttr(boss, Attribute.KNOCKBACK_RESISTANCE, 0.8);
@@ -954,7 +954,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             }
             case WITHER_BRUTE -> {
                 setAttr(mob, Attribute.MAX_HEALTH, nerf("skeleton-army.wither-brute-health", 60, 40));
-                mob.setHealth(nerf("skeleton-army.wither-brute-health", 60, 40));
+                mob.setHealth(Math.min(nerf("skeleton-army.wither-brute-health", 60, 40), mob.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()));
                 setAttr(mob, Attribute.SCALE, 1.2);
                 setAttr(mob, Attribute.KNOCKBACK_RESISTANCE, 0.5);
                 if (gear != null) gear.setItemInMainHand(new ItemStack(Material.WOODEN_SWORD));
@@ -979,7 +979,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             }
             case BONE_COMMANDER -> {
                 setAttr(mob, Attribute.MAX_HEALTH, nerf("skeleton-army.commander-health", 80, 50));
-                mob.setHealth(nerf("skeleton-army.commander-health", 80, 50));
+                mob.setHealth(Math.min(nerf("skeleton-army.commander-health", 80, 50), mob.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()));
                 if (gear != null) {
                     gear.setHelmet(commanderBanner()); // the banner doubles as sun protection
                     gear.setChestplate(new ItemStack(Material.IRON_CHESTPLATE));
@@ -1469,7 +1469,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
         mob.setCustomName(ChatColor.GOLD + "" + ChatColor.BOLD + "Captain Rotbeard");
         double hp = cfg("boss.health", 500);
         setAttr(mob, Attribute.MAX_HEALTH, hp);
-        mob.setHealth(hp);
+        mob.setHealth(Math.min(hp, mob.getAttribute(Attribute.MAX_HEALTH).getValue())); // the server caps max health at 1024
         setAttr(mob, Attribute.SCALE, 1.3);
         setAttr(mob, Attribute.KNOCKBACK_RESISTANCE, 0.9);
         setAttr(mob, Attribute.ATTACK_DAMAGE, cfg("boss.melee-damage", 10));

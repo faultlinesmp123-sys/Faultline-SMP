@@ -228,7 +228,7 @@ final class WildMobs implements Listener, CommandExecutor, TabCompleter {
         w.setRemoveWhenFarAway(true);
         AttributeInstance hp = w.getAttribute(Attribute.MAX_HEALTH);
         if (hp != null) hp.setBaseValue(alpha ? cfg("packs.alpha-health", 40) : cfg("packs.health", 20));
-        w.setHealth(alpha ? cfg("packs.alpha-health", 40) : cfg("packs.health", 20));
+        w.setHealth(Math.min(alpha ? cfg("packs.alpha-health", 40) : cfg("packs.health", 20), w.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()));
         AttributeInstance dmg = w.getAttribute(Attribute.ATTACK_DAMAGE);
         if (dmg != null) dmg.setBaseValue(alpha ? cfg("packs.alpha-damage", 8) : cfg("packs.damage", 5));
         mult(w, Attribute.MOVEMENT_SPEED, 1.15);

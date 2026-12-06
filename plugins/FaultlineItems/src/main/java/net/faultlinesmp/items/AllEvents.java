@@ -35,18 +35,27 @@ final class AllEvents implements TabExecutor, Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 20L);
     }
 
+    private static boolean cached;
+    private static long readAt = Long.MIN_VALUE;
+
+    /** Read at most once a second (asked on every spawn and on several per-tick checks); set() updates it at once. */
     static boolean off() {
+        long now = System.nanoTime();
+        if (now - readAt < 1_000_000_000L) return cached;
+        readAt = now;
         try {
-            if (Bukkit.getWorlds().isEmpty()) return false;
-            Byte b = Bukkit.getWorlds().get(0).getPersistentDataContainer().get(KEY, PersistentDataType.BYTE);
-            return b != null && b != 0;
-        } catch (RuntimeException e) { return false; }
+            List<World> ws = Bukkit.getWorlds();
+            if (ws.isEmpty()) return cached = false;
+            Byte v = ws.get(0).getPersistentDataContainer().get(KEY, PersistentDataType.BYTE);
+            return cached = v != null && v != 0;
+        } catch (RuntimeException e) { return cached = false; }
     }
 
     private static void set(boolean off) {
         if (Bukkit.getWorlds().isEmpty()) return;
         var pdc = Bukkit.getWorlds().get(0).getPersistentDataContainer();
         if (off) pdc.set(KEY, PersistentDataType.BYTE, (byte) 1); else pdc.remove(KEY);
+        cached = off; readAt = System.nanoTime();
     }
 
     /** Every second while off: keep the sky clear and stop anything of ours that's running. */

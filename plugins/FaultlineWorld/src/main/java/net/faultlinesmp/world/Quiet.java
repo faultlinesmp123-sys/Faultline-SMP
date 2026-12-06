@@ -10,12 +10,19 @@ final class Quiet {
     private static final NamespacedKey KEY = NamespacedKey.fromString("faultlineitems:events_off");
     private Quiet() {}
 
+    private static boolean cached;
+    private static long readAt = Long.MIN_VALUE;
+
+    /** Read at most once a second (it's asked on every spawn and on several per-tick checks). */
     static boolean off() {
+        long now = System.nanoTime();
+        if (now - readAt < 1_000_000_000L) return cached;
+        readAt = now;
         try {
-            if (Bukkit.getWorlds().isEmpty()) return false;
-            World w = Bukkit.getWorlds().get(0);
-            Byte b = w.getPersistentDataContainer().get(KEY, PersistentDataType.BYTE);
-            return b != null && b != 0;
-        } catch (RuntimeException e) { return false; }
+            java.util.List<World> ws = Bukkit.getWorlds();
+            if (ws.isEmpty()) return cached = false;
+            Byte b = ws.get(0).getPersistentDataContainer().get(KEY, PersistentDataType.BYTE);
+            return cached = b != null && b != 0;
+        } catch (RuntimeException e) { return cached = false; }
     }
 }

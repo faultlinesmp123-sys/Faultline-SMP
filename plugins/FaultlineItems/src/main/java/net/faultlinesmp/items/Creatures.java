@@ -153,7 +153,7 @@ final class Creatures implements Listener, CommandExecutor {
                 s.setSilent(true);
                 s.setInvisible(true);
                 attr(s, Attribute.MAX_HEALTH, cfg("mimic.health", 60));
-                s.setHealth(cfg("mimic.health", 60));
+                s.setHealth(Math.min(cfg("mimic.health", 60), s.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()));
                 attr(s, Attribute.ATTACK_DAMAGE, cfg("mimic.damage", 8));
                 attr(s, Attribute.MOVEMENT_SPEED, cfg("mimic.speed", 0.32));
                 attr(s, Attribute.SCALE, 0.8);
@@ -258,7 +258,7 @@ final class Creatures implements Listener, CommandExecutor {
                 s.setPersistent(false);
                 s.setShouldBurnInDay(false);
                 attr(s, Attribute.MAX_HEALTH, captain ? cfg("skeleton-knights.captain-health", 50) : cfg("skeleton-knights.health", 32));
-                s.setHealth(captain ? cfg("skeleton-knights.captain-health", 50) : cfg("skeleton-knights.health", 32));
+                s.setHealth(Math.min(captain ? cfg("skeleton-knights.captain-health", 50) : cfg("skeleton-knights.health", 32), s.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()));
                 attr(s, Attribute.ATTACK_DAMAGE, captain ? 7 : 5);
                 attr(s, Attribute.FOLLOW_RANGE, 40);
                 var eq = s.getEquipment();

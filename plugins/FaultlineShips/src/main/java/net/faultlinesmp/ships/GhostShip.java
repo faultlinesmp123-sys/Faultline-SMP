@@ -347,7 +347,7 @@ final class GhostShip implements Listener {
             c.setInvisible(true);
             c.getEquipment().clear();
             attr(c, Attribute.MAX_HEALTH, cfg("captain-health", 400));
-            c.setHealth(cfg("captain-health", 400));
+            c.setHealth(Math.min(cfg("captain-health", 400), c.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()));
             attr(c, Attribute.ATTACK_DAMAGE, cfg("captain-damage", 9));
             attr(c, Attribute.MOVEMENT_SPEED, 0.3);
             attr(c, Attribute.KNOCKBACK_RESISTANCE, 0.8);

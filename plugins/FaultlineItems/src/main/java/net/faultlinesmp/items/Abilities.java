@@ -573,6 +573,9 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     private static void effect(Player p, PotionEffectType t, int amp) {
         PotionEffect cur = p.getPotionEffect(t);
         if (cur != null && cur.getAmplifier() > amp && cur.isInfinite() && cur.isAmbient()) p.removePotionEffect(t); // ours, now weaker (a nerf)
+        // a splash / drunk potion of the same level merged into ours: vanilla keeps the endless timer but drops the ambient flag
+        // (the Watch then saw "Strength II forever from potion splash"): put our quiet one back
+        else if (cur != null && cur.getAmplifier() == amp && cur.isInfinite() && !cur.isAmbient()) p.removePotionEffect(t);
         else if (cur != null && (cur.getAmplifier() > amp || cur.getAmplifier() == amp && cur.isInfinite())) return;
         p.addPotionEffect(new PotionEffect(t, PotionEffect.INFINITE_DURATION, amp, true, false, true));
     }

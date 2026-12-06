@@ -81,6 +81,15 @@ final class EffectWatch implements Listener, CommandExecutor, TabCompleter {
         return e.isInfinite() || e.getDuration() < 0 || e.getDuration() > longTicks || e.getAmplifier() + 1 >= high;
     }
 
+    /** No potion, beacon, conduit, arrow, food or cloud can give an endless effect: an endless one that last came from one is
+     *  a potion merged into an effect a plugin keeps on them (an outlaw's ability: vanilla keeps the endless timer and drops
+     *  the ambient flag). Only its level can still make it suspicious. */
+    private boolean mergedForever(PotionEffect e, String from) {
+        if (!(e.isInfinite() || e.getDuration() < 0) || from == null) return false;
+        if (from.startsWith("command") || from.startsWith("plugin") || from.startsWith("unknown")) return false;
+        return e.getAmplifier() + 1 < index.getConfig().getInt("effect-watch.high-level", 5);
+    }
+
     // ---------------------------------------------------------------- who ran /effect
 
     private static final Set<String> CMDS = Set.of("effect", "potion", "eff", "potions", "giveeffect");
@@ -119,7 +128,7 @@ final class EffectWatch implements Listener, CommandExecutor, TabCompleter {
         }
         source.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>()).put(key(n.getType()), from);
         if (!on() || admin(p) || index.watch == null) return;
-        boolean sus = suspicious(n);
+        boolean sus = suspicious(n) && !mergedForever(n, from);
         if (!byCmd && !sus) return;
         report(p, n, from, byCmd);
     }
@@ -145,6 +154,7 @@ final class EffectWatch implements Listener, CommandExecutor, TabCompleter {
                 if (!suspicious(e)) continue;
                 Map<String, String> m = source.get(p.getUniqueId());
                 String from = m == null ? null : m.get(key(e.getType()));
+                if (from != null && mergedForever(e, from)) continue;
                 report(p, e, from == null ? "unknown (they had it already)" : from, false);
             }
         }

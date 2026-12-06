@@ -4848,6 +4848,11 @@ Notes:
   obsidian, `OutlawMirror.BASE` = quad 6, `toBase`): `outlaw-mirror.outlaw-base` "world;x;y;z;yaw" (empty = the Infernal castle's
   gate 4906.5 35 -4896.5 in the first Nether), chunk loaded async, lifted to 2 free blocks if it lands in a wall. Admins set it to
   where they stand with `/mirror setbase` (written to the config). Same channel / cooldown / combat lock as the other trips.
+- **Outlaw effects flagged by the Watch (Items, Index; same 2.0.0)**: "ZombieEason (not an admin) has Strength II for forever from
+  potion splash": a Strength II splash on a Warlord merges into his endless ambient Strength II, and vanilla keeps the endless timer
+  but DROPS the ambient flag. `Abilities.effect` now swaps a same-level endless non-ambient effect back for our ambient one (every
+  second), and `EffectWatch.mergedForever`: an endless effect whose last cause was a potion / beacon / conduit / arrow / food /
+  cloud (none of which can give an endless one) is never flagged unless its level is `high-level`+.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

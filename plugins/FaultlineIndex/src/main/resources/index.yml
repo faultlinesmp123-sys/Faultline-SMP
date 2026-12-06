@@ -171,7 +171,7 @@ entries:
   # ---------------------------------------------------------------- WEAPONS & TOOLS
   - {chapter: weapons, name: "Magic Mirror", icon: magic_mirror, detect: "faultlineitems:magic_mirror",
      how: "It can't be crafted any more. Only outlaws carry one: it appears in their pack by itself.",
-     does: "Takes an outlaw to their base, back to the Overworld, to the world's spawn or home. It never breaks and crumbles in anyone else's hands. Drop it to put it away; /mirror brings it back."}
+     does: "Sets an outlaw down on a random spot of DRY LAND in the Overworld near the middle of the world (x and z between -500 and 500), anywhere or in a corner they pick. Never water, lava or leaves. It never breaks and crumbles in anyone else's hands. Drop it to put it away; /mirror brings it back."}
   - {chapter: weapons, name: "Outlaw Radar", icon: umbral_sonar, detect: "faultlineitems:outlaw_radar",
      how: "Only outlaws carry one: it appears in their pack by itself.",
      does: "Held: that someone is near (never who), roughly how far (to the nearest 100 blocks, within 500) and roughly which way; the needle drifts. Right-click (every 60 s): how many players are within 500 blocks. Drop it to put it away; /radar brings it back."}

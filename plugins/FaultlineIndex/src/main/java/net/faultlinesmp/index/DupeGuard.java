@@ -481,6 +481,14 @@ final class DupeGuard implements Listener, CommandExecutor {
     private void twin(org.bukkit.entity.Item copy, org.bukkit.entity.Item original, String id) {
         if (!copy.isValid() || !id.equals(uid(copy.getItemStack()))) return;
         if (!original.isValid() || !id.equals(uid(original.getItemStack()))) { grounded.put(id, copy.getUniqueId()); return; } // a portal / world move: the old one is gone now
+        // A real ground dupe (portal / chunk border / lag) makes both entities within a moment of each other. An original that
+        // has been lying there a while (death drops, then staff restored the inventory and the player dropped the restored copy)
+        // is NOT a dupe: the copy just gets its own serial, nobody is kicked.
+        if (original.getTicksLived() > index.getConfig().getInt("dupe-guard.twin-window-ticks", 60)) {
+            copy.setItemStack(withUid(copy.getItemStack().clone(), newId()));
+            grounded.put(id, original.getUniqueId());
+            return;
+        }
         Player culprit = null;
         UUID thrower = copy.getThrower();
         if (thrower != null) culprit = Bukkit.getPlayer(thrower);

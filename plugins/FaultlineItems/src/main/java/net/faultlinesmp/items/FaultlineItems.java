@@ -1472,8 +1472,8 @@ public final class FaultlineItems extends JavaPlugin {
 
             List<String> lore = new ArrayList<>();
             lore.add(ChatColor.GRAY + "Right-click to open the mirror.");
-            lore.add(ChatColor.GRAY + "Step through to the outlaws' base,");
-            lore.add(ChatColor.GRAY + "back to the Overworld, or home.");
+            lore.add(ChatColor.GRAY + "It sets you down on dry land");
+            lore.add(ChatColor.GRAY + "near the middle of the world.");
             lore.add("");
             lore.add(ChatColor.DARK_RED + "Outlaws only. " + ChatColor.DARK_GRAY + "It never breaks.");
             meta.setLore(lore);
@@ -1495,25 +1495,29 @@ public final class FaultlineItems extends JavaPlugin {
 
     static class MagicMirrorGuiHolder implements InventoryHolder {
 
-        public static final int SLOT_BED = 7;
-        public static final int SLOT_BLACK_MARKET = 1;   // 2.0: the outlaws' base
-        public static final int SLOT_NETHER = 3;         // 2.0: back to the Overworld
-        public static final int SLOT_SPAWN = 5;
+        /** Overhaul: every slot lands you on dry ground near 0,0 (OutlawMirror.toLand). Slot -> quadrant. */
+        public static final int SLOT_ANY = 22, SLOT_NW = 10, SLOT_NE = 12, SLOT_SW = 14, SLOT_SE = 16;
+
+        static int quadrant(int slot) {
+            return switch (slot) { case SLOT_ANY -> 0; case SLOT_NW -> 1; case SLOT_NE -> 2; case SLOT_SW -> 3; case SLOT_SE -> 4; default -> -1; };
+        }
 
         private Inventory inventory;
 
-        public Inventory build() {
-            inventory = Bukkit.createInventory(this, 9, ChatColor.LIGHT_PURPLE + "Magic Mirror");
-
-            inventory.setItem(SLOT_BED, namedItem(Material.RED_BED, ChatColor.GREEN + "Home",
-                    List.of(ChatColor.GRAY + "Your bed / respawn point.")));
-            inventory.setItem(SLOT_BLACK_MARKET, namedItem(Material.CRYING_OBSIDIAN, ChatColor.DARK_RED + "The Outlaws' Base",
-                    List.of(ChatColor.GRAY + "The castle in the Infernal.")));
-            inventory.setItem(SLOT_NETHER, namedItem(Material.GRASS_BLOCK, ChatColor.AQUA + "The Overworld",
-                    List.of(ChatColor.GRAY + "Back where you last stood in the", ChatColor.GRAY + "Overworld (or its spawn).")));
-            inventory.setItem(SLOT_SPAWN, namedItem(Material.COMPASS, ChatColor.YELLOW + "World Spawn",
-                    List.of(ChatColor.GRAY + "The Overworld's spawn.")));
-
+        public Inventory build(String range) {
+            inventory = Bukkit.createInventory(this, 27, ChatColor.LIGHT_PURPLE + "Magic Mirror");
+            ItemStack pane = namedItem(Material.PURPLE_STAINED_GLASS_PANE, " ", List.of());
+            for (int i = 0; i < 27; i++) inventory.setItem(i, pane);
+            inventory.setItem(4, namedItem(Material.FILLED_MAP, ChatColor.LIGHT_PURPLE + "Where the mirror goes",
+                    List.of(ChatColor.GRAY + "Only dry land in the Overworld,", ChatColor.GRAY + range + ".",
+                            ChatColor.GRAY + "Never water, lava or leaves.", ChatColor.DARK_GRAY + "Stand still while it channels.")));
+            String[][] q = {{"North-West", "-x, -z"}, {"North-East", "+x, -z"}, {"South-West", "-x, +z"}, {"South-East", "+x, +z"}};
+            int[] slots = {SLOT_NW, SLOT_NE, SLOT_SW, SLOT_SE};
+            Material[] icons = {Material.SPRUCE_SAPLING, Material.BIRCH_SAPLING, Material.ACACIA_SAPLING, Material.JUNGLE_SAPLING};
+            for (int i = 0; i < 4; i++)
+                inventory.setItem(slots[i], namedItem(icons[i], ChatColor.AQUA + q[i][0], List.of(ChatColor.GRAY + "Somewhere dry in that corner (" + q[i][1] + ").")));
+            inventory.setItem(SLOT_ANY, namedItem(Material.GRASS_BLOCK, ChatColor.GREEN + "Anywhere",
+                    List.of(ChatColor.GRAY + "A random spot of dry land.")));
             return inventory;
         }
 
@@ -1582,7 +1586,9 @@ public final class FaultlineItems extends JavaPlugin {
             }
 
             MagicMirrorGuiHolder holder = new MagicMirrorGuiHolder();
-            player.openInventory(holder.build());
+            org.bukkit.configuration.file.FileConfiguration c = plugin.getConfig();
+            player.openInventory(holder.build("x " + c.getInt("outlaw-mirror.land.min-x", -500) + " to " + c.getInt("outlaw-mirror.land.max-x", 500)
+                    + ", z " + c.getInt("outlaw-mirror.land.min-z", -500) + " to " + c.getInt("outlaw-mirror.land.max-z", 500)));
         }
 
         @EventHandler
@@ -1608,7 +1614,8 @@ public final class FaultlineItems extends JavaPlugin {
             player.closeInventory();
             // BUG FIX: combat and cooldown were only checked when the menu OPENED. Opening it before a fight and
             // picking a destination mid-fight teleported you out of combat.
-            if (slot != MagicMirrorGuiHolder.SLOT_BED && slot != MagicMirrorGuiHolder.SLOT_BLACK_MARKET && slot != MagicMirrorGuiHolder.SLOT_NETHER && slot != MagicMirrorGuiHolder.SLOT_SPAWN) return;
+            int quad = MagicMirrorGuiHolder.quadrant(slot);
+            if (quad < 0) return;
             if (plugin.outlawMirror == null || !plugin.outlawMirror.may(player)) return;
             if (plugin.getTeleportManager().isChanneling(player.getUniqueId())) return;
             if (plugin.getCombatTracker().isInCombat(player.getUniqueId())) {
@@ -1622,13 +1629,7 @@ public final class FaultlineItems extends JavaPlugin {
                 return;
             }
 
-            switch (slot) {
-                case MagicMirrorGuiHolder.SLOT_BED -> plugin.getTeleportManager().startBedTeleport(player, heldSlot);
-                case MagicMirrorGuiHolder.SLOT_BLACK_MARKET -> plugin.getTeleportManager().startBlackMarketTeleport(player, heldSlot);
-                case MagicMirrorGuiHolder.SLOT_NETHER -> plugin.getTeleportManager().startNetherTeleport(player, heldSlot);
-                case MagicMirrorGuiHolder.SLOT_SPAWN -> plugin.getTeleportManager().startSpawnTeleport(player, heldSlot);
-                default -> { /* clicked an empty/decorative slot, do nothing */ }
-            }
+            plugin.getTeleportManager().startLandTeleport(player, heldSlot, quad);
         }
 
         // BUG FIX: only clicks were cancelled; dragging a stack across the menu dropped it into slots that vanish on close
@@ -1641,7 +1642,8 @@ public final class FaultlineItems extends JavaPlugin {
 
     static class TeleportManager implements Listener {
 
-        private enum Target { BED, BLACK_MARKET, NETHER, SPAWN }
+        private enum Target { BED, BLACK_MARKET, NETHER, SPAWN, LAND }
+        private final Map<UUID, Integer> landQuad = new HashMap<>();
 
         private record ChannelSession(Location startLocation, int heldSlot, BukkitTask teleportTask, BukkitTask particleTask) {}
 
@@ -1680,6 +1682,8 @@ public final class FaultlineItems extends JavaPlugin {
         public void startBlackMarketTeleport(Player player, int heldSlot) { beginChannel(player, Target.BLACK_MARKET, heldSlot); } // the outlaws' base
         public void startNetherTeleport(Player player, int heldSlot) { beginChannel(player, Target.NETHER, heldSlot); }             // back to the Overworld
         public void startSpawnTeleport(Player player, int heldSlot) { beginChannel(player, Target.SPAWN, heldSlot); }
+        /** The overhauled mirror's only trip: dry land near 0,0, quadrant 0-4 (OutlawMirror.toLand). */
+        public void startLandTeleport(Player player, int heldSlot, int quad) { landQuad.put(player.getUniqueId(), quad); beginChannel(player, Target.LAND, heldSlot); }
 
         // ---------- Channel lifecycle ----------
 
@@ -1702,9 +1706,9 @@ public final class FaultlineItems extends JavaPlugin {
 
                 boolean success = switch (target) {
                     case BED -> executeBedTeleport(player);
-                    case BLACK_MARKET -> plugin.outlawMirror.toBase(player);
-                    case NETHER -> plugin.outlawMirror.toOverworld(player, false);
-                    case SPAWN -> plugin.outlawMirror.toOverworld(player, true);
+                    // overhaul: every mirror trip is dry land near 0,0
+                    case BLACK_MARKET, NETHER, SPAWN -> plugin.outlawMirror.toLand(player, 0);
+                    case LAND -> plugin.outlawMirror.toLand(player, landQuad.getOrDefault(player.getUniqueId(), 0));
                 };
 
                 if (success) {

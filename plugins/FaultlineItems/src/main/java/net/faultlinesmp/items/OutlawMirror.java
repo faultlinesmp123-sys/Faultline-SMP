@@ -21,19 +21,18 @@ import org.bukkit.persistence.PersistentDataType;
 /**
  * THE OUTLAWS' MAGIC MIRROR (2.0; config `outlaw-mirror:`). The Magic Mirror is gone for everybody else: no recipe, no
  * /givemirror, and any mirror a non-outlaw carries is deleted. Every ability holder (an outlaw) carries exactly ONE, handed
- * out by itself (join, every 5 s), that never breaks: the outlaws' base (the castle in the Infernal), back to the Overworld
- * (where they last stood there, saved when the mirror takes them out of it), the Overworld's spawn, or home (bed).
+ * out by itself (join, every 5 s), that never breaks. OVERHAUL: its ONLY trip is to a random safe LAND spot in the Overworld
+ * within `outlaw-mirror.land.*` (default x and z -500..500), anywhere or in a chosen quadrant (no base / spawn / bed / back).
  * Dropping it PUTS IT AWAY (it vanishes, no ground item = no copies) and it isn't handed back until /mirror. It doesn't drop
  * on death (they'd get a new one anyway).
  */
 final class OutlawMirror implements Listener {
 
     private final FaultlineItems plugin;
-    private final NamespacedKey backKey, awayKey;
+    private final NamespacedKey awayKey;
 
     OutlawMirror(FaultlineItems plugin) {
         this.plugin = plugin;
-        this.backKey = new NamespacedKey(plugin, "mirror_back");
         this.awayKey = new NamespacedKey(plugin, "mirror_put_away");
         Bukkit.getScheduler().runTaskTimer(plugin, () -> { for (Player p : Bukkit.getOnlinePlayers()) { try { sweep(p); } catch (RuntimeException ignored) { } } }, 100L, 100L);
     }
@@ -71,7 +70,7 @@ final class OutlawMirror implements Listener {
         }
         if (may && have == 0 && !p.isDead() && inv.firstEmpty() >= 0 && !p.getPersistentDataContainer().has(awayKey)) {
             inv.addItem(FaultlineItems.MagicMirrorItem.create(plugin));
-            p.sendMessage(ChatColor.LIGHT_PURPLE + "A Magic Mirror settles into your pack. " + ChatColor.GRAY + "Right-click it: the outlaws' base, the Overworld, home.");
+            p.sendMessage(ChatColor.LIGHT_PURPLE + "A Magic Mirror settles into your pack. " + ChatColor.GRAY + "Right-click it: it sets you down on dry land near the middle of the world.");
         }
     }
 
@@ -118,63 +117,72 @@ final class OutlawMirror implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onDeath(PlayerDeathEvent e) { if (on()) e.getDrops().removeIf(this::mirror); }
 
-    // ---------------------------------------------------------------- where it goes
+    // ---------------------------------------------------------------- where it goes: land, near 0,0 only
 
-    /** The outlaws' base: `outlaw-mirror.base` (world, x, y, z), else the Infernal castle's gate in the first Nether. */
-    private Location base() {
-        String wn = plugin.getConfig().getString("outlaw-mirror.base.world", "");
-        World w = wn == null || wn.isBlank() ? null : Bukkit.getWorld(wn);
-        if (w == null) for (World o : Bukkit.getWorlds()) if (o.getEnvironment() == World.Environment.NETHER) { w = o; break; }
-        if (w == null) return null;
-        return new Location(w, plugin.getConfig().getDouble("outlaw-mirror.base.x", 4906.5), plugin.getConfig().getDouble("outlaw-mirror.base.y", 35),
-                plugin.getConfig().getDouble("outlaw-mirror.base.z", -4896.5), (float) plugin.getConfig().getDouble("outlaw-mirror.base.yaw", 0), 0);
-    }
+    /** Where a mirror trip may land: `outlaw-mirror.land.*` (default x and z both -500..500 round 0,0 in the Overworld). */
+    private int lc(String k, int def) { return plugin.getConfig().getInt("outlaw-mirror.land." + k, def); }
 
     private World overworld() {
         World w = Bukkit.getWorld(plugin.getConfig().getString("outlaw-mirror.overworld", ""));
-        return w != null ? w : Bukkit.getWorlds().get(0);
+        if (w != null) return w;
+        for (World o : Bukkit.getWorlds()) if (o.getEnvironment() == World.Environment.NORMAL) return o;
+        return Bukkit.getWorlds().get(0);
     }
 
-    boolean toBase(Player p) {
-        Location to = base();
-        if (to == null) { p.sendMessage(ChatColor.RED + "The mirror can't find the base (no Nether)."); return false; }
-        if (p.getWorld().getEnvironment() == World.Environment.NORMAL && p.getWorld().equals(overworld())) {
-            Location l = p.getLocation();
-            p.getPersistentDataContainer().set(backKey, PersistentDataType.STRING, l.getWorld().getName() + ";" + l.getX() + ";" + l.getY() + ";" + l.getZ());
-        }
-        to.getWorld().getChunkAtAsync(to).thenAccept(c -> { if (p.isOnline()) { p.teleport(stand(to)); p.sendMessage(ChatColor.DARK_RED + "The outlaws' base."); } });
-        return true;
-    }
+    /** Quadrants: 0 anywhere, 1 north-west, 2 north-east, 3 south-west, 4 south-east (north = -z). */
+    static final String[] QUAD_NAMES = {"anywhere", "the north-west", "the north-east", "the south-west", "the south-east"};
 
-    /** Back to the Overworld: where the mirror took them from (`spawn` false and a spot is saved), else its spawn. */
-    boolean toOverworld(Player p, boolean spawn) {
+    /** The mirror's only trip: a random SAFE LAND spot in the Overworld within the land box (and the quadrant). The search
+     *  loads / generates one chunk at a time off the main thread, up to `land.tries` spots; nothing found = no trip. */
+    boolean toLand(Player p, int quad) {
         World w = overworld();
-        Location to = null;
-        String s = spawn ? null : p.getPersistentDataContainer().get(backKey, PersistentDataType.STRING);
-        if (s != null) {
-            try {
-                String[] a = s.split(";");
-                World bw = Bukkit.getWorld(a[0]);
-                if (bw != null) to = new Location(bw, Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]), p.getLocation().getYaw(), 0);
-            } catch (RuntimeException ignored) { }
-        }
-        boolean back = to != null;
-        if (to == null) to = w.getSpawnLocation().add(0.5, 0, 0.5);
-        Location f = to;
-        f.getWorld().getChunkAtAsync(f).thenAccept(c -> { if (p.isOnline()) { p.teleport(stand(f)); p.sendMessage(ChatColor.AQUA + (back ? "Back where you left the Overworld." : "The Overworld's spawn.")); } });
+        int minX = lc("min-x", -500), maxX = lc("max-x", 500), minZ = lc("min-z", -500), maxZ = lc("max-z", 500);
+        if (minX > maxX || minZ > maxZ) { p.sendMessage(ChatColor.RED + "The mirror's landing area is set up wrong (tell staff)."); return false; }
+        int midX = (minX + maxX) / 2, midZ = (minZ + maxZ) / 2;
+        if (quad == 1 || quad == 3) maxX = midX; else if (quad == 2 || quad == 4) minX = midX;
+        if (quad == 1 || quad == 2) maxZ = midZ; else if (quad == 3 || quad == 4) minZ = midZ;
+        p.sendMessage(ChatColor.LIGHT_PURPLE + "The mirror searches for solid ground in " + QUAD_NAMES[Math.max(0, Math.min(4, quad))] + "...");
+        attempt(p, w, minX, maxX, minZ, maxZ, Math.max(1, lc("tries", 24)));
         return true;
     }
 
-    /** A spot to stand at or just above `l` (the ground may have changed since). */
-    private static Location stand(Location l) {
-        World w = l.getWorld();
-        int x = l.getBlockX(), z = l.getBlockZ();
-        for (int dy = 0; dy <= 12; dy++) {
-            int y = l.getBlockY() + dy;
-            if (y + 1 >= w.getMaxHeight()) break;
-            Block feet = w.getBlockAt(x, y, z), head = w.getBlockAt(x, y + 1, z);
-            if (feet.isPassable() && head.isPassable() && !feet.isLiquid()) { Location o = l.clone(); o.setY(dy == 0 ? l.getY() : y); return o; }
-        }
-        return l;
+    private void attempt(Player p, World w, int minX, int maxX, int minZ, int maxZ, int left) {
+        if (!p.isOnline()) return;
+        if (left <= 0) { p.sendMessage(ChatColor.RED + "The mirror couldn't find dry land this time. Try again."); return; }
+        java.util.concurrent.ThreadLocalRandom r = java.util.concurrent.ThreadLocalRandom.current();
+        int x = r.nextInt(minX, maxX + 1), z = r.nextInt(minZ, maxZ + 1);
+        if (!w.getWorldBorder().isInside(new Location(w, x + 0.5, 0, z + 0.5))) { attempt(p, w, minX, maxX, minZ, maxZ, left - 1); return; }
+        w.getChunkAtAsync(x >> 4, z >> 4, true).thenAccept(c -> {
+            if (!p.isOnline()) return;
+            Location to = land(w, x, z);
+            if (to == null) { Bukkit.getScheduler().runTask(plugin, () -> attempt(p, w, minX, maxX, minZ, maxZ, left - 1)); return; }
+            to.setYaw(p.getLocation().getYaw());
+            if (p.teleport(to)) {
+                p.getWorld().playSound(to, org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.8f);
+                p.getWorld().spawnParticle(org.bukkit.Particle.REVERSE_PORTAL, to.clone().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.05);
+                p.sendMessage(ChatColor.AQUA + "The mirror sets you down at " + ChatColor.WHITE + to.getBlockX() + ", " + to.getBlockZ() + ChatColor.AQUA + ".");
+            }
+        }).exceptionally(t -> { Bukkit.getScheduler().runTask(plugin, () -> attempt(p, w, minX, maxX, minZ, maxZ, left - 1)); return null; });
     }
+
+    /** The top of this column if it's dry, safe ground with 2 free blocks above, else null. */
+    static Location land(World w, int x, int z) {
+        Block top = w.getHighestBlockAt(x, z, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        if (top.getY() <= w.getMinHeight() + 1 || top.getY() + 2 >= w.getMaxHeight()) return null;
+        org.bukkit.Material m = top.getType();
+        if (top.isLiquid() || !m.isSolid() || BAD.contains(m) || m.name().endsWith("_LEAVES")) return null;
+        if (top.getBlockData() instanceof org.bukkit.block.data.Waterlogged wl && wl.isWaterlogged()) return null;
+        Block feet = top.getRelative(0, 1, 0), head = top.getRelative(0, 2, 0);
+        if (!feet.isPassable() || !head.isPassable() || feet.isLiquid() || head.isLiquid()) return null;
+        if (BAD.contains(feet.getType()) || BAD.contains(head.getType())) return null;
+        String biome = w.getBiome(x, top.getY(), z).getKey().getKey();
+        if (biome.contains("ocean") || biome.contains("river") || biome.contains("great_sea")) return null;
+        return new Location(w, x + 0.5, top.getY() + 1, z + 0.5);
+    }
+
+    private static final java.util.Set<org.bukkit.Material> BAD = java.util.EnumSet.of(org.bukkit.Material.LAVA, org.bukkit.Material.MAGMA_BLOCK,
+            org.bukkit.Material.CACTUS, org.bukkit.Material.FIRE, org.bukkit.Material.SOUL_FIRE, org.bukkit.Material.CAMPFIRE,
+            org.bukkit.Material.SOUL_CAMPFIRE, org.bukkit.Material.POWDER_SNOW, org.bukkit.Material.SWEET_BERRY_BUSH,
+            org.bukkit.Material.WITHER_ROSE, org.bukkit.Material.POINTED_DRIPSTONE, org.bukkit.Material.COBWEB,
+            org.bukkit.Material.BEDROCK, org.bukkit.Material.BARRIER, org.bukkit.Material.WATER, org.bukkit.Material.BUBBLE_COLUMN);
 }

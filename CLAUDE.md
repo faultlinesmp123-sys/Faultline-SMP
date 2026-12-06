@@ -4812,6 +4812,16 @@ Notes:
   (abilities' Swiftwind / Sovereign speed, accessory speed, net of the speed cap) is cancelled by `mobility_water_speed`
   (checked every 10 ticks). Swiftness potions (Warlord) only reach water speed through efficiency, now small. Not touched: the
   Manta Glider's wake (a Deep creature), vanilla Depth Strider, Riptide.
+- **Mirror overhaul + restore twins (Items, Index; same 2.0.0)**: the outlaw Magic Mirror's ONLY trip is a random safe DRY LAND
+  spot in the Overworld inside `outlaw-mirror.land` (min-x/max-x/min-z/max-z, default -500..500; `tries` 24): `OutlawMirror.toLand(p,
+  quad)` picks x/z, loads/generates one chunk at a time async, `land()` = top block (MOTION_BLOCKING_NO_LEAVES) solid, not
+  liquid / waterlogged / leaves / `BAD` (lava, magma, cactus, fire, powder snow...), 2 passable blocks above, biome not ocean /
+  river / great_sea, inside the world border; nothing found = no trip. Menu (27 slots): Anywhere (22) or a quadrant NW 10 / NE 12 /
+  SW 14 / SE 16 (`MagicMirrorGuiHolder.quadrant`, north = -z); TeleportManager `startLandTeleport` (Target.LAND, `landQuad`). The base /
+  Overworld-back / spawn / bed trips are gone (`toBase`, `toOverworld`, `mirror_back` removed; `outlaw-mirror.base` ignored).
+  DUPEGUARD GROUND TWINS: a staff inventory restore after a death gave the player copies whose originals still lay on the ground,
+  and dropping one = "DUPED ... kicked". A twin only counts when the original item entity is under `dupe-guard.twin-window-ticks`
+  60 ticks old (real portal / chunk / lag dupes make both at once); older = the copy gets its own serial, no alert, no kick.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

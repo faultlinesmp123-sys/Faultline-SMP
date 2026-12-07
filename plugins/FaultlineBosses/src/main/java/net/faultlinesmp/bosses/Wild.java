@@ -83,17 +83,17 @@ final class Wild implements Listener {
 
     static final String PART_TAG = "faultline_wild_part", STAND_TAG = "faultline_wild_stand", HIT_TAG = "faultline_wild_hitbox",
             MOB_TAG = "faultline_wild_mob", FX_TAG = "faultline_wild_fx";
-    static final List<String> KINDS = List.of("scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm"); // the Dark Ocean's (DeepBosses): six + the Trench's Titan (1.7.0)
+    static final List<String> KINDS = List.of("scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm", "leviathan"); // the Dark Ocean's (DeepBosses): six + the Trench's Titan (1.7.0)
     static final Map<String, String> NAMES = Map.ofEntries(Map.entry("scourge", "The Brine Scourge"), Map.entry("umbral", "The Umbral Leviathan"), Map.entry("coralia", "Coralia, Queen of the Den"),
             Map.entry("inkjaw", "Old Inkjaw"), Map.entry("grandmaw", "The Grandmaw Clam"), Map.entry("lament", "The Lament"),
-            Map.entry("titan", "The Abyssal Titan"), Map.entry("golem", "The Stone Golem"), Map.entry("sandworm", "The Sandworm King"));
+            Map.entry("titan", "The Abyssal Titan"), Map.entry("golem", "The Stone Golem"), Map.entry("sandworm", "The Sandworm King"), Map.entry("leviathan", "The Leviathan"));
     /** Their Faultline Index entries (and the tag on their hitboxes, for the Index's kill detection). */
     static final Map<String, String> INDEX = Map.ofEntries(Map.entry("scourge", "brine_scourge"), Map.entry("umbral", "umbral_leviathan"), Map.entry("coralia", "coralia"),
             Map.entry("inkjaw", "old_inkjaw"), Map.entry("grandmaw", "grandmaw_clam"), Map.entry("lament", "the_lament"),
-            Map.entry("titan", "abyssal_titan"), Map.entry("golem", "stone_golem"), Map.entry("sandworm", "sandworm_king"));
+            Map.entry("titan", "abyssal_titan"), Map.entry("golem", "stone_golem"), Map.entry("sandworm", "sandworm_king"), Map.entry("leviathan", "leviathan"));
     static final Map<String, ChatColor> COLOR = Map.ofEntries(Map.entry("scourge", ChatColor.GREEN), Map.entry("umbral", ChatColor.DARK_GRAY), Map.entry("coralia", ChatColor.LIGHT_PURPLE),
             Map.entry("inkjaw", ChatColor.DARK_PURPLE), Map.entry("grandmaw", ChatColor.AQUA), Map.entry("lament", ChatColor.BLUE),
-            Map.entry("titan", ChatColor.DARK_PURPLE), Map.entry("golem", ChatColor.DARK_GREEN), Map.entry("sandworm", ChatColor.GOLD));
+            Map.entry("titan", ChatColor.DARK_PURPLE), Map.entry("golem", ChatColor.DARK_GREEN), Map.entry("sandworm", ChatColor.GOLD), Map.entry("leviathan", ChatColor.DARK_AQUA));
     /** Local -> display axes (a part's front +x = display +z at yaw 0), and the half turn item displays draw items with. */
     static final Quaternionf Q0 = new Quaternionf().rotationY((float) Math.toRadians(-90));
     static final Quaternionf FLIP = new Quaternionf().rotationY((float) Math.PI);
@@ -189,6 +189,9 @@ final class Wild implements Listener {
         // 2.0: THE SANDWORM KING IS BACK (the owner asked for the worm bosses): its drum again
         try { recipe("sandworm_drum", new String[]{"RSR", "SGS", "RSR"}, 'R', Material.RABBIT_HIDE, 'S', Material.CHISELED_SANDSTONE, 'G', Material.GOLD_BLOCK); }
         catch (RuntimeException ex) { pl.getLogger().warning("Sandworm Drum recipe: " + ex.getMessage()); }
+        // 2.0: THE LEVIATHAN IS BACK (owner): the Abyssal Lure again
+        try { recipe("abyssal_lure", new String[]{"NPN", "PHP", "NPN"}, 'N', Material.NAUTILUS_SHELL, 'P', Material.PRISMARINE_CRYSTALS, 'H', Material.HEART_OF_THE_SEA); }
+        catch (RuntimeException ex) { pl.getLogger().warning("Abyssal Lure recipe: " + ex.getMessage()); }
     }
 
     private void recipe(String which, String[] shape, Object... ing) {
@@ -210,6 +213,8 @@ final class Wild implements Listener {
     // =====================================================================================================
     static final Map<String, String[]> ITEMS = new LinkedHashMap<>();
     static {
+        ITEMS.put("abyssal_lure", new String[]{"PAPER", "&3&lAbyssal Lure", "&7Drop it in the deep ocean, from a ship or a boat|&7or swimming. Something vast takes the bait.|&3Summons the Leviathan."});
+        ITEMS.put("tidebreaker", new String[]{"TRIDENT", "&3&lTidebreaker", "&7The Leviathan's fang, made a trident.|&aWhere it lands, the sea bursts up:|&aenemies nearby are thrown and slowed.|&8Dropped by the Leviathan."});
         ITEMS.put("sandworm_drum", new String[]{"PAPER", "&6&lSandworm Drum", "&7Beat it on the sand of a desert or badlands.|&7The ground answers.|&6Summons the Sandworm King."});
         ITEMS.put("sandworm_fang", new String[]{"DIAMOND_SWORD", "&6&lSandworm Fang", "&7A tooth from the Sandworm King's maw.|&aRight-click: Burrow Dash &7(lunge through the|&7ground, blinding what you pass; 10 s)|&8Dropped by the Sandworm King."});
         ITEMS.put("brine_bait", new String[]{"PAPER", "&a&lBrine Bait", "&7A rotten, glowing lure that reeks of sulphur.|&7Use it in the water of the Sulphur Sea.|&aSummons the Brine Scourge."});
@@ -247,7 +252,7 @@ final class Wild implements Listener {
     static String summonItemOf(String kind) {
         return switch (kind) { case "scourge" -> "brine_bait"; case "umbral" -> "umbral_sonar";
             case "coralia" -> "sirens_comb"; case "inkjaw" -> "inkjaw_bait"; case "grandmaw" -> "glistening_pearl";
-            case "lament" -> "mournful_shell"; case "sandworm" -> "sandworm_drum"; default -> null; };
+            case "lament" -> "mournful_shell"; case "sandworm" -> "sandworm_drum"; case "leviathan" -> "abyssal_lure"; default -> null; };
     }
 
     static String kindOfItem(String item) {
@@ -339,6 +344,15 @@ final class Wild implements Listener {
         Location l = p.getLocation();
         if (kind.equals("golem")) return StoneGolem.cave(l) ? null : "Only underground, in a cave.";
         if (kind.equals("sandworm")) return sands(l) ? null : "Only on the sand of a desert or badlands.";
+        if (kind.equals("leviathan")) {           // 2.0: back. The open sea (an ocean or the Great Sea), or the Dark Ocean near its surface
+            if (l.getWorld().getName().equals(DeepBosses.world(pl)))
+                return l.getY() < l.getWorld().getHighestBlockYAt(l, org.bukkit.HeightMap.WORLD_SURFACE) - 16 ? "Only near the surface (it hunts up there)."
+                        : Leviathan.seaSpot(l, 18) != null ? null : "Only in open water.";
+            if (l.getWorld().getEnvironment() != World.Environment.NORMAL) return "Only in the Overworld.";
+            if (!pl.getConfig().getBoolean("wild.require-biome", true)) return Leviathan.seaSpot(l, 18) != null ? null : "Only in open water.";
+            String bk = l.getBlock().getBiome().getKey().getKey();
+            return bk.contains("ocean") || bk.contains("great_sea") ? (Leviathan.seaSpot(l, 18) != null ? null : "Only over open water (from a ship, a boat, or swimming).") : "Only over the open ocean.";
+        }
         boolean deep = l.getWorld().getName().equals(DeepBosses.world(pl));
         if (kind.equals("titan")) { // the Trench's Maw only (FaultlineDeep wakes it for someone who beat all six sea bosses)
             double mx = c("titan.maw-x", -1460), mz = c("titan.maw-z", -1640);
@@ -376,6 +390,7 @@ final class Wild implements Listener {
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null
                 && event.getClickedBlock().getType().isInteractable() && !p.isSneaking()) return;
         if (type.equals("sandworm_fang")) { event.setUseItemInHand(Result.DENY); burrowDash(p); return; }
+        if (type.equals("tidebreaker")) return;                   // the trident throws as usual
         String kind = kindOfItem(type);
         if (kind == null) return;
         event.setUseInteractedBlock(Result.DENY);
@@ -395,6 +410,23 @@ final class Wild implements Listener {
     public void onBoltHit(ProjectileHitEvent e) {
         Projectile pr = e.getEntity();
         if (pr.getScoreboardTags().contains("faultline_wild_boulder")) { e.setCancelled(true); return; }
+        if (pr instanceof Trident t && "tidebreaker".equals(itemType(t.getItemStack())) && t.getShooter() instanceof Player p) {   // the sea bursts up
+            Location at = pr.getLocation();
+            World w = at.getWorld();
+            w.spawnParticle(Particle.SPLASH, at, 120, 2, 1, 2, 0.4);
+            w.spawnParticle(Particle.BUBBLE_POP, at, 40, 1.5, 1, 1.5, 0.1);
+            w.playSound(at, Sound.ENTITY_GENERIC_SPLASH, 1.5f, 0.6f);
+            for (Entity en : w.getNearbyEntities(at, 3.5, 2.5, 3.5)) {
+                if (!(en instanceof LivingEntity le) || en == p || en instanceof ArmorStand) continue;
+                if (en instanceof Player o && (!survival(o) || !o.getWorld().getPVP())) continue;
+                Vector away = en.getLocation().toVector().subtract(at.toVector()).setY(0);
+                if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
+                Safe.vel(le, away.normalize().multiply(0.9).setY(0.6));
+                le.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1));
+                le.damage(c("weapons.tidebreaker.burst-damage", 4), p);
+            }
+        }
+        if (pr.getScoreboardTags().contains("faultline_leviathan_bile")) { Leviathan.bileLands(pr); pr.remove(); }
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -419,6 +451,7 @@ final class Wild implements Listener {
                 case "titan" -> new DeepBosses.Titan(this, at, by);
                 case "golem" -> new StoneGolem(this, at, by); // 2.0: back, in the caves
                 case "sandworm" -> new Sandworm(this, at, by); // 2.0: back, in the deserts
+                case "leviathan" -> new Leviathan(this, at, by); // 2.0: back, in the deep ocean
                 default -> null;
             };
         } catch (RuntimeException | LinkageError e) { // LinkageError: an API the server's Paper doesn't have
@@ -510,6 +543,7 @@ final class Wild implements Listener {
         if (ticks % 6000 == 3000) deepSpawns();
         if (ticks % 1200 == 600) StoneGolem.naturalSpawns(this);
         if (ticks % 1200 == 900) sandwormSpawns();
+        if (ticks % 2400 == 1200) Leviathan.naturalSpawns(this);   // 2.0: back
         if (ticks % 2 == 0 && !specimens.isEmpty()) specimenTick();
     }
 

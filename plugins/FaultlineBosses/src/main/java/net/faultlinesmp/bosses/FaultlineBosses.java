@@ -180,8 +180,8 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     /** 2.0.0: tags of the removed land bosses (Frostbeard, the Twin Eye staff, the Dune worm, vultures, Don, Rocco, Grimtusk, the
      *  land wild bosses): swept on startup so nothing they left behind hangs in a world. */
     static final List<String> OLD_TAGS = List.of("faultline_mortimer", "faultline_icicle_runner", "faultline_mortimer_orb", "faultline_twin_eye",
-            "faultline_don", "faultline_don_orb", // (2.0: the Dune Devourer, the Frostmaw and their Vultures are back)
-            "faultline_rocco", "faultline_werner", "faultline_vendetta", "faultline_grimtusk", "faultline_ironhide", "faultline_leviathan_bile",
+            // (2.0: the Dune Devourer, the Frostmaw, their Vultures and Don Lorenzo are back)
+            "faultline_rocco", "faultline_werner", "faultline_vendetta", "faultline_grimtusk", "faultline_ironhide",
             "faultline_lich_bolt", "faultline_soul_bolt", "faultline_wild_boulder", "faultline_lich_crystal");
     private static final UUID PACK_ID = UUID.fromString("5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f");
 
@@ -199,6 +199,40 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         getCommand("bossmorph").setExecutor(this::morphCommand);
         getCommand("bossmorph").setTabCompleter((sender, command, label, args) ->
                 args.length == 1 ? MORPH_KINDS.stream().filter(k -> k.startsWith(args[0].toLowerCase())).toList() : List.of());
+        getCommand("don").setExecutor((sender, command, label, args) -> {
+            String sub = args.length > 0 ? args[0].toLowerCase() : "";
+            if (sub.equals("answer")) { // the [Yes] / [No] buttons
+                if (sender instanceof Player p && don != null && args.length >= 3) don.answer(p, args[1].equalsIgnoreCase("yes"), args[2]);
+                return true;
+            }
+            if (!sender.hasPermission("bosses.admin")) { sender.sendMessage(ChatColor.RED + "You don't have permission to do that."); return true; }
+            Player self = sender instanceof Player p ? p : null;
+            switch (sub) {
+                case "summon" -> {
+                    if (self == null) return true;
+                    if (don != null) { sender.sendMessage(ChatColor.RED + "Don Lorenzo is already here."); return true; }
+                    String problem = flatProblem(self.getLocation());
+                    if (problem != null) sender.sendMessage(ChatColor.YELLOW + "(Normally blocked: " + problem + " Summoning anyway.)");
+                    summonDon(self.getLocation(), self);
+                }
+                case "kill" -> { if (don != null) { don.cleanup(); sender.sendMessage(ChatColor.GREEN + "Removed Don Lorenzo (and restored the arena)."); } else sender.sendMessage(ChatColor.GRAY + "He isn't here."); }
+                case "phase2" -> { if (don != null && don.state <= PHASE1) { if (don.state == ARRIVE) { don.lift = 0; don.ballAt = null; } if ((don.state == TALK || don.state == ARRIVE) && self != null) { don.join(self); don.state = PHASE1; } don.startCutscene(); } }
+                case "speech" -> { if (don != null && don.state == PHASE2) { don.mt = T_SPEECH; sender.sendMessage(ChatColor.GRAY + "(Skipped to 2:43. The music won't line up.)"); } }
+                case "armband", "ball" -> {
+                    int amount = 1; Player target = self;
+                    for (int i = 1; i < args.length; i++) {
+                        Player online = Bukkit.getPlayerExact(args[i]);
+                        if (online != null) target = online;
+                        else try { amount = Math.max(1, Math.min(64, Integer.parseInt(args[i]))); } catch (NumberFormatException ignored) { }
+                    }
+                    if (target == null) return true;
+                    for (int i = 0; i < amount; i++) give(target, sub.equals("armband") ? captainsArmband() : lorenzosBall());
+                    sender.sendMessage(ChatColor.GREEN + "Gave " + target.getName() + " " + amount + "x " + (sub.equals("armband") ? "Captain's Armband" : "Lorenzo's Ball") + ".");
+                }
+                default -> sender.sendMessage(ChatColor.YELLOW + "/don summon | kill | phase2 | speech | armband [amount] [player] | ball [amount] [player]");
+            }
+            return true;
+        });
         getCommand("jacob").setExecutor((sender, command, label, args) -> {
             String sub = args.length > 0 ? args[0].toLowerCase() : "";
             Player self = sender instanceof Player pl ? pl : null;
@@ -238,6 +272,9 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         frostEggKey = new NamespacedKey(this, "frostmaw_egg");
         magmaEggKey = new NamespacedKey(this, "magmaw_egg");
         talonKey = new NamespacedKey(this, "talon");
+        armbandKey = new NamespacedKey(this, "captains_armband");
+        lorenzoBallKey = new NamespacedKey(this, "lorenzos_ball");
+        restoreBoxFromFile(); // a Don arena left over from a crash
         idolKey = new NamespacedKey(this, "dune_idol");
         idolRecipeKey = new NamespacedKey(this, "dune_idol_recipe");
         try { registerIdolRecipe(); } catch (RuntimeException ex) { getLogger().warning("Dune Idol recipe: " + ex.getMessage()); }
@@ -352,6 +389,8 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             safely("Dune worm", () -> { if (dune != null) dune.tick(); });
             safely("Kraken", () -> { if (kraken != null) kraken.tick(); });
             safely("Diamond Jacob", () -> { if (jacob != null) jacob.tick(); });
+            safely("Don Lorenzo", () -> { if (don != null) don.tick(); });
+            safely("Lorenzo's Ball", this::ballTick);
             safely("Wild bosses", () -> { if (wild != null) wild.tick(); });
             safely("Bedrock moves", bedrockFx::tick);
             safely("Boss form", this::morphTick);
@@ -374,8 +413,10 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         safely("shutdown: Dune worm", () -> { if (dune != null) dune.removeEverything(); });
         safely("shutdown: Kraken", () -> { if (kraken != null) kraken.removeEverything(); });
         safely("shutdown: Diamond Jacob", () -> { if (jacob != null) jacob.removeEverything(); });
+        safely("shutdown: Don Lorenzo", () -> { if (don != null) don.cleanup(); }); // restores the arena and anyone mid-cutscene
+        safely("shutdown: Lorenzo's Ball", () -> { for (KickedBall b : kickedBalls) if (b.display.isValid()) b.display.remove(); });
         safely("shutdown: Wild bosses", () -> { if (wild != null) wild.shutdown(); });
-        dune = null; kraken = null; jacob = null;
+        dune = null; kraken = null; jacob = null; don = null;
         proxies.clear();
         SafeYaml.flush(); // let data files still being written finish
     }
@@ -533,6 +574,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
      * your shield is knocked away for 5 seconds. UNBLOCKABLE: shields don't help.
      */
     void hurt(Player p, double amount, Entity source, Vector from, Guard guard) {
+        if (source != null && source.getScoreboardTags().contains(DON_TAG)) amount *= ncfg("damage-multiplier", 1.3); // Don hits 30% harder
         if (source != null && source.getScoreboardTags().contains(KRAKEN_TAG)) amount *= kcfg("damage-multiplier", 1.2) / Math.max(0.01, cfg("damage-multiplier", 1.0)); // his own multiplier
         if (source != null && source.getScoreboardTags().contains(KRAKEN_ABYSSAL_TAG)) amount *= kcfg("abyssal.damage-multiplier", 1.5); // the Abyssal Kraken hits harder still
         if (source != null && source.getScoreboardTags().contains(JACOB_TAG)) amount *= jcfg("damage-multiplier", 1.0) / Math.max(0.01, cfg("damage-multiplier", 1.0));
@@ -615,7 +657,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         Set<String> t = e.getScoreboardTags();
         return t.contains(DUNE_TAG) || t.contains(DUNE_SEG_TAG) || t.contains(VULTURE_TAG)
                 || t.contains(KRAKEN_TAG) || t.contains(KRAKEN_TENT_TAG) || t.contains(KRAKEN_PINK_TAG) || t.contains(KRAKEN_EEL_TAG)
-                || t.contains(JACOB_TAG) || t.contains(JACOB_BIRD_TAG) || t.contains(JACOB_ORB_TAG);
+                || t.contains(JACOB_TAG) || t.contains(JACOB_BIRD_TAG) || t.contains(JACOB_ORB_TAG) || t.contains(DON_TAG) || t.contains(DON_ORB_TAG);
     }
 
     /** Hitboxes and Icicle Runners take no potion effects (no Glowing, Slowness, Poison...), and never lose Invisibility. */
@@ -6701,6 +6743,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             case "Kraken" -> () -> { try { if (kraken != null) kraken.removeEverything(); } finally { kraken = null; } };
             case "Dune worm" -> () -> { try { if (dune != null) dune.removeEverything(); } finally { dune = null; } };
             case "Diamond Jacob" -> () -> { try { if (jacob != null) jacob.removeEverything(); } finally { jacob = null; } };
+            case "Don Lorenzo" -> () -> { try { if (don != null) don.cleanup(); } finally { don = null; } };
             default -> null;
         };
         if (reset == null) return;
@@ -6714,11 +6757,14 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     // ---------- the rig: 6 animated pieces using his skin ----------
     // Joints in skin pixels relative to his feet. He faces +Z, so +X is HIS left.
+    private static final String[] PART_MODEL = {"don_leg_r", "don_leg_l", "don_body", "don_arm_r", "don_arm_l", "don_head"};
     private static final float[][] JOINT = {{-2, 12, 0}, {2, 12, 0}, {0, 12, 0}, {-5.5f, 24, 0}, {5.5f, 24, 0}, {0, 24, 0}}; // slim (3-pixel) arms
     static final int LEG_R = 0, LEG_L = 1, BODY = 2, ARM_R = 3, ARM_L = 4, HEAD = 5;
     /** Diamond Jacob's joint springs (per part: legs, body, weapon arm, off arm, head). The body leads, the feet stay planted,
         the arms and head arrive a tick or two later and overshoot a little: overlapping action, so he moves like one heavy body. */
     static final float[] STIFF = {1.3f, 1.3f, 1.15f, 0.85f, 0.6f, 0.55f}, DAMP = {0.33f, 0.33f, 0.38f, 0.46f, 0.55f, 0.55f};
+    /** Don Lorenzo's springs: a footballer, lighter and snappier than Jacob (legs fastest: his kicks must land on time). */
+    static final float[] DON_STIFF = {1.5f, 1.5f, 1.2f, 0.9f, 0.9f, 0.65f}, DON_DAMP = {0.36f, 0.36f, 0.4f, 0.48f, 0.48f, 0.52f};
 
     /** A pose: rotation (degrees x/y/z) per part, plus how far the whole rig sinks (for kneeling). */
     static final class Pose {
@@ -6913,6 +6959,1957 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     // ===================== REWARDS & COMMAND =====================
 
+    // =====================================================================================
+    // ===================== DON LORENZO (2.0: back, an ADMIN boss: /don summon) =====================
+    // =====================================================================================
+    //
+    // Summoned with a Captain's Armband (1% from wild animals), only in the daytime, only on a flat,
+    // open spot with no buildings or villagers. Right-click him: "Are you sure you want to fight?"
+    //   PHASE 1  no music. 500 health, no defense, 2 moves (all ball: Rapid Fire + a big kick). Can't drop below 50...
+    //   CUTSCENE at 50 health: 22 seconds, the Overtime music starts at 0:00.
+    //   PHASE 2  0:22 the beat drops: a 32x32 box slams up. 1,500 health (scales with fighters), 5% defense,
+    //            6 moves, very fast. A pink orb rises every 10s: hit it into him for big damage.
+    //   2:43     "I guess you couldn't kill me in time." He talks about you.
+    //   3:05     spears drop from the ceiling: everyone in the box dies (totems don't save you).
+    // Everyone dies at any point: he vanishes. Box blocks are saved to a file and restored, even after a crash.
+
+    static final String DON_TAG = "faultline_don";
+    static final String DON_ORB_TAG = "faultline_don_orb";
+    private Don don;
+    private NamespacedKey armbandKey, lorenzoBallKey;
+
+    private double ncfg(String key, double def) {
+        return getConfig().getDouble("don." + key, def);
+    }
+    ItemDisplay[] spawnRig(Location at, float scale) {
+        ItemDisplay[] parts = new ItemDisplay[6];
+        for (int i = 0; i < 6; i++) {
+            parts[i] = spawnDisplay(at, PART_MODEL[i], scale, 2, Display.Billboard.FIXED);
+            parts[i].setViewRange(6f);
+        }
+        return parts;
+    }
+
+    // ---------- the Captain's Armband (summons him) ----------
+    ItemStack captainsArmband() {
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(new NamespacedKey("faultline", "captains_armband"));
+        meta.setDisplayName(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Captain's Armband");
+        meta.setLore(List.of(ChatColor.GRAY + "Use it in the daytime, on a flat,", ChatColor.GRAY + "open area with no buildings",
+                ChatColor.GRAY + "or villagers nearby, to summon", ChatColor.LIGHT_PURPLE + "Don Lorenzo" + ChatColor.GRAY + "."));
+        meta.getPersistentDataContainer().set(armbandKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** Why this spot can't host the fight, or null if it can. */
+    String flatProblem(Location center) {
+        World w = center.getWorld();
+        if (w.getEnvironment() != World.Environment.NORMAL) return "He only fights in the Overworld.";
+        int r = 18, cx = center.getBlockX(), cz = center.getBlockZ();
+        int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
+        for (int x = cx - r; x <= cx + r; x += 2) {
+            for (int z = cz - r; z <= cz + r; z += 2) {
+                int top = w.getHighestBlockYAt(x, z, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES);
+                if (Math.abs(top - center.getBlockY()) > 12) continue; // under a roof/cave: judged by the scan below
+                min = Math.min(min, top); max = Math.max(max, top);
+                Material m = w.getBlockAt(x, top, z).getType();
+                if (m == Material.WATER || m == Material.LAVA) return "There's too much water or lava here.";
+            }
+        }
+        if (min != Integer.MAX_VALUE && max - min > (int) ncfg("flatness", 2)) return "The ground isn't flat enough (he needs about 36x36 blocks of flat ground).";
+        int floor = center.getBlockY();
+        for (int x = cx - r; x <= cx + r; x++) {
+            for (int z = cz - r; z <= cz + r; z++) {
+                for (int y = floor - 1; y <= floor + 9; y++) {
+                    String n = w.getBlockAt(x, y, z).getType().name();
+                    if (n.endsWith("_BED") || n.endsWith("_DOOR") || n.contains("CHEST") || n.equals("BARREL") || n.equals("CRAFTING_TABLE")
+                            || n.contains("FURNACE") || n.endsWith("_PLANKS") || n.endsWith("_STAIRS") || n.endsWith("_SLAB") || n.endsWith("_FENCE")
+                            || n.contains("GLASS") || n.contains("TORCH") || n.contains("LANTERN") || n.contains("BRICK") || n.equals("COBBLESTONE")
+                            || n.endsWith("_WOOL") || n.endsWith("_CARPET") || n.equals("BOOKSHELF") || n.contains("ANVIL") || n.endsWith("_SIGN"))
+                        return "There are buildings too close (he needs open ground with nothing built nearby).";
+                }
+                if (Math.abs(x - cx) <= 3 && Math.abs(z - cz) <= 3) {
+                    for (int y = floor; y <= floor + 11; y++) {
+                        if (w.getBlockAt(x, y, z).getType().isSolid()) return "There isn't enough open space above you.";
+                    }
+                }
+            }
+        }
+        if (!w.getNearbyEntities(center, 48, 32, 48, e -> e instanceof org.bukkit.entity.Villager).isEmpty()) return "A villager is too close.";
+        return null;
+    }
+
+    /** The Captain's Armband: an ADMIN item now (2.0, owner: Don is an admin boss). Right-click = Don Lorenzo here. */
+    @EventHandler
+    public void onArmband(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || !tagged(event.getItem(), armbandKey)) return;
+        event.setUseInteractedBlock(Result.DENY);
+        event.setUseItemInHand(Result.DENY);
+        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        Player p = event.getPlayer();
+        if (!p.hasPermission("bosses.admin")) { p.sendMessage(ChatColor.RED + "Only admins can call Don Lorenzo."); return; }
+        if (don != null) { p.sendMessage(ChatColor.RED + "Don Lorenzo is already here."); return; }
+        String problem = flatProblem(p.getLocation());
+        if (problem != null) p.sendMessage(ChatColor.YELLOW + "(Normally blocked: " + problem + " Summoning anyway.)");
+        summonDon(p.getLocation(), p);
+    }
+
+    void summonDon(Location at, Player by) {
+        Location spot = at.clone();
+        spot.setX(spot.getBlockX() + 0.5); spot.setZ(spot.getBlockZ() + 0.5); spot.setY(spot.getBlockY());
+        don = new Don(spot, by);
+        Bukkit.broadcastMessage(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Don Lorenzo " + ChatColor.GRAY + "has arrived near " + by.getName() + "...");
+    }
+
+    // ---------- Lorenzo's Ball (a kicked weapon that comes back) ----------
+    ItemStack lorenzosBall() {
+        ItemStack item = new ItemStack(Material.FIREWORK_STAR);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(new NamespacedKey("faultline", "lorenzos_ball"));
+        meta.setDisplayName(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Lorenzo's Ball");
+        meta.setLore(List.of(ChatColor.GRAY + "Right-click to kick it. It comes back to you.",
+                ChatColor.GREEN + "3x an arrow's damage + Frostbite",
+                ChatColor.DARK_GRAY + "Frostbite: frozen, Slowness II, 1 damage/s for 4s"));
+        meta.setMaxStackSize(1);
+        meta.getPersistentDataContainer().set(lorenzoBallKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private final class KickedBall {
+        final Player owner;
+        final ItemDisplay display;
+        Vector pos, vel;
+        boolean returning;
+        int life;
+        double traveled;
+        KickedBall(Player owner, Vector pos, Vector vel) {
+            this.owner = owner; this.pos = pos; this.vel = vel;
+            this.display = spawnDisplay(pos.toLocation(owner.getWorld()), "don_ball", 0.55f, 1, Display.Billboard.FIXED);
+        }
+    }
+    private final List<KickedBall> kickedBalls = new ArrayList<>();
+
+    @EventHandler
+    public void onBallKick(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || !tagged(event.getItem(), lorenzoBallKey)) return;
+        event.setUseInteractedBlock(Result.DENY);
+        event.setUseItemInHand(Result.DENY);
+        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        Player p = event.getPlayer();
+        if (p.hasCooldown(Material.FIREWORK_STAR)) return;
+        for (KickedBall b : kickedBalls) if (b.owner.equals(p)) return; // still out there
+        p.setCooldown(Material.FIREWORK_STAR, (int) ncfg("ball.cooldown-ticks", 40));
+        Vector dir = p.getEyeLocation().getDirection().normalize();
+        kickedBalls.add(new KickedBall(p, p.getEyeLocation().toVector().add(dir.clone().multiply(0.8)).subtract(new Vector(0, 0.3, 0)),
+                dir.multiply(ncfg("ball.speed", 1.3))));
+        p.getWorld().playSound(p.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_ATTACK_STRONG, 1f, 0.8f);
+    }
+
+    private void ballTick() {
+        for (KickedBall b : new ArrayList<>(kickedBalls)) {
+            b.life++;
+            World w = b.owner.getWorld();
+            boolean gone = !b.owner.isOnline() || !b.display.isValid() || b.life > 140 || !b.display.getWorld().equals(w);
+            if (!gone && !b.returning) {
+                double len = b.vel.length();
+                org.bukkit.util.RayTraceResult hit = w.rayTrace(b.pos.toLocation(w), b.vel, len, org.bukkit.FluidCollisionMode.NEVER, true, 0.35,
+                        e -> e instanceof LivingEntity le && !le.equals(b.owner) && !le.isDead() && !(e instanceof org.bukkit.entity.ArmorStand));
+                if (hit != null && hit.getHitEntity() instanceof LivingEntity target) {
+                    double dmg = ncfg("ball.damage", 18) * (target instanceof Player ? ncfg("ball.player-damage-multiplier", 1.0) : 1);
+                    target.damage(dmg, b.owner);
+                    frostbite(target, b.owner);
+                    w.playSound(target.getLocation(), org.bukkit.Sound.BLOCK_GLASS_BREAK, 1f, 1.4f);
+                    w.spawnParticle(Particle.SNOWFLAKE, target.getLocation().add(0, 1, 0), 20, 0.4, 0.5, 0.4, 0.05);
+                    b.returning = true;
+                } else if (hit != null && hit.getHitBlock() != null) {
+                    w.playSound(b.pos.toLocation(w), org.bukkit.Sound.BLOCK_WOOL_HIT, 1f, 1.2f);
+                    b.returning = true;
+                } else {
+                    b.pos.add(b.vel);
+                    b.traveled += len;
+                    if (b.traveled > ncfg("ball.range", 24)) b.returning = true;
+                }
+            }
+            if (!gone && b.returning) { // curves back to you (it passes through blocks on the way home)
+                Vector home = b.owner.getEyeLocation().toVector().subtract(new Vector(0, 0.4, 0));
+                Vector to = home.clone().subtract(b.pos);
+                if (to.length() < 1.3) gone = true;
+                else b.pos.add(to.normalize().multiply(1.4));
+            }
+            if (gone) { if (b.display.isValid()) b.display.remove(); kickedBalls.remove(b); continue; }
+            Location l = b.pos.toLocation(w);
+            b.display.teleport(l);
+            b.display.setInterpolationDelay(0);
+            b.display.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateXYZ(b.life * 0.5f, b.life * 0.3f, 0),
+                    new Vector3f(0.55f, 0.55f, 0.55f), new Quaternionf()));
+            if (b.life % 2 == 0) w.spawnParticle(Particle.SNOWFLAKE, l, 1, 0, 0, 0, 0);
+        }
+    }
+
+    /** Frostbite: frozen, Slowness II, and 1 damage a second for 4 seconds. */
+    void frostbite(LivingEntity target, Player source) {
+        target.setFreezeTicks(Math.min(target.getMaxFreezeTicks() + 60, target.getFreezeTicks() + 140));
+        target.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 80, 1));
+        for (int i = 1; i <= 4; i++) {
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (target.isValid() && !target.isDead()) target.damage(ncfg("ball.frostbite-damage", 1), source);
+            }, 20L * i);
+        }
+    }
+
+    // ---------- the fight ----------
+    static final int TALK = 0, PHASE1 = 1, CUTSCENE = 2, PHASE2 = 3, SPEECH = 4, SPEARS = 5, DYING = 6, LEAVING = 7;
+
+    private final class DonShot {
+        final ItemDisplay display;
+        Vector pos, vel;
+        final double damage;
+        final Guard guard;
+        final boolean bounces;
+        int life;
+        final int maxLife;
+        DonShot(Vector pos, Vector vel, double damage, Guard guard, boolean bounces, int maxLife) {
+            this.pos = pos; this.vel = vel; this.damage = damage; this.guard = guard; this.bounces = bounces; this.maxLife = maxLife;
+            this.display = spawnDisplay(pos.toLocation(don.world), "don_ball", 0.6f, 1, Display.Billboard.FIXED);
+        }
+    }
+
+    private final class DonOrb {
+        final ItemDisplay display;
+        final Slime hitbox;
+        final Vector base;
+        Vector pos;
+        int life;
+        Player launchedBy; // hit toward him
+        DonOrb(Vector base) {
+            this.base = base; this.pos = base.clone().add(new Vector(0, -1, 0));
+            Location at = pos.toLocation(don.world);
+            this.display = spawnDisplay(at, "mf_orb_pink", 1.4f, 1, Display.Billboard.CENTER);
+            this.display.setGlowing(true);
+            this.display.setGlowColorOverride(Color.fromRGB(255, 110, 200));
+            this.hitbox = (Slime) don.world.spawnEntity(at, EntityType.SLIME, false);
+            hitbox.setSize(1);
+            setupHitbox(hitbox, 1000, DON_ORB_TAG, "Pink Orb");
+            AttributeInstance sc = hitbox.getAttribute(Attribute.SCALE);
+            if (sc != null) sc.setBaseValue(1.8);
+        }
+    }
+
+    private final class Don {
+        final World world;
+        final Location home;           // the middle of the arena
+        final int floorY;
+        Vector pos;                    // his feet
+        float yaw;
+        final Zombie hitbox;
+        ItemDisplay[] parts;
+        ItemDisplay sword;
+        final ItemDisplay ball;        // juggled at his feet, and the one he kicks
+        int state = TALK, t, ticks, attack = -1, sub, count, recover, stagger, lonely, talkTicks, mt = -1, mtPrev = -1;
+        long musicStart = -1; // real time the song started: the fight follows the SONG, not the server's tick count
+
+        /**
+         * Where the song is right now, in ticks (20 = 1 second), from the real clock. BUG FIX: counting server
+         * ticks drifts behind the song whenever the server lags (fewer than 20 ticks a second), so the box,
+         * the speech, and the spears would land late.
+         */
+        int songTicks() {
+            if (musicStart < 0) return mt + 1;
+            return (int) ((System.currentTimeMillis() - musicStart) / 50) - (int) ncfg("music-offset-ticks", 0);
+        }
+
+        /** True the tick the song passes `mark` (a laggy tick can skip right over an exact tick). */
+        boolean crossed(int mark) { return mtPrev < mark && mt >= mark; }
+        double hp = 500, maxHp = 500;
+        float scale = 1.0f;
+        UUID talker;
+        String token = Long.toHexString(random.nextLong());
+        final Set<UUID> fighters = new HashSet<>(), down = new HashSet<>();
+        final Map<UUID, Double> dealt = new HashMap<>();
+        final Map<UUID, Integer> orbsHit = new HashMap<>(), hitCooldown = new HashMap<>();
+        final List<DonShot> shots = new ArrayList<>();
+        final List<DonOrb> orbs = new ArrayList<>();
+        final List<ItemDisplay> spears = new ArrayList<>();
+        final Set<UUID> listeners = new HashSet<>();
+        BossBar bar, timer;
+        Vector dashDir, aimAt;
+        Pose pose = standPose();
+        boolean guarding;
+        Cutscene cutscene;
+        Box box;
+
+        Don(Location spot, Player by) {
+            this.world = spot.getWorld();
+            this.home = spot.clone();
+            this.floorY = spot.getBlockY();
+            this.pos = spot.toVector();
+            this.yaw = by.getLocation().getYaw() + 180;
+            this.hitbox = Wild.spawnAs(world, spot, EntityType.ZOMBIE, Zombie.class, z -> {
+                z.setAI(false); z.setSilent(true); z.setGravity(false); z.setAdult(); z.setShouldBurnInDay(false);
+                z.setPersistent(false); z.setRemoveWhenFarAway(false); z.setCanPickupItems(false);
+                z.getEquipment().clear();
+                AttributeInstance max = z.getAttribute(Attribute.MAX_HEALTH);
+                if (max != null) max.setBaseValue(1000);
+                z.setHealth(1000);
+                AttributeInstance kb = z.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
+                if (kb != null) kb.setBaseValue(1);
+                // BUG FIX: on Hard, a hit zombie can call a real, visible zombie in as "reinforcements"
+                AttributeInstance reinf = z.getAttribute(Attribute.SPAWN_REINFORCEMENTS);
+                if (reinf != null) reinf.setBaseValue(0);
+                z.addScoreboardTag(DON_TAG);
+                z.setCustomName(ChatColor.LIGHT_PURPLE + "Don Lorenzo");
+                z.setCustomNameVisible(false);
+            });
+            hideForGood(hitbox);
+            parts = spawnRig(spot, 0.001f); // hidden until he lands (the entrance reveals him)
+            sword = null; // ball only: no sword
+            state = ARRIVE;
+            arriveBy = by.getUniqueId();
+            ball = spawnDisplay(spot, "don_ball", 0.45f, 1, Display.Billboard.FIXED);
+            proxy(hitbox, null, EntityType.VINDICATOR, 1.0);
+            bar = Bukkit.createBossBar(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Don Lorenzo", BarColor.PURPLE, BarStyle.SEGMENTED_10);
+        }
+
+        Location loc() { return pos.toLocation(world, yaw, 0); }
+
+        // ---------- his entrance ----------
+        int arriveT;
+        UUID arriveBy;
+        double lift;        // how high above the ground the rig is drawn (he drops in from the sky)
+        Location ballAt;    // the ball's position during the entrance (null = normal)
+        Location arriveBallSpot;
+
+        Vector fwd() { return new Vector(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw))); }
+
+        /** Where the ball sits on his left hip (plus a toss, when he flicks it up). */
+        Location hipBall(Location root, int tossT) {
+            Location l = root.clone().add(new Vector(0.36 * scale, 0.82 * scale, 0.12).rotateAroundY(Math.toRadians(-yaw)));
+            if (tossT < 20) l.add(0, Math.sin(tossT / 20.0 * Math.PI) * 1.3, 0).add(fwd().multiply(0.15));
+            return l;
+        }
+
+        /** ~4.5 seconds: a pink spiral, the ball drops in first, then he lands, rises, flicks the ball up and catches it on his hip. */
+        void arriveTick() {
+            int t = ++arriveT;
+            Location c = home.clone();
+            Player by = arriveBy != null ? Bukkit.getPlayer(arriveBy) : null;
+            if (by != null && by.getWorld().equals(world)) face(by.getLocation().toVector());
+            if (arriveBallSpot == null) arriveBallSpot = c.clone().add(fwd().multiply(1.3)); // locked once (he keeps turning to face you)
+            Location ballSpot = arriveBallSpot;
+            Particle.DustOptions pink = new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.1f);
+            // 1) a pink spiral rises out of the ground, humming
+            if (t == 1) { world.playSound(c, org.bukkit.Sound.BLOCK_BEACON_ACTIVATE, 1.4f, 1.5f); world.playSound(c, org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1.4f, 0.6f); }
+            if (t < 44 && t % 2 == 0) for (int k = 0; k < 3; k++) {
+                double r = Math.max(0.3, 1.7 - t * 0.03), ang = t * 0.35 + k * 2.094;
+                world.spawnParticle(Particle.DUST, c.clone().add(Math.cos(ang) * r, 0.1 + t * 0.07, Math.sin(ang) * r), 1, 0, 0, 0, 0, pink);
+            }
+            if (t < 40 && t % 6 == 0) world.spawnParticle(Particle.BLOCK, c.clone().add(0, 0.1, 0), 10, 1.4 + t * 0.03, 0.05, 1.4 + t * 0.03, 0, c.clone().subtract(0, 1, 0).getBlock().getBlockData());
+            // 2) the ball arrives first: it drops out of the sky and bounces
+            if (t < 8) ballAt = ballSpot.clone().add(0, 30, 0); // out of sight
+            else if (t < 24) { double f = (t - 8) / 16.0; ballAt = ballSpot.clone().add(0, 0.2 + 16 * (1 - f * f), 0); }
+            else if (t < 34) ballAt = ballSpot.clone().add(0, 0.2 + Math.sin((t - 24) / 10.0 * Math.PI) * 1.2, 0);
+            else if (t < 40) ballAt = ballSpot.clone().add(0, 0.2 + Math.sin((t - 34) / 6.0 * Math.PI) * 0.3, 0);
+            else if (t < 72) ballAt = ballSpot.clone().add(0, 0.2, 0);
+            if (t == 24) {
+                world.playSound(ballSpot, org.bukkit.Sound.BLOCK_WOOL_BREAK, 1.6f, 0.6f);
+                world.spawnParticle(Particle.BLOCK, ballSpot.clone().add(0, 0.1, 0), 20, 0.4, 0.05, 0.4, 0, ballSpot.clone().subtract(0, 1, 0).getBlock().getBlockData());
+            }
+            // 3) he drops in from the sky: a superhero landing
+            if (t < 40) lift = 0;
+            else if (t < 48) { double f = (t - 40) / 8.0; lift = 12 * (1 - f * f); pose = jumpPose(); }
+            if (t == 48) {
+                lift = 0;
+                world.spawnParticle(Particle.EXPLOSION, c.clone().add(0, 0.3, 0), 2, 0.3, 0.1, 0.3, 0);
+                world.spawnParticle(Particle.BLOCK, c.clone().add(0, 0.1, 0), 60, 1.8, 0.1, 1.8, 0, c.clone().subtract(0, 1, 0).getBlock().getBlockData());
+                world.spawnParticle(Particle.DUST, c.clone().add(0, 0.4, 0), 24, 1.2, 0.3, 1.2, 0, pink);
+                world.playSound(c, org.bukkit.Sound.ENTITY_PLAYER_BIG_FALL, 2f, 0.6f);
+                world.playSound(c, org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 0.9f, 0.9f);
+                for (Player p : world.getPlayers()) { // a gentle shockwave (no damage)
+                    Vector away = p.getLocation().toVector().subtract(pos).setY(0);
+                    if (!survival(p) || away.lengthSquared() > 36 || away.lengthSquared() < 0.01) continue;
+                    Safe.vel(p, away.normalize().multiply(0.55).setY(0.3));
+                }
+            }
+            if (t >= 48 && t < 56) pose = kneelPose(ticks);                                             // holds the landing
+            else if (t >= 56 && t < 68) pose = Pose.lerp(kneelPose(ticks), standPose(), (t - 56) / 12f); // and rises
+            // 4) flicks the ball up with his foot and catches it on his hip
+            else if (t >= 68 && t < 72) pose = Pose.lerp(standPose(), kickWindupPose(), (t - 68) / 4f);
+            else if (t == 72) { pose = kickPose(); world.playSound(ballSpot, org.bukkit.Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.2f, 1.3f); }
+            if (t >= 72 && t < 84) {
+                double f = (t - 72) / 12.0;
+                Location hip = hipBall(loc(), 99);
+                ballAt = ballSpot.clone().add(0, 0.2, 0).multiply(1 - f).add(hip.toVector().multiply(f)).add(0, Math.sin(f * Math.PI) * 1.6, 0);
+                pose = Pose.lerp(kickPose(), hipHoldPose(ticks, 99), (float) f);
+            }
+            if (t >= 84) { // 5) caught: ready
+                ballAt = null;
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_ITEM_PICKUP, 1.2f, 0.8f);
+                for (Player p : world.getPlayers()) {
+                    if (p.getLocation().toVector().distanceSquared(pos) > 40 * 40) continue;
+                    p.showTitle(Title.title(legacy(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Don Lorenzo"), legacy(ChatColor.GRAY + "Right-click him to talk."),
+                            Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(2200), java.time.Duration.ofMillis(600))));
+                }
+                state = TALK; talkTicks = 0;
+            }
+        }
+
+        // ---------- who's fighting ----------
+        void join(Player p) {
+            if (!survival(p) && !inCutscene(p)) return;
+            fighters.add(p.getUniqueId()); down.remove(p.getUniqueId());
+        }
+        List<Player> active() {
+            List<Player> list = new ArrayList<>();
+            for (UUID id : fighters) {
+                if (down.contains(id)) continue;
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || p.isDead() || !p.getWorld().equals(world)) continue;
+                if (!survival(p) && !inCutscene(p)) continue;
+                if (p.getLocation().toVector().distanceSquared(pos) > 70 * 70) continue;
+                list.add(p);
+            }
+            return list;
+        }
+        Player nearest() {
+            Player best = null; double bd = Double.MAX_VALUE;
+            for (Player p : active()) { double d = p.getLocation().toVector().distanceSquared(pos); if (d < bd) { bd = d; best = p; } }
+            return best;
+        }
+        void fighterDied(Player p) {
+            if (!fighters.contains(p.getUniqueId()) || state >= DYING) return;
+            down.add(p.getUniqueId());
+            if (state == PHASE1 || state == PHASE2 || state == SPEECH) {
+                Bukkit.getScheduler().runTask(FaultlineBosses.this, () -> { if (don == this && active().isEmpty()) vanish(ChatColor.LIGHT_PURPLE + "Don Lorenzo: " + ChatColor.WHITE + "...Too easy."); });
+            }
+        }
+
+        // ---------- main loop ----------
+        void tick() {
+            ticks++;
+            if (!hitbox.isValid() && state < DYING) { cleanup(); return; }
+            if (state == PHASE2 || state == SPEECH || state == SPEARS) { mtPrev = mt; mt = Math.max(mt + 1, songTicks()); }
+            // his real health is `hp`; the hitbox never dies on its own (but once he's beaten, leave it dead:
+            // BUG FIX: this used to revive it, and the fight never finished cleaning up)
+            if (state < DYING && hitbox.isValid() && hitbox.getHealth() < 900) hitbox.setHealth(1000);
+            // BUG FIX: everything below ran as one chain, so ONE error (a move, the cutscene) froze him for good, and
+            // an error in the cutscene would have left everyone stuck in spectator mode. Now each part recovers.
+            try {
+                switch (state) {
+                    case ARRIVE -> arriveTick();
+                    case TALK -> talkTick();
+                    case PHASE1 -> phase1Tick();
+                    case CUTSCENE -> { if (cutscene != null) cutscene.tick(); }
+                    case PHASE2 -> phase2Tick();
+                    case SPEECH -> speechTick();
+                    case SPEARS -> spearsTick();
+                    case DYING -> dyingTick();
+                    case LEAVING -> leavingTick();
+                    default -> { }
+                }
+                failStreak = 0;
+            } catch (RuntimeException e) {
+                logBossPart("Don Lorenzo", "state " + state + ", move " + attack + " (tick " + t + ")", e);
+                recover();
+                if (don != this) return;
+            }
+            if (state != CUTSCENE) bossPart("Don Lorenzo", "drawing", this::render);
+            bossPart("Don Lorenzo", "shots", this::tickShots);
+            bossPart("Don Lorenzo", "orbs", this::tickOrbs);
+            hitCooldown.replaceAll((k, v) -> v - 1);
+            hitCooldown.values().removeIf(v -> v <= 0);
+            bossPart("Don Lorenzo", "boss bars", this::updateBars);
+        }
+
+        int failStreak;
+
+        /** After an error: skip what broke, and never leave anyone stuck (spectating, slowed, or in the box). */
+        void recover() {
+            failStreak++;
+            try {
+                switch (state) {
+                    case ARRIVE -> { lift = 0; ballAt = null; state = TALK; talkTicks = 0; }   // straight to talking
+                    case CUTSCENE -> {                                                     // release everyone, straight to the drop
+                        if (cutscene != null) cutscene.finish(true);
+                        if (box == null) beginPhase2(); else state = PHASE2; // never build a second box (it would save the glass as "original")
+                    }
+                    case PHASE1, PHASE2 -> { attack = -1; t = 0; stagger = 0; guarding = false; dribbling = false; recover = 10; } // skip the move
+                    default -> { }
+                }
+            } catch (RuntimeException again) {
+                logBossPart("Don Lorenzo", "recovering", again);
+                failStreak = 999;
+            }
+            // still failing (or the recovery itself failed): end the fight cleanly (restores the arena and everyone in it)
+            if (failStreak > (state >= SPEECH ? 40 : 100)) {
+                Bukkit.broadcastMessage(ChatColor.LIGHT_PURPLE + "Don Lorenzo " + ChatColor.GRAY + "vanished.");
+                cleanup();
+            }
+        }
+
+        Pose shown = standPose();   // what's actually on screen: eases toward `pose` every tick
+        int flinch, hitFlash;
+        boolean flashing;
+        Vector lastPos;
+        double moveSpeed;
+        Player lookAt;             // his head follows this player
+        final float[][] jv = new float[6][3]; float dropV, lastYaw, turnLean; int beatT, beat;
+
+        void render() {
+            Location root = loc();
+            hitbox.teleport(root);
+            // how fast he's actually moving (for the walk bob and hip twist)
+            if (lastPos != null) moveSpeed = moveSpeed * 0.7 + lastPos.clone().setY(0).distance(pos.clone().setY(0)) * 0.3;
+            lastPos = pos.clone();
+            Pose layered = pose.copy();
+            // breathing: slow in, quick out, a pause, drifting (a clean sine looks mechanical)
+            double bp = ticks * 0.075 + Math.sin(ticks * 0.013) * 0.9;
+            float breath = (float) (Math.sin(bp) + 0.35 * Math.sin(bp * 2 + 0.6)) * (state == PHASE2 ? 1.5f : 1f);
+            layered.add(BODY, breath * 1.6f, 0, 0).add(HEAD, -breath * 0.8f, 0, 0).add(ARM_R, 0, 0, -breath * 2).add(ARM_L, 0, 0, breath * 2);
+            // walking: lowest on each footfall, hips roll onto the planted leg, arms swing against the legs (a beat late)
+            if (moveSpeed > 0.04) {
+                float stride = (float) Math.min(1, moveSpeed * 3);
+                double ph = ticks * 0.55;
+                layered.drop += -(float) (1 - Math.abs(Math.sin(ph))) * 0.06f * scale * stride;
+                layered.add(BODY, 3 * stride, (float) Math.sin(ph) * 7 * stride, (float) Math.cos(ph) * 2.5f * stride);
+                if (attack < 0) layered.add(ARM_R, (float) Math.sin(ph - 0.5) * 14 * stride, 0, 0).add(ARM_L, -(float) Math.sin(ph - 0.5) * 14 * stride, 0, 0);
+                layered.add(HEAD, 0, -(float) Math.sin(ph) * 4 * stride, 0); // the head stays on the target while the hips twist
+            }
+            // turning: he leans into it and the shoulders lead
+            float dYaw = ((yaw - lastYaw) % 360 + 540) % 360 - 180;
+            lastYaw = yaw;
+            turnLean = turnLean * 0.8f + Math.max(-12, Math.min(12, dYaw)) * 0.2f;
+            layered.add(BODY, 0, -turnLean * 0.6f, -turnLean * 0.7f).add(HEAD, 0, -turnLean * 0.8f, 0);
+            // idle beats: a glance, a shoulder roll, a neck crack, a foot tap (only while nothing else is going on)
+            boolean idle = attack < 0 && stagger <= 0 && moveSpeed < 0.04 && state != ARRIVE;
+            if (idle && beatT <= 0 && java.util.concurrent.ThreadLocalRandom.current().nextInt(130) == 0) { beatT = 30; beat = java.util.concurrent.ThreadLocalRandom.current().nextInt(4); }
+            if (beatT > 0) {
+                float f = (float) Math.sin((30 - beatT) / 30.0 * Math.PI);
+                switch (beat) {
+                    case 0 -> layered.add(HEAD, 6 * f, 34 * f, 0);                                        // glances aside
+                    case 1 -> layered.add(ARM_R, -10 * f, 0, -14 * f).add(ARM_L, -10 * f, 0, 14 * f).add(BODY, -4 * f, 0, 0); // rolls his shoulders
+                    case 2 -> layered.add(HEAD, 0, 0, (beatT > 15 ? 22 : -22) * f);                      // cracks his neck each way
+                    default -> layered.add(LEG_R, -14 * f, 0, 0).add(BODY, 0, 0, -3 * f);               // taps a foot
+                }
+                if (!idle) beatT = 0; else beatT--;
+            }
+            // head tracking: he looks at his target (within a natural neck range)
+            Player look = lookAt != null && lookAt.isOnline() && lookAt.getWorld().equals(world) ? lookAt : nearestAny(20);
+            if (look != null) {
+                Vector to = look.getEyeLocation().toVector().subtract(pos.clone().add(new Vector(0, 1.6 * scale, 0)));
+                float want = (float) Math.toDegrees(Math.atan2(-to.getX(), to.getZ()));
+                float rel = ((want - yaw) % 360 + 540) % 360 - 180;
+                float pitch = (float) -Math.toDegrees(Math.atan2(to.getY(), Math.max(0.5, Math.hypot(to.getX(), to.getZ()))));
+                layered.add(HEAD, Math.max(-30, Math.min(30, pitch)), -Math.max(-45, Math.min(45, rel)), 0);
+            }
+            // a flinch when he's hit
+            if (flinch > 0) { layered.add(BODY, -flinch * 2.2f, 0, 0).add(HEAD, -flinch * 2f, 0, 0).add(ARM_R, flinch * 1.2f, 0, -flinch).add(ARM_L, flinch * 1.2f, 0, flinch); flinch--; }
+            if (state == ARRIVE || state == TALK) shown = Pose.lerp(shown, layered, 0.45f); // scripted: a plain ease
+            else { // every joint on a spring (like Diamond Jacob): legs planted, body leads, arms and head arrive late and overshoot a little
+                Pose n = shown.copy();
+                for (int i = 0; i < 6; i++) for (int k = 0; k < 3; k++) {
+                    jv[i][k] += (layered.r[i][k] - n.r[i][k]) * DON_STIFF[i]; jv[i][k] *= DON_DAMP[i]; n.r[i][k] += jv[i][k];
+                }
+                dropV += (layered.drop - n.drop) * 1.1f; dropV *= 0.4f; n.drop += dropV;
+                shown = n;
+            }
+            boolean hidden = state == ARRIVE && arriveT < 40; // the entrance: not here yet
+            renderRig(parts, sword, lift > 0 ? root.clone().add(0, lift, 0) : root, yaw, hidden ? 0.001f : scale, shown);
+            // a pink hit-flash on his whole body
+            boolean wantFlash = hitFlash > 0;
+            if (hitFlash > 0) hitFlash--;
+            if (wantFlash != flashing) {
+                flashing = wantFlash;
+                for (ItemDisplay pd : parts) if (pd != null && pd.isValid()) { pd.setGlowColorOverride(Color.fromRGB(255, 120, 200)); pd.setGlowing(wantFlash); }
+            }
+            // (between attacks he juggles the ball: see the ball's juggle below)
+            // the ball: juggled at his right foot, unless he's kicking it
+            if (ball.isValid()) {
+                boolean juggle = attack < 0 && stagger <= 0;
+                Vector foot = new Vector(-0.25, 0, 0.55).rotateAroundY(Math.toRadians(-yaw));
+                double hop = juggle ? Math.abs(Math.sin(ticks * 0.18)) * 0.9 : 0.12;
+                Location bl = state == ARRIVE ? (ballAt != null ? ballAt : hipBall(root, 99))   // the entrance
+                        : state == TALK ? hipBall(root, ticks % 140)                              // on his hip while he waits
+                        : root.clone().add(foot).add(0, 0.15 + hop, 0);                          // at his foot in the fight
+                ball.teleport(bl);
+                ball.setInterpolationDelay(0);
+                ball.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateX(ticks * 0.3f),
+                        new Vector3f(0.45f, 0.45f, 0.45f), new Quaternionf()));
+            }
+            if (state == PHASE2 && ticks % 3 == 0) { // the Overtime aura (light: it outlines him, it doesn't bury him)
+                world.spawnParticle(Particle.DUST, root.clone().add(0, 1.0 * scale, 0), 2, 0.4, 0.75, 0.4, 0,
+                        new Particle.DustOptions(Color.fromRGB(255, 110, 200), 0.9f));
+            }
+        }
+
+        void face(Vector target) {
+            Vector d = target.clone().subtract(pos).setY(0);
+            if (d.lengthSquared() < 0.01) return;
+            float want = (float) Math.toDegrees(Math.atan2(-d.getX(), d.getZ()));
+            float diff = ((want - yaw) % 360 + 540) % 360 - 180;
+            yaw += diff * (state == PHASE2 ? 0.5f : 0.25f);
+        }
+
+        /** Moves along the ground toward a point, inside the box if it's up. */
+        void moveToward(Vector target, double speed) {
+            Vector d = target.clone().subtract(pos).setY(0);
+            if (d.lengthSquared() < 0.01) return;
+            if (d.length() > speed) d.normalize().multiply(speed);
+            pos.add(d);
+            clampToArena();
+            pos.setY(groundAt(pos));
+        }
+
+        double groundAt(Vector v) {
+            int x = v.getBlockX(), z = v.getBlockZ();
+            for (int y = floorY + 3; y >= floorY - 4; y--) {
+                if (world.getBlockAt(x, y - 1, z).getType().isSolid() && !world.getBlockAt(x, y, z).getType().isSolid()) return y;
+            }
+            return floorY;
+        }
+
+        void clampToArena() {
+            if (box != null) { // the box's real interior: never inside a wall
+                pos.setX(Math.max(box.x0 + 1.4, Math.min(box.x1 - 0.4, pos.getX())));
+                pos.setZ(Math.max(box.z0 + 1.4, Math.min(box.z1 - 0.4, pos.getZ())));
+                return;
+            }
+            pos.setX(Math.max(home.getX() - 30, Math.min(home.getX() + 30, pos.getX())));
+            pos.setZ(Math.max(home.getZ() - 30, Math.min(home.getZ() + 30, pos.getZ())));
+        }
+
+        boolean inFront(Player p, double range, double cone) {
+            Vector to = p.getLocation().toVector().subtract(pos).setY(0);
+            if (to.lengthSquared() > range * range) return false;
+            if (to.lengthSquared() < 0.5) return true;
+            Vector fwd = new Vector(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw)));
+            return fwd.dot(to.normalize()) > cone;
+        }
+
+        void strike(Player p, double dmg, Guard guard) {
+            if (hitCooldown.containsKey(p.getUniqueId())) return;
+            if (p.getUniqueId().equals(marked)) dmg *= ncfg("price-check-bonus", 1.2); // Price Check: +20% on the marked player
+            hurt(p, dmg, hitbox, pos.clone().add(new Vector(0, 1, 0)), guard);
+            hitCooldown.put(p.getUniqueId(), 8);
+        }
+
+        // ---------- TALK: he waits for someone to talk to him ----------
+        void talkTick() {
+            Player n = nearestAny(24);
+            if (n != null) face(n.getLocation().toVector());
+            pose = hipHoldPose(ticks, ticks % 140); // ball on his hip; every 7 seconds he tosses it up and catches it
+            if (++talkTicks > ncfg("talk-timeout-seconds", 180) * 20) vanish(ChatColor.LIGHT_PURPLE + "Don Lorenzo " + ChatColor.GRAY + "got bored and left.");
+        }
+
+        Player nearestAny(double range) {
+            Player best = null; double bd = range * range;
+            for (Player p : world.getPlayers()) {
+                double d = p.getLocation().toVector().distanceSquared(pos);
+                if (d < bd) { bd = d; best = p; }
+            }
+            return best;
+        }
+
+        void ask(Player p) {
+            if (state != TALK) return;
+            if (talker != null && !talker.equals(p.getUniqueId()) && Bukkit.getPlayer(talker) != null) {
+                p.sendMessage(ChatColor.GRAY + "He's talking to someone else right now."); return;
+            }
+            talker = p.getUniqueId();
+            face(p.getLocation().toVector());
+            if (bedrock(p) && BedrockForms.ask(FaultlineBosses.this, p, "Don Lorenzo", "Are you sure you want to fight?", "Yes", "No",
+                    y -> p.performCommand("don answer " + (y ? "yes" : "no") + " " + token))) {   // Bedrock can't click chat
+                p.playSound(p.getLocation(), org.bukkit.Sound.ENTITY_VILLAGER_AMBIENT, 1f, 0.6f);
+                return;
+            }
+            p.sendMessage(net.kyori.adventure.text.Component.text("Don Lorenzo: ", net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE)
+                    .append(net.kyori.adventure.text.Component.text("Are you sure you want to fight? ", net.kyori.adventure.text.format.NamedTextColor.WHITE))
+                    .append(net.kyori.adventure.text.Component.text("[Yes]", net.kyori.adventure.text.format.NamedTextColor.GREEN, net.kyori.adventure.text.format.TextDecoration.BOLD)
+                            .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/don answer yes " + token)))
+                    .append(net.kyori.adventure.text.Component.text(" "))
+                    .append(net.kyori.adventure.text.Component.text("[No]", net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.TextDecoration.BOLD)
+                            .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/don answer no " + token))));
+            p.playSound(p.getLocation(), org.bukkit.Sound.ENTITY_VILLAGER_AMBIENT, 1f, 0.6f);
+        }
+
+        /** Boss form: no challenge, no entrance: straight into phase 1 against everyone nearby. */
+        void startPiloted() {
+            lift = 0; ballAt = null;
+            token = "used";
+            for (Player q : world.getPlayers()) if (survival(q) && q.getLocation().toVector().distanceSquared(pos) < 32 * 32) join(q);
+            for (Player q : active()) bar.addPlayer(q);
+            state = PHASE1;
+            hp = maxHp = ncfg("phase1-health", 500);
+            attack = -1; recover = 0;
+        }
+
+        /** Boss form, between moves: he goes where the admin goes and faces where they face. */
+        void pilotFollow(Player pl) {
+            Vector to = pl.getLocation().toVector();
+            double d = to.clone().subtract(pos).setY(0).length();
+            face(pos.clone().add(pl.getLocation().getDirection().setY(0).multiply(5)));
+            if (d > 0.2) {
+                moveToward(to, Math.min(d, state == PHASE2 ? ncfg("phase2-speed", 0.95) : 0.4));
+                pose = state == PHASE2 ? runPose(ticks, (float) Math.min(1, d)) : walkPose(ticks, 1);
+            } else pose = Pose.lerp(pose, idlePose(ticks), 0.3f);
+        }
+
+        void answer(Player p, boolean yes, String tok) {
+            if (state != TALK || !token.equals(tok)) { p.sendMessage(ChatColor.GRAY + "That question isn't open anymore."); return; }
+            if (talker == null || !talker.equals(p.getUniqueId())) { p.sendMessage(ChatColor.GRAY + "He didn't ask you."); return; }
+            if (!yes) {
+                p.sendMessage(ChatColor.LIGHT_PURPLE + "Don Lorenzo: " + ChatColor.WHITE + "Smart. Come back when you're ready.");
+                vanish(null);
+                return;
+            }
+            if (!survival(p)) { p.sendMessage(ChatColor.GRAY + "(Switch to survival to fight him.)"); return; }
+            token = "used";
+            p.sendMessage(ChatColor.LIGHT_PURPLE + "Don Lorenzo: " + ChatColor.WHITE + "Then show me.");
+            for (Player q : world.getPlayers()) if (q.getLocation().toVector().distanceSquared(pos) < 32 * 32) join(q);
+            join(p);
+            for (Player q : active()) bar.addPlayer(q);
+            state = PHASE1;
+            hp = maxHp = ncfg("phase1-health", 500);
+            attack = -1; recover = 20;
+        }
+
+        // ---------- PHASE 1: 500 health, 2 moves, all ball ----------
+        void phase1Tick() {
+            lookAt = nearest();
+            List<Player> a = active();
+            for (Player p : world.getPlayers()) if (survival(p) && p.getLocation().toVector().distanceSquared(pos) < 24 * 24) join(p);
+            Player target = nearest();
+            Player pl = pilot(this);
+            if (pl != null) { // boss form: the admin's pick, at whoever they're looking at
+                target = pilotTarget(pl, a);
+                lookAt = target == pl ? null : target;
+                if (attack < 0) { pilotFollow(pl); int q = takeMove(this); if (q < 0) return; attack = q; t = 0; recover = 0; }
+            }
+            if (target == null) { if (++lonely > 1200) vanish(ChatColor.LIGHT_PURPLE + "Don Lorenzo " + ChatColor.GRAY + "left."); pose = idlePose(ticks); return; }
+            lonely = 0;
+            Vector tp = target.getLocation().toVector();
+            face(tp);
+            double dist = tp.clone().subtract(pos).setY(0).length();
+            if (attack < 0) {
+                if (recover > 0) { recover--; pose = Pose.lerp(pose, idlePose(ticks), 0.3f); return; }
+                if (dist > 2.6) { moveToward(tp, ncfg("phase1-speed", 0.22)); pose = walkPose(ticks, 1); return; }
+                attack = random.nextInt(4) == 0 ? 1 : 0; t = 0; // mostly Rapid Fire
+            }
+            if (attack == 0) { // RAPID FIRE: three quick kicked shots as he closes in
+                int c = t % 12;
+                boolean left = (t / 12) % 2 == 1; // alternates right and left foot
+                Pose wind = left ? mirror(kickWindupPose()) : kickWindupPose(), hit = left ? mirror(kickPose()) : kickPose();
+                Pose thru = left ? mirror(followThroughPose()) : followThroughPose();
+                if (t < 10) pose = anim(t, new int[]{0, 10}, new Pose[]{standPose(), crouchPose()});
+                else if (t < 46) {
+                    pose = anim(c, new int[]{0, 2, 4, 8, 12}, new Pose[]{wind, wind, hit, thru, wind});
+                    if (c == 3) {
+                        ballTrail();
+                        moveToward(tp, 0.5);
+                        kickBall(target.getEyeLocation().toVector(), 1.1, ncfg("phase1.slash-damage", 5), Guard.BLOCKABLE, false);
+                    }
+                } else { attack = -1; recover = 22; }
+            } else { // BALL KICK
+                pose = anim(t, new int[]{0, 6, 13, 15, 20, 26},
+                        new Pose[]{standPose(), crouchPose(), powerWindupPose(), kickPose(), followThroughPose(), standPose()});
+                if (t == 14) kickBall(target.getEyeLocation().toVector(), 0.9, ncfg("phase1.kick-damage", 6), Guard.BLOCKABLE, false);
+                else if (t >= 26) { attack = -1; recover = 26; }
+            }
+            t++;
+        }
+
+        void kickBall(Vector at, double speed, double dmg, Guard guard, boolean bounces) {
+            Vector from = pos.clone().add(new Vector(0, 0.5, 0)).add(new Vector(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw))).multiply(0.8));
+            Vector v = at.clone().subtract(from);
+            if (v.lengthSquared() < 0.01) return;
+            shots.add(new DonShot(from, v.normalize().multiply(speed), dmg, guard, bounces, bounces ? 90 : 50));
+            world.playSound(loc(), org.bukkit.Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.4f, 0.7f);
+        }
+
+        /** Phase 1 stops at 50 health: that's what starts the cutscene. */
+        void damage(double amount, Player by) {
+            flinch = Math.max(flinch, 6);
+            hitFlash = 3;
+            if (state == PHASE1) {
+                hp -= amount;
+                if (by != null) dealt.merge(by.getUniqueId(), amount, Double::sum);
+                if (hp <= ncfg("phase1-threshold", 50)) {
+                    hp = ncfg("phase1-threshold", 50);
+                    state = CUTSCENE; // locks him right away; the cutscene itself starts next tick, after this hit is done
+                    Bukkit.getScheduler().runTask(FaultlineBosses.this, () -> { if (don == this && cutscene == null && state == CUTSCENE) startCutscene(); });
+                }
+            } else if (state == PHASE2) {
+                double d = amount * (1 - ncfg("phase2-defense", 0.05));
+                hp -= d;
+                if (by != null) dealt.merge(by.getUniqueId(), d, Double::sum);
+                if (hp <= 0) die();
+            }
+        }
+
+        void startCutscene() {
+            state = CUTSCENE;
+            attack = -1;
+            for (DonShot s : shots) s.display.remove();
+            shots.clear();
+            cutscene = new Cutscene(this);
+        }
+
+        /** Called by the cutscene at 0:22: the box slams up and phase 2 begins. */
+        void beginPhase2() {
+            state = PHASE2;
+            mt = mtPrev = T_FIGHT;
+            scale = 1.1f;
+            for (ItemDisplay d : parts) d.remove();
+            parts = spawnRig(loc(), scale);
+            int n = Math.max(1, active().size());
+            maxHp = hp = ncfg("phase2-health", 1500) * (1 + ncfg("phase2-health-per-extra-fighter", 0.4) * (n - 1));
+            bar.setTitle(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Don Lorenzo " + ChatColor.WHITE + "- OVERTIME");
+            timer = Bukkit.createBossBar("", BarColor.PINK, BarStyle.SOLID);
+            box = new Box(this);
+            box.build();
+            for (Player p : active()) {
+                // BUG FIX: "inside" counts the walls themselves, so someone standing on the edge got a glass
+                // block placed around them and could just walk out the other side. Only the open interior counts now.
+                if (!box.interior(p.getLocation())) { allowTeleport = true; p.teleport(randomInside(4)); allowTeleport = false; }
+                else { // BUG FIX: put back mid-jump or mid-flight? Set down on the floor, not dropped from the air
+                    Location here = p.getLocation();
+                    double floor = groundAt(here.toVector());
+                    if (here.getY() - floor > 1.2) { here.setY(floor); allowTeleport = true; p.teleport(here); allowTeleport = false; }
+                }
+                p.setFallDistance(0);
+                bar.addPlayer(p); timer.addPlayer(p);
+            }
+            attack = -1; recover = 10; count = 0;
+        }
+
+        Location randomInside(double margin) {
+            double r = 16 - margin;
+            Vector v = home.toVector().add(new Vector((random.nextDouble() * 2 - 1) * r, 0, (random.nextDouble() * 2 - 1) * r));
+            v.setY(groundAt(v));
+            return v.toLocation(world, random.nextFloat() * 360, 0);
+        }
+
+        // ---------- PHASE 2: 6 moves, fast, pink orbs every 10s ----------
+        void phase2Tick() {
+            markTick();
+            if (mt >= T_SPEECH) { unmark(); startSpeech(); return; }
+            if (active().isEmpty() && pilot(this) == null) { vanish(ChatColor.LIGHT_PURPLE + "Don Lorenzo: " + ChatColor.WHITE + "...Too easy."); return; }
+            int every = (int) ncfg("orb-interval-ticks", 200);
+            if (mt > T_FIGHT && (mt - T_FIGHT) / every > Math.max(0, mtPrev - T_FIGHT) / every) spawnOrb();
+            List<Player> a = active();
+            Player target = nearest();
+            Player pl = pilot(this);
+            if (pl != null) {
+                target = pilotTarget(pl, a);
+                if (attack < 0 && stagger <= 0) {
+                    pilotFollow(pl);
+                    int q = takeMove(this);
+                    if (q < 0) return;
+                    attack = q; count = q; t = 0; sub = 0; guarding = false; recover = 0;
+                }
+            }
+            if (target == null) return;
+            Player m = marked != null ? Bukkit.getPlayer(marked) : null; // Price Check: he goes after the marked player
+            if (m != null && a.contains(m)) target = m;
+            lookAt = target;
+            Vector tp = target.getLocation().toVector();
+            if (stagger > 0) { stagger--; pose = anim(20 - stagger, new int[]{0, 3, 12, 20}, new Pose[]{recoilPose(), recoilPose(), staggerPose(), powerPose()}); return; }
+            face(tp);
+            double dist = tp.clone().subtract(pos).setY(0).length();
+            if (attack < 0) {
+                if (recover > 0) { recover--; pose = Pose.lerp(pose, powerPose(), 0.25f); return; }
+                if (dist > 5) { // dashes in, leaving a pink trail
+                    moveToward(tp, ncfg("phase2-speed", 0.95));
+                    pose = runPose(ticks, 1f); // a real sprint
+                    if (ticks % 2 == 0) world.spawnParticle(Particle.DUST, loc().add(0, 0.6, 0), 1, 0.2, 0.3, 0.2, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.0f));
+                    return;
+                }
+                int pick;
+                int moves = hp < maxHp * ncfg("ace-eater-below", 0.6) ? 9 : 8; // Ace Eater (Flow) only once he's hurt
+                do pick = 1 + random.nextInt(moves); while ((pick == count && random.nextInt(3) > 0) || (pick == 7 && marked != null));
+                attack = pick; count = pick; t = 0; sub = 0; guarding = false;
+            }
+            switch (attack) {
+                case 1 -> blinkSlash(target, a);
+                case 2 -> overtimeRush(target, a);
+                case 3 -> directShot(target);
+                case 4 -> ricochet(target);
+                case 5 -> groundSlash(target, a);
+                case 6 -> zombieGuard(target);
+                case 7 -> priceCheck(target);
+                case 8 -> zombieDribble(target, a);
+                case 9 -> aceEater(target, a);
+                default -> attack = -1;
+            }
+            t++;
+        }
+
+        /** A glowing pink "ghost" of him that lingers a moment where he just was (blinks, dashes, counters). */
+        void afterimage() {
+            for (ItemDisplay pd : parts) {
+                if (pd == null || !pd.isValid()) continue;
+                ItemDisplay g = world.spawn(pd.getLocation(), ItemDisplay.class, x -> {
+                    x.setItemStack(pd.getItemStack());
+                    x.setTransformation(pd.getTransformation());
+                    x.setGlowing(true);
+                    x.setGlowColorOverride(Color.fromRGB(255, 110, 200));
+                    x.setBrightness(new Display.Brightness(15, 15));
+                    x.setViewRange(6f);
+                    x.setPersistent(false);
+                    x.addScoreboardTag(DISPLAY_TAG);
+                });
+                Bukkit.getScheduler().runTaskLater(FaultlineBosses.this, () -> { if (g.isValid()) g.remove(); }, 8L);
+            }
+        }
+
+        /** A kick arc: a low sweep of particles in front of him along the ball's path. */
+        void ballTrail() {
+            Vector fwd = new Vector(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw)));
+            boolean p2 = state == PHASE2;
+            for (int i = 0; i <= 8; i++) {
+                double f = i / 8.0;
+                Location l = loc().add(fwd.clone().multiply((0.4 + f * 2.2) * scale)).add(0, (0.25 + Math.sin(f * Math.PI) * 0.7) * scale, 0);
+                world.spawnParticle(Particle.DUST, l, 2, 0.05, 0.05, 0.05, 0,
+                        new Particle.DustOptions(p2 ? Color.fromRGB(255, 110, 200) : Color.fromRGB(235, 235, 245), 1.2f));
+                if (i % 3 == 0) world.spawnParticle(Particle.CRIT, l, 1, 0, 0, 0, 0.1);
+            }
+        }
+
+        /** (Old sword trail: no longer used.) */
+        void slashTrail() {
+            Vector fwd = new Vector(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw)));
+            boolean p2 = state == PHASE2;
+            for (int a = -70; a <= 70; a += 14) {
+                Vector v = fwd.clone().rotateAroundY(Math.toRadians(a)).multiply(1.7 * scale);
+                Location l = loc().add(v).add(0, (1.1 + a / 140.0 * 0.6) * scale, 0);
+                world.spawnParticle(Particle.DUST, l, 2, 0.05, 0.05, 0.05, 0,
+                        new Particle.DustOptions(p2 ? Color.fromRGB(255, 110, 200) : Color.fromRGB(235, 235, 245), 1.2f));
+                if (a % 28 == 0) world.spawnParticle(Particle.CRIT, l, 1, 0, 0, 0, 0.1);
+            }
+        }
+
+        void endAttack(int recoverTicks) { attack = -1; recover = (int) Math.round(recoverTicks * ncfg("phase2.recovery-scale", 0.75)); guarding = false; dribbling = false; } // shorter pauses
+
+        /** 1) Blink Shot: vanishes into pink light, reappears behind you, and slashes. */
+        void blinkSlash(Player target, List<Player> a) {
+            if (t == 0) {
+                afterimage(); // a ghost where he was
+                world.spawnParticle(Particle.DUST, loc().add(0, 1, 0), 12, 0.3, 0.8, 0.3, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.3f));
+                Vector behind = target.getLocation().getDirection().setY(0);
+                if (behind.lengthSquared() < 0.01) behind = new Vector(1, 0, 0);
+                pos = target.getLocation().toVector().subtract(behind.normalize().multiply(2.2));
+                clampToArena(); pos.setY(groundAt(pos));
+                face(target.getLocation().toVector()); face(target.getLocation().toVector()); face(target.getLocation().toVector());
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT, 1.2f, 1.4f);
+            }
+            if (t < 7) pose = anim(t, new int[]{0, 2, 6}, new Pose[]{crouchPose(), crouchPose(), powerWindupPose()}); // vanishes low, reappears wound up
+            else if (t == 7) { // point-blank: he blasts the ball right into you
+                pose = kickPose();
+                ballTrail();
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.6f, 0.7f);
+                world.spawnParticle(Particle.EXPLOSION, loc().add(0, 1.0, 0).add(loc().getDirection().multiply(1.3)), 1);
+                for (Player p : a) if (inFront(p, 3.4, 0.2)) {
+                    strike(p, ncfg("phase2.blink-damage", 9), Guard.BLOCKABLE);
+                    Vector kb = p.getLocation().toVector().subtract(pos).setY(0);
+                    if (kb.lengthSquared() > 0.01) Safe.vel(p, kb.normalize().multiply(0.9).setY(0.35));
+                }
+            } else if (t > 22) endAttack(14); // the follow-through is your window
+            if (t > 7 && t <= 22) pose = anim(t, new int[]{7, 11, 18, 22}, new Pose[]{kickPose(), followThroughPose(), followThroughPose(), standPose()});
+        }
+
+        /** 2) Overtime Rush: three lightning dashes along a pink line. */
+        void overtimeRush(Player target, List<Player> a) {
+            int c = t % 24;
+            if (c == 0 && t / 24 >= 3) { endAttack(18); return; }
+            if (c < 10) { // aim: a pink line shows the path
+                pose = Pose.lerp(pose, crouchPose(), 0.3f); // a sprinter's crouch while he lines it up
+                dashDir = target.getLocation().toVector().subtract(pos).setY(0);
+                if (dashDir.lengthSquared() < 0.01) dashDir = new Vector(1, 0, 0);
+                dashDir.normalize();
+                for (int i = 1; i < 16; i += 2) {
+                    world.spawnParticle(Particle.DUST, pos.toLocation(world).add(dashDir.clone().multiply(i)).add(0, 0.2, 0), 1, 0, 0, 0, 0,
+                            new Particle.DustOptions(Color.fromRGB(255, 80, 180), 1.6f));
+                }
+            } else if (c < 20) {
+                pose = runPose(ticks * 2, 1.25f);
+                pos.add(dashDir.clone().multiply(ncfg("phase2.rush-speed", 1.6)));
+                clampToArena(); pos.setY(groundAt(pos));
+                if (c == 10) { afterimage(); world.playSound(loc(), org.bukkit.Sound.ENTITY_BREEZE_WIND_BURST, 1.4f, 1.2f); }
+                world.spawnParticle(Particle.DUST, loc().add(0, 0.8, 0), 2, 0.25, 0.5, 0.25, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.1f));
+                for (Player p : a) if (p.getLocation().toVector().distanceSquared(pos) < 1.7 * 1.7) strike(p, ncfg("phase2.rush-damage", 8), Guard.HEAVY);
+            } else pose = Pose.lerp(pose, standPose(), 0.4f);
+        }
+
+        /** 3) Direct Shot: plants his foot, the ball glows pink, and he blasts it at you. */
+        void directShot(Player target) {
+            if (t < 14) {
+                pose = anim(t, new int[]{0, 5, 13}, new Pose[]{standPose(), crouchPose(), powerWindupPose()});
+                if (t % 2 == 0) world.spawnParticle(Particle.DUST, ball.getLocation(), 4, 0.1, 0.1, 0.1, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.5f));
+            } else if (t == 14) {
+                pose = kickPose();
+                kickBall(target.getEyeLocation().toVector(), ncfg("phase2.shot-speed", 1.4), ncfg("phase2.shot-damage", 10), Guard.HEAVY, false);
+            } else if (t < 30) pose = anim(t, new int[]{14, 18, 24, 30}, new Pose[]{kickPose(), followThroughPose(), followThroughPose(), standPose()}); // holds the follow-through a beat
+            else endAttack(16);
+        }
+
+        /** 4) Ricochet: three balls that bounce off the walls of the box. */
+        void ricochet(Player target) {
+            if (t < 10) pose = anim(t, new int[]{0, 9}, new Pose[]{standPose(), mirror(powerWindupPose())}); // a left-footed volley
+            else if (t == 10) {
+                pose = mirror(kickPose());
+                Vector aim = target.getLocation().toVector().add(new Vector(0, 1, 0));
+                for (int i = -1; i <= 1; i++) {
+                    Vector flat = aim.clone().subtract(pos).setY(0);
+                    if (flat.lengthSquared() < 0.0001) flat = fwd(); // you're right on top of him
+                    Vector v = flat.normalize().rotateAroundY(Math.toRadians(i * 25));
+                    kickBall(pos.clone().add(v.multiply(10)).setY(pos.getY() + 1), ncfg("phase2.ricochet-speed", 0.8), ncfg("phase2.ricochet-damage", 6), Guard.BLOCKABLE, true);
+                }
+            } else if (t < 26) pose = anim(t, new int[]{10, 14, 20, 26}, new Pose[]{mirror(kickPose()), mirror(followThroughPose()), mirror(followThroughPose()), standPose()});
+            else endAttack(14);
+        }
+
+        /** 5) Ground Spike: leaps, spikes the ball into the ground, and a shockwave rolls forward. Jump it! */
+        void groundSlash(Player target, List<Player> a) {
+            if (t < 12) { // crouch, leap, and the overhead spike at the top
+                pose = anim(t, new int[]{0, 3, 8, 12}, new Pose[]{standPose(), crouchPose(), jumpPose(), spikePose()});
+                if (t >= 3) pose.drop = (float) Math.sin((t - 3) / 9.0 * Math.PI) * 1.6f;
+            }
+            else if (t == 12) {
+                pose = landPose(); // lands in a squat, driving the ball down
+                aimAt = new Vector(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw)));
+                Location spike = loc().add(aimAt.clone().multiply(0.9));
+                world.spawnParticle(Particle.EXPLOSION, spike, 1);
+                world.spawnParticle(Particle.DUST, spike.clone().add(0, 0.3, 0), 18, 0.4, 0.2, 0.4, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.5f));
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.6f, 0.5f);
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 1.4f, 0.7f);
+            } else if (t < 28) {
+                double d = (t - 12) * 1.0;
+                Vector c = pos.clone().add(aimAt.clone().multiply(d));
+                Vector side = new Vector(-aimAt.getZ(), 0, aimAt.getX());
+                for (int i = -2; i <= 2; i++) {
+                    Location l = c.clone().add(side.clone().multiply(i * 0.8)).toLocation(world).add(0, 0.1, 0);
+                    world.spawnParticle(Particle.BLOCK, l, 4, 0.2, 0.1, 0.2, 0, l.clone().subtract(0, 1, 0).getBlock().getBlockData());
+                    world.spawnParticle(Particle.DUST, l, 1, 0, 0, 0, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.4f));
+                }
+                for (Player p : a) {
+                    if (!p.isOnGround()) continue; // jumped over it
+                    Vector rel = p.getLocation().toVector().subtract(c).setY(0);
+                    if (Math.abs(rel.dot(aimAt)) < 1.0 && Math.abs(rel.dot(side)) < 2.0) {
+                        strike(p, ncfg("phase2.shockwave-damage", 8), Guard.UNBLOCKABLE);
+                        Safe.vel(p, p.getVelocity().setY(0.7));
+                    }
+                }
+                pose = Pose.lerp(pose, standPose(), 0.15f);
+            } else endAttack(14);
+        }
+
+        /** 6) Zombie Guard: a counter stance. Hit him during it and he counters; wait it out instead. */
+        void zombieGuard(Player target) {
+            guarding = t < 34;
+            Pose g = guardPose(); g.add(BODY, 0, (float) Math.sin(t * 0.3) * 7, 0).add(HEAD, 0, (float) Math.sin(t * 0.3) * -5, 0);
+            pose = Pose.lerp(pose, g, 0.35f); // the guard sways, daring you to swing
+            if (t % 3 == 0 && guarding) world.spawnParticle(Particle.END_ROD, loc().add(0, 1.2, 0), 3, 0.4, 0.6, 0.4, 0.01);
+            if (t == 0) world.playSound(loc(), org.bukkit.Sound.ITEM_SHIELD_BLOCK, 1.4f, 0.6f);
+            if (t >= 34) endAttack(10);
+        }
+
+        // ---------------- Mastery moves ----------------
+        UUID marked;              // Price Check: the player he's marked
+        int markTicks;
+        boolean dribbling;        // Zombie Dribble: untouchable (i-frames) while dribbling
+        final NamespacedKey markKey = new NamespacedKey(FaultlineBosses.this, "don_price_check");
+
+        /** 7) Price Check: marks you with a target symbol. Marked: 22% slower, he focuses you, and his hits on you do +20%. */
+        void priceCheck(Player target) {
+            if (t == 0) {
+                pose = pointPose();
+                marked = target.getUniqueId();
+                markTicks = (int) ncfg("price-check-ticks", 120);
+                AttributeInstance speed = target.getAttribute(Attribute.MOVEMENT_SPEED);
+                if (speed != null && speed.getModifier(markKey) == null)
+                    speed.addTransientModifier(new org.bukkit.attribute.AttributeModifier(markKey, -0.22, org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+                target.sendActionBar(legacy(ChatColor.RED + "\u2716 PRICE CHECK " + ChatColor.GRAY + "- you're marked: slowed, and he's coming for you."));
+                world.playSound(target.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_BELL, 1.4f, 0.6f);
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 0.5f);
+            }
+            pose = anim(t, new int[]{0, 4, 11, 14}, new Pose[]{standPose(), pointPose(), pointPose().add(HEAD, 0, 0, 12), standPose()});
+            if (t >= 14) endAttack(8);
+        }
+
+        /** The mark: a red target over their head; it wears off (and the slow is removed) after 6 seconds. */
+        void markTick() {
+            if (marked == null) return;
+            Player m = Bukkit.getPlayer(marked);
+            if (m == null || --markTicks <= 0 || state != PHASE2 || m.isDead()) { unmark(); return; }
+            if (ticks % 3 == 0) {
+                Location top = m.getLocation().add(0, 2.4, 0);
+                for (int i = 0; i < 8; i++) {
+                    double a = Math.PI * 2 * i / 8 + ticks * 0.1;
+                    world.spawnParticle(Particle.DUST, top.clone().add(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45), 1, 0, 0, 0, 0,
+                            new Particle.DustOptions(Color.fromRGB(230, 30, 40), 0.8f));
+                }
+                world.spawnParticle(Particle.DUST, top, 1, 0, 0, 0, 0, new Particle.DustOptions(Color.fromRGB(230, 30, 40), 1.2f));
+            }
+        }
+
+        void unmark() {
+            if (marked == null) return;
+            Player m = Bukkit.getPlayer(marked);
+            if (m != null) {
+                AttributeInstance speed = m.getAttribute(Attribute.MOVEMENT_SPEED);
+                if (speed != null && speed.getModifier(markKey) != null) speed.removeModifier(markKey);
+            }
+            marked = null;
+        }
+
+        /** 8) Zombie Dribble: weaves straight at you with the ball, untouchable, bowling over anyone in the way. */
+        void zombieDribble(Player target, List<Player> a) {
+            if (t == 0) { dribbling = true; world.playSound(loc(), org.bukkit.Sound.ENTITY_ZOMBIE_AMBIENT, 1.4f, 0.6f); }
+            Vector to = target.getLocation().toVector().subtract(pos).setY(0);
+            if (to.lengthSquared() < 0.01) to = new Vector(1, 0, 0);
+            to.normalize();
+            Vector side = new Vector(-to.getZ(), 0, to.getX()).multiply(Math.sin(t * 0.55) * 0.55); // the weave
+            pos.add(to.clone().multiply(ncfg("phase2.dribble-speed", 0.75)).add(side));
+            clampToArena(); pos.setY(groundAt(pos));
+            pose = runPose(ticks * 2, 0.8f);
+            pose.add(BODY, 18, (float) Math.sin(t * 0.55) * 20, 0).add(HEAD, -10, 0, 0); // hunched, swaying: the zombie walk
+            if (ticks % 2 == 0) {
+                world.spawnParticle(Particle.DUST, loc().add(0, 0.4, 0), 1, 0.15, 0.15, 0.15, 0, new Particle.DustOptions(Color.fromRGB(40, 20, 50), 1.1f));
+                world.spawnParticle(Particle.DUST, loc().add(0, 0.2, 0), 1, 0.15, 0.1, 0.15, 0, new Particle.DustOptions(Color.fromRGB(140, 60, 200), 1.0f));
+            }
+            for (Player p : a) {
+                if (p.getLocation().toVector().distanceSquared(pos) > 1.5 * 1.5) continue;
+                strike(p, ncfg("phase2.dribble-damage", 9), Guard.HEAVY);
+                Vector push = p.getLocation().toVector().subtract(pos).setY(0);
+                Safe.vel(p, (push.lengthSquared() > 0.0001 ? push.normalize().multiply(0.9) : new Vector()).setY(0.45));
+            }
+            if (t >= (int) ncfg("phase2.dribble-ticks", 45)) { dribbling = false; endAttack(16); }
+        }
+
+        /** 9) Ace Eater (Flow): "Feeding time, OK?" + a lion, then Undead Crash (a locked-on dash + shot), then "Nyo-ho!" Soulless Strike. */
+        void aceEater(Player target, List<Player> a) {
+            if (t == 0) {
+                pose = spreadPose();
+                for (Player p : a) p.showTitle(Title.title(net.kyori.adventure.text.Component.empty(), legacy(ChatColor.GOLD + "Feeding time, OK?"),
+                        Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1500), java.time.Duration.ofMillis(300))));
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_RAVAGER_ROAR, 2f, 0.6f);
+            }
+            if (t < 20) pose = anim(t, new int[]{0, 4, 16, 20}, new Pose[]{crouchPose(), roarPose(t), roarPose(t), crouchPose()}); // the roar
+            if (t < 20 && t % 2 == 0) lion();
+            if (t == 20) { // Undead Crash: a target symbol locks on you
+                aimAt = target.getLocation().toVector();
+                dashDir = aimAt.clone().subtract(pos).setY(0);
+                if (dashDir.lengthSquared() < 0.01) dashDir = new Vector(1, 0, 0);
+                dashDir.normalize();
+                afterimage();
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_EVOKER_PREPARE_ATTACK, 1.5f, 0.8f);
+            }
+            if (t >= 20 && t < 34) {
+                Location lock = target.getLocation().add(0, 2.4, 0);
+                if (t % 2 == 0) for (int i = 0; i < 10; i++) {
+                    double ang = Math.PI * 2 * i / 10 - t * 0.3;
+                    world.spawnParticle(Particle.DUST, lock.clone().add(Math.cos(ang) * 0.6, 0, Math.sin(ang) * 0.6), 1, 0, 0, 0, 0, new Particle.DustOptions(Color.fromRGB(150, 50, 220), 0.9f));
+                }
+                pos.add(dashDir.clone().multiply(ncfg("phase2.crash-speed", 1.5)));
+                clampToArena(); pos.setY(groundAt(pos));
+                pose = runPose(ticks * 2, 1.25f);
+                world.spawnParticle(Particle.DUST, loc().add(0, 0.8, 0), 2, 0.2, 0.4, 0.2, 0, new Particle.DustOptions(Color.fromRGB(150, 50, 220), 1.2f));
+                if (pos.distanceSquared(target.getLocation().toVector()) < 3.5 * 3.5 || t == 33) {
+                    pose = kickPose();
+                    kickBall(target.getEyeLocation().toVector(), ncfg("phase2.crash-shot-speed", 1.7), ncfg("phase2.crash-damage", 14), Guard.HEAVY, false);
+                    t = 34;
+                }
+            }
+            if (t > 34 && t < 44) pose = Pose.lerp(pose, followThroughPose(), 0.3f);
+            if (t == 44) { // Soulless Strike: "Nyo-ho!", behind you, a right-hand shot
+                for (Player p : a) p.showTitle(Title.title(net.kyori.adventure.text.Component.empty(), legacy(ChatColor.LIGHT_PURPLE + "Nyo-ho!"),
+                        Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(900), java.time.Duration.ofMillis(200))));
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_WITCH_CELEBRATE, 1.4f, 0.7f);
+                afterimage();
+                Vector behind = target.getLocation().getDirection().setY(0);
+                if (behind.lengthSquared() < 0.01) behind = new Vector(1, 0, 0);
+                pos = target.getLocation().toVector().subtract(behind.normalize().multiply(1.8));
+                clampToArena(); pos.setY(groundAt(pos));
+                face(target.getLocation().toVector()); face(target.getLocation().toVector()); face(target.getLocation().toVector());
+                pose = crouchPose();
+            }
+            if (t > 44 && t < 50) pose = anim(t, new int[]{44, 49}, new Pose[]{crouchPose(), powerWindupPose()});
+            if (t == 50) {
+                pose = kickPose();
+                ballTrail();
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 2f, 0.5f);
+                for (Player p : a) if (inFront(p, 3.2, 0.1)) {
+                    strike(p, ncfg("phase2.soulless-damage", 16), Guard.HEAVY);
+                    Vector kb = p.getLocation().toVector().subtract(pos).setY(0);
+                    if (kb.lengthSquared() > 0.01) Safe.vel(p, kb.normalize().multiply(1.6).setY(0.6));
+                }
+            }
+            if (t > 50 && t < 64) pose = anim(t, new int[]{50, 54, 60, 64}, new Pose[]{kickPose(), followThroughPose(), followThroughPose(), standPose()});
+            if (t >= 64) endAttack(20);
+        }
+
+        /** A golden lion rising behind him (a mane of particles and two eyes). */
+        void lion() {
+            Vector back = new Vector(Math.sin(Math.toRadians(yaw)), 0, -Math.cos(Math.toRadians(yaw))).multiply(1.4);
+            Location c = loc().add(back).add(0, 2.2 * scale, 0);
+            Vector right = new Vector(-back.getZ(), 0, back.getX()).normalize();
+            for (int i = 0; i < 18; i++) {
+                double a = Math.PI * 2 * i / 18;
+                Location m = c.clone().add(right.clone().multiply(Math.cos(a) * 1.5)).add(0, Math.sin(a) * 1.5, 0);
+                world.spawnParticle(Particle.DUST, m, 1, 0.05, 0.05, 0.05, 0, new Particle.DustOptions(Color.fromRGB(230, 170, 40), 1.3f));
+            }
+            for (int s2 = -1; s2 <= 1; s2 += 2)
+                world.spawnParticle(Particle.DUST, c.clone().add(right.clone().multiply(0.45 * s2)).add(0, 0.25, 0), 1, 0, 0, 0, 0, new Particle.DustOptions(Color.fromRGB(255, 240, 200), 1.4f));
+        }
+
+        /** Hit during his guard: he blinks to you and punishes. */
+        void counter(Player p) {
+            guarding = false;
+            afterimage();
+            attack = 1; t = 8; sub = 0; // into the follow-through of a Blink Shot (the counter itself is the hit)
+            Vector dir = p.getLocation().getDirection().setY(0);
+            if (dir.lengthSquared() < 0.01) dir = new Vector(1, 0, 0);
+            pos = p.getLocation().toVector().subtract(dir.normalize().multiply(1.8));
+            clampToArena(); pos.setY(groundAt(pos));
+            face(p.getLocation().toVector()); face(p.getLocation().toVector()); face(p.getLocation().toVector());
+            world.playSound(loc(), org.bukkit.Sound.ENTITY_PLAYER_ATTACK_CRIT, 1.6f, 0.6f);
+            pose = followThroughPose(); ballTrail(); // a counter-kick
+            hurt(p, ncfg("phase2.counter-damage", 12), hitbox, pos, Guard.HEAVY);
+            p.sendActionBar(legacy(ChatColor.LIGHT_PURPLE + "Countered! Don't hit him while he's guarding."));
+        }
+
+        // ---------- the pink orbs ----------
+        void spawnOrb() {
+            if (box == null) return;
+            Location at = randomInside(3);
+            orbs.add(new DonOrb(at.toVector().add(new Vector(0, 1.3, 0))));
+            world.playSound(at, org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_CHIME, 2f, 1.2f);
+            world.spawnParticle(Particle.BLOCK, at, 30, 0.5, 0.1, 0.5, 0.1, at.clone().subtract(0, 1, 0).getBlock().getBlockData());
+        }
+
+        void orbHit(DonOrb o, Player by) {
+            if (o.launchedBy != null || state != PHASE2) return;
+            o.launchedBy = by;
+            world.playSound(o.pos.toLocation(world), org.bukkit.Sound.ENTITY_PLAYER_ATTACK_STRONG, 1.5f, 1.4f);
+        }
+
+        void tickOrbs() {
+            for (DonOrb o : new ArrayList<>(orbs)) {
+                o.life++;
+                boolean remove = state != PHASE2 || !o.hitbox.isValid();
+                if (!remove && o.launchedBy == null) {
+                    if (o.life <= 20) o.pos = o.base.clone().add(new Vector(0, -1.3 + o.life * 0.065, 0)); // rises out of the ground
+                    else o.pos = o.base.clone().add(new Vector(0, Math.sin(o.life * 0.15) * 0.15, 0));
+                    if (o.life > ncfg("orb-life-ticks", 180)) remove = true;
+                } else if (!remove) { // flying into him
+                    Vector chest = pos.clone().add(new Vector(0, 1.1 * scale, 0));
+                    Vector to = chest.clone().subtract(o.pos);
+                    if (to.length() < 1.2) {
+                        double hit = ncfg("orb-damage-min", 100) + random.nextDouble() * (ncfg("orb-damage-max", 150) - ncfg("orb-damage-min", 100));
+                        damage(hit / (1 - ncfg("phase2-defense", 0.05)), o.launchedBy); // exactly 100-150 after his defense
+                        orbsHit.merge(o.launchedBy.getUniqueId(), 1, Integer::sum);
+                        stagger = 20; attack = -1; guarding = false; dribbling = false; // BUG FIX: a stagger mid-dribble left him untouchable for good
+                        world.playSound(loc(), org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 1.6f);
+                        world.spawnParticle(Particle.DUST, chest.toLocation(world), 16, 0.5, 0.6, 0.5, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.4f));
+                        remove = true;
+                    } else o.pos.add(to.normalize().multiply(1.1));
+                }
+                if (remove) { o.display.remove(); if (o.hitbox.isValid()) o.hitbox.remove(); orbs.remove(o); continue; }
+                Location l = o.pos.toLocation(world);
+                o.display.teleport(l);
+                o.hitbox.teleport(l.clone().subtract(0, 0.45, 0));
+                if (o.life % 3 == 0) bedrockTrail(l, Color.fromRGB(255, 110, 200), 1.6f);
+            }
+        }
+
+        void tickShots() {
+            for (DonShot s : new ArrayList<>(shots)) {
+                s.life++;
+                Vector next = s.pos.clone().add(s.vel);
+                boolean remove = s.life > s.maxLife;
+                if (s.bounces && box != null) { // off the walls of the box
+                    if (next.getX() < box.x0 + 1.3 || next.getX() > box.x1 - 0.3) { s.vel.setX(-s.vel.getX()); next = s.pos.clone().add(s.vel); }
+                    if (next.getZ() < box.z0 + 1.3 || next.getZ() > box.z1 - 0.3) { s.vel.setZ(-s.vel.getZ()); next = s.pos.clone().add(s.vel); }
+                }
+                if (!remove && world.getBlockAt(next.toLocation(world)).getType().isSolid() && !s.bounces) remove = true;
+                else s.pos = next;
+                for (Player p : active()) {
+                    if (remove) break;
+                    if (p.getLocation().toVector().add(new Vector(0, 0.9, 0)).distanceSquared(s.pos) > 1.1) continue;
+                    strike(p, s.damage, s.guard);
+                    Safe.vel(p, p.getVelocity().add(s.vel.clone().normalize().multiply(0.8).setY(0.35)));
+                    if (!s.bounces) remove = true;
+                }
+                if (remove) { s.display.remove(); shots.remove(s); continue; }
+                Location l = s.pos.toLocation(world);
+                s.display.teleport(l);
+                s.display.setInterpolationDelay(0);
+                s.display.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateXYZ(s.life * 0.6f, s.life * 0.4f, 0),
+                        new Vector3f(0.6f, 0.6f, 0.6f), new Quaternionf()));
+                if (s.life % 2 == 0) {
+                    world.spawnParticle(Particle.DUST, l, 1, 0, 0, 0, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.1f));
+                    bedrockTrail(l, Color.fromRGB(255, 110, 200), 1.2f);
+                }
+            }
+        }
+
+        void updateBars() {
+            if (ticks % 5 != 0) return;
+            bar.setProgress(Math.max(0, Math.min(1, hp / maxHp)));
+            if (timer != null) {
+                int left = Math.max(0, T_SPEECH - mt);
+                timer.setProgress(Math.max(0, Math.min(1, left / (double) (T_SPEECH - T_FIGHT))));
+                int sec = left / 20;
+                timer.setTitle(ChatColor.LIGHT_PURPLE + "\u23F1 " + ChatColor.WHITE + "" + ChatColor.BOLD + (sec / 60) + ":" + String.format("%02d", sec % 60)
+                        + ChatColor.GRAY + " left to beat him");
+            }
+            if (state < DYING) { // BUG FIX: after he's beaten, don't put the bars back on everyone's screen
+                for (Player p : active()) { if (!bar.getPlayers().contains(p)) bar.addPlayer(p); if (timer != null && !timer.getPlayers().contains(p)) timer.addPlayer(p); }
+            }
+        }
+
+        // ---------- 2:43: the speech ----------
+        void startSpeech() {
+            state = SPEECH;
+            attack = -1; guarding = false;
+            if (timer != null) timer.removeAll();
+            for (DonOrb o : orbs) { o.display.remove(); if (o.hitbox.isValid()) o.hitbox.remove(); }
+            orbs.clear();
+            say(ChatColor.WHITE + "I guess you couldn't kill me in time.", 70);
+        }
+
+        void speechTick() {
+            Vector mid = home.toVector(); mid.setY(groundAt(mid));
+            if (pos.clone().setY(0).distanceSquared(mid.clone().setY(0)) > 1) { moveToward(mid, 0.3); pose = walkPose(ticks, 0.6f); }
+            else pose = foldArmsPose();
+            Player n = nearest();
+            if (n != null) face(n.getLocation().toVector());
+            for (int i = 0; i < 4; i++) {
+                if (!crossed(T_SPEECH + 80 * (i + 1))) continue;
+                List<String> lines = speechLines();
+                if (i < lines.size()) say(lines.get(i), 70);
+            }
+            if (crossed(T_SPEARS - 10)) say(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Goodbye.", 20);
+            if (mt >= T_SPEARS) startSpears();
+        }
+
+        /** He talks about YOU: who hit him hardest, who ignored the orbs, who didn't last. */
+        List<String> speechLines() {
+            List<String> out = new ArrayList<>();
+            List<UUID> byDamage = new ArrayList<>(fighters);
+            byDamage.sort((x, y) -> Double.compare(dealt.getOrDefault(y, 0.0), dealt.getOrDefault(x, 0.0)));
+            for (UUID id : byDamage) {
+                if (out.size() >= 3) break;
+                Player p = Bukkit.getPlayer(id);
+                String name = p != null ? p.getName() : "You";
+                int dmg = (int) Math.round(dealt.getOrDefault(id, 0.0));
+                int orbCount = orbsHit.getOrDefault(id, 0);
+                if (down.contains(id)) out.add(ChatColor.WHITE + name + " didn't even make it this far.");
+                else if (out.isEmpty()) out.add(ChatColor.WHITE + name + "... " + dmg + " damage. You were the only one who worried me.");
+                else if (orbCount < 5) out.add(ChatColor.WHITE + name + ", " + orbCount + " orbs? You needed a lot more than that.");
+                else out.add(ChatColor.WHITE + name + ", " + dmg + " damage. Close. Not close enough.");
+            }
+            if (out.isEmpty()) out.add(ChatColor.WHITE + "Nobody? How disappointing.");
+            return out;
+        }
+
+        void say(String line, int stay) {
+            for (Player p : world.getPlayers()) {
+                if (p.getLocation().toVector().distanceSquared(pos) > 70 * 70) continue;
+                p.showTitle(Title.title(net.kyori.adventure.text.Component.empty(), legacy(line),
+                        Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(stay * 50L), java.time.Duration.ofMillis(300))));
+            }
+        }
+
+        // ---------- 3:05: the ceiling comes down ----------
+        final Set<UUID> impaled = new HashSet<>();
+        void startSpears() {
+            state = SPEARS;
+            t = 0;
+            if (box == null) { vanish(null); return; }
+            for (double x = home.getX() - 14; x <= home.getX() + 14; x += 2.5) {
+                for (double z = home.getZ() - 14; z <= home.getZ() + 14; z += 2.5) {
+                    Location l = new Location(world, x, floorY + 10.2, z);
+                    spears.add(spawnDisplay(l, "don_spear", 1.6f, 1, Display.Billboard.FIXED));
+                }
+            }
+            world.playSound(home, org.bukkit.Sound.BLOCK_ANVIL_LAND, 3f, 0.5f);
+        }
+
+        void spearsTick() {
+            t++;
+            for (ItemDisplay s : spears) if (s.isValid()) s.teleport(s.getLocation().subtract(0, 1.6, 0));
+            if (t == 6) { // everyone in the box: dead, totem or not
+                for (Player p : world.getPlayers()) {
+                    if (!survival(p) || !box.inside(p.getLocation())) continue;
+                    impaled.add(p.getUniqueId());
+                    p.setHealth(0);
+                }
+                world.playSound(home, org.bukkit.Sound.ENTITY_PLAYER_HURT, 3f, 0.6f);
+            }
+            if (t == 30) vanish(null);
+        }
+
+        // ---------- endings ----------
+        void die() {
+            if (state >= DYING) return;
+            unmark();
+            state = DYING; t = 0;
+            stopMusic();
+            if (timer != null) timer.removeAll();
+            bar.removeAll();
+            for (DonShot s : shots) s.display.remove();
+            shots.clear();
+            Bukkit.broadcastMessage(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Don Lorenzo has been defeated!");
+            say(ChatColor.WHITE + "...Heh. Not bad.", 60);
+            rewards();
+            Bukkit.getScheduler().runTask(FaultlineBosses.this, () -> { if (hitbox.isValid()) hitbox.setHealth(0); }); // counts as a kill for the Index
+        }
+
+        void dyingTick() {
+            t++;
+            if (t > 200) { cleanup(); return; } // safety net: the death animation always finishes
+            pose = Pose.lerp(pose, kneelPose(ticks), 0.08f);
+            if (t % 3 == 0) world.spawnParticle(Particle.DUST, loc().add(0, 1, 0), 12, 0.4, 0.8, 0.4, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.6f));
+            if (t >= 70) {
+                world.spawnParticle(Particle.DUST, loc().add(0, 1, 0), 120, 0.6, 1, 0.6, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 2f));
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1.5f, 0.7f);
+                cleanup();
+            }
+        }
+
+        void vanish(String message) {
+            if (state == LEAVING) return;
+            if (message != null) Bukkit.broadcastMessage(message);
+            state = LEAVING; t = 0;
+            stopMusic();
+        }
+
+        void leavingTick() {
+            if (t++ == 0) {
+                world.spawnParticle(Particle.DUST, loc().add(0, 1, 0), 80, 0.5, 1, 0.5, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 2f));
+                world.playSound(loc(), org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT, 1.5f, 0.8f);
+            }
+            if (t >= 10) cleanup();
+        }
+
+        void rewards() {
+            Location at = home.clone().add(0, 1, 0);
+            at.setY(groundAt(at.toVector()) + 0.5);
+            String spot = "at:" + world.getName() + "," + at.getX() + "," + at.getY() + "," + at.getZ();
+            int orbsXp = 0;
+            for (UUID id : fighters) {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null) continue;
+                console("givemythicbag " + (int) ncfg("rewards.mythic-bags", 15) + " " + p.getName() + " " + spot, p, at);
+                dropLocked(at, p, new ItemStack(Material.DIAMOND, (int) ncfg("rewards.diamonds-min", 12) + random.nextInt((int) ncfg("rewards.diamonds-extra", 9))));
+                if (random.nextDouble() < ncfg("rewards.ball-chance", 0.5)) dropLocked(at, p, lorenzosBall());
+                orbsXp += (int) ncfg("rewards.xp", 1500);
+                p.sendMessage(ChatColor.LIGHT_PURPLE + "Your loot dropped in the middle of the arena. Only you can pick it up.");
+            }
+            for (int left = orbsXp; left > 0; ) {
+                int amount = Math.min(left, 100); left -= amount;
+                world.spawn(at, org.bukkit.entity.ExperienceOrb.class).setExperience(amount);
+            }
+        }
+
+        void playMusic() {
+            musicStart = System.currentTimeMillis();
+            for (Player p : world.getPlayers()) {
+                if (p.getLocation().toVector().distanceSquared(pos) > 64 * 64) continue;
+                p.stopSound(SoundCategory.MUSIC);
+                p.playSound(p, "faultline:don.music", SoundCategory.RECORDS, (float) ncfg("music.volume", 1.0), 1f);
+                heardMusic(p, "don");
+                listeners.add(p.getUniqueId());
+            }
+        }
+
+        void stopMusic() {
+            for (UUID id : listeners) { Player p = Bukkit.getPlayer(id); if (p != null) p.stopSound("faultline:don.music", SoundCategory.RECORDS); }
+            listeners.clear();
+        }
+
+        void cleanup() {
+            if (don == this) don = null; // first, and every step on its own: one failing step used to leave him "already here"
+            state = LEAVING;
+            bossPart("Don Lorenzo", "cleanup", this::unmark); // never leave anyone slowed
+            bossPart("Don Lorenzo", "cleanup", this::stopMusic);
+            bossPart("Don Lorenzo", "cleanup", () -> { if (cutscene != null) cutscene.finish(false); });
+            bossPart("Don Lorenzo", "cleanup", () -> { if (box != null) box.restore(); });
+            bossPart("Don Lorenzo", "cleanup", () -> { if (bar != null) bar.removeAll(); if (timer != null) timer.removeAll(); });
+            bossPart("Don Lorenzo", "cleanup", () -> {
+                for (ItemDisplay d : parts) if (d != null && d.isValid()) d.remove();
+                if (sword != null && sword.isValid()) sword.remove();
+                if (ball.isValid()) ball.remove();
+                for (DonShot s : shots) s.display.remove();
+                for (DonOrb o : orbs) { o.display.remove(); if (o.hitbox.isValid()) o.hitbox.remove(); }
+                for (ItemDisplay s : spears) if (s.isValid()) s.remove();
+            });
+            bossPart("Don Lorenzo", "cleanup", hitbox::remove); // even if it already died
+        }
+    }
+
+    // ---------- the cutscene (0:00 - 0:22) ----------
+
+    boolean inCutscene(Player p) {
+        return don != null && don.cutscene != null && don.cutscene.viewers.contains(p.getUniqueId());
+    }
+
+
+
+    private final class Cutscene {
+        final Don d;
+        final ItemDisplay cam;
+        final Set<UUID> viewers = new HashSet<>();
+        final Set<UUID> shielded = new HashSet<>(); // Bedrock players: they can't follow the camera, so nothing can hurt them instead
+        final org.bukkit.configuration.file.YamlConfiguration saved = new org.bukkit.configuration.file.YamlConfiguration();
+        int k;
+
+        Cutscene(Don d) {
+            this.d = d;
+            this.k = -(int) ncfg("music-offset-ticks", 0);
+            this.cam = d.world.spawn(camAt(5, 1.6, 35, 0), ItemDisplay.class, c -> {
+                c.setTeleportDuration(2); c.setPersistent(false); c.addScoreboardTag(DISPLAY_TAG);
+            });
+            for (Player p : d.world.getPlayers()) {
+                if (p.getLocation().toVector().distanceSquared(d.pos) > 40 * 40) continue;
+                if (!survival(p) && !d.fighters.contains(p.getUniqueId())) continue; // creative players just watch
+                d.join(p);
+                if (bedrock(p)) { // Bedrock can't follow the camera: they stay put, and can't be hurt until 0:22
+                    if (!p.isInvulnerable()) { p.setInvulnerable(true); shielded.add(p.getUniqueId()); }
+                    continue;
+                }
+                Location l = p.getLocation();
+                String key = p.getUniqueId().toString();
+                saved.set(key + ".world", l.getWorld().getName());
+                saved.set(key + ".x", l.getX()); saved.set(key + ".y", l.getY()); saved.set(key + ".z", l.getZ());
+                saved.set(key + ".yaw", l.getYaw()); saved.set(key + ".pitch", l.getPitch());
+                saved.set(key + ".gamemode", p.getGameMode().name());
+                viewers.add(p.getUniqueId());
+            }
+            try { getDataFolder().mkdirs(); saved.save(cutsceneFile()); } catch (Exception e) { getLogger().warning("Couldn't save the cutscene backup: " + e); }
+            for (UUID id : viewers) {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null) continue;
+                p.setFallDistance(0);
+                allowTeleport = true;
+                p.setGameMode(GameMode.SPECTATOR);
+                p.teleport(cam.getLocation());
+                p.setSpectatorTarget(cam);
+                allowTeleport = false;
+            }
+            for (Player p : d.active()) d.bar.addPlayer(p);
+            d.playMusic();
+        }
+
+        /** A camera spot around him: `ang` 0 = right in front of him, positive = to his left. */
+        Location camAt(double dist, double height, double ang, double lookUp) {
+            Vector fwd = new Vector(-Math.sin(Math.toRadians(d.yaw)), 0, Math.cos(Math.toRadians(d.yaw))).rotateAroundY(Math.toRadians(ang));
+            Location at = d.pos.toLocation(d.world).add(fwd.multiply(dist)).add(0, height, 0);
+            Location head = d.pos.toLocation(d.world).add(0, 1.6 * d.scale + lookUp, 0);
+            Vector dir = head.toVector().subtract(at.toVector());
+            if (dir.lengthSquared() > 0.001) at.setDirection(dir);
+            return at;
+        }
+
+        Location blend(double t, double d0, double h0, double a0, double d1, double h1, double a1, double lookUp) {
+            double s = smooth(t);
+            return camAt(d0 + (d1 - d0) * s, h0 + (h1 - h0) * s, a0 + (a1 - a0) * s, lookUp);
+        }
+
+        double shake;                          // camera shake: kicked up on the big hits, then settles
+        final java.util.Random rng = new java.util.Random();
+
+        /** Types a line out letter by letter as a subtitle. */
+        void type(String line, int since, int stayTicks) {
+            int shown = Math.min(line.length(), since / 2 + 1);
+            String text = line.substring(0, shown);
+            for (Player p : d.world.getPlayers()) {
+                if (p.getLocation().toVector().distanceSquared(d.pos) > 70 * 70) continue;
+                p.showTitle(Title.title(net.kyori.adventure.text.Component.empty(), legacy(ChatColor.WHITE + text),
+                        Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(stayTicks * 50L), java.time.Duration.ofMillis(400))));
+            }
+            if (shown < line.length() && since % 2 == 0)
+                for (UUID id : viewers) { Player p = Bukkit.getPlayer(id); if (p != null) p.playSound(p.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_HAT, 0.35f, 1.8f); }
+        }
+
+        /** A pulse of aura and cracked ground on a beat. */
+        void pulse(Location root, int particles, double shakeAmount) {
+            d.world.spawnParticle(Particle.DUST, root.clone().add(0, 1.1, 0), particles / 2, 0.7, 1.1, 0.7, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.4f));
+            d.world.spawnParticle(Particle.BLOCK, root, particles / 3, 1.4, 0.05, 1.4, 0.05, root.clone().subtract(0, 1, 0).getBlock().getBlockData());
+            shake = Math.max(shake, shakeAmount);
+        }
+
+        /** Over his shoulder, looking at the nearest fighter. */
+        Location overShoulder() {
+            Vector fwd = new Vector(-Math.sin(Math.toRadians(d.yaw)), 0, Math.cos(Math.toRadians(d.yaw)));
+            Vector right = new Vector(-fwd.getZ(), 0, fwd.getX());
+            Location at = d.pos.toLocation(d.world).subtract(fwd.clone().multiply(2.3)).add(right.multiply(-0.8)).add(0, 2.15 * d.scale, 0);
+            // aim at where the nearest fighter was STANDING (during the cutscene, everyone's actually at the camera)
+            Vector target = d.pos.clone().add(fwd.clone().multiply(6)).add(new Vector(0, 1.5, 0));
+            double best = Double.MAX_VALUE;
+            for (String key : saved.getKeys(false)) {
+                Vector spot = new Vector(saved.getDouble(key + ".x"), saved.getDouble(key + ".y") + 1.5, saved.getDouble(key + ".z"));
+                double dd = spot.distanceSquared(d.pos);
+                if (dd < best && dd > 1) { best = dd; target = spot; }
+            }
+            at.setDirection(target.subtract(at.toVector()));
+            return at;
+        }
+
+        void tick() {
+            int prev = k;
+            k = Math.max(k + 1, d.songTicks()); // the song's clock (catches up after a laggy tick)
+            int t = Math.max(0, k);
+            java.util.function.IntPredicate at = m -> prev < m && k >= m; // fires even if the exact tick was skipped
+            Location root = d.loc();
+            World w = d.world;
+            // ================= the camera (cuts land on the song's hits) =================
+            Location shot;
+            if (t < 100) shot = blend(t / 100.0, 11, 0.4, 20, 5.5, 0.9, 10, -0.6);                              // 0-5s: creeping along the ground toward him
+            else if (t < 216) shot = blend((t - 100) / 116.0, 6, 1.0, 10, 5, 2.4, 190, -0.5);                  // 5-10.8s: a slow orbit, rising
+            else if (t < 280) shot = blend((t - 216) / 64.0, 3.4, 0.25, -20, 3.1, 0.3, -8, 0.1);               // 10.8s HIT: low angle as he rises
+            else if (t < 300) shot = overShoulder();                                                          // 14.0s (loudest hit): over his shoulder, at you
+            else if (t < 369) shot = blend((t - 300) / 69.0, 3, 6, 0, 1.5, 26, 200, -1.6);                     // 15-18.5s: spiraling up overhead
+            else if (t < 391) shot = blend((t - 369) / 22.0, 4.5, 1.5, 25, 4.2, 1.5, 35, 0);                   // 18.5s: front shot, the juggling trick
+            else if (t < 397) shot = blend((t - 391) / 6.0, 5, 1.7, 5, 1.45, 1.72, 0, 0);                      // 19.6s: snap zoom to his face
+            else shot = blend((t - 397) / 48.0, 1.45, 1.72, 0, 1.3, 1.72, 0, 0);                             // slow creep in to the drop
+            if (shake > 0.01) { // camera shake on the big hits
+                shot.add((rng.nextDouble() - 0.5) * shake, (rng.nextDouble() - 0.5) * shake, (rng.nextDouble() - 0.5) * shake);
+                shot.setYaw(shot.getYaw() + (float) ((rng.nextDouble() - 0.5) * shake * 8));
+                shot.setPitch(shot.getPitch() + (float) ((rng.nextDouble() - 0.5) * shake * 6));
+                shake *= 0.82;
+            }
+            cam.teleport(shot);
+            for (UUID id : viewers) { // stay locked on the camera
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || p.getGameMode() != GameMode.SPECTATOR) continue;
+                if (bedrock(p)) { allowTeleport = true; p.teleport(shot); allowTeleport = false; continue; } // Bedrock rides the shot itself
+                if (!cam.equals(p.getSpectatorTarget())) p.setSpectatorTarget(cam);
+            }
+            // ================= Don =================
+            d.lookAt = null; // his head follows whoever's closest (the camera, from where you're watching)
+            if (t < 170) d.pose = kneelPose(d.ticks);                                                         // on one knee, breathing hard
+            else if (t < 216) { d.pose = kneelPose(d.ticks); d.pose.r[HEAD][0] = 25 - 35 * (float) smooth((t - 170) / 46.0); } // his head slowly comes up
+            else if (t < 262) d.pose = Pose.lerp(kneelPose(d.ticks), standPose(), (float) smooth((t - 216) / 46.0)); // he RISES on the hit
+            else if (t < 280) d.pose = Pose.lerp(d.pose, powerPose(), 0.2f);
+            else if (t < 300) d.pose = Pose.lerp(d.pose, pointPose(), 0.35f);                                // points right at you
+            else if (t < 369) d.pose = Pose.lerp(d.pose, spreadPose(), 0.15f);                               // arms wide as the box draws itself
+            else if (t < 391) d.pose = Pose.lerp(powerPose(), kickWindupPose(), (float) Math.abs(Math.sin((t - 369) * 0.45))); // a juggling trick
+            else d.pose = Pose.lerp(d.pose, powerPose(), 0.3f);
+            d.render();
+            // ================= effects, on the beats =================
+            Particle.DustOptions pink = new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.6f);
+            if (t < 216 && t % 5 == 0) w.spawnParticle(Particle.WHITE_ASH, root.clone().add(0, 1, 0), 5, 0.5, 0.6, 0.5, 0.01);      // dust drifting off him
+            if (t >= 170 && t < 216 && t % 4 == 0) w.spawnParticle(Particle.DUST, root.clone().add(0, 0.8, 0), 2, 0.3, 0.5, 0.3, 0, pink); // the first flickers
+            if (t >= 216 && t % 2 == 0) w.spawnParticle(Particle.DUST, root.clone().add(0, 1.0, 0), Math.min(5, 2 + (t - 216) / 40), 0.45, 0.85, 0.45, 0,
+                    new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.0f)); // the aura (light, so you can see HIM)
+            if (at.test(216)) { // the first big hit
+                pulse(root, 150, 0.6);
+                w.playSound(root, org.bukkit.Sound.ENTITY_ILLUSIONER_CAST_SPELL, 1.6f, 0.5f);
+                w.playSound(root, org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 0.6f);
+            }
+            for (int beat : new int[]{234, 247, 259}) if (at.test(beat)) pulse(root, 50, 0.22);                // each hit as he rises
+            if (at.test(280)) { pulse(root, 90, 0.4); w.playSound(root, org.bukkit.Sound.ITEM_TRIDENT_RIPTIDE_1, 1.2f, 0.7f); }
+            if (t >= 40 && t <= 90 && (t - 40) % 2 == 0) type("...Heh.", t - 40, 40);
+            if (t >= 282 && t <= 340 && (t - 282) % 2 == 0) type("You really thought that was all?", t - 282, 50);
+            // the box outline draws one side per beat
+            int[] sides = {300, 321, 333, 346};
+            int done = 0, last = 300;
+            for (int m : sides) if (t >= m) { done++; last = m; }
+            if (done > 0 && t % 2 == 0) drawOutline(Math.min(1.0, (done - 1 + Math.min(1.0, (t - last) / 8.0)) / 4.0));
+            for (int m : sides) if (at.test(m)) { w.playSound(root, org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1.5f, 0.7f + 0.1f * done); shake = Math.max(shake, 0.12); }
+            if (at.test(369)) { d.afterimage(); w.playSound(root, org.bukkit.Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.4f, 0.9f); d.ballTrail(); } // flicks the ball up
+            if (at.test(391)) { // OVERTIME.
+                for (Player p : w.getPlayers()) if (p.getLocation().toVector().distanceSquared(d.pos) < 70 * 70)
+                    p.showTitle(Title.title(legacy(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "OVERTIME."), net.kyori.adventure.text.Component.empty(),
+                            Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1600), java.time.Duration.ofMillis(200))));
+                w.playSound(root, org.bukkit.Sound.ENTITY_WARDEN_SONIC_BOOM, 1f, 1.4f);
+                w.spawnParticle(Particle.DUST, root.clone().add(0, 1.1, 0), 90, 1.4, 1.6, 1.4, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 1.8f));
+                shake = 0.7;
+            }
+            if (at.test(415)) pulse(root, 60, 0.25);
+            if (at.test(430)) { // the white flash, into the drop
+                for (Player p : w.getPlayers()) if (p.getLocation().toVector().distanceSquared(d.pos) < 70 * 70) cinematic(p, true, null, 5, 10, 14);
+            }
+            if (t >= T_FIGHT) { // 0:22: the beat drops
+                finish(true);
+                d.beginPhase2();
+            }
+        }
+
+        void drawOutline(double progress) {
+            double x0 = d.home.getBlockX() - 16, z0 = d.home.getBlockZ() - 16, len = 32;
+            double y = d.floorY + 0.15;
+            int total = 128, shown = (int) (total * progress);
+            Particle.DustOptions pink = new Particle.DustOptions(Color.fromRGB(255, 80, 180), 1.8f);
+            for (int i = 0; i < shown; i++) {
+                double s = i / (double) total * 4 * len, x, z;
+                if (s < len) { x = x0 + s; z = z0; }
+                else if (s < 2 * len) { x = x0 + len; z = z0 + (s - len); }
+                else if (s < 3 * len) { x = x0 + len - (s - 2 * len); z = z0 + len; }
+                else { x = x0; z = z0 + len - (s - 3 * len); }
+                d.world.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, pink);
+            }
+        }
+
+        /** Everyone back to exactly how they were: place, gamemode, no fall damage, no leftover speed. */
+        void restore(Player p) {
+            String key = p.getUniqueId().toString();
+            if (!saved.contains(key + ".world")) return;
+            World w = Bukkit.getWorld(saved.getString(key + ".world", ""));
+            p.setSpectatorTarget(null);
+            if (w != null) {
+                Location back = new Location(w, saved.getDouble(key + ".x"), saved.getDouble(key + ".y"), saved.getDouble(key + ".z"),
+                        (float) saved.getDouble(key + ".yaw"), (float) saved.getDouble(key + ".pitch"));
+                allowTeleport = true; p.teleport(back); allowTeleport = false;
+            }
+            try { p.setGameMode(GameMode.valueOf(saved.getString(key + ".gamemode", "SURVIVAL"))); } catch (Exception e) { p.setGameMode(GameMode.SURVIVAL); }
+            p.setFallDistance(0);
+            Safe.vel(p, new Vector());
+            p.setFireTicks(0);
+            saved.set(key, null);
+            try { if (saved.getKeys(false).isEmpty()) cutsceneFile().delete(); else saved.save(cutsceneFile()); } catch (Exception ignored) { }
+        }
+
+        void finish(boolean normal) {
+            for (UUID id : new ArrayList<>(viewers)) { Player p = Bukkit.getPlayer(id); if (p != null) restore(p); }
+            for (UUID id : shielded) { Player p = Bukkit.getPlayer(id); if (p != null) p.setInvulnerable(false); }
+            shielded.clear();
+            viewers.clear();
+            if (cam.isValid()) cam.remove();
+            try { if (saved.getKeys(false).isEmpty()) cutsceneFile().delete(); else saved.save(cutsceneFile()); } catch (Exception ignored) { }
+            d.cutscene = null;
+        }
+    }
+
+    /** After a crash mid-cutscene: anyone stuck in spectator gets put back when they rejoin. */
+    @EventHandler
+    public void onCutsceneRejoin(PlayerJoinEvent event) {
+        java.io.File f = cutsceneFile();
+        if (!f.exists()) return;
+        Player p = event.getPlayer();
+        org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
+        String key = p.getUniqueId().toString();
+        if (!y.contains(key + ".world") || inCutscene(p)) return;
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            World w = Bukkit.getWorld(y.getString(key + ".world", ""));
+            if (w != null) {
+                allowTeleport = true;
+                p.teleport(new Location(w, y.getDouble(key + ".x"), y.getDouble(key + ".y"), y.getDouble(key + ".z")));
+                allowTeleport = false;
+            }
+            try { p.setGameMode(GameMode.valueOf(y.getString(key + ".gamemode", "SURVIVAL"))); } catch (Exception e) { p.setGameMode(GameMode.SURVIVAL); }
+            p.setFallDistance(0);
+            y.set(key, null);
+            try { if (y.getKeys(false).isEmpty()) f.delete(); else y.save(f); } catch (Exception ignored) { }
+        }, 5L);
+    }
+
+    @EventHandler
+    public void onCutsceneQuit(PlayerQuitEvent event) {
+        Player p = event.getPlayer();
+        if (inCutscene(p)) { don.cutscene.restore(p); don.cutscene.viewers.remove(p.getUniqueId()); }
+    }
+
+    /** No dropping off the camera (Shift) and no spectator teleporting (number keys) during the cutscene. */
+    @EventHandler
+    public void onStopSpectating(com.destroystokyo.paper.event.player.PlayerStopSpectatingEntityEvent event) {
+        if (inCutscene(event.getPlayer()) || inJacobCut(event.getPlayer())) event.setCancelled(true);
+    }
+
+    // ---------- the box (32x32, walls + ceiling) ----------
+    private final class Box {
+        final Don d;
+        final World world;
+        final int x0, x1, z0, z1, y0, y1;
+        final Map<String, org.bukkit.block.data.BlockData> saved = new LinkedHashMap<>();
+
+        Box(Don d) {
+            this.d = d; this.world = d.world;
+            x0 = d.home.getBlockX() - 16; x1 = x0 + 31; z0 = d.home.getBlockZ() - 16; z1 = z0 + 31;
+            y0 = d.floorY; y1 = d.floorY + 11;
+        }
+
+        boolean inside(Location l) {
+            return l.getWorld().equals(world) && l.getX() >= x0 && l.getX() < x1 + 1 && l.getZ() >= z0 && l.getZ() < z1 + 1
+                    && l.getY() >= y0 - 4 && l.getY() <= y1 + 1;
+        }
+
+        /** The open space between the walls (not the wall blocks themselves). */
+        boolean interior(Location l) {
+            return l.getWorld().equals(world) && l.getBlockX() > x0 && l.getBlockX() < x1 && l.getBlockZ() > z0 && l.getBlockZ() < z1
+                    && l.getY() >= y0 - 1 && l.getY() < y1;
+        }
+
+        boolean shell(int x, int y, int z) {
+            if (y == y1) return x >= x0 && x <= x1 && z >= z0 && z <= z1;
+            return y >= y0 - 3 && y < y1 && (x == x0 || x == x1 || z == z0 || z == z1) && x >= x0 && x <= x1 && z >= z0 && z <= z1;
+        }
+
+        void build() {
+            Material mat = Material.matchMaterial(getConfig().getString("don.box-material", "PINK_STAINED_GLASS"));
+            if (mat == null || !mat.isBlock()) mat = Material.PINK_STAINED_GLASS;
+            for (int x = x0; x <= x1; x++) for (int y = y0 - 3; y <= y1; y++) for (int z = z0; z <= z1; z++) {
+                if (shell(x, y, z)) saved.put(x + "," + y + "," + z, world.getBlockAt(x, y, z).getBlockData());
+            }
+            // written to disk BEFORE anything changes, so a crash can always be undone
+            org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+            y.set("world", world.getName());
+            List<String> entries = new ArrayList<>();
+            for (Map.Entry<String, org.bukkit.block.data.BlockData> e : saved.entrySet()) entries.add(e.getKey() + "|" + e.getValue().getAsString());
+            y.set("blocks", entries);
+            try { getDataFolder().mkdirs(); y.save(boxFile()); } catch (Exception e) { getLogger().warning("Couldn't save the box backup: " + e); }
+            for (String k : saved.keySet()) {
+                String[] c = k.split(",");
+                world.getBlockAt(Integer.parseInt(c[0]), Integer.parseInt(c[1]), Integer.parseInt(c[2])).setType(mat, false);
+            }
+            world.playSound(d.home, org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 3f, 0.6f);
+            world.playSound(d.home, org.bukkit.Sound.BLOCK_ANVIL_LAND, 2f, 0.5f);
+            for (int i = 0; i < 64; i++) {
+                double s = i / 64.0 * 128, x = x0 + (s % 32), z = s < 32 ? z0 : s < 64 ? z1 : z0 + (s % 32);
+                world.spawnParticle(Particle.DUST, x, y0 + 1, z, 3, 0.2, 1, 0.2, 0, new Particle.DustOptions(Color.fromRGB(255, 110, 200), 2f));
+            }
+        }
+
+        void restore() {
+            for (Map.Entry<String, org.bukkit.block.data.BlockData> e : saved.entrySet()) {
+                String[] c = e.getKey().split(",");
+                world.getBlockAt(Integer.parseInt(c[0]), Integer.parseInt(c[1]), Integer.parseInt(c[2])).setBlockData(e.getValue(), false);
+            }
+            saved.clear();
+            boxFile().delete();
+            if (d.box == this) d.box = null;
+        }
+    }
+
+    /** On startup: if the server went down mid-fight, put back everything the box replaced. */
+    private void restoreBoxFromFile() {
+        java.io.File f = boxFile();
+        if (!f.exists()) return;
+        org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
+        World w = Bukkit.getWorld(y.getString("world", ""));
+        if (w == null) return;
+        int n = 0;
+        for (String entry : y.getStringList("blocks")) {
+            try {
+                String[] parts = entry.split("\\|", 2), c = parts[0].split(",");
+                w.getBlockAt(Integer.parseInt(c[0]), Integer.parseInt(c[1]), Integer.parseInt(c[2])).setBlockData(Bukkit.createBlockData(parts[1]), false);
+                n++;
+            } catch (Exception ignored) { }
+        }
+        f.delete();
+        getLogger().info("Restored " + n + " blocks from a Don Lorenzo arena left over from a crash.");
+    }
+
+    // ---------- damage, talking, orbs ----------
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDonDamage(EntityDamageEvent event) {
+        if (!event.getEntity().getScoreboardTags().contains(DON_TAG)) return;
+        Player by = event instanceof EntityDamageByEntityEvent e ? playerFrom(e.getDamager()) : null;
+        if (don == null || by == null || (don.state != PHASE1 && don.state != PHASE2)) {
+            event.setCancelled(true);
+            if (don != null && by != null && don.state == TALK) by.sendActionBar(legacy(ChatColor.GRAY + "Right-click to talk to him first."));
+            return;
+        }
+        if (don.state == PHASE2 && don.guarding) { event.setCancelled(true); don.counter(by); return; }
+        if (don.state == PHASE2 && don.dribbling && don.attack == 8) { // Zombie Dribble: i-frames (only while he's actually dribbling)
+            event.setCancelled(true);
+            by.playSound(by.getLocation(), org.bukkit.Sound.BLOCK_ANVIL_PLACE, 0.5f, 1.8f);
+            by.sendActionBar(legacy(ChatColor.DARK_PURPLE + "He's untouchable while he dribbles. Get out of his way!"));
+            return;
+        }
+        double amount = event.getDamage();
+        event.setDamage(0.001); // his real health is tracked separately (it can go past Minecraft's health cap)
+        don.join(by);
+        don.damage(amount, by);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDonHitboxDeath(EntityDeathEvent event) {
+        if (!event.getEntity().getScoreboardTags().contains(DON_TAG)) return;
+        event.getDrops().clear();
+        event.setDroppedExp(0);
+    }
+
+    @EventHandler
+    public void onDonTalk(org.bukkit.event.player.PlayerInteractEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || don == null) return;
+        Entity clicked = event.getRightClicked();
+        boolean him = clicked.getScoreboardTags().contains(DON_TAG);
+        if (!him && clicked.getScoreboardTags().contains(PROXY_TAG)) { // Bedrock players click his stand-in
+            Proxy px = proxies.get(don.hitbox.getUniqueId());
+            him = px != null && px.stand.equals(clicked);
+        }
+        if (!him) return;
+        event.setCancelled(true);
+        if (don.state == TALK) don.ask(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDonOrb(EntityDamageEvent event) {
+        if (!event.getEntity().getScoreboardTags().contains(DON_ORB_TAG)) return;
+        event.setCancelled(true);
+        if (don == null || !(event instanceof EntityDamageByEntityEvent e)) return;
+        Player by = playerFrom(e.getDamager());
+        if (by == null) return;
+        for (DonOrb o : don.orbs) if (o.hitbox.equals(event.getEntity())) { don.join(by); don.orbHit(o, by); return; }
+    }
+
+    // ---------- 3:05: no totem saves you ----------
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onImpaledResurrect(org.bukkit.event.entity.EntityResurrectEvent event) {
+        if (don != null && event.getEntity() instanceof Player p && don.impaled.contains(p.getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onDonPlayerDeath(PlayerDeathEvent event) {
+        if (don == null) return;
+        Player p = event.getEntity();
+        if (don.impaled.contains(p.getUniqueId())) event.deathMessage(legacy(p.getName() + " was impaled by Don Lorenzo's ceiling"));
+        don.fighterDied(p);
+    }
+
+    // ---------- the box can't be broken, blown up, pushed, or escaped ----------
+    private boolean inBox(Location l) { return don != null && don.box != null && don.box.inside(l); }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBoxBreak(org.bukkit.event.block.BlockBreakEvent event) { if (inBox(event.getBlock().getLocation())) event.setCancelled(true); }
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBoxPlace(org.bukkit.event.block.BlockPlaceEvent event) { if (inBox(event.getBlock().getLocation())) event.setCancelled(true); }
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBoxBucket(org.bukkit.event.player.PlayerBucketEmptyEvent event) { if (inBox(event.getBlock().getLocation())) event.setCancelled(true); }
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBoxBucketFill(org.bukkit.event.player.PlayerBucketFillEvent event) { if (inBox(event.getBlock().getLocation())) event.setCancelled(true); }
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBoxExplode(org.bukkit.event.entity.EntityExplodeEvent event) { event.blockList().removeIf(b -> inBox(b.getLocation())); }
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBoxBlockExplode(org.bukkit.event.block.BlockExplodeEvent event) { event.blockList().removeIf(b -> inBox(b.getLocation())); }
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBoxPistonOut(org.bukkit.event.block.BlockPistonExtendEvent event) {
+        if (inBox(event.getBlock().getLocation()) || event.getBlocks().stream().anyMatch(b -> inBox(b.getLocation()))) event.setCancelled(true);
+    }
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBoxPistonIn(org.bukkit.event.block.BlockPistonRetractEvent event) {
+        if (inBox(event.getBlock().getLocation()) || event.getBlocks().stream().anyMatch(b -> inBox(b.getLocation()))) event.setCancelled(true);
+    }
+
+    /** No pearls, chorus fruit, /home, /tpa, /spawn out of the box (or into it), and no teleporting in the cutscene. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBoxTeleport(org.bukkit.event.player.PlayerTeleportEvent event) {
+        if (allowTeleport || don == null) return;
+        Player p = event.getPlayer();
+        if (inCutscene(p)) { event.setCancelled(true); return; }
+        if (don.box == null || event.getTo() == null) return;
+        boolean fromIn = don.box.inside(event.getFrom()), toIn = don.box.inside(event.getTo());
+        if (fromIn && !toIn && survival(p)) { event.setCancelled(true); p.sendActionBar(legacy(ChatColor.LIGHT_PURPLE + "There's no escaping the box.")); }
+        else if (!fromIn && toIn && survival(p)) event.setCancelled(true);
+    }
+
+
     /**
      * Damage from a player's ability (Twin Eye Staff eyes, the Vendetta Fist, a helper): credited to the player, but typed
      * as magic. BUG FIX: it used to be dealt as a plain hit FROM the player, and a Guardian (or Elder Guardian) hit that
@@ -7034,7 +9031,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) if (hearingBossMusic(p.getUniqueId())) p.stopSound(SoundCategory.MUSIC);
     }
 
-    static final List<String> MORPH_KINDS = List.of("jacob", "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm", "dune", "frostmaw", "magmaw", "off", "release");
+    static final List<String> MORPH_KINDS = List.of("jacob", "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm", "leviathan", "dune", "frostmaw", "magmaw", "off", "release");
     private Morph morph;
     Wild wild;
 
@@ -7051,7 +9048,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     boolean bossAlive(String kind) {
         return switch (kind) {
             case "kraken" -> kraken != null; case "jacob" -> jacob != null; case "dune", "frostmaw", "magmaw" -> dune != null;
-            case "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm" -> wild != null && wild.get(kind) != null;
+            case "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm", "leviathan" -> wild != null && wild.get(kind) != null;
             default -> false;
         };
     }
@@ -7194,7 +9191,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
         if (morph != null) { sender.sendMessage(ChatColor.RED + "Someone is already in boss form. (/bossmorph off)"); return true; }
         if (!MORPH_KINDS.contains(kind) || kind.equals("off") || kind.equals("release")) {
-            sender.sendMessage(ChatColor.YELLOW + "/bossmorph <jacob|scourge|umbral|coralia|inkjaw|grandmaw|lament|titan|golem|sandworm|dune|frostmaw|magmaw>  |  /bossmorph off  |  /bossmorph release");
+            sender.sendMessage(ChatColor.YELLOW + "/bossmorph <jacob|scourge|umbral|coralia|inkjaw|grandmaw|lament|titan|golem|sandworm|leviathan|dune|frostmaw|magmaw>  |  /bossmorph off  |  /bossmorph release");
             return true;
         }
         boolean busy = switch (kind) {

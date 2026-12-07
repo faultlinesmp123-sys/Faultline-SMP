@@ -7,6 +7,9 @@ description: Bosses for Faultline SMP - Diamond Jacob, the Abyssal Kraken and th
 softdepend: [FaultlineItems, FaultlineRaids, FaultlineCosmetics, floodgate, Geyser-Spigot]
 
 commands:
+  don:
+    description: "Admin: Don Lorenzo (summon, kill, phase2, speech, armband, ball)"
+    usage: /don <summon|kill|phase2|speech|armband|ball>
   jacob:
     description: "Admin: summon or remove Diamond Jacob, skip to a phase, or give his items"
     usage: /jacob <summon|kill|phase|item>
@@ -46,6 +49,10 @@ commands:
   dune:
     description: "Admin: summon or remove the Dune Devourer, the Frostmaw or the Magmaw, or give their eggs / items"
     usage: /dune <summon [frost|magma]|kill|egg [frost|magma] [amount] [player]|talon|idol>
+    permission: bosses.admin
+  leviathan:
+    description: "Admin: summon or remove the Leviathan (a deep ocean mini boss)"
+    usage: /leviathan <summon [world x y z]|kill|phase <2|3>>
     permission: bosses.admin
   sandworm:
     description: "Admin: summon or remove the Sandworm King (a desert mini boss)"

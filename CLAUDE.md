@@ -4975,6 +4975,16 @@ Notes:
   Infernal, vanilla) was stopped every 2 s (`quietVanilla`) and the plugins' own music waited. `heardMusic` now records where they
   heard it (MUSIC_HEARD = kind, world, x, z) and it only counts within `bosses.music-hearing-radius` 250 of that spot; walking off
   drops it and stops that boss's own track (`faultline:<kind>.music`, Jacob's music1/2, RECORDS).
+- **Don Lorenzo (admin only) + the Leviathan are back (Bosses, Items, Index; same 2.0.0)**: restored from before 2.0.0. DON LORENZO:
+  the `Don` class, `Cutscene`, `Box`, Lorenzo's Ball, `/don`, boss form; ONLY admins summon him (`/don summon`, the Captain's
+  Armband works only for `bosses.admin`, no natural / drop source; Index "admin boss"). Animation: every joint on its own spring
+  (`DON_STIFF` / `DON_DAMP`, legs snappiest), uneven breathing, the walk lowest on footfalls with hip roll + arms swinging
+  against the legs, leaning into turns (`turnLean`), idle beats (glance, shoulder roll, neck crack, foot tap), a bigger flinch;
+  the arrival / talk stay on the plain ease. THE LEVIATHAN: `Leviathan.java` (RigMath instead of Lich), kind `leviathan` in
+  `Wild.KINDS`, `/leviathan`, Abyssal Lure (recipe NPN/PHP/NPN, ocean / great_sea, Dark Ocean near the surface), Tidebreaker
+  trident, natural spawns every 2 min roll (`Leviathan.naturalSpawns`), boss form. OldGear keeps their items. /itemsmenu: Lure,
+  Tidebreaker, Leviathan summon, Armband, Ball. Index: Don Lorenzo, The Leviathan, Lorenzo's Ball, Tidebreaker, Captain's
+  Armband, Abyssal Lure, Drowned of the Deep.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

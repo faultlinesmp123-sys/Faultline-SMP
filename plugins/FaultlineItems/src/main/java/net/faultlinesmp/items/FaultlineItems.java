@@ -7172,6 +7172,12 @@ public final class FaultlineItems extends JavaPlugin {
                 list.add(external(icon(Material.PAPER, "sandworm_drum", ChatColor.GOLD + "" + ChatColor.BOLD + "Sandworm Drum " + ChatColor.GRAY + "(the Sandworm King)", "FaultlineBosses"), "sandworm item sandworm_drum {amount} {player}", "FaultlineBosses"));
                 list.add(external(icon(Material.DIAMOND_SWORD, "sandworm_fang", ChatColor.GOLD + "" + ChatColor.BOLD + "Sandworm Fang", "FaultlineBosses"), "sandworm item sandworm_fang {amount} {player}", "FaultlineBosses"));
                 list.add(external(icon(Material.SILVERFISH_SPAWN_EGG, null, ChatColor.GOLD + "" + ChatColor.BOLD + "The Sandworm King " + ChatColor.GRAY + "(summons it, on sand)", "FaultlineBosses"), "sandworm summon {world} {x} {y} {z}", "FaultlineBosses"));
+                // 2.0: back (owner): the Leviathan, and Don Lorenzo as an ADMIN boss
+                list.add(external(icon(Material.PAPER, "abyssal_lure", ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "Abyssal Lure " + ChatColor.GRAY + "(the Leviathan)", "FaultlineBosses"), "leviathan item abyssal_lure {amount} {player}", "FaultlineBosses"));
+                list.add(external(icon(Material.TRIDENT, "tidebreaker", ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "Tidebreaker", "FaultlineBosses"), "leviathan item tidebreaker {amount} {player}", "FaultlineBosses"));
+                list.add(external(icon(Material.SQUID_SPAWN_EGG, null, ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "The Leviathan " + ChatColor.GRAY + "(summons it, in open water)", "FaultlineBosses"), "leviathan summon {world} {x} {y} {z}", "FaultlineBosses"));
+                list.add(external(icon(Material.PAPER, "captains_armband", ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Captain's Armband " + ChatColor.GRAY + "(admins: summons Don Lorenzo)", "FaultlineBosses"), "don armband {amount} {player}", "FaultlineBosses"));
+                list.add(external(icon(Material.FIREWORK_STAR, "lorenzos_ball", ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Lorenzo's Ball", "FaultlineBosses"), "don ball {amount} {player}", "FaultlineBosses"));
                 // the Dark Ocean's bosses (Bosses 1.6.0): their summon items (used down there) + a summon right here
                 String[][] deep = {{"scourge", "brine_bait", "Brine Bait", "the Brine Scourge"}, {"umbral", "umbral_sonar", "Umbral Sonar", "the Umbral Leviathan"},
                         {"coralia", "sirens_comb", "Siren's Comb", "Coralia"}, {"inkjaw", "inkjaw_bait", "Inkjaw Bait", "Old Inkjaw"},

@@ -169,6 +169,11 @@ entries:
      does: "Immune to Bad Luck, Wind Charged, Weaving, Oozing, and Infested. One of the three charms in the Ankh Shield recipe."}
 
   # ---------------------------------------------------------------- WEAPONS & TOOLS
+  - {chapter: weapons, name: "Lorenzo's Ball", icon: lorenzos_ball, detect: "faultlinebosses:lorenzos_ball",
+     how: "50% from Don Lorenzo (each fighter rolls).",
+     does: "Right-click to kick it: about 18 damage (3x an arrow) plus Frostbite (frozen, Slowness II, 1 damage a second for 4 seconds). It always comes back to you. 2-second cooldown."}
+  - {chapter: weapons, name: "Tidebreaker", icon: tidebreaker, detect: "faultlinebosses:wild_item=tidebreaker",
+     how: "25% from the Leviathan (each fighter rolls).", does: "A trident. Where it lands the sea bursts up: enemies nearby are thrown and slowed."}
   - {chapter: weapons, name: "Magic Mirror", icon: magic_mirror, detect: "faultlineitems:magic_mirror",
      how: "It can't be crafted any more. Only outlaws carry one: it appears in their pack by itself.",
      does: "Sets an outlaw down on a random spot of DRY LAND in the Overworld near the middle of the world (x and z between -500 and 500), anywhere or in a corner they pick, or on solid ground in the Nether away from lava, or straight back home to the outlaws' base. Never water, lava or leaves, and never their bed. It never breaks and crumbles in anyone else's hands. Drop it to put it away; /mirror brings it back."}
@@ -280,6 +285,11 @@ entries:
      does: "This book! It records every item you find and every creature you defeat."}
 
   # ---------------------------------------------------------------- POTIONS & BAGS
+  - {chapter: consumables, name: "Captain's Armband", icon: captains_armband, detect: "faultlinebosses:captains_armband",
+     how: "Admins only (/don armband).",
+     does: "Summons Don Lorenzo where an admin uses it: flat, open ground with no buildings or villagers nearby."}
+  - {chapter: consumables, name: "Abyssal Lure", icon: abyssal_lure, detect: "faultlinebosses:wild_item=abyssal_lure",
+     how: "Craft: a Heart of the Sea ringed with nautilus shells and prismarine crystals.", does: "Drop it over open ocean to call the Leviathan."}
   - {chapter: consumables, name: "Cloud Potion", icon: cloud_potion, detect: "faultlineitems:cloud_potion",
      how: "Brew an Awkward Potion with a Rabbit's Foot.",
      does: "Lets you double jump for 35 seconds."}
@@ -343,6 +353,14 @@ entries:
      does: "Boots: +3 armor, +15% speed, AND rocket flight. Never break. While rocket-flying (until you land) you can only hit with swords or axes, and you can't swap armor."}
 
   # ---------------------------------------------------------------- BOSSES
+  - {chapter: bosses, weakness: "His men keep him safe: thin them out first, then put everything into the Don. Never take his offer.", name: "Don Lorenzo", icon: don_lorenzo, detect-tag: faultline_don,
+     where: "An ADMIN boss: only staff call him (/don summon or a Captain's Armband), on flat, open ground. Right-click him to accept his challenge.",
+     does: "Phase 1: 500 health, all ball: Rapid Fire (three quick shots) and a big kick. At 50 health, a cutscene, and the music starts. At the beat drop, a 32x32 box slams up around you. Phase 2: 1,500 health, 5% defense, extremely fast, with Blink Shot, Overtime Rush, Direct Shot, Ricochet, Ground Spike (jump it), Zombie Guard (don't hit him while he guards), Price Check (marks you: slower, and he hunts you), Zombie Dribble (untouchable: get out of his way), and below 60% health, Ace Eater (Feeding time... then Undead Crash and Soulless Strike). A pink orb rises every 10 seconds: hit it into him for 100-150 damage. Not dead by 2:43 of the song? At 3:05 the ceiling comes down, and nothing saves you.",
+     drops: ["15 Mythic Goodie Bags|100%", "12-20 Diamonds|100%", "Lorenzo's Ball|50%", "1,500 XP|100%"]}
+  - {chapter: bosses, weakness: "Fight it from a ship and keep the hull patched: its hits break the parts nearest them. Breach and Whirl pull boats in, so stay at the helm.", id: leviathan, name: "The Leviathan", icon: leviathan, detect-tag: faultline_leviathan,
+     where: "The open ocean (any ocean, the Great Sea) or the Dark Ocean near its surface. A mini boss. Drop an Abyssal Lure over open water (from a ship, a boat or swimming), or meet it sailing the deep ocean. 900 health (+25% per extra fighter).",
+     does: "A sea serpent that breaches the waves as it circles you. Tidal Ram (it dives, a blue line shows, it surges along it: ships in the way take a big hit), Water Spout (geysers under you), Bile (poison globs), Abyssal Roar, Breach (it leaps clean out of the sea and crashes down on a blue ring). From 60%: the Coil (it circles you tight and crushes, ships inside break), Tail Sweep, Whirlpool (the sea drags you and your boat into the middle), and Drowned of the Deep. From 30% it rams more. Takes half damage while diving.",
+     drops: ["4-6 Mythic Goodie Bags|100%", "3 Goodie Bags|100%", "6-12 Diamonds|100%", "Heart of the Sea|100%", "Tidebreaker|25%", "2,000 XP|100%"]}
   - {chapter: bosses, weakness: "Fight her away from her webs (a sword cuts them, fire burns them) and kill the brood as it hatches, or it swarms you.", name: "Queen Spider", icon: queen_spider, detect-tag: faultline_queen_spider,
      where: "Rarely, deep in caves (0.25% of spiders spawning underground; 900 health). The QUEEN OF THE NEST sleeps on her throne in a Spider Nest: hitting her wakes her (2600 health, +20% for every extra fighter, much harder).",
      does: "Three phases. Bites that lunge and poison, a pounce, a leg sweep that throws you back, Venom Spit (three globs later), Web Shot (a web cage where it lands), brood. From 60%: Silk Pull reels you in, a stomp that rings her with webs, egg sacs (break them before they hatch). From 30% she's frenzied: Ceiling Drop (she leaps out of sight and lands on the red circle) and Venom Rain. The Queen of the Nest also has Fang Frenzy (three lunging bites), Silk Storm (a whirl of silk drags you in, then bursts into webs), Brood Call (her brood come out of the dark), Venom Nova (a green ring, then a poison cloud), Cocoon (a silk line wraps you in webs), Skitter (zig-zag dashes ending in a bite), Nest Quake (dripstone falls on the red circles) and Egg Lob (cave spiders hatch where they land). Her music is the Demon Eye's.",
@@ -369,6 +387,8 @@ entries:
 
 
   # ---------------------------------------------------------------- ENEMIES
+  - {chapter: enemies, id: drowned_of_the_deep, name: "Drowned of the Deep", icon: leviathan, detect-tag: faultline_leviathan_minion,
+     where: "Called up by the Leviathan.", does: "Drowned with tridents."}
   - {chapter: enemies, name: "Vulture", icon: vulture, detect-name: "Vulture",
      where: "Circles over deserts and badlands in the open (more during a Sandstorm). The Dune Devourer also calls them in.",
      does: "Circles overhead and swoops down at you. The ones the Dune Devourer summons drop nothing.",

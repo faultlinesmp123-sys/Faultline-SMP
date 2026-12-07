@@ -191,10 +191,10 @@ final class Rim implements Listener {
     }
 
     @EventHandler
-    public void onChunk(ChunkLoadEvent e) {
-        World w = e.getWorld();
-        if (w != main()) return;
-        Chunk ch = e.getChunk();
+    public void onChunk(ChunkLoadEvent e) { if (e.getWorld() == main()) villagers(e.getChunk()); }
+    /** Also called after FarRebuild redraws an old chunk (its village only exists from then on). */
+    void villagers(Chunk ch) {
+        World w = ch.getWorld();
         int bx = ch.getX() << 4, bz = ch.getZ() << 4;
         if (!Layout.outerRim(bx + 8, bz + 8) || ch.getPersistentDataContainer().has(villagersKey, PersistentDataType.BYTE)) return;
         Terrain t = terrain(w);

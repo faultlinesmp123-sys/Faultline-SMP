@@ -1148,7 +1148,7 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
             double ang = Math.toRadians(spot[0]), cx = Math.cos(ang), cz = Math.sin(ang);
             double k = spot[1] / Math.max(Math.abs(cx), Math.abs(cz));
             bx = (int) Math.round(cx * k); bz = (int) Math.round(cz * k);
-            s.sendMessage(ChatColor.YELLOW + "Every chunk along that wedge was already generated (before the Broken Lands): it may still show the old walls.");
+            s.sendMessage(ChatColor.YELLOW + "Every chunk along that wedge was already generated (before the Broken Lands): FaultlineWorld rebuilds old Farlands chunks a moment after they load (fly a little if you still see the old walls).");
         }
         boolean under = key.equals("upside_down");
         s.sendMessage(ChatColor.GRAY + "Loading " + key + " at " + bx + ", " + bz + "...");

@@ -4923,6 +4923,18 @@ Notes:
   only has a low rim up to LAKE + 2 holding the lava in, no roof, and nothing hangs from where the roof was (chains, stalactites,
   lava falls). The prison is NOT sealed any more: anyone who finds it in the Nether can walk in (it still can't be mined).
   `InfernalLife.VERSION` 27; the prison's own chunks are always redrawn (even with repaint-on-update false).
+- **Old Farlands chunks are rebuilt + Farlands audit (World, Items text; same 2.0.0)**: the live Farlands was generated before the
+  Broken Lands / Outer Rim / datapack biomes, so "The Smear" etc. showed the old snowy walls. `World/FarRebuild.java`: the first time
+  an OLD main-world chunk 3100+ out loads (chunk PDC `faultlineworld:far_rebuilt` missing; `isNewChunk` = marked and skipped) it is
+  generated again (`Redraw.chunk`, Farlands columns only, block entities kept), `Life.fixFarlandsBiome(ch, true)`, new chests get loot,
+  containers left over air are moved down onto the new ground with their items (`settleContainers`), Lost Villagers spawn
+  (`Rim.villagers(ch)`, split out of `Rim.onChunk`), players in the new ground are lifted. Chunks with more than
+  `farlands.rebuild.skip-inhabited-minutes` 30 of inhabited time are never touched (bases). Not round the Modern Portal (it rebuilds
+  its own). `farlands.rebuild.enabled` / `ms-per-tick` 20. AUDIT (`tools/world_preview/Audit.java <seed> broken|far`, new spots along
+  every wedge at 5600 / 7600 / 9400 and random wall spots): Upside Down lava pools poured off slope edges (`Broken.pool`: only where
+  no neighbour is lower), Missing Texture checker cubes floated (now half sunk in the ground), Debug Fields blocks floated 3 up (now on
+  the ground), the "ghost blocks" in Missing Chunks holes removed. What still floats is on purpose: the Missing Chunks' floating
+  chunks and FarGen's floating chunks over the walls. Seeds 12345 + 777 clean otherwise.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

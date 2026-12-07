@@ -228,11 +228,7 @@ final class Broken {
             if (lx == 8 && lz == 8 && ((h >>> 36) & 1) == 0) tree(cv, x, y0 + 1, z, "oak", 4);       // what grew on it came along
             return;
         }
-        if (roll < 4) {                                                    // the hole: stray blocks that didn't fall with it ("ghost blocks")
-            long c = hash(0x6057L, x, z, 12);
-            if ((c & 127) == 0) cv.set(x, FLOOR - 3 + (int) ((c >>> 8) % 6), z, bd((c & 256) == 0 ? "minecraft:grass_block" : "minecraft:dirt"));
-            return;
-        }
+        if (roll < 4) return;                                              // the hole
         if (top <= -60) return;
         // F3 + G: the chunk's border drawn in the world, a pillar of light-blue glass at its corner
         if (lx == 0 && lz == 0 && ((h >>> 40) & 3) == 0) cv.column(x, z, top + 1, top + 9 + (int) ((h >>> 44) % 6), bd("minecraft:light_blue_stained_glass"));
@@ -294,7 +290,7 @@ final class Broken {
     }
 
     static void checkerCube(Canvas cv, int x, int z, long h) {
-        int s = 3 + (int) ((h >>> 20) % 6), y0 = FLOOR + 6 + (int) ((h >>> 28) % 40);
+        int s = 3 + (int) ((h >>> 20) % 6), y0 = height(Kind.MISSING_TEXTURE, x, z) - s / 3;          // half sunk in the ground (they floated)
         for (int dx = 0; dx < s; dx++) for (int dy = 0; dy < s; dy++) for (int dz = 0; dz < s; dz++) {
             boolean a = ((dx + dy + dz) & 1) == 0;
             cv.set(x + dx, y0 + dy, z + dz, bd(a ? "minecraft:magenta_concrete" : "minecraft:black_concrete"));
@@ -318,7 +314,7 @@ final class Broken {
         // the floor: dark, with lava pools in the hollows
         BlockData floor = bd(((hash(0x0F1L, x, z, 6) & 3) == 0) ? "minecraft:basalt" : "minecraft:blackstone");
         for (int y = top - 2; y <= top; y++) cv.set(x, y, z, floor);
-        if (N2.noise(x / 22.0, z / 22.0) > 0.55) { cv.set(x, top, z, bd("minecraft:lava")); cv.set(x, top - 1, z, bd("minecraft:blackstone")); }
+        if (N2.noise(x / 22.0, z / 22.0) > 0.55 && pool(x, z, top)) { cv.set(x, top, z, bd("minecraft:lava")); cv.set(x, top - 1, z, bd("minecraft:blackstone")); }
         if (w < 0.85) return;
         // the upside-down land overhead, with holes
         if (N1.noise(x / 46.0 + 30, z / 46.0) > 0.5) return;
@@ -329,6 +325,15 @@ final class Broken {
         long h = hash(0x6105EL, x, z, 7);
         if ((h & 63) == 0) cv.set(x, under, z, bd("minecraft:glowstone"));
         else if ((h & 63) == 1) cv.set(x, under - 1, z, bd("minecraft:pointed_dripstone[vertical_direction=down,thickness=tip]"));
+    }
+
+    /** A lava pool only where nothing round it is lower (AUDIT: pools on a slope's edge poured out). */
+    private static boolean pool(int x, int z, int top) {
+        for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int nx = x + o[0], nz = z + o[1];
+            if (weight(nx, nz) < 0.5 || kind(nx, nz) != Kind.UPSIDE_DOWN || height(Kind.UPSIDE_DOWN, nx, nz) < top) return false;
+        }
+        return true;
     }
 
     static void hangingTree(Canvas cv, int x, int z, long h) {
@@ -354,6 +359,6 @@ final class Broken {
         int lx = Math.floorMod(x, 64), lz = Math.floorMod(z, 64);
         if (lx < 4 || lz < 4 || lx > 59 || lz > 59 || (lx & 1) != 0 || (lz & 1) != 0) return;
         int i = (lx - 4) / 2 + ((lz - 4) / 2) * 28 + (int) ((ph >>> 8) % DEBUG_BLOCKS.length);
-        cv.set(x, top + 3, z, DEBUG_BLOCKS[Math.floorMod(i, DEBUG_BLOCKS.length)]);
+        cv.set(x, top + 1, z, DEBUG_BLOCKS[Math.floorMod(i, DEBUG_BLOCKS.length)]);       // on the ground (they floated)
     }
 }

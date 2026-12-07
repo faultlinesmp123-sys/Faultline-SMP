@@ -66,3 +66,8 @@ prison:
   scanner: true           # pickaxes, pearls, chorus fruit and explosives trip the alarm in the scanner hall
   alarm-seconds: 30
   blocked-commands: [tpa, tpahere, tpaccept, tpyes, tpask, call, home, homes, spawn, warp, warps, back, rtp, wild, tpr, den, dome, halcyon, offtp, lastdeath]
+farlands:
+  rebuild:                # old Farlands chunks (made before the Broken Lands / Outer Rim / datapack biomes) are generated again when they load
+    enabled: true
+    skip-inhabited-minutes: 30   # a chunk players spent this long in is a base: never touched
+    ms-per-tick: 20

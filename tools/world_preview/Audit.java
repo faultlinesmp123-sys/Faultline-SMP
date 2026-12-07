@@ -105,6 +105,11 @@ public class Audit {
         }
         Random rnd = new Random(seed ^ 99);
         for (int i = 0; i < 10; i++) spots.add(new Object[]{"random", rnd.nextInt(6400) - 3200, rnd.nextInt(6400) - 3200, 3});
+        for (int i = 0; i < Broken.CENTERS.length; i++) for (int r : new int[]{5600, 7600, 9400}) {     // the Broken Lands (Chebyshev r along each wedge)
+            double an = Math.toRadians(Broken.CENTERS[i]), c = Math.cos(an), sn = Math.sin(an), k = r / Math.max(Math.abs(c), Math.abs(sn));
+            spots.add(new Object[]{"broken:" + Broken.Kind.values()[i].name().toLowerCase() + "@" + r, (int) (c * k), (int) (sn * k), 3});
+        }
+        for (int i = 0; i < 6; i++) { double an = rnd.nextDouble() * Math.PI * 2; int r = 3400 + rnd.nextInt(1400); spots.add(new Object[]{"far:walls", (int) (Math.cos(an) * r), (int) (Math.sin(an) * r), 3}); }
 
         int problems = 0;
         for (Object[] sp : spots) {

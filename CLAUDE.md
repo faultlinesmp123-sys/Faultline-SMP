@@ -4857,6 +4857,14 @@ Notes:
   faction (unhidden with /hide off still counts). `OutlawMirror.may` / `OutlawRadar.may` use it, so an ability holder who joins a
   faction loses both items at the next 5 s sweep (and can't use / get them back with /mirror / /radar); admins still keep one
   (`mayKeep`). The radar tracks the nearest survival / adventure player in your world within 500 (hidden outlaws included).
+- **MACES ARE GONE + Bedrock Combat buffed (Items, Index; same 2.0.0)**: the owner: nobody can have a mace, ever.
+  `MaceRules.gone(plugin)` = true unless the NEW key `mace.allow-maces: true` (old `mace.mode` / `really-remove` keys are ignored):
+  `mode()` = "remove" = the 1.2.15 sweep (every mace in inventories, ender chests, containers, shulkers, bundles, entities, drops,
+  loot, fishing deleted; the recipe removed; crafting refused) and NOBODY is exempt (`exempt()`: the `faultline.mace.bypass`
+  permission and creative only count while maces are allowed). The mace limit is OFF (`MaceLimit.on()`), Stormbreaker is a mace
+  and goes too, mimics never carry one (`Gear.mace` / `breachMace` nulled on capture and load). Don't bring maces back unless asked.
+  BEDROCK COMBAT (`Kind.FROST`): attack speed +8 (was +4), air crits x1.4 (was 1.25), the free sprint knockback on EVERY hit
+  (`sprint-hit-every` 1, was 2); `tuned` reads the old defaults as the new ones.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

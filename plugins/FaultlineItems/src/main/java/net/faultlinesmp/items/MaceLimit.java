@@ -81,7 +81,7 @@ final class MaceLimit implements Listener, TabExecutor {
         Bukkit.getScheduler().runTaskTimer(plugin, this::sweep, 60L, 20L); // every second: an extra mace never lasts
     }
 
-    boolean on() { return plugin.getConfig().getBoolean("mace-limit.enabled", true); }
+    boolean on() { return !MaceRules.gone(plugin) && plugin.getConfig().getBoolean("mace-limit.enabled", true); }
     int max() { return Math.max(0, plugin.getConfig().getInt("mace-limit.max", 5)); }
     boolean full() { return on() && maces.size() >= max(); }
 

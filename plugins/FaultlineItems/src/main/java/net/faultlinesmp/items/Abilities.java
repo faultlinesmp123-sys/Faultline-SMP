@@ -367,7 +367,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, is(k, Kind.LEAP) ? cfg("leap.safe-fall", 1.0) : 0);
         modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 1.5, 1.25) - 1 : 0);
         // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
-        modifier(p, Attribute.ATTACK_SPEED, combatKey, is(k, Kind.FROST) && !javaCombat.contains(p.getUniqueId()) ? tuned("frost.bedrock-attack-speed", 4, 100) : 0 /* NERF: a shorter cooldown, not none (an old 100 reads as 4) */, AttributeModifier.Operation.ADD_NUMBER);
+        modifier(p, Attribute.ATTACK_SPEED, combatKey, is(k, Kind.FROST) && !javaCombat.contains(p.getUniqueId()) ? tuned("frost.bedrock-attack-speed", 8, 4, 100) : 0 /* NERF: a shorter cooldown, not none (an old 100 reads as 4) */, AttributeModifier.Operation.ADD_NUMBER);
         Set<PotionEffectType> want = new HashSet<>();
         if (k != null && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
             if (is(k, Kind.FROST) && chill() && cfg("frost.speed-level", 1) > 0) { // the buff: Swiftness I forever
@@ -718,14 +718,14 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
         boolean crit = e.isCritical();
         if (!crit && plugin.getConfig().getBoolean("abilities.frost.air-crits", true) && airborne(p)) {
-            e.setDamage(e.getDamage() * (of(p) == Kind.ALL ? cfg("sovereign.crit-multiplier", 1.15) : tuned("frost.crit-multiplier", 1.25, 1.5)));
+            e.setDamage(e.getDamage() * (of(p) == Kind.ALL ? cfg("sovereign.crit-multiplier", 1.15) : tuned("frost.crit-multiplier", 1.4, 1.25, 1.5)));
             Location at = victim.getLocation().add(0, victim.getHeight() * 0.7, 0);
             victim.getWorld().spawnParticle(Particle.CRIT, at, 14, 0.3, 0.4, 0.3, 0.25);
             victim.getWorld().playSound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);
         }
         // vanilla only gives the sprint knockback while sprinting (and the client stops sprinting after it): add it ourselves
         // NERF: only every 2nd hit carries the free sprint knockback (`frost.sprint-hit-every`)
-        int every = Math.max(1, (int) cfg("frost.sprint-hit-every", 2)), n = sprintHits.merge(p.getUniqueId(), 1, Integer::sum);
+        int every = Math.max(1, (int) tuned("frost.sprint-hit-every", 1, 2)), n = sprintHits.merge(p.getUniqueId(), 1, Integer::sum);
         if (!p.isSprinting() && n % every == 0 && plugin.getConfig().getBoolean("abilities.frost.always-sprint-hits", true)) {
             double kb = cfg("frost.sprint-knockback", 0.5);
             Vector dir = p.getLocation().getDirection().setY(0);

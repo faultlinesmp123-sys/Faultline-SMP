@@ -287,6 +287,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         if (held != null && weapon(held.getType()) && !held.getType().name().endsWith("_AXE") && !held.getType().name().endsWith("_SPEAR") && held.getType() != Material.TRIDENT) g.weapon = held.clone(); // what they're holding right now wins
         if (g.weapon == null) g.weapon = g.axe != null ? g.axe : g.trident != null ? g.trident : g.spear;
         if (g.chest != null && g.chest.getType() == Material.ELYTRA) g.elytra = true;
+        if (MaceRules.gone(org.bukkit.plugin.java.JavaPlugin.getPlugin(FaultlineItems.class))) { g.mace = null; g.breachMace = null; } // maces are removed from the server
         if (g.breachMace != null && g.mace != null && g.breachMace.isSimilar(g.mace) && level(g.mace, "density") + level(g.mace, "wind_burst") == 0) g.breachMace = null; // one breach mace = the main one
         if (g.offhand == null) for (ItemStack it : inv.getStorageContents()) if (it != null && it.getType() == Material.SHIELD) { g.offhand = it.clone(); break; } // they'd swap it on
         try { g.maxHealth = p.getAttribute(Attribute.MAX_HEALTH).getValue(); } catch (RuntimeException e) { g.maxHealth = 20; }
@@ -369,6 +370,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
                 g.gaps = c.getInt("gaps"); g.egaps = c.getInt("egaps"); g.pearls = c.getInt("pearls"); g.pots = c.getInt("pots"); g.totems = c.getInt("totems");
                 g.maxHealth = c.getDouble("max-health", 20);
                 g.mace = c.getItemStack("mace"); g.breachMace = c.getItemStack("breach-mace");
+                if (MaceRules.gone(plugin)) { g.mace = null; g.breachMace = null; }
                 g.wind = c.getInt("wind"); g.rods = c.getInt("rods"); g.eyes = c.getInt("eyes"); g.lava = c.getInt("lava"); g.water = c.getInt("water"); g.webs = c.getInt("webs");
                 g.blocks = c.getInt("blocks"); g.rockets = c.getInt("rockets");
                 g.rod = c.getBoolean("rod"); g.flint = c.getBoolean("flint"); g.elytra = c.getBoolean("elytra");

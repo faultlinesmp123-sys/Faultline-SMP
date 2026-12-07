@@ -89,18 +89,23 @@ final class MaceRules implements Listener {
         }
     }
 
+    /** MACES ARE GONE (the owner): every mace anywhere is deleted, none can be crafted, nobody is exempt (not ops, not
+     *  creative, not faultline.mace.bypass). Old configs' modes are ignored; `mace.allow-maces: true` brings back the
+     *  2.0 inventory-only rules. */
+    static boolean gone(org.bukkit.plugin.Plugin pl) { return !pl.getConfig().getBoolean("mace.allow-maces", false); }
+
     String mode() {
+        if (gone(plugin)) return "remove";
         if (!plugin.getConfig().getBoolean("mace.enabled", true)) return "off";
         String m = plugin.getConfig().getString("mace.mode", "restrict");
         m = m == null ? "off" : m.toLowerCase(java.util.Locale.ROOT);
-        // 2.0: maces stay in their owner's inventory (the owner). A server config still holding 1.2.55's "off" (or the
-        // unquoted off = "false") reads as "restrict" unless mace.really-off: true.
         if ((m.equals("off") || m.equals("false")) && !plugin.getConfig().getBoolean("mace.really-off", false)) m = "restrict";
-        // 1.2.55: maces are back (craft and use them freely). A server config still holding 1.2.15's default "remove" reads
-        // as "off"; to delete maces again set mace.really-remove: true (or mode: restrict for the 1.2.14 rules)
         if (m.equals("remove") && !plugin.getConfig().getBoolean("mace.really-remove", false)) m = "off";
-        return m.equals("remove") || m.equals("restrict") ? m : "off"; // (an unquoted off reads as "false")
+        return m.equals("remove") || m.equals("restrict") ? m : "off";
     }
+
+    /** faultline.mace.bypass only counts while maces aren't removed. */
+    private boolean exempt(Player p) { return !removing() && p.hasPermission("faultline.mace.bypass"); }
 
     boolean removing() { return mode().equals("remove"); }
 
@@ -130,7 +135,7 @@ final class MaceRules implements Listener {
 
     private boolean bypass(Entity e) {
         if (!(e instanceof Player p)) return false;
-        if (p.hasPermission("faultline.mace.bypass")) return true;
+        if (exempt(p)) return true;
         return !removing() && (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR); // removal: creative too
     }
 
@@ -147,7 +152,7 @@ final class MaceRules implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCraft(PrepareItemCraftEvent e) {
         if (!on("no-crafting") || !mace(e.getInventory().getResult())) return;
-        if (e.getView().getPlayer() instanceof Player p && p.hasPermission("faultline.mace.bypass")) return;
+        if (e.getView().getPlayer() instanceof Player p && exempt(p)) return;
         e.getInventory().setResult(null);
     }
 
@@ -372,7 +377,7 @@ final class MaceRules implements Listener {
 
     /** One player: inventory, cursor, open grid/workstation or real storage, ender chest. */
     int sweep(Player p) {
-        if (!removing() || p.hasPermission("faultline.mace.bypass")) return 0;
+        if (!removing() || exempt(p)) return 0;
         int n = strip(p.getInventory());
         ItemStack cur = p.getItemOnCursor();
         if (mace(cur)) { n += cur.getAmount(); p.setItemOnCursor(null); }
@@ -535,7 +540,7 @@ final class MaceRules implements Listener {
     /** A player picking a mace up: it vanishes instead (and anything inside a picked-up bundle/shulker is cleaned). */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerPickup(EntityPickupItemEvent e) {
-        if (!removing() || !(e.getEntity() instanceof Player p) || p.hasPermission("faultline.mace.bypass")) return;
+        if (!removing() || !(e.getEntity() instanceof Player p) || exempt(p)) return;
         ItemStack it = e.getItem().getItemStack();
         if (mace(it)) { e.setCancelled(true); e.getItem().remove(); report(p.getName(), "picked up", it.getAmount()); return; }
         if (stripInside(it) > 0) e.getItem().setItemStack(it);
@@ -544,13 +549,13 @@ final class MaceRules implements Listener {
     /** Used between two sweeps: the swing does nothing and the mace is taken right away. */
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onSmash(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
-        if (!removing() || !(e.getDamager() instanceof Player p) || p.hasPermission("faultline.mace.bypass")) return;
+        if (!removing() || !(e.getDamager() instanceof Player p) || exempt(p)) return;
         if (mace(p.getInventory().getItemInMainHand())) { e.setCancelled(true); sweep(p); }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onUse(PlayerInteractEvent e) {
-        if (removing() && mace(e.getItem()) && !e.getPlayer().hasPermission("faultline.mace.bypass")) { e.setCancelled(true); sweep(e.getPlayer()); }
+        if (removing() && mace(e.getItem()) && !exempt(e.getPlayer())) { e.setCancelled(true); sweep(e.getPlayer()); }
     }
 
     @EventHandler

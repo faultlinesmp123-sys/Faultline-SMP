@@ -563,7 +563,8 @@ gear: {headlamp-reach: 12, light-level: 13}
 # faultline.mace.bypass (default false) skips it for that player.
 mace:
   enabled: true
-  mode: "restrict"             # 2.0: maces only ever live in their owner's inventory (an old "off" reads as restrict unless really-off: true)
+  mode: "remove"               # MACES ARE GONE: every mace anywhere is deleted, none can be crafted, nobody is exempt (allow-maces: true brings them back)
+  allow-maces: false
   block-crafting: false        # crafting is allowed; mace-limit caps how many exist
   inventory-only: true         # no chests, ender chests, shulkers, bundles, hoppers, frames, stands, allays...
   drop-locked: false           # true = maces can't be thrown out with Q (the old no-dropping key is ignored)
@@ -732,9 +733,9 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     slam-share: 0.5                #   ... for this share of the hit
     slam-knockback: 0.9
   frost:                           # Frostbite: Bedrock combat + a chill + Swiftness I
-    bedrock-attack-speed: 4        #   NERFED: a much shorter attack cooldown, not none (an old 100 reads as 4)
-    crit-multiplier: 1.25          #   air crits (was 1.5)
-    sprint-hit-every: 2            #   the free sprint knockback only on every 2nd hit
+    bedrock-attack-speed: 8        #   BUFFED: a near-instant attack cooldown (an old 4 / 100 reads as 8)
+    crit-multiplier: 1.4           #   air crits (an old 1.25 / 1.5 reads as 1.4)
+    sprint-hit-every: 1            #   the free sprint knockback on every hit (an old 2 reads as 1)
     chill: false                   #   the frost chill + Swiftness I were removed (true = back)
     chance: 0.25                   #   buffed (was 0.12; old 0.5 / 0.12 read as 0.25)
     seconds: 2.5                   #   Slowness for 2.5 s (was 1.5)

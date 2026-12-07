@@ -49,12 +49,15 @@ public final class FaultlineWorld extends JavaPlugin {
                 Bukkit.getPluginManager().registerEvents(infernal, this);
                 if (getCommand("prison") != null) { getCommand("prison").setExecutor(infernal); getCommand("prison").setTabCompleter(infernal); }
             } catch (Throwable t) { getLogger().warning("[Infernal] not started: " + t); }
+            try { portal = new ModernPortal(this); Bukkit.getPluginManager().registerEvents(portal, this); }      // the only way into the prison
+            catch (Throwable t) { getLogger().warning("[ModernPortal] not started: " + t); }
             // the builders' flat world (a world can't be made while the server is still starting: here it is up)
             try { flat = new FlatWorld(this); Bukkit.getPluginManager().registerEvents(flat, this); }
             catch (Throwable t) { getLogger().warning("[Flat] not started: " + t); }
         });
     }
     InfernalLife infernal;
+    ModernPortal portal;
     FlatWorld flat;
 
     Rim rim;
@@ -283,6 +286,10 @@ public final class FaultlineWorld extends JavaPlugin {
         if (args.length >= 1 && args[0].equalsIgnoreCase("infernal")) {
             if (infernal == null) { sender.sendMessage("The Infernal isn't running (see the console)."); return true; }
             return infernal.infernalCommand(sender, args);
+        }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("portal")) {
+            if (portal == null) { sender.sendMessage("The Modern Portal isn't running (see the console)."); return true; }
+            return portal.command(sender, args);
         }
         if (args.length >= 1 && args[0].equalsIgnoreCase("restorebase")) {
             if (!sender.hasPermission("faultlineworld.admin") && !(sender instanceof org.bukkit.command.ConsoleCommandSender)) { sender.sendMessage("§cAdmins only."); return true; }

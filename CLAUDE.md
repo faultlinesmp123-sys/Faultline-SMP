@@ -4881,6 +4881,36 @@ Notes:
   drop / the void within 3 of them, cached 10 ticks): circles to the side away from it and uses sprint hits (no crit jumps) so every
   hit knocks them toward it; AIM DODGE (hard+): strafes away from where their crosshair drifts; BOW WALL (normal+, `bowWall`):
   they draw a bow / crossbow at it from 7-40 with no shield up = feet + head blocks between them (5 s), then strafes out.
+- **THE PRISON MOVED + THE MODERN PORTAL (World; same 2.0.0)**: the owner: the prison is OUT of the Infernal, somewhere in the Nether, and
+  the only way in is their Modern Portal build (`resources/portal/modern_portal.litematic`, "Modern_Portal" by abfielder). `Infernal.PRISON_DX`
+  -9000 (was -700): the prison stands alone at Nether ~-4630..-3840, -5070..-4620, sealed in rock (`prison.breakable` false covers its
+  whole footprint, explosions / pistons spared). Vanilla portals can't reach it (the Overworld border +-10000 = Nether +-1250). Everything that
+  joined it to the Infernal (the raised roof at JOIN_X, the prison road + its pillars, the open east end) is drawn only while
+  `Infernal.LEGACY` (ThreadLocal) is set; the cavern's east end at CE is a cliff now. `Infernal.oldPrison(bx, bz)` = the OLD layout
+  (prison at `OLD_PRISON_DX`, road, pillars, raised-roof air) and a repaint (`InfernalLife.VERSION` 26, `Job.gone`) fills each of those
+  blocks still standing where the new paint draws nothing with `Infernal.rock`; with `infernal.repaint-on-update: false` only the old
+  prison's own blocks change (`Job.onlyGone`); a player found in rock there goes to the castle gate. `InfernalPrison.paint(f, pxs)`;
+  `landY` slopes from the deck (55) to `ModernPortal.PAD_TOP` (40) by x 222. prison.yml `layout: 2`: every inmate is put back in
+  their cell once. The prison cave's biome is nether_wastes. `Infernal.touches` = the Infernal's box OR the prison's own box;
+  `/fworld infernal build` covers both. THE MODERN PORTAL (`World/ModernPortal.java`, 46 x 56 x 71: an A-frame of quartz / magma
+  pattern round a 19 x 20 portal on a stepped deepslate pyramid in a moat, chorus round it; its hidden redstone corner made inert):
+  `cell(sx, sy, sz)` (pure) = the build, its SOUTH half (wavy line through z 35) broken like the Missing Chunks: rows of three torn
+  sideways (the A-frame's faces tear up and down its slope instead, the portal plane x 20 never changes), missing cubes, magenta /
+  black checker, Broken.DEBUG_BLOCKS, a floating copy 11 higher in pieces, chorus as magenta / purple glass; sand / gravel over nothing
+  = sandstone / andesite. NETHER copy: drawn with the prison (`paintNether`, prison space NX 214, NZ 55, platform y 40) at the lake
+  cavern's east end, the path climbs from it to the terrace. OVERWORLD copy: (4337..4382, 217.., 5965..6035) in the Missing Chunks
+  (54 degree wedge, Chebyshev 6000), put in at runtime the first time each chunk loads (chunk PDC `faultlineworld:modern_portal`,
+  most of the Farlands is already generated; the whole half gets ground filled under it); `Broken.height` keeps 30 round it flat.
+  ROUTING (`onPortal`, LOW): standing in either copy's portal = the event is cancelled and you're `teleportAsync`'d (cause
+  NETHER_PORTAL, which InfernalLife lets visitors through but never inmates) to the OTHER copy (`arrival`: Nether west of the
+  plane facing the prison, Overworld east of it); any other portal whose from / to is within `ZONE` 450 of the prison is cancelled;
+  no portal can be lit there or within 24 of either copy; entities never use ours. Both copies: physics and fluid flow cancelled
+  inside (the portal blocks aren't a valid vanilla frame), lost portal blocks put back every 2 s with a player near; the Overworld
+  copy can't be broken / built in / blown up (creative may). `/fworld portal [over|nether]`. BROKEN LANDS DETAIL (`Broken`): Missing
+  Chunks get F3+G chunk-border glass pillars, the same tree at the same spot of every chunk that has one, x-ray chunks (glass over
+  their ores), ghost blocks hanging in the holes, ore and bedrock under floating chunks with grass / a tree on top; Missing Texture
+  gets checker posts, magenta glass, checker trees (wool crowns). Old chunks don't change. Walk test (InfernalPreview `stats`, now
+  starting at the portal's arrival): 2,679 / 2,679 cells. NEEDS A RESTART (FaultlineWorld isn't reloaded by /faultline reload).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

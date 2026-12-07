@@ -184,26 +184,28 @@ final class InfernalPrison {
 
     // ------------------------------------------------------------------ painting
 
-    static void paint(Buf f) {
-        f.sx = PXS;
+    static void paint(Buf f) { paint(f, PXS); }
+    /** Draws the prison with its x shift {@code pxs} (pxs = where it is; Infernal.OLD_PRISON_DX = where it stood beside the Infernal). */
+    static void paint(Buf f, int pxs) {
+        f.sx = pxs;
         if (!f.touches(X0 - 6, Z0 - 6, HX + 8, Z1 + 6)) { f.sx = 0; return; }
         f.sy = PY;
         try {
             if (!f.touches(X0 - 6, Z0 - 6, CE + 8, Z1 + 6)) return;
-            cavern(f);
+            cavern(f, pxs);
             mass(f);
             pit(f);
             cores(f);
             sideRooms(f);
             backHalls(f);
-            f.sx = DX + PXS;                                 // CELL BLOCK B
+            f.sx = DX + pxs;                                 // CELL BLOCK B
             pit(f); cores(f); sideRooms(f); backHalls(f);
-            f.sx = PXS;
+            f.sx = pxs;
             gallery(f);
-            f.sx = OX + PXS; f.sy = DY + PY;
+            f.sx = OX + pxs; f.sy = DY + PY;
             rooms(f);
             skull(f);
-            f.sx = PXS; f.sy = PY;
+            f.sx = pxs; f.sy = PY;
             wing(f);
             staff(f);
             greatHall(f);
@@ -214,8 +216,9 @@ final class InfernalPrison {
             tower(f, 60, 30); tower(f, 60, 150);
             f.sy = PY;
             machines(f);
-            f.sx = PXS; f.sy = PY;
+            f.sx = pxs; f.sy = PY;
             finish(f);
+            if (pxs == PXS) ModernPortal.paintNether(f);     // the Modern Portal at the east end: the only way in
         } finally { f.sx = 0; f.sy = 0; }
     }
 
@@ -402,17 +405,22 @@ final class InfernalPrison {
 
     /** The lake's cavern (east of the prison's face). */
     /** The land's height east of the lava: the deck's level by the terrace, falling in one long slope to the Infernal's floor. */
-    static double landY(int x) { double t = Math.max(0, Math.min(1, (x - 172) / 78.0)); t = t * t * (3 - 2 * t); return DECK - (DECK - FLOOR) * t; }
+    static double landY(int x) {
+        if (Infernal.linked()) { double t = Math.max(0, Math.min(1, (x - 172) / 78.0)); t = t * t * (3 - 2 * t); return DECK - (DECK - FLOOR) * t; }   // (the old layout)
+        double t = Math.max(0, Math.min(1, (x - 172) / 50.0)); t = t * t * (3 - 2 * t); return DECK - (DECK - ModernPortal.PAD_TOP) * t;      // down to the portal's pad
+    }
+    /** The Modern Portal's ground at the east end (no pillars, chains or stalactites over it). */
+    static boolean portalPad(int x, int z) { return !Infernal.linked() && x >= ModernPortal.NX - 4 && z >= ModernPortal.NZ - 4 && z <= ModernPortal.NZ + ModernPortal.SZ + 3; }
     static int shoreX(int z) { return Math.abs(z - MZ) <= 22 ? SHORE : SHORE - 4 + (int) (12 * vn(z / 19.0, 3.3, 220)); }
 
-    private static void cavern(Buf f) {
+    private static void cavern(Buf f, int pxs) {
         for (int x = Math.max(BX1 - 4, (f.bx - f.sx)); x <= Math.min(CE + 5, (f.bx - f.sx) + 15); x++) for (int z = Math.max(Z0 - 3, f.bz); z <= Math.min(Z1 + 3, f.bz + 15); z++) {
             if (!open(x, z)) {
                 // the cavern's own wall: dark rock four blocks thick, not the bare netherrack behind it. NONE at the east end where the
                 // Infernal's cavern is: the two are one open space there
                 boolean near = false;
                 for (int dx = -4; dx <= 4 && !near; dx += 2) for (int dz = -4; dz <= 4; dz += 2) if (open(x + dx, z + dz)) { near = true; break; }
-                if (near && x > BX1 && (x <= CE || Infernal.out(x + PXS, z) >= 1)) for (int y = Y0 - 2; y <= Y1 + 3; y++) f.set(x, y, z, cliff(x, y, z));
+                if (near && x > BX1 && (x <= CE || Infernal.out(x + pxs, z) >= 1)) for (int y = Y0 - 2; y <= Y1 + 3; y++) f.set(x, y, z, cliff(x, y, z));
                 continue;
             }
             int top = Y1 - (int) (3 * vn(x / 13.0, z / 13.0, 212));
@@ -442,7 +450,7 @@ final class InfernalPrison {
                 }
                 if (x == shoreX(z) && dzm > 22) { f.set(x, g, z, PBLACK); if (Math.floorMod(z, 9) == 0) { f.set(x, g + 1, z, PBASALT); f.set(x, g + 2, z, CHISEL); f.set(x, g + 3, z, b("soul_lantern[hanging=false,waterlogged=false]")); } }
                 // lights on chains over the path
-                if (dzm == 0 && Math.floorMod(x, 12) == 6) { int len = 8 + ri(x, z, 234, 10); for (int i = 0; i < len; i++) f.set(x, top - i, z, CHAIN); f.set(x, top - len, z, LANTERN_HANG); }
+                if (dzm == 0 && Math.floorMod(x, 12) == 6 && !portalPad(x - 6, z)) { int len = 8 + ri(x, z, 234, 10); for (int i = 0; i < len; i++) f.set(x, top - i, z, CHAIN); f.set(x, top - len, z, LANTERN_HANG); }
                 if (dzm == 6 && Math.floorMod(x, 8) == 0) { f.set(x, g + 1, z, PBB); f.set(x, g + 2, z, post("nether_brick")); f.set(x, g + 3, z, b("soul_lantern[hanging=false,waterlogged=false]")); }
                 // pillars to the ceiling down both sides of the path
             } else {
@@ -452,12 +460,12 @@ final class InfernalPrison {
                 if (bs > 0.9 && dzm > 8) for (int y = Y0; y <= LAKE + (int) ((bs - 0.9) * 120); y++) f.set(x, y, z, (x + z) % 2 == 0 ? BASALT : PBASALT);
                 if (ri(x, z, 214, 1100) == 0 && dzm > (x < 48 ? 32 : 12) && x > 16 && cave(x, z, -8)) { f.set(x, top + 1, z, LAVA_B); for (int y = top; y > LAKE; y--) if (f.air(x, y, z)) f.set(x, y, z, b("lava[level=8]")); }
             }
-            if (st > 0.9) { int len = (int) ((st - 0.9) * 90); for (int y = top; y >= top - len; y--) f.set(x, y, z, y < top - len + 2 ? BASALT : BLACKSTONE); }
+            if (st > 0.9 && !portalPad(x, z)) { int len = (int) ((st - 0.9) * 90); for (int y = top; y >= top - len; y--) f.set(x, y, z, y < top - len + 2 ? BASALT : BLACKSTONE); }
         }
         // the path's pillars: a stepped foot, a banded shaft, a head that meets the roof
         for (int px = SHORE + 13; px <= CE - 6; px += 16) for (int s = -1; s <= 1; s += 2) {
             int pz = MZ + s * 9;
-            if (!f.touches(px - 2, pz - 2, px + 2, pz + 2) || !open(px, pz)) continue;
+            if (!f.touches(px - 2, pz - 2, px + 2, pz + 2) || !open(px, pz) || portalPad(px - 4, pz)) continue;
             int g = (int) Math.floor(landY(px)) - 2, top = Y1 + 1;
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
                 int m = Math.abs(dx) + Math.abs(dz), cheb = Math.max(Math.abs(dx), Math.abs(dz));

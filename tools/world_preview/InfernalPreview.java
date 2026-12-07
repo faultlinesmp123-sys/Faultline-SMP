@@ -196,14 +196,14 @@ public class InfernalPreview {
     /** Walks from the Descent's door: which of the named places can be reached on foot (gates open, the Vault's bridge out). */
     static void walk() {
         Set<Long> seen = new HashSet<>(); ArrayDeque<int[]> q = new ArrayDeque<>();
-        int[] start = {Infernal.HEAD_X, Infernal.FLOOR + 1, Infernal.HEAD_Z - 10};
+        int[] start = {InfernalPrison.PXS + ModernPortal.NX + ModernPortal.PLANE - 5, ModernPortal.NY + ModernPortal.stand(ModernPortal.PLANE - 5, ModernPortal.MID - 6), ModernPortal.NZ + ModernPortal.MID - 6};     // (2.0: the Modern Portal is the only way in)
         q.add(start); seen.add(key(start[0], start[1], start[2]));
         int[][] d = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         while (!q.isEmpty()) {
             int[] c = q.poll();
             for (int[] o : d) for (int dy = 1; dy >= -3; dy--) {
                 int x = c[0] + o[0], y = c[1] + dy, z = c[2] + o[1];
-                if (x < -1300 || x > 940 || z < -980 || z > 900 || y < 6 || y > 125) continue;
+                if ((x < -1300 || x > 940) && (x < InfernalPrison.X0 + InfernalPrison.PXS - 20 || x > InfernalPrison.CE + InfernalPrison.PXS + 20) || z < -980 || z > 900 || y < 6 || y > 125) continue;
                 if (!stand(x, y, z)) continue;
                 if (dy == 1 && !open(c[0], c[1] + 2, c[2])) continue;
                 if (dy < 0 && !(open(x, c[1], z) && open(x, c[1] + 1, z))) continue;
@@ -228,7 +228,7 @@ public class InfernalPreview {
             want.put("back hall " + "NSW".charAt(w) + " tier " + k, new int[]{InfernalPrison.sideX(w, r0 + 40, InfernalPrison.HD), ty + 1, InfernalPrison.sideZ(w, r0 + 40, InfernalPrison.HD)});
             for (int j = 0; j < 13; j += 4) want.put("staff room " + "NSW".charAt(w) + j + " tier " + k, new int[]{InfernalPrison.sideX(w, r0 + j * 11, 18), ty + 1, InfernalPrison.sideZ(w, r0 + j * 11, 18)}); }
 
-        want.put("the Descent's gatehouse (top of the stair)", new int[]{Infernal.HEAD_X, Infernal.FLOOR + 1, Infernal.HEAD_Z - 4}); want.put("the castle gate", new int[]{Infernal.PX, Infernal.FLOOR + 1, Infernal.CASTLE_Z0 - 6}); want.put("the statue's plaza", new int[]{Infernal.PX, Infernal.FLOOR + 1, Infernal.STATUE_Z + 80});
+
         want.put("cell block B's platform", new int[]{InfernalPrison.PCX + InfernalPrison.DX + 6, D + 1, 90}); want.put("the Gallery", new int[]{-290, D + 1, 90});
         for (int i = 0; i < 4; i++) want.put("staff " + InfernalPrison.GROOM_NAME[i], new int[]{(InfernalPrison.GROOMS[i][0] + InfernalPrison.GROOMS[i][2]) / 2, D + 1, (InfernalPrison.GROOMS[i][1] + InfernalPrison.GROOMS[i][3]) / 2 + (i < 2 ? 4 : -4)});
         want.put("gallery back hall N", new int[]{-300, D + 1, 90 - 37}); want.put("gallery back hall S", new int[]{-300, D + 1, 90 + 37});

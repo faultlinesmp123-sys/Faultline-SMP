@@ -29,9 +29,15 @@ final class Infernal {
     static final int PX = 6;                          // the road's axis (the castle gate's x)
     static final int CASTLE_X0 = -122, CASTLE_Z0 = 10, CASTLE_Y0 = FLOOR - 4;   // the castle's corner (its 4 soil layers sink in)
     static final int STATUE_X = PX, STATUE_Z = -120, STATUE_Y = FLOOR + 3;
-    static final int PRISON_DX = -700;                // the prison stands this far WEST of where it is written: beside the cavern, in the Nether's own rock (y 10..104)
-    static final int HEAD_X = 280 + PRISON_DX, HEAD_Z = 90;
-    static final int JOIN_X = 262 + PRISON_DX;         // where the prison's lake cavern runs out into this one (InfernalPrison.CE)       // the Descent (the prison stair's head)
+    /** THE PRISON IS NOT IN THE INFERNAL ANY MORE (2.0, owner): it stands on its own far out in the Nether, sealed in rock, and the only
+     *  way in is the Modern Portal ({@link ModernPortal}). It is drawn this far WEST of where it is written. */
+    static final int PRISON_DX = -9000;
+    static final int OLD_PRISON_DX = -700;            // where it stood beside the Infernal before: {@link #oldPrison} fills that place in
+    /** The road, roof and pillars that joined the Infernal to the old prison: gone (true only while drawing the OLD layout). */
+    static final ThreadLocal<Boolean> LEGACY = ThreadLocal.withInitial(() -> false);
+    static boolean linked() { return LEGACY.get(); }
+    static final int HEAD_X = 280 + OLD_PRISON_DX, HEAD_Z = 90;
+    static final int JOIN_X = 262 + OLD_PRISON_DX;         // where the prison's lake cavern runs out into this one (InfernalPrison.CE)       // the Descent (the prison stair's head)
     static final int HARBOR_X = -170, HARBOR_Z = -20, HARBOR_DECK = FLOOR + 30;   // the Ghast Navy's mooring tower
     static final long SEED = 0x1F3A7C5DL;
 
@@ -105,6 +111,7 @@ final class Infernal {
             castle = read("castle"); statue = read("statue");
             castlePal = palette(castle, false); statuePal = palette(statue, true);
             InfernalPrison.plan();
+            ModernPortal.load(log);
             ready = true;
         } catch (Throwable t) { log.warning("[Infernal] couldn't load the base: " + t); }
     }
@@ -272,7 +279,7 @@ final class Infernal {
         if (o > BLEND - 0.3) { double k = (BLEND - o) / 0.3; gap *= k * k * (3 - 2 * k); }       // the last stretch pinches shut, ragged
         int r = Math.min(TOP, g + (int) Math.round(gap));
         // toward the prison the vault rises to meet the lake cavern's roof: one open space, no lintel between them
-        if (x >= JOIN_X - 6 && x < JOIN_X + 130 && z > -230 && z < 250) r = Math.max(r, Math.min(TOP, 103 - (int) (0.55 * Math.max(0, x - JOIN_X)) - Math.max(0, Math.max(-175 - z, z - 175)) * 2));
+        if (linked() && x >= JOIN_X - 6 && x < JOIN_X + 130 && z > -230 && z < 250) r = Math.max(r, Math.min(TOP, 103 - (int) (0.55 * Math.max(0, x - JOIN_X)) - Math.max(0, Math.max(-175 - z, z - 175)) * 2));
         return r - g < 3 ? 0 : r;
     }
     /** 3D value noise (for the Nether's ledges, overhangs and hanging rock). */
@@ -298,9 +305,11 @@ final class Infernal {
         double d = rectDist(x, z, CASTLE_X0 - 8, CASTLE_Z0 - 8, CASTLE_X0 + 252, CASTLE_Z0 + 168);
         d = Math.min(d, rectDist(x, z, PX - 9, RZ - R - 30, PX + 9, CASTLE_Z0));
         d = Math.min(d, Math.max(0, Math.hypot(x - STATUE_X, z - STATUE_Z) - 84));
-        d = Math.min(d, rectDist(x, z, HEAD_X - 12, HARBOR_Z - 8, HARBOR_X, HARBOR_Z + 8));
-        d = Math.min(d, rectDist(x, z, HEAD_X - 12, HARBOR_Z - 8, HEAD_X + 12, HEAD_Z + 12));
-        d = Math.min(d, rectDist(x, z, JOIN_X - 2, HEAD_Z - 10, HEAD_X + 12, HEAD_Z + 10));
+        if (linked()) {
+            d = Math.min(d, rectDist(x, z, HEAD_X - 12, HARBOR_Z - 8, HARBOR_X, HARBOR_Z + 8));
+            d = Math.min(d, rectDist(x, z, HEAD_X - 12, HARBOR_Z - 8, HEAD_X + 12, HEAD_Z + 12));
+            d = Math.min(d, rectDist(x, z, JOIN_X - 2, HEAD_Z - 10, HEAD_X + 12, HEAD_Z + 10));
+        }
         d = Math.min(d, rectDist(x, z, HARBOR_X, HARBOR_Z - 6, PX, HARBOR_Z + 6));
         d = Math.min(d, Math.max(0, Math.hypot(x - HARBOR_X, z - HARBOR_Z) - 36));
         return d;
@@ -336,8 +345,34 @@ final class Infernal {
 
     /** True when the chunk (local corner) has anything of ours in it. */
     static boolean touches(int bx, int bz) {
-        int nx = Math.max(Math.min(-REACH - 10, InfernalPrison.X0 + PRISON_DX - 12), Math.min(bx + 8, REACH + 10)), nz = Math.max(RZ - REACH - 10, Math.min(bz + 8, RZ + REACH + 10));
-        return Math.abs(nx - (bx + 8)) <= 8 && Math.abs(nz - (bz + 8)) <= 8;
+        return near(bx, bz, -REACH - 10, RZ - REACH - 10, REACH + 10, RZ + REACH + 10)
+                || near(bx, bz, InfernalPrison.X0 + PRISON_DX - 16, InfernalPrison.Z0 - 16, InfernalPrison.CE + PRISON_DX + 16, InfernalPrison.Z1 + 16);
+    }
+    private static boolean near(int bx, int bz, int x0, int z0, int x1, int z1) { return bx + 15 >= x0 && bx <= x1 && bz + 15 >= z0 && bz <= z1; }
+    /** True when the chunk is (also) part of the prison's own place. */
+    static boolean prisonChunk(int bx, int bz) { return near(bx, bz, InfernalPrison.X0 + PRISON_DX - 16, InfernalPrison.Z0 - 16, InfernalPrison.CE + PRISON_DX + 16, InfernalPrison.Z1 + 16); }
+
+    /** What the OLD layout put here (the prison beside the Infernal, its road, pillars and the raised roof that joined them). A repaint
+     *  fills every one of those blocks still standing where the new layout draws nothing with the Nether's rock. */
+    static boolean oldPrisonChunk(int bx, int bz) { return near(bx, bz, InfernalPrison.X0 + OLD_PRISON_DX - 16, -240, HARBOR_X + 40, InfernalPrison.Z1 + 16); }
+    static Buf oldPrison(int bx, int bz) {
+        if (!oldPrisonChunk(bx, bz)) return null;
+        Buf f = new Buf(bx, bz);
+        LEGACY.set(true);
+        try {
+            for (int x = f.bx; x < f.bx + 16; x++) for (int z = f.bz; z < f.bz + 16; z++) {     // the raised roof's air
+                if (!(x >= JOIN_X - 6 && x < JOIN_X + 130 && z > -230 && z < 250)) continue;
+                double o = out(x, z);
+                if (o >= BLEND) continue;
+                int c = roof(x, z);
+                if (c == 0) continue;
+                for (int y = Math.max(ground(x, z), LAVA) + 1; y < c; y++) f.set(x, y, z, AIR);
+            }
+            road(f);
+            roadPillars(f);
+            InfernalPrison.paint(f, OLD_PRISON_DX);
+        } finally { LEGACY.set(false); }
+        return f;
     }
 
     static Buf paint(int bx, int bz) {
@@ -741,13 +776,14 @@ final class Infernal {
     /** True on the paved road (statue to castle gate, the causeway north, and the branch east to the Descent). */
     static boolean onRoad(int x, int z) {
         return Math.abs(x - PX) <= 7 && z <= CASTLE_Z0 + 4 && z >= RZ - R + 26 && Math.hypot(x - STATUE_X, z - STATUE_Z) > 78
-                || Math.abs(z - HARBOR_Z) <= 4 && x < HARBOR_X - 30 && x >= HEAD_X - 4 || Math.abs(x - HEAD_X) <= 4 && z > HARBOR_Z + 4 && z <= HEAD_Z + 4 || Math.abs(z - HEAD_Z) <= 4 && x <= HEAD_X + 4 && x >= JOIN_X - 2;
+                || linked() && (Math.abs(z - HARBOR_Z) <= 4 && x < HARBOR_X - 30 && x >= HEAD_X - 4 || Math.abs(x - HEAD_X) <= 4 && z > HARBOR_Z + 4 && z <= HEAD_Z + 4 || Math.abs(z - HEAD_Z) <= 4 && x <= HEAD_X + 4 && x >= JOIN_X - 2);
     }
 
     private static void road(Buf f) {
         for (int x = f.bx; x < f.bx + 16; x++) for (int z = f.bz; z < f.bz + 16; z++) {
             boolean mainOn = Math.abs(x - PX) <= 7 && z <= CASTLE_Z0 + 4 && z >= RZ - R + 26 && Math.hypot(x - STATUE_X, z - STATUE_Z) > 78;
-            boolean eastOn = Math.abs(z - HARBOR_Z) <= 4 && x < HARBOR_X - 30 && x >= HEAD_X - 4, southOn = Math.abs(x - HEAD_X) <= 4 && z >= HARBOR_Z - 4 && z <= HEAD_Z + 4, lastOn = Math.abs(z - HEAD_Z) <= 4 && x <= HEAD_X + 4 && x >= JOIN_X - 2;      // "east" = the prison road: on west past the harbor, then south to the gatehouse
+            boolean lk = linked();
+            boolean eastOn = lk && Math.abs(z - HARBOR_Z) <= 4 && x < HARBOR_X - 30 && x >= HEAD_X - 4, southOn = lk && Math.abs(x - HEAD_X) <= 4 && z >= HARBOR_Z - 4 && z <= HEAD_Z + 4, lastOn = lk && Math.abs(z - HEAD_Z) <= 4 && x <= HEAD_X + 4 && x >= JOIN_X - 2;      // "east" = the prison road: on west past the harbor, then south to the gatehouse
             boolean westOn = Math.abs(z - HARBOR_Z) <= 4 && x <= PX && x > HARBOR_X + 30;
             if (!mainOn && !eastOn && !southOn && !westOn && !lastOn) continue;
             // where roads meet, a spot belongs to the road whose middle line is nearest: the patterns turn into each other, no kerb across a junction
@@ -808,6 +844,7 @@ final class Infernal {
 
     /** PILLARS TO THE CEILING down both sides of the prison road (west past the harbor, then south to the gatehouse), every 16. */
     private static void roadPillars(Buf f) {
+        if (!linked()) return;
         for (int x = HEAD_X + 8; x <= PX - 24; x += 16) for (int s = -1; s <= 1; s += 2) {
             if (Math.hypot(x - HARBOR_X, 0) < 46) continue;                 // not through the harbor's quay
             greatPillar(f, x, HARBOR_Z + s * 8, x);

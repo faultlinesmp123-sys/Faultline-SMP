@@ -104,6 +104,7 @@ final class Broken {
     static int height(Kind k, int x, int z) {
         switch (k) {
             case MISSING_CHUNKS -> {
+                if (nearPortal(x, z, 30)) return FLOOR;                    // the Modern Portal's ground: whole and flat
                 int cx = Math.floorDiv(x, 16), cz = Math.floorDiv(z, 16);
                 long h = hash(0x4D155L, cx, cz, 1);
                 int roll = (int) (h & 31);
@@ -197,14 +198,21 @@ final class Broken {
                     if (weight(x, z) < 0.9) continue;
                     Kind k = kind(x, z);
                     if (k == Kind.MISSING_TEXTURE && (h & 3) != 0) checkerCube(cv, x, z, h);
+                    else if (k == Kind.MISSING_TEXTURE && (h & 12) != 0) checkerTree(cv, x, z, h);
                     if (k == Kind.UPSIDE_DOWN && (h & 1) == 0) hangingTree(cv, x, z, h);
                 }
         }
     }
 
+    /** Near the Overworld's Modern Portal (its ground is kept whole and flat; the portal itself is put in at runtime). */
+    static boolean nearPortal(int x, int z, int m) {
+        return x >= ModernPortal.OX - m && x < ModernPortal.OX + ModernPortal.SX + m && z >= ModernPortal.OZ - m && z < ModernPortal.OZ + ModernPortal.SZ + m;
+    }
+
     // ---- 1. missing chunks
     static void missingChunks(Canvas cv, int x, int z, int top) {
-        int cx = Math.floorDiv(x, 16), cz = Math.floorDiv(z, 16);
+        if (nearPortal(x, z, 30)) return;
+        int cx = Math.floorDiv(x, 16), cz = Math.floorDiv(z, 16), lx = Math.floorMod(x, 16), lz = Math.floorMod(z, 16);
         long h = hash(0x4D155L, cx, cz, 1);
         int roll = (int) (h & 31);
         if (roll >= 4 && roll < 6) {                                       // a floating chunk over its own hole
@@ -212,9 +220,32 @@ final class Broken {
             cv.column(x, z, y0 - 5, y0 - 1, bd("minecraft:stone"));
             cv.column(x, z, y0 - 1, y0 - 1, bd("minecraft:dirt"));
             cv.set(x, y0, z, bd("minecraft:grass_block"));
+            // its underside shows the layers it was cut from: ore in the stone, a line of bedrock where the world's floor should be
+            long c = hash(0x0A3EL, x, z, 11);
+            if ((c & 15) == 0) cv.set(x, y0 - 3, z, bd((c & 16) == 0 ? "minecraft:coal_ore" : "minecraft:iron_ore"));
+            if ((c & 63) == 1) cv.set(x, y0 - 5, z, bd("minecraft:bedrock"));
+            if ((c & 31) == 2) cv.set(x, y0 + 1, z, bd("minecraft:short_grass"));
+            if (lx == 8 && lz == 8 && ((h >>> 36) & 1) == 0) tree(cv, x, y0 + 1, z, "oak", 4);       // what grew on it came along
             return;
         }
-        if (roll < 4 || top <= -60) return;
+        if (roll < 4) {                                                    // the hole: stray blocks that didn't fall with it ("ghost blocks")
+            long c = hash(0x6057L, x, z, 12);
+            if ((c & 127) == 0) cv.set(x, FLOOR - 3 + (int) ((c >>> 8) % 6), z, bd((c & 256) == 0 ? "minecraft:grass_block" : "minecraft:dirt"));
+            return;
+        }
+        if (top <= -60) return;
+        // F3 + G: the chunk's border drawn in the world, a pillar of light-blue glass at its corner
+        if (lx == 0 && lz == 0 && ((h >>> 40) & 3) == 0) cv.column(x, z, top + 1, top + 9 + (int) ((h >>> 44) % 6), bd("minecraft:light_blue_stained_glass"));
+        // the same tree in the same place of every chunk that has one (the generator repeating itself)
+        if (lx == 7 && lz == 7 && ((h >>> 42) & 3) == 1) tree(cv, x, top + 1, z, ((h >>> 48) & 1) == 0 ? "oak" : "birch", 5);
+        if (roll == 9 || roll == 10) {                                     // an x-ray chunk: glass where its grass should be, its ores showing
+            cv.set(x, top, z, bd("minecraft:glass"));
+            for (int y = top - 4; y < top; y++) {
+                long c = hash3(0x0E3EL, x, y, z, 13);
+                cv.set(x, y, z, bd((c & 31) == 0 ? "minecraft:diamond_ore" : (c & 7) == 1 ? "minecraft:iron_ore" : (c & 7) == 2 ? "minecraft:coal_ore" : (c & 15) == 3 ? "minecraft:copper_ore" : "minecraft:stone"));
+            }
+            return;
+        }
         if (roll < 9) {                                                    // the wrong biome's ground
             String m = WRONG_TOP[(int) ((h >>> 24) % WRONG_TOP.length)];
             cv.set(x, top, z, bd(m));
@@ -232,7 +263,34 @@ final class Broken {
         boolean a = ((Math.floorDiv(x, 2) + Math.floorDiv(z, 2)) & 1) == 0;
         BlockData m = bd(a ? "minecraft:magenta_concrete" : "minecraft:black_concrete");
         for (int y = top - 2; y <= top; y++) cv.set(x, y, z, m);
-        if ((hash(0x7E7L, x, z, 4) & 255) == 0) cv.set(x, top + 1, z, bd("minecraft:purple_glazed_terracotta"));
+        long c = hash(0x7E7L, x, z, 4);
+        if ((c & 255) == 0) cv.set(x, top + 1, z, bd("minecraft:purple_glazed_terracotta"));
+        else if ((c & 511) == 1) {                                         // checker posts: a model the game couldn't find, drawn as a box
+            int hh = 3 + (int) ((c >>> 12) % 9);
+            for (int i = 1; i <= hh; i++) cv.set(x, top + i, z, bd(((i + x + z) & 1) == 0 ? "minecraft:magenta_concrete" : "minecraft:black_concrete"));
+        }
+        else if ((c & 1023) == 2) cv.set(x, top + 1, z, bd("minecraft:magenta_stained_glass"));
+    }
+
+    /** A tree with the missing texture: a checker trunk under a checker ball. */
+    static void checkerTree(Canvas cv, int x, int z, long h) {
+        int top = height(Kind.MISSING_TEXTURE, x, z), len = 5 + (int) ((h >>> 22) % 4);
+        for (int i = 1; i <= len; i++) cv.set(x, top + i, z, bd((i & 1) == 0 ? "minecraft:magenta_concrete" : "minecraft:black_concrete"));
+        int c = top + len + 1;
+        for (int dx = -3; dx <= 3; dx++) for (int dy = -2; dy <= 3; dy++) for (int dz = -3; dz <= 3; dz++) {
+            if (dx * dx + dy * dy * 1.4 + dz * dz > 10.5) continue;
+            cv.air(x + dx, c + dy, z + dz, bd(((dx + dy + dz) & 1) == 0 ? "minecraft:magenta_wool" : "minecraft:black_wool"));
+        }
+    }
+
+    /** A small tree (trunk + a round crown) standing on y0 - 1. */
+    static void tree(Canvas cv, int x, int y0, int z, String wood, int len) {
+        for (int i = 0; i < len; i++) cv.set(x, y0 + i, z, bd("minecraft:" + wood + "_log"));
+        int c = y0 + len - 1;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = -1; dy <= 2; dy++) {
+            if (Math.abs(dx) + Math.abs(dz) + Math.max(0, dy) > 3 || dx == 0 && dz == 0 && dy <= 0) continue;
+            cv.air(x + dx, c + dy, z + dz, bd("minecraft:" + wood + "_leaves[persistent=true]"));
+        }
     }
 
     static void checkerCube(Canvas cv, int x, int z, long h) {

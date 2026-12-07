@@ -346,11 +346,11 @@ final class Infernal {
     /** True when the chunk (local corner) has anything of ours in it. */
     static boolean touches(int bx, int bz) {
         return near(bx, bz, -REACH - 10, RZ - REACH - 10, REACH + 10, RZ + REACH + 10)
-                || near(bx, bz, InfernalPrison.X0 + PRISON_DX - 16, InfernalPrison.Z0 - 16, InfernalPrison.CE + PRISON_DX + 16, InfernalPrison.Z1 + 16);
+                || prisonChunk(bx, bz);
     }
     private static boolean near(int bx, int bz, int x0, int z0, int x1, int z1) { return bx + 15 >= x0 && bx <= x1 && bz + 15 >= z0 && bz <= z1; }
     /** True when the chunk is (also) part of the prison's own place. */
-    static boolean prisonChunk(int bx, int bz) { return near(bx, bz, InfernalPrison.X0 + PRISON_DX - 16, InfernalPrison.Z0 - 16, InfernalPrison.CE + PRISON_DX + 16, InfernalPrison.Z1 + 16); }
+    static boolean prisonChunk(int bx, int bz) { int m = 16 + InfernalPrison.ENC + 2; return near(bx, bz, InfernalPrison.X0 + PRISON_DX - m, InfernalPrison.Z0 - m, InfernalPrison.CE + PRISON_DX + m, InfernalPrison.Z1 + m); }
 
     /** What the OLD layout put here (the prison beside the Infernal, its road, pillars and the raised roof that joined them). A repaint
      *  fills every one of those blocks still standing where the new layout draws nothing with the Nether's rock. */

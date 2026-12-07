@@ -187,6 +187,24 @@ final class InfernalPrison {
     static void paint(Buf f) { paint(f, PXS); }
     /** Draws the prison with its x shift {@code pxs} (pxs = where it is; Infernal.OLD_PRISON_DX = where it stood beside the Infernal). */
     static void paint(Buf f, int pxs) {
+        paint0(f, pxs);
+
+    }
+    /** THE PRISON IS BURIED: the Nether's own caves round it (it stands alone now, with them on every side) are filled with
+     *  netherrack 14-30 blocks out from its walls and up to the bedrock roof, so nothing of it shows from outside. Only into
+     *  blocks nothing else of the prison drew. */
+    static final int ENC = 30;
+    private static void encase(Buf f) {
+        int bx0 = f.bx - f.sx;
+        BlockData rack = b("netherrack");
+        for (int x = bx0; x <= bx0 + 15; x++) for (int z = f.bz; z <= f.bz + 15; z++) {
+            double d = Math.min(rect(x, z, X0 - 8, BZ0 - 8, BX1 + 8, BZ1 + 8), Math.max(rect(x, z, BX1 - 12, Z0 - 10, CE + 12, Z1 + 10), Math.hypot(x, z - RZ) - CVR - 12));
+            if (d > 14 + 16 * vn(x / 23.0, z / 23.0, 260)) continue;
+            for (int y = 5; y <= 122; y++) if (f.get(x, y, z) == null) f.set(x, y, z, ri(x * 7 + y, z, 261, 60) == 0 ? b("nether_quartz_ore") : rack);
+        }
+    }
+    private static double rect(int x, int z, int x0, int z0, int x1, int z1) { return Math.hypot(Math.max(Math.max(x0 - x, x - x1), 0), Math.max(Math.max(z0 - z, z - z1), 0)); }
+    private static void paint0(Buf f, int pxs) {
         f.sx = pxs;
         if (!f.touches(X0 - 6, Z0 - 6, HX + 8, Z1 + 6)) { f.sx = 0; return; }
         f.sy = PY;
@@ -420,11 +438,13 @@ final class InfernalPrison {
                 // Infernal's cavern is: the two are one open space there
                 boolean near = false;
                 for (int dx = -4; dx <= 4 && !near; dx += 2) for (int dz = -4; dz <= 4; dz += 2) if (open(x + dx, z + dz)) { near = true; break; }
-                if (near && x > BX1 && (x <= CE || Infernal.out(x + pxs, z) >= 1)) for (int y = Y0 - 2; y <= Y1 + 3; y++) f.set(x, y, z, cliff(x, y, z));
+                // 2.0 (owner): NO DOME. Out on its own the shell stood in the open Nether like a dome: only a low rim holds the lava in
+                int rimTop = Infernal.linked() ? Y1 + 3 : LAKE + 2;
+                if (near && x > BX1 && (x <= CE || Infernal.out(x + pxs, z) >= 1)) for (int y = Y0 - 2; y <= rimTop; y++) f.set(x, y, z, cliff(x, y, z));
                 continue;
             }
             int top = Y1 - (int) (3 * vn(x / 13.0, z / 13.0, 212));
-            for (int y = top + 1; y <= Y1 + 3; y++) f.set(x, y, z, cliff(x, y, z));
+            if (Infernal.linked()) for (int y = top + 1; y <= Y1 + 3; y++) f.set(x, y, z, cliff(x, y, z));
             double st = vn(x / 4.0, z / 4.0, 213);
             int dzm = Math.abs(z - MZ);
             if (x >= shoreX(z)) {
@@ -450,7 +470,7 @@ final class InfernalPrison {
                 }
                 if (x == shoreX(z) && dzm > 22) { f.set(x, g, z, PBLACK); if (Math.floorMod(z, 9) == 0) { f.set(x, g + 1, z, PBASALT); f.set(x, g + 2, z, CHISEL); f.set(x, g + 3, z, b("soul_lantern[hanging=false,waterlogged=false]")); } }
                 // lights on chains over the path
-                if (dzm == 0 && Math.floorMod(x, 12) == 6 && !portalPad(x - 6, z)) { int len = 8 + ri(x, z, 234, 10); for (int i = 0; i < len; i++) f.set(x, top - i, z, CHAIN); f.set(x, top - len, z, LANTERN_HANG); }
+                if (Infernal.linked() && dzm == 0 && Math.floorMod(x, 12) == 6 && !portalPad(x - 6, z)) { int len = 8 + ri(x, z, 234, 10); for (int i = 0; i < len; i++) f.set(x, top - i, z, CHAIN); f.set(x, top - len, z, LANTERN_HANG); }
                 if (dzm == 6 && Math.floorMod(x, 8) == 0) { f.set(x, g + 1, z, PBB); f.set(x, g + 2, z, post("nether_brick")); f.set(x, g + 3, z, b("soul_lantern[hanging=false,waterlogged=false]")); }
                 // pillars to the ceiling down both sides of the path
             } else {
@@ -458,9 +478,9 @@ final class InfernalPrison {
                 f.set(x, Y0 - 1, z, MAGMA); f.set(x, Y0 - 2, z, BLACKSTONE); f.set(x, Y0 - 3, z, BLACKSTONE);      // the lake's bed
                 double bs = vn(x / 6.0, z / 6.0, 215);
                 if (bs > 0.9 && dzm > 8) for (int y = Y0; y <= LAKE + (int) ((bs - 0.9) * 120); y++) f.set(x, y, z, (x + z) % 2 == 0 ? BASALT : PBASALT);
-                if (ri(x, z, 214, 1100) == 0 && dzm > (x < 48 ? 32 : 12) && x > 16 && cave(x, z, -8)) { f.set(x, top + 1, z, LAVA_B); for (int y = top; y > LAKE; y--) if (f.air(x, y, z)) f.set(x, y, z, b("lava[level=8]")); }
+                if (Infernal.linked() && ri(x, z, 214, 1100) == 0 && dzm > (x < 48 ? 32 : 12) && x > 16 && cave(x, z, -8)) { f.set(x, top + 1, z, LAVA_B); for (int y = top; y > LAKE; y--) if (f.air(x, y, z)) f.set(x, y, z, b("lava[level=8]")); }
             }
-            if (st > 0.9 && !portalPad(x, z)) { int len = (int) ((st - 0.9) * 90); for (int y = top; y >= top - len; y--) f.set(x, y, z, y < top - len + 2 ? BASALT : BLACKSTONE); }
+            if (Infernal.linked() && st > 0.9 && !portalPad(x, z)) { int len = (int) ((st - 0.9) * 90); for (int y = top; y >= top - len; y--) f.set(x, y, z, y < top - len + 2 ? BASALT : BLACKSTONE); }
         }
         // the path's pillars: a stepped foot, a banded shaft, a head that meets the roof
         for (int px = SHORE + 13; px <= CE - 6; px += 16) for (int s = -1; s <= 1; s += 2) {

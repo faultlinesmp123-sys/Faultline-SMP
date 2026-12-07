@@ -57,16 +57,17 @@ final class ModernPortal implements Listener {
     static final int SX = 46, SY = 56, SZ = 71;          // the schematic's size
     static final int PLANE = 20, MID = 35;               // the portal's plane (schematic x) and its middle (schematic z)
     // the Nether copy, in prison space (InfernalPrison): schematic x 0 at NX, z 0 at NZ, y 0 at NY (its platform, y 5, at PAD_TOP)
-    static final int NX = 214, NZ = 90 - MID, PAD_TOP = 40, NY = PAD_TOP - 5;
+    static final int NX = 214, NZ = 90 - MID, PAD_TOP = 40, NY = PAD_TOP - 4;      // its steps stand ON the land (top block at PAD_TOP)
     // the Overworld copy, in world coordinates (the Missing Chunks, atan2(z, x) = 54 degrees, Chebyshev 6000)
-    static final int OX = 4337, OZ = 5965, OY = Broken.FLOOR - 5;
-    static final int VERSION = 1;
+    static final int OX = 4337, OZ = 5965, OY = Broken.FLOOR - 4;
+    static final int VERSION = 2;
+    static final int CLEAR = 128;                         // the Farlands are rebuilt as Missing Chunks this far round the Overworld copy
     static final int ZONE = 450;                          // no other portal reaches the Nether within this far of the prison
 
     private static volatile Schematic sch;
     private static BlockData[] pal;
     static volatile boolean ready;
-    private static BlockData AIR, STONE, DIRT, SANDSTONE, ANDESITE, MAGENTA, BLACK, PURPLE_GLASS, PORTAL;
+    private static BlockData STAIR_E, STAIR_W, AIR, STONE, DIRT, SANDSTONE, ANDESITE, MAGENTA, BLACK, PURPLE_GLASS, PORTAL;
     /** Schematic cells of the portal's own purple blocks (whole and broken halves both keep it working). */
     private static final List<int[]> PORTAL_CELLS = new ArrayList<>();
 
@@ -76,6 +77,8 @@ final class ModernPortal implements Listener {
             if (in == null) throw new java.io.IOException("missing /portal/modern_portal.litematic");
             Schematic s = Schematic.read("modern_portal", in);
             if (s.sx != SX || s.sy != SY || s.sz != SZ) throw new IllegalStateException("unexpected size " + s.sx + "x" + s.sy + "x" + s.sz);
+            STAIR_E = bd("minecraft:polished_deepslate_stairs[facing=east,half=bottom,shape=straight]");
+            STAIR_W = bd("minecraft:polished_deepslate_stairs[facing=west,half=bottom,shape=straight]");
             AIR = bd("minecraft:air"); STONE = bd("minecraft:stone"); DIRT = bd("minecraft:dirt"); SANDSTONE = bd("minecraft:sandstone");
             ANDESITE = bd("minecraft:andesite"); MAGENTA = bd("minecraft:magenta_concrete"); BLACK = bd("minecraft:black_concrete");
             PURPLE_GLASS = bd("minecraft:purple_stained_glass"); PORTAL = bd("minecraft:nether_portal[axis=z]");
@@ -110,60 +113,47 @@ final class ModernPortal implements Listener {
     /** The A-frame round it (its faces break, but never slide: the frame stays in one piece). */
     private static boolean frame(int sx) { return Math.abs(sx - PLANE) <= 2; }
 
-    /** What stands at a schematic cell (null = nothing: air). */
-    static BlockData cell(int sx, int sy, int sz) {
-        BlockData d = cell0(sx, sy, sz);
-        if (d == null) return null;
-        Material m = d.getMaterial();
-        if (m.hasGravity()) {                                // sand / gravel never hang over nothing
-            BlockData u = sy == 0 ? STONE : cell0(sx, sy - 1, sz);
-            if (u == null || !u.getMaterial().isSolid()) return m == Material.GRAVEL ? ANDESITE : SANDSTONE;
-        }
-        return d;
+    /** Only the portal itself: the build's ground, water, kelp, end stone, chorus, torches and lights are left out (the land under it is the world's own). */
+    private static boolean keep(int sy, Material m) {
+        if (sy < 5) return false;
+        String n = m.name();
+        return !(m == Material.WATER || n.startsWith("KELP") || m == Material.END_STONE || n.startsWith("CHORUS") || m == Material.DIRT || m == Material.GRASS_BLOCK
+                || m == Material.SAND || m == Material.GRAVEL || m == Material.STONE || n.endsWith("TORCH") || m == Material.BIRCH_PLANKS || m == Material.GLOWSTONE && sy < 9
+                || m == Material.SEAGRASS || m == Material.TALL_SEAGRASS);
     }
-    private static BlockData cell0(int sx, int sy, int sz) {
-        if (sx < 0 || sz < 0 || sx >= SX || sz >= SZ || sy < 0 || sy >= SY + 12) return null;
-        if (!broken(sx, sy, sz) || spine(sx) || sy < 3) return sy < SY ? raw(sx, sy, sz) : null;
-        // the tear: rows three high slide sideways
-        int shift = (int) Math.floorMod(h(sy / 3, sz / 7, 0, 1), 5) - 2;
-        int ssx = sx - shift;
-        if (frame(sx) || ssx < 0 || ssx >= SX || frame(ssx)) ssx = sx;
-        int ssz = sz;
-        if (frame(sx)) {                                     // the A-frame's broken side tears up and down its slope instead (rows of three, +-2 along z)
-            int t = sz - ((int) Math.floorMod(h(sy / 3, sx, 7, 4), 5) - 2);
-            if (t >= 0 && t < SZ && broken(sx, sy, t)) ssz = t;
-        }
-        BlockData d = sy < SY ? raw(ssx, sy, ssz) : null;
+    /** THE STAIRS: a flight up each side of the stepped base, in line with the path, to the portal's sill (the base climbs a block
+     *  every two: the half-step on each level's edge is a stair). */
+    private static BlockData steps(int sx, int sy, int sz) {
+        if (Math.abs(sz - MID) > 2 || sy < 6 || sy > 9) return null;
+        if (sx == 2 * (sy - 5) + 9) return STAIR_E;                // west side, climbing east
+        if (sx == 2 * PLANE - (2 * (sy - 5) + 9)) return STAIR_W;  // east side, climbing west
+        return null;
+    }
+    /** What stands at a schematic cell (null = nothing). {@code glitch}: the Overworld's copy, its south half broken (texture only: nothing moves or floats). */
+    static BlockData cell(int sx, int sy, int sz, boolean glitch) {
+        if (sx < 0 || sz < 0 || sx >= SX || sz >= SZ || sy < 0 || sy >= SY) return null;
+        BlockData st = steps(sx, sy, sz);
+        if (st != null) return st;
+        BlockData d = raw(sx, sy, sz);
+        if (d == null || d.getMaterial().isAir() || !keep(sy, d.getMaterial())) return null;
+        if (!glitch || !broken(sx, sy, sz) || spine(sx)) return d;
+        Material m = d.getMaterial();
+        if (m == Material.NETHER_PORTAL || m == Material.OBSIDIAN || !m.isSolid()) return d;
         long c = frame(sx) ? h(sx >> 1, sy >> 1, sz >> 1, 5) : h(sx >> 2, sy >> 2, sz >> 2, 2);
-        if (d == null || d.getMaterial().isAir()) {
-            // "lag": a copy of the build hangs 11 higher, in pieces
-            if ((c & 7) == 0 && sy >= 16) {
-                BlockData g = sy - 11 < SY ? raw(sx, sy - 11, sz) : null;
-                if (g != null && g.getMaterial().isSolid() && g.getMaterial() != Material.OBSIDIAN) return skin(g, sx, sy, sz, c);
-            }
-            return d;
-        }
-        if (sy >= 6 && (c & 15) == 3 && d.getMaterial() != Material.OBSIDIAN) return AIR;            // a missing cube
-        return skin(d, sx, sy, sz, c);
-    }
-    private static BlockData skin(BlockData d, int sx, int sy, int sz, long c) {
-        Material m = d.getMaterial();
-        if (m == Material.NETHER_PORTAL || m == Material.OBSIDIAN || !m.isSolid() && m != Material.CHORUS_PLANT && m != Material.CHORUS_FLOWER) return d;
         boolean a = ((sx + sy + sz) & 1) == 0;
-        if (m == Material.CHORUS_PLANT || m == Material.CHORUS_FLOWER) return a ? MAGENTA : PURPLE_GLASS;      // the plants: wrong-texture glass
-        if (((c >>> 4) & (frame(sx) ? 1 : 3)) == 0) return a ? MAGENTA : BLACK;                                // missing texture (half the frame's broken side)
-        if (((c >>> 8) & 15) == 1 && Broken.DEBUG_BLOCKS.length > 0)
+        if (((c >>> 4) & (frame(sx) ? 1 : 3)) == 0) return a ? MAGENTA : BLACK;                       // missing texture
+        if (!frame(sx) && ((c >>> 8) & 15) == 1 && Broken.DEBUG_BLOCKS.length > 0)
             return Broken.DEBUG_BLOCKS[(int) Math.floorMod(h(sx, sy, sz, 3), Broken.DEBUG_BLOCKS.length)];     // the wrong block
         return d;
     }
 
     /** Where to stand at a schematic column (the schematic y of the feet), for arrivals. */
     static int stand(int sx, int sz) {
-        for (int y = 30; y >= 1; y--) {
-            BlockData u = cell(sx, y - 1, sz), a = cell(sx, y, sz), b = cell(sx, y + 1, sz);
+        for (int y = 30; y >= 6; y--) {
+            BlockData u = cell(sx, y - 1, sz, false), a = cell(sx, y, sz, false), b = cell(sx, y + 1, sz, false);
             if (u != null && u.getMaterial().isSolid() && u.getMaterial() != Material.NETHER_PORTAL && (a == null || a.getMaterial().isAir()) && (b == null || b.getMaterial().isAir())) return y;
         }
-        return 12;
+        return 5;                                            // (beside the steps: on the ground)
     }
 
     // ------------------------------------------------------------------ the Nether copy (drawn with the prison)
@@ -177,10 +167,9 @@ final class ModernPortal implements Listener {
         int bx0 = f.bx - f.sx;
         for (int x = Math.max(NX, bx0); x <= Math.min(NX + SX - 1, bx0 + 15); x++) for (int z = Math.max(NZ, f.bz); z <= Math.min(NZ + SZ - 1, f.bz + 15); z++) {
             int sx = x - NX, sz = z - NZ;
-            for (int sy = 0; sy < SY + 12; sy++) {
-                BlockData d = cell(sx, sy, sz);
+            for (int sy = 5; sy < SY; sy++) {                    // the original build (no glitch in the Nether), on the cavern's own land
+                BlockData d = cell(sx, sy, sz, false);
                 if (d != null) f.set(x, NY + sy, z, d);
-                else if (sy >= 1 && sy < SY) f.set(x, NY + sy, z, AIR);          // (never up into the cavern's roof)
             }
         }
     }
@@ -197,6 +186,7 @@ final class ModernPortal implements Listener {
         load(plugin.getLogger());
         Bukkit.getScheduler().runTaskLater(plugin, () -> { World w = over(); if (w != null) for (Chunk c : w.getLoadedChunks()) consider(c); }, 20L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::upkeep, 100L, 40L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::work, 40L, 1L);
     }
 
     World over() { for (World w : Bukkit.getWorlds()) if (w.getGenerator() instanceof WorldGen) return w; return null; }
@@ -205,8 +195,8 @@ final class ModernPortal implements Listener {
     /** Is (world x, y, z) inside one of the two copies? 0 = no, 1 = the Overworld's, 2 = the Nether's. */
     int site(World w, int x, int y, int z, int m) {
         if (w == null) return 0;
-        if (w.equals(over()) && x >= OX - m && x < OX + SX + m && z >= OZ - m && z < OZ + SZ + m && y >= OY - m && y < OY + SY + 12 + m) return 1;
-        if (w.equals(nether()) && x >= netherX(0) - m && x < netherX(SX) + m && z >= netherZ(0) - m && z < netherZ(SZ) + m && y >= NY - m && y < NY + SY + 12 + m) return 2;
+        if (w.equals(over()) && x >= OX - m && x < OX + SX + m && z >= OZ - m && z < OZ + SZ + m && y >= OY - m && y < OY + SY + m) return 1;
+        if (w.equals(nether()) && x >= netherX(0) - m && x < netherX(SX) + m && z >= netherZ(0) - m && z < netherZ(SZ) + m && y >= NY - m && y < NY + SY + m) return 2;
         return 0;
     }
     int site(Location l, int m) { return l == null ? 0 : site(l.getWorld(), l.getBlockX(), l.getBlockY(), l.getBlockZ(), m); }
@@ -226,10 +216,16 @@ final class ModernPortal implements Listener {
         }
         World w = over(); if (w == null) return null;
         int sx = PLANE + 5, sz = MID - 6;
-        return new Location(w, OX + sx + 0.5, OY + stand(sx, sz), OZ + sz + 0.5, -90f, 0f);
+        int y = stand(sx, sz);
+        return new Location(w, OX + sx + 0.5, y <= 5 ? w.getHighestBlockYAt(OX + sx, OZ + sz) + 1 : OY + y, OZ + sz + 0.5, -90f, 0f);
     }
 
-    // ---- putting the Overworld copy in
+    // ---- putting the Overworld copy in: its land is rebuilt first (the Farlands out there were generated before the Broken Lands
+    //      existed: snowy walls stood round it), then the portal goes on it
+
+    static final int CXM = OX + SX / 2, CZM = OZ + SZ / 2;
+    private final java.util.ArrayDeque<Long> todo = new java.util.ArrayDeque<>();
+    private final java.util.Set<Long> queued = new java.util.HashSet<>();
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChunk(ChunkLoadEvent e) { if (e.getWorld().equals(over())) consider(e.getChunk()); }
@@ -237,26 +233,49 @@ final class ModernPortal implements Listener {
     private void consider(Chunk ch) {
         if (!ready) return;
         int bx = ch.getX() << 4, bz = ch.getZ() << 4;
-        if (bx + 15 < OX || bx > OX + SX - 1 || bz + 15 < OZ || bz > OZ + SZ - 1) return;
+        double dx = Math.max(0, Math.max(bx - CXM, CXM - bx - 15)), dz = Math.max(0, Math.max(bz - CZM, CZM - bz - 15));
+        if (Math.hypot(dx, dz) > CLEAR) return;
         Integer v = ch.getPersistentDataContainer().get(placed, PersistentDataType.INTEGER);
         if (v != null && v >= VERSION) return;
-        World w = ch.getWorld();
-        for (int x = Math.max(OX, bx); x <= Math.min(OX + SX - 1, bx + 15); x++) for (int z = Math.max(OZ, bz); z <= Math.min(OZ + SZ - 1, bz + 15); z++) {
-            int sx = x - OX, sz = z - OZ;
-            for (int sy = 0; sy < SY + 12; sy++) {
-                BlockData d = cell(sx, sy, sz);
-                if (d == null) { if (sy >= 1) d = AIR; else continue; }
-                Block b = w.getBlockAt(x, OY + sy, z);
-                if (!b.getBlockData().matches(d)) b.setBlockData(d, false);
-            }
-            // the whole half stands on ground; under the broken half the Missing Chunks show through
-            if (!broken(sx, 4, sz)) for (int y = OY - 1, n = 0; y > w.getMinHeight() && n < 60; y--, n++) {
-                Block b = w.getBlockAt(x, y, z);
-                if (b.getType().isSolid()) break;
-                b.setBlockData(n < 3 ? DIRT : STONE, false);
-            }
+        long k = ((long) ch.getX() << 32) ^ (ch.getZ() & 0xffffffffL);
+        if (queued.add(k)) todo.add(k);
+    }
+
+    /** A few chunks a tick (25 ms). */
+    private void work() {
+        World w = over();
+        if (w == null || todo.isEmpty()) return;
+        long t0 = System.nanoTime();
+        while (!todo.isEmpty() && System.nanoTime() - t0 < 25_000_000L) {
+            long k = todo.poll(); queued.remove(k);
+            int cx = (int) (k >> 32), cz = (int) k;
+            if (!w.isChunkLoaded(cx, cz)) continue;                 // it comes back when it loads
+            try { build(w, w.getChunkAt(cx, cz)); } catch (Throwable t) { plugin.getLogger().warning("[ModernPortal] chunk " + cx + "," + cz + ": " + t); }
         }
+    }
+
+    private void build(World w, Chunk ch) {
+        int bx = ch.getX() << 4, bz = ch.getZ() << 4;
+        Terrain t = plugin.gen.terrain(w);
+        Map<Long, Boolean> far = new HashMap<>();
+        Redraw.Keep keep = (x, y, z) -> Math.hypot(x - CXM, z - CZM) <= CLEAR
+                && far.computeIfAbsent(((long) x << 32) | (z & 0xFFFFFFFFL), kk -> t.column(x, z).farlands >= 0.5);
+        Redraw.chunk(w, ch.getX(), ch.getZ(), keep, b -> { if (plugin.life != null) try { plugin.life.fillOne(t, b.getState(false)); } catch (Throwable ignored) { } });
+        if (plugin.life != null) plugin.life.fixFarlandsBiome(ch, true);
+        if (!(bx + 15 < OX || bx > OX + SX - 1 || bz + 15 < OZ || bz > OZ + SZ - 1))
+            for (int x = Math.max(OX, bx); x <= Math.min(OX + SX - 1, bx + 15); x++) for (int z = Math.max(OZ, bz); z <= Math.min(OZ + SZ - 1, bz + 15); z++)
+                for (int sy = 5; sy < SY; sy++) {
+                    BlockData d = cell(x - OX, sy, z - OZ, true);
+                    if (d == null) continue;
+                    Block b = w.getBlockAt(x, OY + sy, z);
+                    if (!b.getBlockData().matches(d)) b.setBlockData(d, false);
+                }
         ch.getPersistentDataContainer().set(placed, PersistentDataType.INTEGER, VERSION);
+        for (Player p : w.getPlayers()) {                              // nobody left inside the rebuilt ground
+            Location l = p.getLocation();
+            if (l.getBlockX() >> 4 != ch.getX() || l.getBlockZ() >> 4 != ch.getZ() || l.getBlock().isPassable() && l.getBlock().getRelative(0, 1, 0).isPassable()) continue;
+            p.teleport(new Location(w, l.getX(), w.getHighestBlockYAt(l.getBlockX(), l.getBlockZ()) + 1, l.getZ(), l.getYaw(), l.getPitch()));
+        }
     }
 
     // ---- the only way in, the only way out

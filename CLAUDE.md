@@ -4883,7 +4883,7 @@ Notes:
   they draw a bow / crossbow at it from 7-40 with no shield up = feet + head blocks between them (5 s), then strafes out.
 - **THE PRISON MOVED + THE MODERN PORTAL (World; same 2.0.0)**: the owner: the prison is OUT of the Infernal, somewhere in the Nether, and
   the only way in is their Modern Portal build (`resources/portal/modern_portal.litematic`, "Modern_Portal" by abfielder). `Infernal.PRISON_DX`
-  -9000 (was -700): the prison stands alone at Nether ~-4630..-3840, -5070..-4620, sealed in rock (`prison.breakable` false covers its
+  -9000 (was -700): the prison stands alone at Nether ~-4630..-3840, -5070..-4620, (`prison.breakable` false covers its
   whole footprint, explosions / pistons spared). Vanilla portals can't reach it (the Overworld border +-10000 = Nether +-1250). Everything that
   joined it to the Infernal (the raised roof at JOIN_X, the prison road + its pillars, the open east end) is drawn only while
   `Infernal.LEGACY` (ThreadLocal) is set; the cavern's east end at CE is a cliff now. `Infernal.oldPrison(bx, bz)` = the OLD layout
@@ -4911,6 +4911,18 @@ Notes:
   their ores), ghost blocks hanging in the holes, ore and bedrock under floating chunks with grass / a tree on top; Missing Texture
   gets checker posts, magenta glass, checker trees (wool crowns). Old chunks don't change. Walk test (InfernalPreview `stats`, now
   starting at the portal's arrival): 2,679 / 2,679 cells. NEEDS A RESTART (FaultlineWorld isn't reloaded by /faultline reload).
+- **Modern Portal fixes + no prison dome (World; same 2.0.0)**: from the owner's screenshots. The build is ONLY the portal now
+  (`ModernPortal.keep`: its ground, water, kelp, end stone, chorus, torches, low glowstone and the hidden redstone corner are left out,
+  nothing below its base y 5; it stands ON the land: NY / OY = ground top - 4). No floating or torn pieces: the Overworld copy's south
+  half only changes texture (checker, debug blocks); the NETHER copy is the plain build (`cell(..., false)`). A flight of polished
+  deepslate stairs (`steps`) climbs each side of the stepped base in line with the path to the portal's sill. THE OVERWORLD COPY stood
+  in a pit of old snowy Farlands walls (those chunks were made before the Broken Lands): every chunk within `CLEAR` 128 of it is now
+  rebuilt from the generator the first time it loads (`Redraw.chunk` + `Life.fixFarlandsBiome` + loot, 25 ms a tick, chunk PDC
+  `faultlineworld:modern_portal` = 2), then the portal goes on it. NO PRISON DOME: standing alone in the Nether, the lake cavern's
+  4-thick rock shell and roof showed from the Nether's caves as a huge dome. Outside the old layout (`Infernal.linked()`) the cavern
+  only has a low rim up to LAKE + 2 holding the lava in, no roof, and nothing hangs from where the roof was (chains, stalactites,
+  lava falls). The prison is NOT sealed any more: anyone who finds it in the Nether can walk in (it still can't be mined).
+  `InfernalLife.VERSION` 27; the prison's own chunks are always redrawn (even with repaint-on-update false).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

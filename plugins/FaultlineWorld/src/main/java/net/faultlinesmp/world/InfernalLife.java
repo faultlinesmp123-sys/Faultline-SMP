@@ -39,7 +39,7 @@ import static net.faultlinesmp.world.InfernalPrison.*;
  * respawn in their cell until someone digs them out).
  */
 final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
-    private static final int VERSION = 26;   // bump = every chunk is painted again the next time it loads
+    private static final int VERSION = 27;   // bump = every chunk is painted again the next time it loads
     private final FaultlineWorld plugin;
     private final NamespacedKey done, lowDone;
     private boolean shallowWarned;
@@ -106,7 +106,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         Integer v = ch.getPersistentDataContainer().get(done, PersistentDataType.INTEGER);
         if (v != null && v >= VERSION) return;
         // players live here now: an update never redraws what is built (only the OLD prison's place is still filled in, once)
-        if (v != null && !plugin.getConfig().getBoolean("infernal.repaint-on-update", true) && (v >= 26 || !Infernal.oldPrisonChunk(cbx, cbz))) return;
+        if (v != null && !plugin.getConfig().getBoolean("infernal.repaint-on-update", true) && (v >= 26 || !Infernal.oldPrisonChunk(cbx, cbz)) && !Infernal.prisonChunk(cbx, cbz)) return;      // (the prison's own place is always redrawn: nobody builds there)
         queue.add(ck(ch.getX(), ch.getZ()));
     }
 
@@ -136,7 +136,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
             if (!w.isChunkLoaded(cx, cz)) continue;          // it comes back through onChunk
             Job j = new Job(); j.cx = cx; j.cz = cz;
             j.before = w.getChunkAt(cx, cz).getPersistentDataContainer().get(done, PersistentDataType.INTEGER);
-            j.onlyGone = j.before != null && !plugin.getConfig().getBoolean("infernal.repaint-on-update", true);     // only the old prison's own blocks change
+            j.onlyGone = j.before != null && !plugin.getConfig().getBoolean("infernal.repaint-on-update", true) && !Infernal.prisonChunk((cx << 4) - CX, (cz << 4) - CZ);     // only the old prison's own blocks change
             inFlight++;
             int bx = (cx << 4) - CX, bz = (cz << 4) - CZ;
             painter.execute(() -> {

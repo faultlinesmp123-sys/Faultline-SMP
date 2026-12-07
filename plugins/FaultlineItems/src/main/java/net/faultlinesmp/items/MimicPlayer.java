@@ -165,6 +165,8 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         String travelNote; Location landSpot;
         int escapeAt = -1, escapeReady, coverIdx, coverUntil, coverReady, trailReady, windRunReady; boolean covering, covered, healRun;
         List<Block> coverPlan = new ArrayList<>(), coverPlaced = new ArrayList<>();
+        // 2.0 overhaul: the stall watchdog (it never stands frozen), the cover's centre cell, edge pushing, the bow wall
+        Location stallFrom; int stallAt, stallFired, stallLevel, blockedTicks, coverTicks, pushAt, wallReady, wallFlip; Block coverCell; Vector pushDir; boolean pushing;
         int windBreakReady, cancelReady, grappleReady, dtapReady, stunReady, scritAt = -1, bombPhase, bombUntil, dashReady;
         int maceReady, lavaReady, webReady, rodReady, fireReady, pillarReady, pillarCount, jumpAt = -1, clutchUntil, noFallUntil;
         float yaw;
@@ -1118,6 +1120,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         if (tier(m) >= 2 && outnumbered(m, tg)) { follow(m); return; }
         tg = m.target; if (tg == null) { follow(m); return; }
         dist = tg.getLocation().distance(v.getLocation()); sees = sees(v, tg);
+        if (stallCheck(m, tg, dist, sees)) { follow(m); return; } // 2.0: it never stands frozen while someone's out of reach
 
         // ---- POT PvP: keep its buffs up (Strength, Speed, Fire Res... whatever it carries), debuff you, snowball you
         if (selfExtinguish(m)) { follow(m); return; }
@@ -1179,6 +1182,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         // ---- mending its armour from its XP (backs off to do it)
         if (mend(m, dist)) { follow(m); return; }
         // ---- reading them (the advanced bits)
+        if (bowWall(m, tg, dist, sees)) { follow(m); return; }
         if (dodge(m)) { follow(m); return; }
         if (read(m, tg, dist, sees, hp)) { follow(m); return; }
         // ---- they pillared up: it builds up after them (normal+)
@@ -1187,6 +1191,97 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         // ---- close: the fight
         if (m.t >= m.reactAt) melee(m, tg, dist, sees);
         follow(m);
+    }
+
+    /**
+     * 2.0 STALL WATCHDOG: it has a target out of reach and hasn't really moved (1.2 blocks) in 2 seconds, while it isn't
+     * meant to be still (boxed up, eating, drawing, mining, climbing). Each time it fires it tries something stronger:
+     * (1) throw the plan away and replan, hop at them; (2) out of a wall, or escape (pearl to them / mine toward them /
+     * pearl out); (3) a movement tech (wind hop, water climb, pearl), else vanilla's own pathfinder for 3 s.
+     */
+    private boolean stallCheck(Mimic m, LivingEntity tg, double dist, boolean sees) {
+        Vindicator v = m.brain;
+        Location now = v.getLocation();
+        boolean meantStill = m.covering || m.covered || m.busyNow() || m.digBlock != null || m.climbWater != null || m.flying || m.travelFly
+                || m.bombPhase > 0 || m.potRunUntil > m.t || dist < 3.2 && sees || !plugin.getConfig().getBoolean("mimic-player.stall-watchdog", true);
+        if (meantStill || m.stallFrom == null || m.stallFrom.getWorld() != now.getWorld() || m.stallFrom.distanceSquared(now) > 1.44) {
+            if (m.t - m.stallFired > 200) m.stallLevel = 0; // 10 s without getting stuck: starts from the gentle fix again
+            m.stallFrom = now.clone(); m.stallAt = m.t;
+            return false;
+        }
+        if (m.t - m.stallAt < 40) return false;
+        m.stallAt = m.t; m.stallFired = m.t;
+        m.stallLevel++;
+        m.path = null; m.pathAt = -100; m.navBest = 1e9; m.navProgressAt = m.t; m.detourUntil = 0; m.chaseStuck = 4; m.blockedTicks = 0;
+        Vector to = tg.getLocation().toVector().subtract(now.toVector()).setY(0);
+        if (to.lengthSquared() < 1e-4) to = new Vector(1, 0, 0);
+        to.normalize();
+        switch (m.stallLevel) {
+            case 1 -> { // a fresh plan and a hop: a lip / slab edge / a corner it was catching on
+                if (v.isOnGround() && safePath(v, to, 1.5)) Safe.vel(v, to.clone().multiply(0.3).setY(0.42));
+                navChase(m, tg);
+            }
+            case 2 -> {
+                if (inWall(v)) unwall(m);
+                else if (!escape(m, tg)) { m.navVanillaUntil = m.t + 60; navChase(m, tg); }
+            }
+            default -> {
+                m.stallLevel = 0;
+                if (!reachTech(m, tg)) { m.navVanillaUntil = m.t + 80; Emotes.q(() -> v.getPathfinder().moveTo(tg, 1.4)); }
+            }
+        }
+        if (!hitLog.isEmpty()) plugin.getLogger().info("[Mimic] " + m.name + " was stuck (level " + m.stallLevel + ") " + String.format("%.0f %.0f %.0f", now.getX(), now.getY(), now.getZ()));
+        return true;
+    }
+
+    /** Lava, a drop of 5+ or the void within 3 blocks of them, as a flat direction from them (cached half a second); null = none. */
+    Vector hazardDir(Mimic m, LivingEntity tg) {
+        if (m.t - m.pushAt < 10 && m.pushAt != 0) return m.pushDir;
+        m.pushAt = m.t; m.pushDir = null;
+        Location l = tg.getLocation();
+        double sx = 0, sz = 0; int n = 0;
+        for (double r : new double[]{1.6, 3.0}) for (int i = 0; i < 12; i++) {
+            double a = Math.PI * 2 * i / 12, cx = Math.cos(a), cz = Math.sin(a);
+            Block b = l.clone().add(cx * r, 0.01, cz * r).getBlock();
+            if (!l.getWorld().isChunkLoaded(b.getX() >> 4, b.getZ() >> 4)) continue;
+            if (!cellSafe(b) || voidColumn(l.getWorld(), b.getX(), b.getY(), b.getZ())) { sx += cx / r; sz += cz / r; n++; }
+        }
+        if (n == 0 || n > 18) return null; // nothing, or hazard all round (no side to push them to)
+        Vector d = new Vector(sx, 0, sz);
+        if (d.lengthSquared() < 1e-4) return null;
+        return m.pushDir = d.normalize();
+    }
+
+    /**
+     * BOW WALL (normal+): they're drawing a bow / crossbow at it from range and it has no shield up: two blocks between them
+     * (feet, then head), a player's quick cover, then it strafes out from behind it. The blocks go back after 5 s.
+     */
+    private boolean bowWall(Mimic m, LivingEntity tg, double dist, boolean sees) {
+        Vindicator v = m.brain;
+        if (tier(m) < 2 || m.blocks < 2 || !worldTechs() || m.t < m.wallReady || dist < 7 || dist > 40 || !sees || !v.isOnGround()) return false;
+        if (tier(m) >= 3 && hasShield(m) && m.shieldOffUntil <= m.t) return false; // it blocks with the shield instead
+        ItemStack using = null;
+        try { using = usingNow(tg); } catch (Throwable ignored) { }
+        boolean aiming = using != null && (using.getType() == Material.BOW || using.getType() == Material.CROSSBOW);
+        if (!aiming && !(offHand(tg).getType() == Material.CROSSBOW || mainHand(tg).getType() == Material.CROSSBOW) ) return false;
+        if (!aiming && random.nextDouble() > 0.02) return false; // a loaded crossbow pointed at it: now and then
+        Vector to = tg.getLocation().toVector().subtract(v.getLocation().toVector()).setY(0);
+        if (to.lengthSquared() < 1e-4) return false;
+        to.normalize();
+        Block feet = v.getLocation().clone().add(to.getX() * 1.5, 0.01, to.getZ() * 1.5).getBlock();
+        if (feet.equals(feetCell(v))) feet = feet.getRelative((int) Math.signum(Math.round(to.getX())), 0, (int) Math.signum(Math.round(to.getZ())));
+        Block head = feet.getRelative(0, 1, 0);
+        if (!openCell(feet) && !closedCell(feet) || !openCell(head) || occupied(head, v) || occupied(feet, v)) return false;
+        boolean any = false;
+        if (openCell(feet) && place(feet, m.gear.block, 100)) { m.blocks--; any = true; }
+        if (closedCell(feet) && place(head, m.gear.block, 100)) { m.blocks--; any = true; }
+        if (!any) return false;
+        m.wallReady = m.t + (tier(m) >= 4 ? 50 : 80);
+        hold(m, "block"); swing(m);
+        feet.getWorld().playSound(feet.getLocation(), Sound.BLOCK_STONE_PLACE, 1, 1);
+        m.strafeDir = random.nextBoolean() ? 1 : -1; m.strafeFlip = 25;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (m.body.isValid() && m.held.equals("block")) hold(m, "sword"); }, 5L);
+        return true;
     }
 
     private void busyTick(Mimic m, LivingEntity tg) {
@@ -2352,6 +2447,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         double reach = reachOf(m, tg);
         double ch = charge(m);
         boolean theyBlock = blocking(tg);
+        m.pushing = tier(m) >= 2 && !m.voidMe && hazardDir(m, tg) != null; // 2.0: lava / a ledge / the void behind them: knock them into it
         // their shield up: out with the axe
         if (theyBlock && dist < 4.5 && m.axeUntil < m.t && m.gear.axe != null) { m.axeUntil = m.t + 30; m.lastHit = Math.min(m.lastHit, m.t - 20); }
         // a player who shields a LOT (it remembers): the axe comes out first
@@ -2414,7 +2510,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
                     m.sweepHit = false;
                     return;
                 }
-                if (room && m.wtapUntil <= m.t && safePath(v, to0, 1.8) && random.nextDouble() < (critStyle ? Math.max(0.6, s.jumpCrit()) : s.jumpCrit() * 0.8)) {
+                if (room && !m.pushing && m.wtapUntil <= m.t && safePath(v, to0, 1.8) && random.nextDouble() < (critStyle ? Math.max(0.6, s.jumpCrit()) : s.jumpCrit() * 0.8)) {
                     // CRIT: jump now, hit on the way down (stays close so they're still in reach)
                     Safe.vel(v, to0.clone().multiply(0.12).setY(0.42));
                     return;
@@ -2471,8 +2567,25 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
                 m.baitReady = m.t + 60;
                 if (safePath(v, to, 1.5)) { walk(v, to.clone().multiply(0.15).setY(0.42), 3); return; }
             }
+            // AIM DODGE (hard+): strafes AWAY from where their crosshair is drifting, so they have to keep turning to track it
+            if (tier(m) >= 3 && m.strafeFlip > 6 && m.t % 8 == 0) {
+                Vector look = tg.getLocation().getDirection().setY(0);
+                Vector toMe = to.clone().multiply(-1);
+                double cross = look.getX() * toMe.getZ() - look.getZ() * toMe.getX(); // which side of their aim it's on
+                if (Math.abs(cross) > 0.08) { int away = cross > 0 ? -1 : 1; if (away != m.strafeDir) { m.strafeDir = away; m.strafeFlip = 14 + random.nextInt(14); } }
+            }
             if (!safeStep(v, new Vector(-to.getZ(), 0, to.getX()).multiply(m.strafeDir))) { m.strafeDir = -m.strafeDir; m.strafeFlip = 20; } // never strafes into lava / off a ledge
             Vector side = new Vector(-to.getZ(), 0, to.getX()).multiply(safeStep(v, new Vector(-to.getZ(), 0, to.getX()).multiply(m.strafeDir)) ? s.strafe() * m.strafeDir : 0);
+            // EDGE PUSH (normal+): circles round to the side AWAY from the lava / ledge / void beside them, so every sprint hit
+            // knocks them toward it
+            if (m.pushing && m.pushDir != null) {
+                Location spot = tg.getLocation().clone().subtract(m.pushDir.clone().multiply(2.7));
+                Vector toSpot = spot.toVector().subtract(v.getLocation().toVector()).setY(0);
+                if (toSpot.length() > 0.7) {
+                    Vector ds = toSpot.normalize();
+                    if (safeStep(v, ds) && cellSafe(spot.getBlock())) side = ds.multiply(Math.max(0.12, s.strafe() * 1.3));
+                }
+            }
             // SPACING: sit just outside their reach while our hit charges, step in the moment it's ready
             double keep = ch >= s.hitSelect() - 0.1 ? 2.5 : (m.rushUntil > m.t ? 2.5 : m.style.equals("sword") || m.style.startsWith("neth") || m.style.equals("diamond") || m.style.equals("pot") ? 3.35 : 2.8);
             Vector fw = to.clone().multiply(dist > keep + 0.3 ? (safeStep(v, to) ? 0.1 : 0) : dist < keep - 0.3 ? (safeStep(v, to.clone().multiply(-1)) ? -0.08 : 0) : 0);
@@ -3256,10 +3369,10 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         Vindicator v = m.brain;
         // every mimic shares a budget of nodes a tick: lots of them chasing at once never adds up to a lag spike
         if (budgetTick != clock) { budgetTick = clock; budgetUsed = 0; }
-        if (budgetUsed > cfg("path-budget-per-tick", 8000) && m.path != null) return; // keeps its old path a tick longer
+        if (budgetUsed > Balance.num(plugin, "mimic-player.path-budget-per-tick", 8000, 12000) && m.path != null) return; // keeps its old path a tick longer
         Block f = feetCell(v);
         MimicNav nav = new MimicNav(v.getWorld(), navRules(m));
-        MimicNav.Result r = nav.find(f.getX(), f.getY(), f.getZ(), goal.getX(), goal.getY(), goal.getZ(), goal.equals(m.stageGoal) && m.stageUntil > m.t ? 0.5 : 1.6, (int) cfg("path-nodes", 2500), (int) Math.min(96, range()));
+        MimicNav.Result r = nav.find(f.getX(), f.getY(), f.getZ(), goal.getX(), goal.getY(), goal.getZ(), goal.equals(m.stageGoal) && m.stageUntil > m.t ? 0.5 : 1.6, (int) Balance.num(plugin, "mimic-player.path-nodes", 2500, 4000), (int) Math.min(96, range()));
         budgetUsed += r.expanded;
         m.path = r.steps; m.pathIdx = 0; m.pathAt = m.t; m.pathGoal = goal; m.navReach = r.reached;
         m.navBest = 1e9; m.navProgressAt = m.t;
@@ -3319,7 +3432,10 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
             }
             return;
         }
-        if (m.path != null && (!m.navReach || m.stageUntil > m.t) && m.stageUntil <= m.t && (reachTech(m, tg) || farShot(m, tg))) return;
+        // no full way to them: a movement tech first; shooting / wind charges only once it's walked the partial path as close as
+        // it gets (2.0: it used to stand at the start of the path shooting forever = "stays still")
+        if (m.path != null && !m.navReach && m.stageUntil <= m.t
+                && (reachTech(m, tg) || (m.path.size() - m.pathIdx <= 2 || m.path.isEmpty()) && farShot(m, tg))) return;
         if (m.path == null || m.pathIdx >= m.path.size()) { // no step left (it's there, or there's no way at all): straight at them
             Vector to = tg.getLocation().toVector().subtract(v.getLocation().toVector()).setY(0);
             if (to.lengthSquared() > 1e-4) move(m, to.normalize(), chaseSpeed(m), false, false);
@@ -4220,52 +4336,107 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         return e.getBoundingBox().overlaps(new org.bukkit.util.BoundingBox(b.getX(), b.getY(), b.getZ(), b.getX() + 1, b.getY() + 1, b.getZ() + 1));
     }
 
-    /** COVER UP: plans the box (4 sides x 2 + a roof; the side facing them first). Needs the blocks for most of it. */
+    /** A cell a block can go in: air, or a plant / snow layer / anything replaceable (never a fluid). */
+    static boolean openCell(Block b) {
+        Material t = b.getType();
+        if (t.isAir()) return true;
+        if (t == Material.WATER || t == Material.LAVA || t == Material.BUBBLE_COLUMN) return false;
+        try { return b.isReplaceable(); } catch (RuntimeException | LinkageError e) { return !t.isSolid() && !t.isOccluding() && b.isPassable(); }
+    }
+
+    /** A cell that stops a player walking through (a wall of the box): solid and not an open door. */
+    static boolean closedCell(Block b) { return !openCell(b) && !b.isPassable(); }
+
+    /**
+     * COVER UP (2.0 overhaul): plans the WHOLE box the way a player builds one, so it never leaves a hole: it centres itself in
+     * its cell first (a block placed into its own hitbox used to push it out of the box), then for each side (theirs first) a
+     * support under the side cell if it's over a hole, the feet block, the head block; then a corner block at roof height on
+     * their side (a roof can only be placed against something beside it) and the roof. Grass / flowers / snow count as open
+     * (they used to be skipped = a gap anyone could walk through). Blocks a player is standing in are retried.
+     */
     private boolean startCover(Mimic m, LivingEntity tg) {
         Vindicator v = m.brain;
         if (!worldTechs() || !v.isOnGround()) return false;
         Block f = feetCell(v);
+        if (closedCell(f.getRelative(0, 1, 0))) return false; // no head room to stand boxed in
         Vector to = tg.getLocation().toVector().subtract(v.getLocation().toVector()).setY(0);
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         List<int[]> order = new ArrayList<>(List.of(dirs));
         order.sort(Comparator.comparingDouble(d -> -(d[0] * to.getX() + d[1] * to.getZ()))); // facing them first
         List<Block> plan = new ArrayList<>();
-        for (int[] d : order) for (int y = 0; y <= 1; y++) {
-            Block b = f.getRelative(d[0], y, d[1]);
-            if (b.getType().isAir() && !occupied(b, tg)) plan.add(b);
+        for (int[] d : order) {
+            Block s0 = f.getRelative(d[0], 0, d[1]), s1 = s0.getRelative(0, 1, 0), under = s0.getRelative(0, -1, 0);
+            if (openCell(s0) && openCell(under) && !supported(s0)) plan.add(under); // over a hole: a block under it first
+            if (openCell(s0)) plan.add(s0);
+            if (openCell(s1)) plan.add(s1);
         }
         Block roof = f.getRelative(0, 2, 0);
-        if (roof.getType().isAir()) plan.add(roof);
-        if (plan.isEmpty() || m.blocks < Math.max(3, plan.size() - 1)) return false;
-        m.coverPlan = plan; m.coverIdx = 0; m.coverPlaced.clear(); m.covering = true; m.covered = false;
+        if (openCell(roof)) {
+            int[] d = order.get(0);
+            Block corner = f.getRelative(d[0], 2, d[1]);
+            if (openCell(corner)) plan.add(corner); // what the roof is placed against
+            plan.add(roof);
+        }
+        if (plan.isEmpty()) return false;
+        if (m.blocks < plan.size() - 1) return false; // not enough for (almost) all of it: no half box
+        m.coverPlan = plan; m.coverIdx = 0; m.coverTicks = 0; m.coverPlaced.clear(); m.covering = true; m.covered = false; m.coverCell = f;
         m.coverReady = m.t + 300;
-        Safe.vel(v, new Vector((f.getX() + 0.5 - v.getLocation().getX()) * 0.5, v.getVelocity().getY(), (f.getZ() + 0.5 - v.getLocation().getZ()) * 0.5));
         hold(m, "block");
         return true;
     }
 
-    /** One tick in the box: places the next block (1 a tick godlike / hard, every 2 below), heals, opens up toward them once healed. */
+    /** One tick in the box: centres, then places the next block it can (1 a tick hard+, every 2 below), heals, opens up once healed. */
     private void coverTick(Mimic m, LivingEntity tg, double hp, boolean food) {
         Vindicator v = m.brain;
-        Safe.vel(v, new Vector(0, v.getVelocity().getY(), 0));
         if (m.covering) {
-            if (tier(m) < 3 && m.t % 2 == 1) return;
-            while (m.coverIdx < m.coverPlan.size()) {
-                Block b = m.coverPlan.get(m.coverIdx++);
-                if (m.blocks <= 0) break;
-                if (!b.getType().isAir() || tg != null && occupied(b, tg)) continue;
-                if (place(b, m.gear.block, 600)) { m.blocks--; m.coverPlaced.add(b); swing(m); b.getWorld().playSound(b.getLocation(), Sound.BLOCK_STONE_PLACE, 1, 1); return; }
+            m.coverTicks++;
+            Block c = m.coverCell != null ? m.coverCell : feetCell(v);
+            Location at = v.getLocation();
+            double dx = c.getX() + 0.5 - at.getX(), dz = c.getZ() + 0.5 - at.getZ();
+            if (Math.abs(dx) > 0.12 || Math.abs(dz) > 0.12) { // into the middle of its cell first: its hitbox clear of every wall
+                if (m.coverTicks > 6 || Math.hypot(dx, dz) > 1.4) {
+                    if (Math.hypot(dx, dz) > 1.4) { m.covering = false; m.coverPlan.clear(); hold(m, "sword"); return; } // knocked away: forget it
+                    v.teleport(new Location(v.getWorld(), c.getX() + 0.5, at.getY(), c.getZ() + 0.5, at.getYaw(), at.getPitch()));
+                    Safe.vel(v, new Vector(0, v.getVelocity().getY(), 0));
+                } else Safe.vel(v, new Vector(dx * 0.45, v.getVelocity().getY(), dz * 0.45));
+                return;
             }
-            m.covering = false; m.covered = true; m.coverUntil = m.t + 240;
-            hold(m, "sword");
+            Safe.vel(v, new Vector(0, v.getVelocity().getY(), 0));
+            if (tier(m) < 3 && m.t % 2 == 1) return;
+            boolean open = false;
+            for (Block b : m.coverPlan) {
+                if (!openCell(b)) continue; // done (by it or already there)
+                open = true;
+                if (m.blocks <= 0) break;
+                if (occupied(b, v) || tg != null && occupied(b, tg) || bodyIn(b)) continue; // someone's in it: next one, back to it later
+                if (place(b, m.gear.block, 600)) {
+                    m.blocks--; m.coverPlaced.add(b); swing(m);
+                    b.getWorld().playSound(b.getLocation(), Sound.BLOCK_STONE_PLACE, 1, 1);
+                    return;
+                }
+            }
+            // all closed, out of blocks, or what's left can't go in for a while (a body in the way): sealed as far as it gets
+            if (!open || m.blocks <= 0 || m.coverTicks > 12 + m.coverPlan.size() * 3) { m.covering = false; m.covered = true; m.coverUntil = m.t + 240; hold(m, "sword"); }
             return;
         }
+        Safe.vel(v, new Vector(0, v.getVelocity().getY(), 0));
         // broken into (one of its walls gone with them right there): out, fight
         boolean breached = false;
-        for (Block b : m.coverPlaced) if (b.getType().isAir()) breached = true;
+        for (Block b : m.coverPlaced) if (openCell(b)) breached = true;
+        if (breached && m.blocks > 0 && tier(m) >= 3 && hp < 0.6 && tg != null && reachOf(m, tg) > 2.2) { // hard+: patches the hole if they aren't in it
+            for (Block b : m.coverPlaced) if (openCell(b) && !occupied(b, tg) && !occupied(b, v) && place(b, m.gear.block, 600)) { m.blocks--; swing(m); b.getWorld().playSound(b.getLocation(), Sound.BLOCK_STONE_PLACE, 1, 1); return; }
+        }
         if (breached || hp >= 0.8 || m.t > m.coverUntil || !food && m.pots == 0 && hp > 0.5) { openCover(m, tg); return; }
         if (food && hp < 0.8) { eat(m); return; } // eats behind its walls
         if (m.pots > 0) drink(m);
+    }
+
+    /** Any living thing's hitbox in this cell (a mob wandering into the box). */
+    boolean bodyIn(Block b) {
+        try { for (Entity e : b.getWorld().getNearbyEntities(new org.bukkit.util.BoundingBox(b.getX(), b.getY(), b.getZ(), b.getX() + 1, b.getY() + 1, b.getZ() + 1)))
+            if (e instanceof LivingEntity le && !le.isInvisible() && !byBody.containsKey(e.getUniqueId()) && !(e instanceof ArmorStand)) return true; }
+        catch (RuntimeException ignored) { }
+        return false;
     }
 
     /** Opens up: the blocks on their side (feet + head) go, the rest stay to be put back on their own. */
@@ -4273,7 +4444,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         m.covered = false; m.covering = false;
         Location at = m.brain.getLocation();
         for (Block b : m.coverPlaced) {
-            if (b.getY() > at.getBlockY() + 1) continue; // the roof stays
+            if (b.getY() > at.getBlockY() + 1 || b.getY() < at.getBlockY()) continue; // the roof and the supports stay
             Vector to = tg != null ? tg.getLocation().toVector().subtract(at.toVector()).setY(0) : new Vector();
             Vector bd = new Vector(b.getX() + 0.5 - at.getX(), 0, b.getZ() + 0.5 - at.getZ());
             if (to.lengthSquared() < 1e-4 || bd.dot(to) > 0.3) {
@@ -4447,6 +4618,14 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
                     Safe.vel(v, nv); return;
                 }
             }
+            // 2.0: nothing clear. A one-block step right ahead with head room = it jumps it (strafing / spacing never
+            // passed stepUp, so a single block froze it); else it stops, and after a second of that it hops toward where it
+            // wanted to go (the stall watchdog takes over if that fails too)
+            Block ahead = v.getLocation().clone().add(dir.getX() * 0.75, 0.01, dir.getZ() * 0.75).getBlock();
+            if (blocks(ahead) && !blocks(ahead.getRelative(0, 1, 0)) && !blocks(ahead.getRelative(0, 2, 0)) && !roof && !HAZARD.contains(ahead.getRelative(0, 1, 0).getType())) {
+                Safe.vel(v, jumpVel(m, new Vector(dir.getX() * 0.18, 0, dir.getZ() * 0.18), dir, false)); m.blockedTicks = 0; return;
+            }
+            if (++m.blockedTicks > 20 && safeStep(v, dir)) { m.blockedTicks = 0; Safe.vel(v, new Vector(dir.getX() * 0.2, 0.42, dir.getZ() * 0.2)); return; }
             Safe.vel(v, new Vector(0, cur.getY(), 0));
         } else airStrafe(m, cur, dir, sp);
     }
@@ -5039,7 +5218,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         // a bucket can also go on top of its own water column / the ground under it (a waterfall a player pours from the ledge)
         boolean ok = supported(b) || liquid && (temp.containsKey(b.getRelative(0, -1, 0)) || b.getRelative(0, -1, 0).getType().isSolid()
                 || b.getRelative(0, -1, 0).equals(pourOver));
-        if (!worldTechs() || !(b.getType().isAir()) || !ok) return false;
+        if (!worldTechs() || !(liquid ? b.getType().isAir() : openCell(b)) || !ok) return false; // 2.0: blocks also go into grass / flowers like a player's
         TempBlock mined = temp.get(b);
         if (mined != null) { // a cell it mined itself: builds into it; it still turns back into what was really there
             if (mined.placed != Material.AIR) return false;

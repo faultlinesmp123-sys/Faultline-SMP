@@ -4865,6 +4865,22 @@ Notes:
   and goes too, mimics never carry one (`Gear.mace` / `breachMace` nulled on capture and load). Don't bring maces back unless asked.
   BEDROCK COMBAT (`Kind.FROST`): attack speed +8 (was +4), air crits x1.4 (was 1.25), the free sprint knockback on EVERY hit
   (`sprint-hit-every` 1, was 2); `tuned` reads the old defaults as the new ones.
+- **Mimic overhaul: never frozen, a full box, smarter fights (Items, same 2.0.0)**: STALL WATCHDOG (`MimicPlayer.stallCheck`,
+  `mimic-player.stall-watchdog` true): a target out of reach (not within 3.2 in sight) and it hasn't moved 1.2 blocks in 2 s while
+  it isn't meant to be still (boxed, eating / drawing, mining, climbing, flying, pot run) = level 1 throw the plan away + replan +
+  a hop at them, level 2 out of a wall or `escape` (pearl to them / mine toward them / pearl out) else vanilla's pathfinder 3 s,
+  level 3 a movement tech (`reachTech`) else vanilla's pathfinder 4 s; levels reset after 10 s unstuck (`/mimicplayer debug` logs
+  each). `move()`: nothing clear = jumps a single block right ahead (strafing / spacing never passed stepUp), and after a second
+  blocked hops where it wanted to go. `navChase` walks a PARTIAL path to its end before `farShot` (it stood at the start shooting).
+  Walker `path-nodes` 4000 / `path-budget-per-tick` 12000 (old 2500 / 8000 read as new). COVER UP rebuilt (`startCover`,
+  `coverTick`): it CENTRES in its cell first (teleports after 6 ticks; a block placed into its own hitbox pushed it out of the box),
+  plans each side (theirs first): a support under the side cell over a hole, feet, head; then a CORNER at roof height on their side
+  and the ROOF (the roof had nothing to be placed against = always missing); grass / flowers / snow count as open (`openCell`;
+  `place()` now builds into replaceable cells, never fluids); cells a body stands in are retried (`bodyIn`), sealed after
+  12 + 3 x plan ticks; hard+ patches a breached wall when they aren't in it. FIGHT: EDGE PUSH (normal+, `hazardDir`: lava / a 5+
+  drop / the void within 3 of them, cached 10 ticks): circles to the side away from it and uses sprint hits (no crit jumps) so every
+  hit knocks them toward it; AIM DODGE (hard+): strafes away from where their crosshair drifts; BOW WALL (normal+, `bowWall`):
+  they draw a bow / crossbow at it from 7-40 with no shield up = feet + head blocks between them (5 s), then strafes out.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

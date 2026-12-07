@@ -26,6 +26,8 @@ import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
@@ -81,7 +83,7 @@ final class FarlandsNight implements Listener {
 
     static final class Watcher {
         final List<Display> parts = new ArrayList<>();
-        Location at; int born, stare;
+        Location at; int born, stare, unseen, scare;
     }
 
     FarlandsNight(FaultlineItems plugin, Farlands far) {
@@ -453,6 +455,53 @@ final class FarlandsNight implements Listener {
     }
 
     // ================================================================= watchers
+    // 2.0 OVERHAUL (owner): a gaunt figure in a long black coat, arms hanging to its knees with long pale fingers, black hair
+    // hanging round a raw, cracked face: two huge hollow eyes with red pin-prick pupils, a mouth that gapes down past its chin.
+    // It stands on a far wall top watching you, and creeps closer whenever you look away. GO TO IT (or stare at it too long) and it
+    // is suddenly right in front of your face: the music cuts out, the screen flickers dark and light, the sounds come, ~4 s,
+    // then it's gone and everything is back to normal. Only the player it watches can see it (Bedrock: black dust + the scare).
+
+    /** Players having the scare right now (Farlands.hushed: their music stays off). */
+    static final Set<UUID> SCARED = new HashSet<>();
+    private static final float WS = 1.1f;                          // the figure's scale (~4 blocks tall)
+    /** {material, x, y, z, sx, sy, sz, light}: each part's bottom middle (x, z) and bottom (y), facing +z (toward the player). */
+    private static final Object[][] FIGURE = {
+            // legs, feet
+            {Material.BLACK_CONCRETE, -0.11, 0.0, 0.0, 0.11, 1.2, 0.12, 0}, {Material.BLACK_CONCRETE, 0.11, 0.0, 0.0, 0.11, 1.2, 0.12, 0},
+            {Material.BLACK_CONCRETE, -0.11, 0.0, 0.06, 0.13, 0.08, 0.24, 0}, {Material.BLACK_CONCRETE, 0.11, 0.0, 0.06, 0.13, 0.08, 0.24, 0},
+            // the coat: skirt, torn strips, body, hunched shoulders
+            {Material.BLACK_WOOL, 0.0, 0.5, 0.0, 0.58, 0.8, 0.32, 0},
+            {Material.BLACK_WOOL, -0.22, 0.25, 0.02, 0.1, 0.3, 0.28, 0}, {Material.BLACK_WOOL, 0.19, 0.32, 0.0, 0.12, 0.25, 0.3, 0}, {Material.BLACK_WOOL, 0.02, 0.38, 0.12, 0.14, 0.15, 0.08, 0},
+            {Material.BLACK_WOOL, 0.0, 1.25, 0.0, 0.52, 1.3, 0.3, 0},
+            {Material.BLACK_WOOL, 0.0, 2.45, 0.04, 0.76, 0.16, 0.34, 0},
+            {Material.BLACK_CONCRETE, 0.0, 2.55, 0.08, 0.12, 0.25, 0.12, 0},
+            // the head: hair round it, the face plate, cracks
+            {Material.BLACK_WOOL, 0.0, 2.72, 0.02, 0.5, 0.62, 0.44, 0},
+            {Material.PINK_TERRACOTTA, 0.0, 2.74, 0.24, 0.42, 0.56, 0.04, 4},
+            {Material.RED_TERRACOTTA, -0.05, 3.2, 0.265, 0.2, 0.03, 0.01, 3}, {Material.RED_TERRACOTTA, 0.08, 3.05, 0.265, 0.025, 0.16, 0.01, 3},
+            {Material.RED_TERRACOTTA, -0.17, 2.82, 0.265, 0.025, 0.12, 0.01, 3},
+            // the eyes: dark red rims, huge black hollows, red pin-pricks that glow
+            {Material.RED_TERRACOTTA, -0.11, 2.95, 0.264, 0.19, 0.23, 0.01, 2}, {Material.RED_TERRACOTTA, 0.11, 2.95, 0.264, 0.19, 0.23, 0.01, 2},
+            {Material.BLACK_CONCRETE, -0.11, 2.97, 0.27, 0.15, 0.19, 0.02, 0}, {Material.BLACK_CONCRETE, 0.11, 2.97, 0.27, 0.15, 0.19, 0.02, 0},
+            {Material.REDSTONE_BLOCK, -0.11, 3.05, 0.283, 0.035, 0.035, 0.01, 15}, {Material.REDSTONE_BLOCK, 0.11, 3.05, 0.283, 0.035, 0.035, 0.01, 15},
+            // the mouth: a gape down past the chin onto the chest, raw edges, a few teeth
+            {Material.NETHER_WART_BLOCK, 0.0, 2.2, 0.268, 0.14, 0.7, 0.015, 2},
+            {Material.BLACK_CONCRETE, 0.0, 2.24, 0.276, 0.09, 0.62, 0.02, 0},
+            {Material.WHITE_CONCRETE, -0.035, 2.78, 0.288, 0.02, 0.05, 0.01, 3}, {Material.WHITE_CONCRETE, 0.03, 2.7, 0.288, 0.02, 0.05, 0.01, 3}, {Material.WHITE_CONCRETE, -0.03, 2.4, 0.288, 0.02, 0.05, 0.01, 3},
+            // hair hanging down the sides, the back and over the face
+            {Material.BLACK_WOOL, -0.27, 2.2, 0.05, 0.05, 0.9, 0.05, 0}, {Material.BLACK_WOOL, 0.27, 2.1, 0.0, 0.05, 1.0, 0.05, 0},
+            {Material.BLACK_WOOL, 0.0, 2.0, -0.18, 0.46, 0.85, 0.08, 0},
+            {Material.BLACK_WOOL, -0.2, 2.35, 0.28, 0.04, 0.6, 0.03, 0}, {Material.BLACK_WOOL, 0.17, 2.5, 0.28, 0.035, 0.45, 0.03, 0},
+            // arms hanging to the knees, pale hands, long fingers
+            {Material.BLACK_WOOL, -0.37, 1.55, 0.04, 0.1, 0.95, 0.1, 0}, {Material.BLACK_WOOL, 0.37, 1.55, 0.04, 0.1, 0.95, 0.1, 0},
+            {Material.BLACK_CONCRETE, -0.39, 0.55, 0.08, 0.08, 1.0, 0.08, 0}, {Material.BLACK_CONCRETE, 0.39, 0.55, 0.08, 0.08, 1.0, 0.08, 0},
+            {Material.PINK_TERRACOTTA, -0.39, 0.3, 0.08, 0.09, 0.25, 0.07, 2}, {Material.PINK_TERRACOTTA, 0.39, 0.3, 0.08, 0.09, 0.25, 0.07, 2},
+            {Material.WHITE_TERRACOTTA, -0.36, 0.0, 0.07, 0.025, 0.32, 0.025, 2}, {Material.WHITE_TERRACOTTA, -0.41, 0.02, 0.1, 0.025, 0.3, 0.025, 2}, {Material.WHITE_TERRACOTTA, -0.43, 0.06, 0.04, 0.025, 0.26, 0.025, 2},
+            {Material.WHITE_TERRACOTTA, 0.36, 0.0, 0.07, 0.025, 0.32, 0.025, 2}, {Material.WHITE_TERRACOTTA, 0.41, 0.02, 0.1, 0.025, 0.3, 0.025, 2}, {Material.WHITE_TERRACOTTA, 0.43, 0.06, 0.04, 0.025, 0.26, 0.025, 2},
+    };
+    private static final String[] SCARE_SOUNDS = {"minecraft:entity.warden.heartbeat", "minecraft:ambient.cave", "minecraft:entity.ghast.scream", "minecraft:entity.enderman.stare",
+            "minecraft:block.sculk_shrieker.shriek", "minecraft:ambient.soul_sand_valley.mood", "minecraft:entity.warden.nearby_closest", "minecraft:entity.phantom.ambient",
+            "minecraft:entity.zombie_villager.converted", "minecraft:block.portal.ambient"};
 
     void watcherTick() {
         if (!flag("watchers.enabled")) { for (UUID id : new ArrayList<>(watchers.keySet())) vanish(id, false); return; }
@@ -460,16 +509,21 @@ final class FarlandsNight implements Listener {
             UUID id = p.getUniqueId();
             Watcher w = watchers.get(id);
             if (w != null) {
-                if (!p.isOnline() || !far.inCached(p) || p.getWorld() != w.at.getWorld()) { vanish(id, false); continue; }
+                if (!p.isOnline() || p.getWorld() != w.at.getWorld() || w.scare == 0 && !far.inCached(p)) { vanish(id, false); continue; }
+                if (w.scare > 0) { scareTick(p, w); continue; }
                 Location eye = p.getEyeLocation();
-                Vector to = w.at.clone().add(0, 2.4, 0).toVector().subtract(eye.toVector());
+                Vector to = w.at.clone().add(0, 3.1 * WS, 0).toVector().subtract(eye.toVector());
                 double d = to.length();
                 face(w, p);
-                if (d < cfg("watchers.vanish-distance", 24)) { vanish(id, true); continue; }
-                if (d > 1e-3 && to.normalize().dot(eye.getDirection()) > Math.cos(Math.toRadians(cfg("watchers.stare-degrees", 7)))) {
-                    if (++w.stare >= 6) { vanish(id, true); continue; }   // ~0.5 s of looking straight at it
-                } else w.stare = 0;
-                if (tick - w.born > cfg("watchers.seconds", 60) * 20) vanish(id, false);
+                boolean looking = d > 1e-3 && to.clone().normalize().dot(eye.getDirection()) > Math.cos(Math.toRadians(cfg("watchers.stare-degrees", 7)));
+                boolean inView = d > 1e-3 && to.clone().normalize().dot(eye.getDirection()) > Math.cos(Math.toRadians(45));
+                if (d < cfg("watchers.trigger-distance", 16)) { startScare(p, w); continue; }      // you went to it
+                if (looking) { if (++w.stare >= cfg("watchers.stare-ticks", 15)) { startScare(p, w); continue; } }      // ~1.5 s staring at it
+                else w.stare = 0;
+                // it comes closer while you aren't looking
+                if (inView) w.unseen = 0;
+                else if (++w.unseen >= 60 && d > 26) { w.unseen = 0; creep(p, w); }
+                if (tick - w.born > cfg("watchers.seconds", 90) * 20) vanish(id, false);
                 else if (Edition.bedrock(p) && tick % 4 == 0) bedrockShape(p, w);
                 continue;
             }
@@ -506,13 +560,7 @@ final class FarlandsNight implements Listener {
         if (at == null) return null;
         Watcher w = new Watcher();
         w.at = at; w.born = tick;
-        // body: a thin black column; head; two long arms; two pin-prick eyes. ~3.4 blocks tall, 0.35 wide.
-        part(w, p, Material.BLACK_CONCRETE, 0, 0, 0, 0.32f, 2.5f, 0.22f, 0);
-        part(w, p, Material.BLACK_CONCRETE, 0, 2.5, 0, 0.42f, 0.5f, 0.38f, 0);
-        part(w, p, Material.BLACK_CONCRETE, -0.27, 0.55, 0, 0.1f, 2.0f, 0.1f, 0);
-        part(w, p, Material.BLACK_CONCRETE, 0.27, 0.55, 0, 0.1f, 2.0f, 0.1f, 0);
-        part(w, p, Material.WHITE_CONCRETE, -0.09, 2.75, -0.2, 0.06f, 0.05f, 0.02f, 15);
-        part(w, p, Material.WHITE_CONCRETE, 0.09, 2.75, -0.2, 0.06f, 0.05f, 0.02f, 15);
+        for (Object[] f : FIGURE) part(w, p, (Material) f[0], (double) f[1], (double) f[2], (double) f[3], ((Double) f[4]).floatValue(), ((Double) f[5]).floatValue(), ((Double) f[6]).floatValue(), (int) f[7]);
         face(w, p);
         watchers.put(p.getUniqueId(), w);
         return w;
@@ -527,10 +575,10 @@ final class FarlandsNight implements Listener {
             bd.addScoreboardTag(WATCHER);
             bd.addScoreboardTag("faultline_no_bedrock_fx");
             bd.setBlock(m.createBlockData());
-            bd.setTransformation(new Transformation(new Vector3f((float) x - sx / 2, (float) y, (float) z - sz / 2), new Quaternionf(), new Vector3f(sx, sy, sz), new Quaternionf()));
+            bd.setTransformation(new Transformation(new Vector3f(((float) x - sx / 2) * WS, (float) y * WS, ((float) z - sz / 2) * WS), new Quaternionf(), new Vector3f(sx * WS, sy * WS, sz * WS), new Quaternionf()));
             bd.setViewRange(4f);
-            if (light > 0) bd.setBrightness(new Display.Brightness(light, light));
-            else bd.setBrightness(new Display.Brightness(0, 0));
+            bd.setTeleportDuration(0);
+            bd.setBrightness(new Display.Brightness(light, light));
         });
         viewer.showEntity(plugin, d);
         w.parts.add(d);
@@ -542,8 +590,70 @@ final class FarlandsNight implements Listener {
         for (Display d : w.parts) if (d.isValid() && Math.abs(((d.getLocation().getYaw() - yaw) % 360 + 540) % 360 - 180) > 2) d.setRotation(yaw, 0);
     }
 
-    void bedrockShape(Player p, Watcher w) {   // Bedrock can't see displays: a thin black dust figure for them
-        for (double y = 0; y < 3.0; y += 0.25) p.spawnParticle(Particle.DUST, w.at.clone().add(0, y, 0), 1, 0.05, 0, 0.05, 0, new Particle.DustOptions(Color.BLACK, 1.2f));
+    /** Moves the whole figure (parts keep their offsets). */
+    private void moveTo(Watcher w, Location to) {
+        w.at = to.clone();
+        Location base = to.clone(); base.setYaw(0); base.setPitch(0);
+        for (Display d : w.parts) if (d.isValid()) { float yaw = d.getLocation().getYaw(); Location l = base.clone(); l.setYaw(yaw); d.teleport(l); }
+    }
+
+    /** While you look away it steps closer: a third of the way, onto open ground. */
+    private void creep(Player p, Watcher w) {
+        Location l = p.getLocation();
+        Vector dir = l.toVector().subtract(w.at.toVector()).setY(0);
+        double d = dir.length();
+        if (d < 1) return;
+        Vector step = dir.normalize().multiply(Math.min(d / 3, d - 22));
+        World wd = w.at.getWorld();
+        int x = (int) Math.floor(w.at.getX() + step.getX()), z = (int) Math.floor(w.at.getZ() + step.getZ());
+        if (!wd.isChunkLoaded(x >> 4, z >> 4)) return;
+        int y = wd.getHighestBlockYAt(x, z);
+        Block top = wd.getBlockAt(x, y, z);
+        if (top.isLiquid() || top.getType().name().contains("LEAVES")) return;
+        moveTo(w, new Location(wd, x + 0.5, y + 1, z + 0.5));
+        face(w, p);
+    }
+
+    /** THE SCARE: it is right in front of your face, the music stops, the screen flickers, ~4 s, then it's gone. */
+    private void startScare(Player p, Watcher w) {
+        w.scare = 1;
+        SCARED.add(p.getUniqueId());
+        p.stopSound(SoundCategory.MUSIC);
+        p.stopAllSounds();
+        closeUp(p, w, 2.0);
+        p.playSound(p.getLocation(), "minecraft:entity.warden.roar", SoundCategory.HOSTILE, 0.9f, 0.5f);
+        p.playSound(p.getLocation(), "minecraft:entity.elder_guardian.curse", SoundCategory.HOSTILE, 0.8f, 0.6f);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 100, 0, true, false, false));
+    }
+    private void closeUp(Player p, Watcher w, double dist) {
+        Location eye = p.getEyeLocation();
+        Vector dir = eye.getDirection().setY(0);
+        if (dir.lengthSquared() < 1e-6) dir = new Vector(0, 0, 1);
+        dir.normalize();
+        Location at = eye.clone().add(dir.multiply(dist)).subtract(0, 3.05 * WS, 0);
+        moveTo(w, at);
+        face(w, p);
+    }
+    private void scareTick(Player p, Watcher w) {
+        w.scare += 2;                                                  // (watcherTick runs every 2 ticks)
+        int t = w.scare;
+        // the screen flickers: dark, light, dark...
+        boolean dark = (t / 4) % 2 == 0 || random.nextInt(4) == 0;
+        if (dark) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 6, 0, true, false, false));
+        else p.removePotionEffect(PotionEffectType.BLINDNESS);
+        p.setPlayerTime(dark ? 18000 : 6000, false);
+        // it jitters: nearer, further, a little to the side
+        closeUp(p, w, 1.3 + random.nextDouble() * 1.4);
+        if (random.nextInt(3) == 0) { Location l = w.at.clone().add((random.nextDouble() - 0.5) * 0.6, 0, (random.nextDouble() - 0.5) * 0.6); moveTo(w, l); face(w, p); }
+        if (t % 6 == 0) p.playSound(p.getLocation(), SCARE_SOUNDS[random.nextInt(SCARE_SOUNDS.length)], SoundCategory.HOSTILE, 0.7f + random.nextFloat() * 0.5f, 0.4f + random.nextFloat() * 0.5f);
+        if (Edition.bedrock(p)) bedrockShape(p, w);
+        for (String k : Farlands.VANILLA_MUSIC) p.stopSound(k, SoundCategory.MUSIC);
+        if (t >= cfg("watchers.scare-ticks", 80)) vanish(p.getUniqueId(), true);
+    }
+
+    void bedrockShape(Player p, Watcher w) {   // Bedrock can't see displays: a black dust figure with a red-eyed face for them
+        for (double y = 0; y < 3.4 * WS; y += 0.22) p.spawnParticle(Particle.DUST, w.at.clone().add(0, y, 0), 1, 0.07, 0, 0.07, 0, new Particle.DustOptions(Color.BLACK, 1.4f));
+        p.spawnParticle(Particle.DUST, w.at.clone().add(0, 3.15 * WS, 0), 3, 0.08, 0.02, 0.08, 0, new Particle.DustOptions(Color.RED, 0.8f));
     }
 
     void vanish(UUID viewer, boolean seen) {
@@ -551,13 +661,21 @@ final class FarlandsNight implements Listener {
         if (w == null) return;
         for (Display d : w.parts) if (d.isValid()) d.remove();
         Player p = Bukkit.getPlayer(viewer);
+        boolean scared = SCARED.remove(viewer);
+        if (p != null && scared) {                                     // everything back to normal
+            p.removePotionEffect(PotionEffectType.BLINDNESS);
+            PotionEffect dk = p.getPotionEffect(PotionEffectType.DARKNESS);
+            if (dk != null && dk.isAmbient() && dk.getDuration() <= 100) p.removePotionEffect(PotionEffectType.DARKNESS);
+            p.resetPlayerTime();
+            far.musicReset(viewer);
+        }
         if (p == null || !seen) return;
         p.spawnParticle(Particle.LARGE_SMOKE, w.at.clone().add(0, 1.6, 0), 20, 0.2, 1.0, 0.2, 0.01);
         p.playSound(w.at, "minecraft:entity.enderman.teleport", SoundCategory.AMBIENT, 0.4f, 0.4f);
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index stat " + p.getName() + " watchers 1");
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index discover " + p.getName() + " farlands_watcher");
         if (random.nextDouble() < cfg("watchers.return-chance", 0.15))   // ...and sometimes it's behind you a moment later
-            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline() && far.inCached(p) && !watchers.containsKey(viewer)) spawnWatcher(p, true); }, 60L);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline() && far.inCached(p) && !watchers.containsKey(viewer)) spawnWatcher(p, true); }, 200L);
     }
 
     boolean hasWatcher(Player p) { return watchers.containsKey(p.getUniqueId()); }

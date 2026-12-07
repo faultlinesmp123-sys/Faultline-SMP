@@ -808,7 +808,7 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
         return true;
     }
 
-    boolean hushed(Player p) { return hushes.containsKey(p.getUniqueId()) || (plugin.farlandsDread != null && plugin.farlandsDread.still(p)); }
+    boolean hushed(Player p) { return hushes.containsKey(p.getUniqueId()) || FarlandsNight.SCARED.contains(p.getUniqueId()) || (plugin.farlandsDread != null && plugin.farlandsDread.still(p)); }
 
     // the Echo Storm (FarlandsDread): every Echo out there wakes and hunts
     private int echoStormUntil;

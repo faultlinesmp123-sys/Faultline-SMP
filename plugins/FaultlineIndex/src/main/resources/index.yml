@@ -1646,8 +1646,8 @@ entries:
      how: "The Rim Trader, Elite Captains (10%) and the Farlands' vaults.",
      does: "Right-click in the Farlands: the rain turns to BLOOD for 8 minutes. Monsters out there get 50% more health and 30% more damage, and their drops, XP and the Farlands' chest loot are doubled."}
   - {chapter: enemies, id: farlands_watcher, name: "Watcher", icon: revenant, detect-tag: faultline_watcher,
-     where: "The Farlands: a tall thin black figure standing still on a far wall top. Only you can see the one watching you.",
-     does: "It just watches. Look straight at it, or get close, and it's gone. Sometimes it's behind you a moment later.",
+     where: "The Farlands: a gaunt figure in a long black coat on a far wall top, arms hanging to its knees, a raw cracked face. Only you can see the one watching you.",
+     does: "It watches, and comes closer whenever you look away. Go to it, or stare too long, and it is right in front of your face: the music stops, the screen flickers, then it's gone.",
      drops: ["Nothing|100%"]}
   - {chapter: enemies, name: "Wall Crawler", icon: queen_spider, detect-tag: faultline_wall_crawler,
      where: "The Farlands: clinging high on the walls, and 30% of the spiders out there.",

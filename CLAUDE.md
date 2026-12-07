@@ -4935,6 +4935,16 @@ Notes:
   no neighbour is lower), Missing Texture checker cubes floated (now half sunk in the ground), Debug Fields blocks floated 3 up (now on
   the ground), the "ghost blocks" in Missing Chunks holes removed. What still floats is on purpose: the Missing Chunks' floating
   chunks and FarGen's floating chunks over the walls. Seeds 12345 + 777 clean otherwise.
+- **The Watcher overhaul (Items, Index text; same 2.0.0)**: `FarlandsNight.FIGURE` = ~45 block-display parts (front = +z: the
+  old one had its eyes on the BACK of its head), scale `WS` 1.1 (~4 tall): a long black coat with torn strips, hunched shoulders,
+  arms hanging to the knees with pale hands and long fingers, black hair round and over a raw cracked face (pink terracotta),
+  huge black hollow eyes in red rims with glowing red pin-prick pupils, a mouth gaping down past the chin. It creeps a third of
+  the way closer every 3 s you don't have it in view (`creep`, never inside 22). Within `watchers.trigger-distance` 16, or
+  staring at it `stare-ticks` 15 (1.5 s) = THE SCARE (`startScare` / `scareTick`, `scare-ticks` 80): music stopped
+  (`FarlandsNight.SCARED` makes `Farlands.hushed` true), a roar + elder guardian curse, Darkness, then it jitters 1.3-2.7 blocks in
+  front of your face while the screen flickers (Blindness on / off + player time night / day) with random creepy sounds; then it's
+  gone and everything goes back (effects of ours removed, player time reset, `musicReset`). Index stat / discover as before;
+  15% it's back behind you 10 s later. Bedrock: a dust figure with red eyes + the same scare. Preview: scratch `wr.py`.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

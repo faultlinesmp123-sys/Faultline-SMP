@@ -4945,6 +4945,20 @@ Notes:
   front of your face while the screen flickers (Blindness on / off + player time night / day) with random creepy sounds; then it's
   gone and everything goes back (effects of ours removed, player time reset, `musicReset`). Index stat / discover as before;
   15% it's back behind you 10 s later. Bedrock: a dust figure with red eyes + the same scare. Preview: scratch `wr.py`.
+- **Watcher v3 (textured model), the portal plaza, rebuild limit (Items, World, FaultlineSMP.zip; same 2.0.0)**: the block-display
+  Watcher "looked AI". `tools/watcher_models.py <pack> --preview tools/previews` = 4 item models `faultline:watcher/body|head|arm_l|arm_r`,
+  each round its own joint at model (8, 8, 8), front = south, hand-shaded textures (`textures/item/watcher/`: a raw bruised face with
+  two uneven sockets and red pin-pricks, blood runs, branching cracks, nose slits, torn lip with teeth; a hanging jaw gaping down over
+  the chest; cloth with folds and a hem torn into strips (alpha); lank hair plates; long pale fingers with dark nails). FarlandsNight
+  draws them as ItemDisplays at scale 2 (`RIG`, 1 px = 1/8 block, ~3.6 tall) with left rotation rotY(PI) (item displays draw turned
+  round), the head on `W_NECK`, the arms on `W_SHOULDER` (keep in step with JOINTS); the head twitches (`twitch`, roll) now and then and
+  jerks all through the scare. Used only once `packHas("assets/faultline/items/watcher/body.json")` (main's pack has it), else the old
+  block-display FIGURE. Preview `tools/previews/watcher_model.png`. THE PLAZA round the Overworld Modern Portal (`ModernPortal.surround`,
+  r `PLAZA` 56, ModernPortal.VERSION 3 redoes it; Broken.height keeps 64 round it flat): grass, paths out from both stairs (polished
+  deepslate with magma every 4, quartz edges, lantern posts every 6), crying obsidian + amethyst; the broken (south) side: missing-texture
+  squares, debug blocks, chunk-border glass, whole chunks gone 12 deep to bedrock (never under a path or an obelisk); four obelisks
+  (3x3 quartz shafts with magma inlay, tip + end rod), the south two in checker with their tips slipped a block. FarRebuild's
+  `skip-inhabited-minutes` default 240 (30 skipped the chunks round the portal the owner tested in).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

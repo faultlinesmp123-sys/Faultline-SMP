@@ -60,7 +60,7 @@ final class ModernPortal implements Listener {
     static final int NX = 214, NZ = 90 - MID, PAD_TOP = 40, NY = PAD_TOP - 4;      // its steps stand ON the land (top block at PAD_TOP)
     // the Overworld copy, in world coordinates (the Missing Chunks, atan2(z, x) = 54 degrees, Chebyshev 6000)
     static final int OX = 4337, OZ = 5965, OY = Broken.FLOOR - 4;
-    static final int VERSION = 2;
+    static final int VERSION = 3;
     static final int CLEAR = 128;                         // the Farlands are rebuilt as Missing Chunks this far round the Overworld copy
     static final int ZONE = 450;                          // no other portal reaches the Nether within this far of the prison
 
@@ -241,6 +241,82 @@ final class ModernPortal implements Listener {
         if (queued.add(k)) todo.add(k);
     }
 
+    // ---- the plaza round the Overworld copy: grass, paths out from both flights of stairs with lantern posts, four obelisks in the
+    //      portal's colours, crying obsidian and amethyst in the grass; on its BROKEN (south) side the ground breaks like the
+    //      portal: missing-texture squares, debug blocks, chunk borders drawn in glass, whole chunks gone to the bedrock, and its two
+    //      obelisks in checker, their tops slipped a block sideways. Nothing floats.
+
+    static final int PLAZA = 56;
+    private static final int[][] OBELISKS = {{-26, -22}, {26, -22}, {-26, 24}, {26, 24}};       // from the middle (x, z); the last two are on the broken side
+    private BlockData bdc(String s) { return bd(s); }
+    private void put(World w, int x, int y, int z, BlockData d) { Block b = w.getBlockAt(x, y, z); if (!b.getBlockData().matches(d)) b.setBlockData(d, false); }
+
+    private void surround(World w, int x, int z) {
+        double cx = OX + SX / 2.0, cz = OZ + SZ / 2.0, dx = x - cx, dz = z - cz, r = Math.hypot(dx, dz);
+        if (r > PLAZA) return;
+        int g = Broken.FLOOR, pz = OZ + MID;
+        boolean inBox = x >= OX && x < OX + SX && z >= OZ && z < OZ + SZ;
+        boolean south = z > pz + 2 + 3 * Math.sin(x / 9.0);
+        long h = WorldGen.hash(0x5EEDL, x, z, 21);
+        boolean path = Math.abs(z - pz) <= 2 && !inBox, edge = Math.abs(z - pz) == 2;
+        // a missing chunk: gone to the bedrock, its sides showing the layers (never by the portal or under a path)
+        int ccx = Math.floorDiv(x, 16), ccz = Math.floorDiv(z, 16);
+        double cd = Math.hypot((ccx << 4) + 8 - cx, (ccz << 4) + 8 - cz);
+        boolean nearObelisk = false;
+        for (int[] o : OBELISKS) { int ox = (int) Math.round(cx) + o[0], oz = (int) Math.round(cz) + o[1]; if (ox >= (ccx << 4) - 4 && ox <= (ccx << 4) + 19 && oz >= (ccz << 4) - 4 && oz <= (ccz << 4) + 19) nearObelisk = true; }
+        if (south && cd > 34 && !nearObelisk && (WorldGen.hash(0x6013L, ccx, ccz, 22) & 3) == 0 && Math.abs(z - pz) > 6 && Math.abs((ccz << 4) + 8 - pz) > 14) {
+            for (int y = g; y > g - 12; y--) put(w, x, y, z, AIR);
+            put(w, x, g - 12, z, bdc("minecraft:bedrock"));
+            return;
+        }
+        if (inBox) { put(w, x, g, z, bdc("minecraft:grass_block")); put(w, x, g - 1, z, bdc("minecraft:dirt")); }      // under the portal's base
+        if (!inBox) {
+            BlockData top = bdc("minecraft:grass_block");
+            if (path) top = bdc(edge ? "minecraft:quartz_block" : (Math.floorMod(x, 4) == 0 ? "minecraft:magma_block" : "minecraft:polished_deepslate"));
+            else if (south) {
+                long c = WorldGen.hash(0x7E5L, Math.floorDiv(x, 4), Math.floorDiv(z, 4), 23);
+                if ((c & 7) == 0) top = bdc(((x + z) & 1) == 0 ? "minecraft:magenta_concrete" : "minecraft:black_concrete");        // missing texture
+                else if ((c & 31) == 1 && Broken.DEBUG_BLOCKS.length > 0) top = Broken.DEBUG_BLOCKS[(int) Math.floorMod(h, Broken.DEBUG_BLOCKS.length)];
+                else if ((Math.floorMod(x, 16) == 0 || Math.floorMod(z, 16) == 0) && (h & 1) == 0) top = bdc("minecraft:light_blue_stained_glass");      // F3 + G
+            } else if ((h & 255) == 3) top = bdc("minecraft:crying_obsidian");
+            put(w, x, g, z, top);
+            put(w, x, g - 1, z, bdc("minecraft:dirt")); put(w, x, g - 2, z, bdc("minecraft:dirt"));
+            for (int y = g + 1; y <= g + 3; y++) put(w, x, y, z, AIR);
+            if (!path && top.getMaterial() == Material.GRASS_BLOCK) {
+                if ((h & 15) == 4) put(w, x, g + 1, z, bdc("minecraft:short_grass"));
+                else if ((h & 511) == 5) put(w, x, g + 1, z, bdc("minecraft:amethyst_cluster[facing=up]"));
+            } else if (top.getMaterial() == Material.CRYING_OBSIDIAN && (h & 256) != 0) put(w, x, g + 1, z, bdc("minecraft:amethyst_cluster[facing=up]"));
+            // lantern posts down both sides of the paths
+            if (Math.abs(z - pz) == 3 && Math.floorMod(x - OX, 6) == 0) {
+                put(w, x, g, z, bdc("minecraft:polished_deepslate"));
+                put(w, x, g + 1, z, bdc("minecraft:polished_deepslate_wall[up=true]")); put(w, x, g + 2, z, bdc("minecraft:polished_deepslate_wall[up=true]"));
+                put(w, x, g + 3, z, bdc(south ? "minecraft:soul_lantern" : "minecraft:lantern"));
+            }
+        }
+        // the obelisks: a 3x3 quartz shaft with magma inlay, a 1x1 tip and an end rod; the broken side's in checker, their tips slipped
+        for (int i = 0; i < OBELISKS.length; i++) {
+            int ox = (int) Math.round(cx) + OBELISKS[i][0], oz = (int) Math.round(cz) + OBELISKS[i][1];
+            boolean broke = i >= 2;
+            int sx = broke ? (i == 2 ? 1 : -1) : 0;                        // the tip's slip
+            int ax = x - ox, az = z - oz;
+            if (Math.abs(ax) <= 2 && Math.abs(az) <= 2) {
+                boolean base = Math.abs(ax) <= 2 && Math.abs(az) <= 2;
+                if (base) { put(w, x, g + 1, z, bdc("minecraft:polished_deepslate")); }
+                if (Math.abs(ax) <= 1 && Math.abs(az) <= 1)
+                    for (int y = g + 2; y <= g + 12; y++) {
+                        boolean inlay = (ax == 0 || az == 0) && !(ax == 0 && az == 0) && y % 3 == 0;
+                        String m = inlay ? "minecraft:magma_block" : (y == g + 2 || y == g + 12) ? "minecraft:polished_deepslate" : "minecraft:quartz_block";
+                        if (broke && y > g + 6 && ((x + y + z) & 1) == 0 && (WorldGen.hash(0xB0CL, x, y, z) & 1) == 0) m = ((x + y + z) & 2) == 0 ? "minecraft:magenta_concrete" : "minecraft:black_concrete";
+                        put(w, x, y, z, bdc(m));
+                    }
+            }
+            if (ax == sx && az == 0) {                                     // the tip (above the middle, or a block over on the broken side)
+                for (int y = g + 13; y <= g + 16; y++) put(w, x, y, z, bdc(broke && y == g + 15 ? "minecraft:magenta_concrete" : "minecraft:quartz_block"));
+                put(w, x, g + 17, z, bdc("minecraft:end_rod[facing=up]"));
+            }
+        }
+    }
+
     /** A few chunks a tick (25 ms). */
     private void work() {
         World w = over();
@@ -262,6 +338,7 @@ final class ModernPortal implements Listener {
                 && far.computeIfAbsent(((long) x << 32) | (z & 0xFFFFFFFFL), kk -> t.column(x, z).farlands >= 0.5);
         Redraw.chunk(w, ch.getX(), ch.getZ(), keep, b -> { if (plugin.life != null) try { plugin.life.fillOne(t, b.getState(false)); } catch (Throwable ignored) { } });
         if (plugin.life != null) plugin.life.fixFarlandsBiome(ch, true);
+        for (int x = bx; x < bx + 16; x++) for (int z = bz; z < bz + 16; z++) surround(w, x, z);
         if (!(bx + 15 < OX || bx > OX + SX - 1 || bz + 15 < OZ || bz > OZ + SZ - 1))
             for (int x = Math.max(OX, bx); x <= Math.min(OX + SX - 1, bx + 15); x++) for (int z = Math.max(OZ, bz); z <= Math.min(OZ + SZ - 1, bz + 15); z++)
                 for (int sy = 5; sy < SY; sy++) {

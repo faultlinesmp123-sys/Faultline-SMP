@@ -84,7 +84,7 @@ final class FarRebuild implements Listener {
     }
 
     private void rebuild(World w, Chunk ch) {
-        long lived = ch.getInhabitedTime(), limit = plugin.getConfig().getLong("farlands.rebuild.skip-inhabited-minutes", 30) * 60 * 20;
+        long lived = ch.getInhabitedTime(), limit = plugin.getConfig().getLong("farlands.rebuild.skip-inhabited-minutes", 240) * 60 * 20;
         var pdc = ch.getPersistentDataContainer();
         if (limit > 0 && lived > limit) { pdc.set(key, PersistentDataType.INTEGER, VERSION); return; }      // someone's base: left as it is
         Terrain t = plugin.gen.terrain(w);

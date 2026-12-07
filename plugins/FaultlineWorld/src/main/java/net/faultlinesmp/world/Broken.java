@@ -104,7 +104,7 @@ final class Broken {
     static int height(Kind k, int x, int z) {
         switch (k) {
             case MISSING_CHUNKS -> {
-                if (nearPortal(x, z, 30)) return FLOOR;                    // the Modern Portal's ground: whole and flat
+                if (nearPortal(x, z, 64)) return FLOOR;                    // the Modern Portal's ground: whole and flat
                 int cx = Math.floorDiv(x, 16), cz = Math.floorDiv(z, 16);
                 long h = hash(0x4D155L, cx, cz, 1);
                 int roll = (int) (h & 31);
@@ -211,7 +211,7 @@ final class Broken {
 
     // ---- 1. missing chunks
     static void missingChunks(Canvas cv, int x, int z, int top) {
-        if (nearPortal(x, z, 30)) return;
+        if (nearPortal(x, z, 64)) return;
         int cx = Math.floorDiv(x, 16), cz = Math.floorDiv(z, 16), lx = Math.floorMod(x, 16), lz = Math.floorMod(z, 16);
         long h = hash(0x4D155L, cx, cz, 1);
         int roll = (int) (h & 31);

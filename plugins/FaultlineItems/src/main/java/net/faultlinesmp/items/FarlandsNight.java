@@ -84,6 +84,8 @@ final class FarlandsNight implements Listener {
     static final class Watcher {
         final List<Display> parts = new ArrayList<>();
         Location at; int born, stare, unseen, scare;
+        ItemDisplay head;                                   // the textured rig's head (null = the block-display figure)
+        float tilt;
     }
 
     FarlandsNight(FaultlineItems plugin, Farlands far) {
@@ -523,6 +525,8 @@ final class FarlandsNight implements Listener {
                 // it comes closer while you aren't looking
                 if (inView) w.unseen = 0;
                 else if (++w.unseen >= 60 && d > 26) { w.unseen = 0; creep(p, w); }
+                if (w.tilt != 0 && random.nextInt(10) == 0) twitch(w, 0f);
+                else if (w.tilt == 0 && random.nextInt(60) == 0) twitch(w, (random.nextBoolean() ? 1 : -1) * (0.35f + random.nextFloat() * 0.35f));
                 if (tick - w.born > cfg("watchers.seconds", 90) * 20) vanish(id, false);
                 else if (Edition.bedrock(p) && tick % 4 == 0) bedrockShape(p, w);
                 continue;
@@ -560,10 +564,51 @@ final class FarlandsNight implements Listener {
         if (at == null) return null;
         Watcher w = new Watcher();
         w.at = at; w.born = tick;
-        for (Object[] f : FIGURE) part(w, p, (Material) f[0], (double) f[1], (double) f[2], (double) f[3], ((Double) f[4]).floatValue(), ((Double) f[5]).floatValue(), ((Double) f[6]).floatValue(), (int) f[7]);
+        if (Boolean.TRUE.equals(plugin.packHas("assets/faultline/items/watcher/body.json"))) {      // the textured, jointed model (tools/watcher_models.py)
+            rigPart(w, p, "body", 0, 0, 0);
+            w.head = rigPart(w, p, "head", W_NECK[0], W_NECK[1], W_NECK[2]);
+            rigPart(w, p, "arm_l", W_SHOULDER[0], W_SHOULDER[1], W_SHOULDER[2]);
+            rigPart(w, p, "arm_r", -W_SHOULDER[0], W_SHOULDER[1], W_SHOULDER[2]);
+        } else
+            for (Object[] f : FIGURE) part(w, p, (Material) f[0], (double) f[1], (double) f[2], (double) f[3], ((Double) f[4]).floatValue(), ((Double) f[5]).floatValue(), ((Double) f[6]).floatValue(), (int) f[7]);
         face(w, p);
         watchers.put(p.getUniqueId(), w);
         return w;
+    }
+
+    /** Joints of the textured model in model px (tools/watcher_models.py JOINTS); drawn at scale 2 = 1 px is 1/8 block. */
+    static final double[] W_NECK = {0.0, 22.0, 0.6}, W_SHOULDER = {3.0, 20.6, 0.4};
+    private static final float RIG = 2f;
+    private ItemDisplay rigPart(Watcher w, Player viewer, String name, double jx, double jy, double jz) {
+        Location base = w.at.clone(); base.setYaw(0); base.setPitch(0);
+        ItemStack it = new ItemStack(Material.PAPER);
+        ItemMeta m = it.getItemMeta(); m.setItemModel(new NamespacedKey("faultline", "watcher/" + name)); it.setItemMeta(m);
+        float k = RIG / 16f;
+        ItemDisplay d = base.getWorld().spawn(base, ItemDisplay.class, x -> {
+            x.setVisibleByDefault(false);
+            x.setPersistent(false);
+            x.addScoreboardTag(WATCHER);
+            x.addScoreboardTag("faultline_no_bedrock_fx");
+            x.setItemStack(it);
+            x.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            x.setTransformation(new Transformation(new Vector3f((float) jx * k, (float) jy * k, (float) jz * k), new Quaternionf().rotateY((float) Math.PI), new Vector3f(RIG, RIG, RIG), new Quaternionf()));
+            x.setViewRange(4f);
+            x.setTeleportDuration(0);
+            x.setInterpolationDuration(3);
+            x.setBrightness(new Display.Brightness(3, 3));
+        });
+        viewer.showEntity(plugin, d);
+        w.parts.add(d);
+        return d;
+    }
+    /** The head jerks to one side and back (the rig only). */
+    private void twitch(Watcher w, float roll) {
+        if (w.head == null || !w.head.isValid() || Math.abs(roll - w.tilt) < 0.01f) return;
+        w.tilt = roll;
+        float k = RIG / 16f;
+        w.head.setInterpolationDelay(0);
+        w.head.setTransformation(new Transformation(new Vector3f((float) W_NECK[0] * k, (float) W_NECK[1] * k, (float) W_NECK[2] * k),
+                new Quaternionf().rotateY((float) Math.PI).rotateZ(roll).rotateX(roll * 0.3f), new Vector3f(RIG, RIG, RIG), new Quaternionf()));
     }
 
     private void part(Watcher w, Player viewer, Material m, double x, double y, double z, float sx, float sy, float sz, int light) {
@@ -644,6 +689,7 @@ final class FarlandsNight implements Listener {
         p.setPlayerTime(dark ? 18000 : 6000, false);
         // it jitters: nearer, further, a little to the side
         closeUp(p, w, 1.3 + random.nextDouble() * 1.4);
+        twitch(w, (random.nextFloat() - 0.5f) * 1.4f);
         if (random.nextInt(3) == 0) { Location l = w.at.clone().add((random.nextDouble() - 0.5) * 0.6, 0, (random.nextDouble() - 0.5) * 0.6); moveTo(w, l); face(w, p); }
         if (t % 6 == 0) p.playSound(p.getLocation(), SCARE_SOUNDS[random.nextInt(SCARE_SOUNDS.length)], SoundCategory.HOSTILE, 0.7f + random.nextFloat() * 0.5f, 0.4f + random.nextFloat() * 0.5f);
         if (Edition.bedrock(p)) bedrockShape(p, w);

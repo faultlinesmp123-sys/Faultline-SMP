@@ -4970,6 +4970,11 @@ Notes:
   block palette on smooth-stone plinths, HITBOXES (wireframe cubes of chain, `chain(axis)` = iron_chain on 26.x else chain), the
   axis gizmo (red x / blue z / lime y from a white origin) over a coordinate grid, the light overlay (red / lime carpet, torches)
   with a missing-model cube. Audit clean (`Audit <seed> broken`). FarRebuild.VERSION 2 = old chunks redrawn once more for this.
+- **Music no longer cut "out of nowhere" (Bosses; same 2.0.0)**: `FaultlineBosses.hearingBossMusic` counted anyone who had heard a
+  boss's music for as long as that boss was alive ANYWHERE in their world, so after one fight every track (Farlands, Dark Ocean,
+  Infernal, vanilla) was stopped every 2 s (`quietVanilla`) and the plugins' own music waited. `heardMusic` now records where they
+  heard it (MUSIC_HEARD = kind, world, x, z) and it only counts within `bosses.music-hearing-radius` 250 of that spot; walking off
+  drops it and stops that boss's own track (`faultline:<kind>.music`, Jacob's music1/2, RECORDS).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

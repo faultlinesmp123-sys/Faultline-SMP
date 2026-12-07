@@ -6966,7 +6966,8 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     /** Who was last given which boss's music, and in which world (every boss's music start calls heardMusic). */
     static final Map<UUID, String[]> MUSIC_HEARD = new java.util.concurrent.ConcurrentHashMap<>();
 
-    static void heardMusic(Player p, String kind) { MUSIC_HEARD.put(p.getUniqueId(), new String[]{kind, p.getWorld().getName()}); }
+    /** (kind, world, x, z of where they heard it: the fight) */
+    static void heardMusic(Player p, String kind) { MUSIC_HEARD.put(p.getUniqueId(), new String[]{kind, p.getWorld().getName(), String.valueOf(p.getLocation().getBlockX()), String.valueOf(p.getLocation().getBlockZ())}); }
 
     /**
      * True while this player hears a boss's music: a wild/deep boss that has them as a listener, or any other boss
@@ -7009,8 +7010,21 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (Wild.KINDS.contains(h[0])) { MUSIC_HEARD.remove(id, h); return false; } // wild/deep bosses: their listener list (above) is the truth
         Player p = Bukkit.getPlayer(id);
         boolean live;
-        try { live = p != null && p.getWorld().getName().equals(h[1]) && pl.bossAlive(h[0]); } catch (RuntimeException e) { live = false; }
-        if (!live) MUSIC_HEARD.remove(id, h);
+        // AUDIT (owner: "the music ends out of nowhere"): it counted as long as that boss was alive ANYWHERE in the world, so after one
+        // fight every track (the Farlands', the Dark Ocean's, vanilla's) was cut every 2 s until the boss was gone. Now only near the
+        // fight: within bosses.music-hearing-radius (250) of where they heard it; walking off drops it and stops the boss's track.
+        double r = pl.getConfig().getDouble("bosses.music-hearing-radius", 250);
+        try {
+            live = p != null && p.getWorld().getName().equals(h[1]) && pl.bossAlive(h[0])
+                    && (h.length < 4 || Math.hypot(p.getLocation().getX() - Double.parseDouble(h[2]), p.getLocation().getZ() - Double.parseDouble(h[3])) <= r);
+        } catch (RuntimeException e) { live = false; }
+        if (!live) {
+            MUSIC_HEARD.remove(id, h);
+            if (p != null) {
+                if (h[0].equals("jacob")) { p.stopSound("faultline:jacob.music1", SoundCategory.RECORDS); p.stopSound("faultline:jacob.music2", SoundCategory.RECORDS); }
+                else p.stopSound("faultline:" + (h[0].equals("frostmaw") || h[0].equals("magmaw") ? "dune" : h[0]) + ".music", SoundCategory.RECORDS);
+            }
+        }
         return live;
     }
 

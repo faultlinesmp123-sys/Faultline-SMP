@@ -4959,6 +4959,17 @@ Notes:
   squares, debug blocks, chunk-border glass, whole chunks gone 12 deep to bedrock (never under a path or an obelisk); four obelisks
   (3x3 quartz shafts with magma inlay, tip + end rod), the south two in checker with their tips slipped a block. FarRebuild's
   `skip-inhabited-minutes` default 240 (30 skipped the chunks round the portal the owner tested in).
+- **Watcher animation + Smear / Debug Fields detail (Items, World; same 2.0.0)**: `FarlandsNight.animate` (every 2 ticks, the textured rig;
+  transformations with interpolation 2): uneven breathing (body y-scale, joints ride it), arms swaying out of time, the head hanging
+  forward and lolling; looked at = the head cocks hard to one side and shivers; a creep step or a random moment = the head snaps over
+  (`twitch` sets `tilt`); THE SCARE = both arms up reaching for your face, trembling, the head jerking. Rotation signs (after the
+  rotY(PI) flip, model front +z): rotateX(-a) swings a hanging arm forward, rotateX(+a) tips the head forward. `Broken.smear`: a crack
+  22 deep to bedrock at half the seams; per row and seam (`rh`) a tree dragged into a long log with leaves along it, a village wall
+  stretched into a ribbon with a window line, a motion-blur ghost (the row's block, then a trail of tinted -> clear glass fading
+  lower), a fence dragged long. `Broken.debug`: 64-block fields with light-grey border lines, each a different debug screen: the
+  block palette on smooth-stone plinths, HITBOXES (wireframe cubes of chain, `chain(axis)` = iron_chain on 26.x else chain), the
+  axis gizmo (red x / blue z / lime y from a white origin) over a coordinate grid, the light overlay (red / lime carpet, torches)
+  with a missing-model cube. Audit clean (`Audit <seed> broken`). FarRebuild.VERSION 2 = old chunks redrawn once more for this.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

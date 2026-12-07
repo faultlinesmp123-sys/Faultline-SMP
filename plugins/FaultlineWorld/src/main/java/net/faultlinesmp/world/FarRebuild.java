@@ -28,7 +28,7 @@ import java.util.Set;
  * {@code farlands.rebuild.enabled} (true), {@code ms-per-tick} (20).
  */
 final class FarRebuild implements Listener {
-    static final int VERSION = 1;
+    static final int VERSION = 2;            // 2: the Smear and the Debug Fields got their details
     private final FaultlineWorld plugin;
     private final NamespacedKey key;
     private final ArrayDeque<Long> todo = new ArrayDeque<>();

@@ -84,8 +84,8 @@ final class FarlandsNight implements Listener {
     static final class Watcher {
         final List<Display> parts = new ArrayList<>();
         Location at; int born, stare, unseen, scare;
-        ItemDisplay head;                                   // the textured rig's head (null = the block-display figure)
-        float tilt;
+        ItemDisplay head, body, armL, armR;                 // the textured rig (head null = the block-display figure)
+        float tilt;                                         // the head's roll it's heading for (a twitch sets it)
     }
 
     FarlandsNight(FaultlineItems plugin, Farlands far) {
@@ -525,8 +525,8 @@ final class FarlandsNight implements Listener {
                 // it comes closer while you aren't looking
                 if (inView) w.unseen = 0;
                 else if (++w.unseen >= 60 && d > 26) { w.unseen = 0; creep(p, w); }
-                if (w.tilt != 0 && random.nextInt(10) == 0) twitch(w, 0f);
-                else if (w.tilt == 0 && random.nextInt(60) == 0) twitch(w, (random.nextBoolean() ? 1 : -1) * (0.35f + random.nextFloat() * 0.35f));
+                if (random.nextInt(70) == 0) twitch(w, (random.nextBoolean() ? 1 : -1) * (0.2f + random.nextFloat() * 0.45f));     // now and then the head snaps over
+                animate(w, looking || w.stare > 0);
                 if (tick - w.born > cfg("watchers.seconds", 90) * 20) vanish(id, false);
                 else if (Edition.bedrock(p) && tick % 4 == 0) bedrockShape(p, w);
                 continue;
@@ -565,10 +565,10 @@ final class FarlandsNight implements Listener {
         Watcher w = new Watcher();
         w.at = at; w.born = tick;
         if (Boolean.TRUE.equals(plugin.packHas("assets/faultline/items/watcher/body.json"))) {      // the textured, jointed model (tools/watcher_models.py)
-            rigPart(w, p, "body", 0, 0, 0);
+            w.body = rigPart(w, p, "body", 0, 0, 0);
             w.head = rigPart(w, p, "head", W_NECK[0], W_NECK[1], W_NECK[2]);
-            rigPart(w, p, "arm_l", W_SHOULDER[0], W_SHOULDER[1], W_SHOULDER[2]);
-            rigPart(w, p, "arm_r", -W_SHOULDER[0], W_SHOULDER[1], W_SHOULDER[2]);
+            w.armL = rigPart(w, p, "arm_l", W_SHOULDER[0], W_SHOULDER[1], W_SHOULDER[2]);
+            w.armR = rigPart(w, p, "arm_r", -W_SHOULDER[0], W_SHOULDER[1], W_SHOULDER[2]);
         } else
             for (Object[] f : FIGURE) part(w, p, (Material) f[0], (double) f[1], (double) f[2], (double) f[3], ((Double) f[4]).floatValue(), ((Double) f[5]).floatValue(), ((Double) f[6]).floatValue(), (int) f[7]);
         face(w, p);
@@ -601,14 +601,38 @@ final class FarlandsNight implements Listener {
         w.parts.add(d);
         return d;
     }
-    /** The head jerks to one side and back (the rig only). */
-    private void twitch(Watcher w, float roll) {
-        if (w.head == null || !w.head.isValid() || Math.abs(roll - w.tilt) < 0.01f) return;
-        w.tilt = roll;
-        float k = RIG / 16f;
-        w.head.setInterpolationDelay(0);
-        w.head.setTransformation(new Transformation(new Vector3f((float) W_NECK[0] * k, (float) W_NECK[1] * k, (float) W_NECK[2] * k),
-                new Quaternionf().rotateY((float) Math.PI).rotateZ(roll).rotateX(roll * 0.3f), new Vector3f(RIG, RIG, RIG), new Quaternionf()));
+    /** A twitch: the head snaps to a new roll (the animation eases everything else). */
+    private void twitch(Watcher w, float roll) { w.tilt = roll; }
+
+    /** THE ANIMATION (the rig, every 2 ticks): it breathes (slow, uneven, the chest rising), its long arms sway a little out of time
+     *  with each other, its head lolls slowly; looked at, the head cocks over to one side and stays there, shivering; while it creeps
+     *  closer its head snaps about; in the scare its arms come up, reaching for your face, trembling, the head jerking hard. */
+    private void animate(Watcher w, boolean looked) {
+        if (w.head == null) return;
+        float t = (tick - w.born) / 20f, k = RIG / 16f;
+        boolean scare = w.scare > 0;
+        float breathe = (float) (0.018 * Math.sin(t * 1.1) + 0.008 * Math.sin(t * 2.7));
+        Quaternionf flip = new Quaternionf().rotateY((float) Math.PI);
+        pose(w.body, 0, 0, 0, new Quaternionf(flip), new Vector3f(RIG, RIG * (1 + breathe), RIG));
+        // arms: a slow sway, or reaching forward in the scare (model front = +z: a negative x-roll swings the arm forward)
+        for (int s = -1; s <= 1; s += 2) {
+            ItemDisplay arm = s > 0 ? w.armL : w.armR;
+            float sway = (float) (0.07 * Math.sin(t * 0.9 + (s > 0 ? 0 : 1.9)) + 0.03 * Math.sin(t * 2.3 + s));
+            float reach = scare ? -1.35f + (random.nextFloat() - 0.5f) * 0.18f : sway;
+            float out = scare ? 0.12f * s : 0.04f * s + (float) (0.02 * Math.sin(t * 0.7 + s));
+            pose(arm, s * W_SHOULDER[0] * k, W_SHOULDER[1] * k * (1 + breathe), W_SHOULDER[2] * k, new Quaternionf(flip).rotateX(reach).rotateZ(out), new Vector3f(RIG, RIG, RIG));
+        }
+        float roll = w.tilt + (float) (0.10 * Math.sin(t * 0.45));
+        if (looked && !scare) roll = 0.75f * (w.tilt >= 0 ? 1 : -1) + (random.nextFloat() - 0.5f) * 0.06f;            // it cocks its head at you
+        if (scare) roll = (random.nextFloat() - 0.5f) * 1.6f;
+        float nod = scare ? (random.nextFloat() - 0.5f) * 0.8f : (float) (0.12 + 0.06 * Math.sin(t * 0.3));          // its head hangs forward
+        pose(w.head, W_NECK[0] * k, W_NECK[1] * k * (1 + breathe), W_NECK[2] * k, new Quaternionf(flip).rotateX(nod).rotateZ(roll), new Vector3f(RIG, RIG, RIG));
+    }
+    private static void pose(ItemDisplay d, double x, double y, double z, Quaternionf rot, Vector3f scale) {
+        if (d == null || !d.isValid()) return;
+        d.setInterpolationDelay(0);
+        d.setInterpolationDuration(2);
+        d.setTransformation(new Transformation(new Vector3f((float) x, (float) y, (float) z), rot, scale, new Quaternionf()));
     }
 
     private void part(Watcher w, Player viewer, Material m, double x, double y, double z, float sx, float sy, float sz, int light) {
@@ -657,6 +681,7 @@ final class FarlandsNight implements Listener {
         if (top.isLiquid() || top.getType().name().contains("LEAVES")) return;
         moveTo(w, new Location(wd, x + 0.5, y + 1, z + 0.5));
         face(w, p);
+        twitch(w, (random.nextBoolean() ? 1 : -1) * 0.6f);
     }
 
     /** THE SCARE: it is right in front of your face, the music stops, the screen flickers, ~4 s, then it's gone. */
@@ -689,7 +714,7 @@ final class FarlandsNight implements Listener {
         p.setPlayerTime(dark ? 18000 : 6000, false);
         // it jitters: nearer, further, a little to the side
         closeUp(p, w, 1.3 + random.nextDouble() * 1.4);
-        twitch(w, (random.nextFloat() - 0.5f) * 1.4f);
+        animate(w, true);
         if (random.nextInt(3) == 0) { Location l = w.at.clone().add((random.nextDouble() - 0.5) * 0.6, 0, (random.nextDouble() - 0.5) * 0.6); moveTo(w, l); face(w, p); }
         if (t % 6 == 0) p.playSound(p.getLocation(), SCARE_SOUNDS[random.nextInt(SCARE_SOUNDS.length)], SoundCategory.HOSTILE, 0.7f + random.nextFloat() * 0.5f, 0.4f + random.nextFloat() * 0.5f);
         if (Edition.bedrock(p)) bedrockShape(p, w);

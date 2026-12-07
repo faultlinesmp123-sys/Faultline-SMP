@@ -298,15 +298,42 @@ final class Broken {
     }
 
     // ---- 3. the smear
+    // The land dragged along x: each z row one streak of one block for a whole seam, sheer steps at the seams. Over it, everything that
+    // stood here was dragged too: trees pulled into long logs under a line of leaves, walls of a village stretched into ribbons with
+    // windows in a row, motion-blur ghosts (a column and its trail of fading glass), and at each seam a crack down into the dark.
     static void smear(Canvas cv, int x, int z, int top) {
-        int seam = Math.floorDiv(x, SMEAR_SEAM);
-        // each z row is one streak of one block, the length of the seam (stretched texture)
+        int seam = Math.floorDiv(x, SMEAR_SEAM), sx = Math.floorMod(x, SMEAR_SEAM);
         long h = hash(0x5EA4L, seam, z, 5);
         BlockData m = bd(SMEAR_STREAKS[(int) Math.floorMod(h, SMEAR_STREAKS.length)]);
         BlockData m2 = bd(SMEAR_STREAKS[(int) Math.floorMod(h >>> 20, SMEAR_STREAKS.length)]);
         for (int y = top - 5; y <= top; y++) cv.set(x, y, z, y >= top - 1 ? m : m2);
-        // the seam itself: a sheer step with a line of bedrock
-        if (Math.floorMod(x, SMEAR_SEAM) == 0) cv.set(x, top, z, bd("minecraft:bedrock"));
+        // the seam: a crack down into the dark, bedrock at its bottom, its lip in bedrock
+        if (sx <= 1) {
+            if ((hash(0x5CAL, seam, Math.floorDiv(z, 24), 30) & 1) == 0) { for (int y = top; y > top - 22; y--) cv.set(x, y, z, bd("minecraft:air")); cv.set(x, top - 22, z, bd("minecraft:bedrock")); }
+            else cv.set(x, top, z, bd("minecraft:bedrock"));
+            return;
+        }
+        if (sx == 2 || sx == SMEAR_SEAM - 1) return;
+        // what stood in this row: decided per row (z) and per seam, drawn along x
+        long rh = hash(0x5EB5L, seam, z, 31);
+        int kind = (int) (rh & 15), from = 6 + (int) ((rh >>> 8) % 60), len = 20 + (int) ((rh >>> 16) % 90);
+        boolean on = sx >= from && sx < from + len;
+        if (on && kind == 0) {                                              // a tree dragged out: a log the length of it, leaves along its top
+            String wood = ((rh >>> 30) & 1) == 0 ? "oak" : "spruce";
+            int ht = 3 + (int) ((rh >>> 32) % 3);
+            for (int y = top + 1; y <= top + ht; y++) cv.set(x, y, z, bd(y == top + ht ? "minecraft:" + wood + "_log[axis=x]" : "minecraft:" + wood + "_wood"));
+            cv.set(x, top + ht + 1, z, bd("minecraft:" + wood + "_leaves[persistent=true]"));
+            if (((x * 7 + z) & 3) != 0) cv.set(x, top + ht + 2, z, bd("minecraft:" + wood + "_leaves[persistent=true]"));
+        } else if (on && kind == 1) {                                       // a wall stretched into a ribbon, windows in a row
+            for (int y = top + 1; y <= top + 4; y++) cv.set(x, y, z, bd(y == top + 3 && (sx % 4) != 0 ? "minecraft:glass" : y == top + 4 ? "minecraft:oak_planks" : "minecraft:cobblestone"));
+        } else if (kind == 2 && sx >= from && sx < from + 14) {             // a motion blur: the thing, then its trail fading out
+            int d = sx - from, hgt = 6 + (int) ((rh >>> 40) % 6);
+            int hh = d == 0 ? hgt : Math.max(1, hgt - d / 2);
+            String[] fade = {"minecraft:tinted_glass", "minecraft:gray_stained_glass", "minecraft:light_gray_stained_glass", "minecraft:white_stained_glass", "minecraft:glass"};
+            for (int y = top + 1; y <= top + hh; y++) cv.set(x, y, z, d == 0 ? m : bd(fade[Math.min(fade.length - 1, (d - 1) / 3)]));
+        } else if (on && kind == 3 && (sx & 1) == 0) {                      // a fence dragged long, a post every other block
+            cv.set(x, top + 1, z, bd("minecraft:" + (((rh >>> 30) & 1) == 0 ? "oak" : "dark_oak") + "_log[axis=y]"));
+        }
     }
 
     // ---- 4. the upside down
@@ -350,15 +377,51 @@ final class Broken {
     }
 
     // ---- 5. the debug fields
+    // The game's debug world laid out on superflat: 64-block fields, light-grey lines between them, each one a different debug
+    // screen: the block palette on plinths, HITBOXES (wireframe cubes of chain), the axis gizmo over a coordinate grid, the light
+    // overlay (red / green carpet with torches), and the missing-model cubes. Nothing floats.
+    private static BlockData chain(char axis) {
+        String n = Material.matchMaterial("minecraft:iron_chain") != null ? "minecraft:iron_chain" : "minecraft:chain";
+        return bd(n + "[axis=" + axis + "]");
+    }
     static void debug(Canvas cv, int x, int z, int top) {
         cv.set(x, top, z, bd("minecraft:grass_block"));
         cv.column(x, z, top - 2, top - 1, bd("minecraft:dirt"));
         int px = Math.floorDiv(x, 64), pz = Math.floorDiv(z, 64);
         long ph = hash(0xDEB06L, px, pz, 8);
-        if ((ph & 3) == 0) return;                                         // some fields are just superflat
         int lx = Math.floorMod(x, 64), lz = Math.floorMod(z, 64);
-        if (lx < 4 || lz < 4 || lx > 59 || lz > 59 || (lx & 1) != 0 || (lz & 1) != 0) return;
-        int i = (lx - 4) / 2 + ((lz - 4) / 2) * 28 + (int) ((ph >>> 8) % DEBUG_BLOCKS.length);
-        cv.set(x, top + 1, z, DEBUG_BLOCKS[Math.floorMod(i, DEBUG_BLOCKS.length)]);       // on the ground (they floated)
+        if (lx == 0 || lz == 0) { cv.set(x, top, z, bd("minecraft:light_gray_concrete")); return; }     // the fields' border lines
+        switch ((int) (ph & 3)) {
+            case 0 -> {                                                     // the block palette, each one on a plinth
+                if (lx < 4 || lz < 4 || lx > 59 || lz > 59 || (lx & 1) != 0 || (lz & 1) != 0) return;
+                int i = (lx - 4) / 2 + ((lz - 4) / 2) * 28 + (int) ((ph >>> 8) % DEBUG_BLOCKS.length);
+                cv.set(x, top, z, bd("minecraft:smooth_stone"));
+                cv.set(x, top + 1, z, DEBUG_BLOCKS[Math.floorMod(i, DEBUG_BLOCKS.length)]);
+            }
+            case 1 -> {                                                     // hitboxes: wireframe cubes of chain, one per 16 x 16
+                int cx = lx % 16, cz = lz % 16;
+                long ch = hash(0xB0C5L, Math.floorDiv(x, 16), Math.floorDiv(z, 16), 9);
+                int sz = 3 + (int) (ch % 8), o = 2 + (int) ((ch >>> 8) % 4);
+                int ax = cx - o, az = cz - o;
+                if (ax < 0 || az < 0 || ax >= sz || az >= sz) return;
+                boolean ex = ax == 0 || ax == sz - 1, ez = az == 0 || az == sz - 1;
+                if (ex && ez) { for (int y = top + 1; y <= top + sz; y++) cv.set(x, y, z, chain('y')); return; }      // the upright edges
+                if (ez) { cv.set(x, top + 1, z, chain('x')); cv.set(x, top + sz, z, chain('x')); }
+                else if (ex) { cv.set(x, top + 1, z, chain('z')); cv.set(x, top + sz, z, chain('z')); }
+                else if (((ch >>> 16) & 3) == 0) cv.set(x, top + 1, z, bd("minecraft:magenta_glazed_terracotta"));  // something inside
+            }
+            case 2 -> {                                                     // the axis gizmo over a coordinate grid
+                if (lx % 8 == 0 || lz % 8 == 0) cv.set(x, top, z, bd("minecraft:gray_concrete"));
+                if (lx == 32 && lz == 32) { cv.set(x, top + 1, z, bd("minecraft:white_concrete")); for (int y = top + 2; y <= top + 20; y++) cv.set(x, y, z, bd("minecraft:lime_concrete")); }
+                else if (lz == 32 && lx > 32 && lx <= 52) cv.set(x, top + 1, z, bd("minecraft:red_concrete"));
+                else if (lx == 32 && lz > 32 && lz <= 52) cv.set(x, top + 1, z, bd("minecraft:blue_concrete"));
+            }
+            default -> {                                                    // the light overlay + missing-model cubes
+                long c = hash(0x11E7L, x >> 2, z >> 2, 10);
+                cv.set(x, top + 1, z, bd(((c & 3) == 0) ? "minecraft:red_carpet" : "minecraft:lime_carpet"));
+                if (lx % 8 == 4 && lz % 8 == 4) cv.set(x, top + 1, z, bd("minecraft:torch"));
+                if (lx >= 40 && lx < 45 && lz >= 10 && lz < 15) for (int y = top + 1; y <= top + 5; y++) cv.set(x, y, z, bd(((lx + y + lz) & 1) == 0 ? "minecraft:magenta_concrete" : "minecraft:black_concrete"));
+            }
+        }
     }
 }

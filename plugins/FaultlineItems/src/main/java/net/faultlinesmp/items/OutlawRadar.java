@@ -52,7 +52,7 @@ final class OutlawRadar implements Listener {
     }
 
     private boolean on() { return plugin.getConfig().getBoolean("outlaw-radar.enabled", true); }
-    boolean may(Player p) { return on() && plugin.abilities != null && plugin.abilities.of(p) != null; }
+    boolean may(Player p) { return on() && plugin.abilities != null && plugin.abilities.outlawMember(p); }
     boolean mayKeep(Player p) { return plugin.outlawMirror != null ? plugin.outlawMirror.mayKeep(p) : may(p); }
 
     ItemStack item() {

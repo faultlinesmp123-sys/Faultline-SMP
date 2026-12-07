@@ -420,6 +420,9 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     boolean inFactionNow(UUID id) { return inFaction.contains(id); }
     /** Has an outlaw ability at all (hidden or not). */
     boolean outlawHolder(Player p) { return p != null && outlaw(of(p)); }
+    /** An outlaw by membership: holds an outlaw ability and isn't in a faction (unhidden with /hide off still counts).
+     *  Only they may carry the Magic Mirror and the Outlaw Radar. */
+    boolean outlawMember(Player p) { return outlawHolder(p) && !inFaction.contains(p.getUniqueId()); }
     /** /hide (false) and /hide off (true): saved, applied at once. */
     void setOpen(Player p, boolean show) {
         if (show) open.add(p.getUniqueId()); else open.remove(p.getUniqueId());

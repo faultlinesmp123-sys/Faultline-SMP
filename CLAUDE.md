@@ -4853,6 +4853,10 @@ Notes:
   but DROPS the ambient flag. `Abilities.effect` now swaps a same-level endless non-ambient effect back for our ambient one (every
   second), and `EffectWatch.mergedForever`: an endless effect whose last cause was a potion / beacon / conduit / arrow / food /
   cloud (none of which can give an endless one) is never flagged unless its level is `high-level`+.
+- **Mirror + radar for outlaws only (Items; same 2.0.0)**: `Abilities.outlawMember(p)` = holds an outlaw ability and isn't in a
+  faction (unhidden with /hide off still counts). `OutlawMirror.may` / `OutlawRadar.may` use it, so an ability holder who joins a
+  faction loses both items at the next 5 s sweep (and can't use / get them back with /mirror / /radar); admins still keep one
+  (`mayKeep`). The radar tracks the nearest survival / adventure player in your world within 500 (hidden outlaws included).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -42,7 +42,7 @@ final class OutlawMirror implements Listener {
     private boolean on() { return plugin.getConfig().getBoolean("outlaw-mirror.enabled", true); }
 
     /** May this player use / carry a Magic Mirror: an ability holder (also one who shows as themself or is in a faction). */
-    boolean may(Player p) { return on() && plugin.abilities != null && plugin.abilities.of(p) != null; }
+    boolean may(Player p) { return on() && plugin.abilities != null && plugin.abilities.outlawMember(p); }
     /** Admins may KEEP one they took from /adminmenu (they aren't handed one by themselves). */
     boolean mayKeep(Player p) { return may(p) || p.isOp() || OwnerOnly.is(plugin, p, "items.abilities.admin") || p.hasPermission("items.abilities.admin"); }
     /** One Outlaw Mirror (for /adminmenu). */

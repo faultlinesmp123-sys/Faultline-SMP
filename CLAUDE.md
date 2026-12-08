@@ -5018,6 +5018,16 @@ Notes:
   Leviathan's Eye (`TrackerGear.bossDrop` from the Index's `fenchant bossdrop` hook: the Kraken / Abyssal Kraken / Leviathan 15%
   per fighter: in water or the Dark Ocean, the 3 nearest players within 400 by name). Vanilla item looks. Index entries,
   /itemsmenu, `/giveaccessory` names in `Piece.command`.
+- **Audit: the Magmaw's pack, accessories in creative (Items, FaultlineSMP.zip; same 2.0.0)**: the Magmaw never showed: the pack had
+  its models + textures but NO item definitions (`assets/faultline/items/magmaw_{head,head_open,body,tail}.json`); the code asks for
+  `faultline:magmaw_*` and the client found nothing. Added; `tools/worm_models.py` now writes the item definitions too. Swept the
+  pack: every model has a definition and every definition a model (1,146 each). RULE: a new item model needs
+  `assets/faultline/items/<name>.json`, not only `models/item/`. ACCESSORIES: in MockBukkit both groups work (anklet speed, the
+  compass bar), so the live report is likely testing in CREATIVE: the active mobility pieces (Zephyr, Sash, Grips, Cloak) only
+  worked in survival / adventure and trackers ignored creative players. `MobilityGear.active` = anything but spectator (not flying /
+  riding / gliding); trackers count creative players as targets. Both loops catch any error per player (`lastError`, first 5
+  logged "[Mobility]" / "[Trackers]"). `/accessories check [player]` (others: op) = each slot, which mobility / tracker pieces count
+  as worn, the last errors.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

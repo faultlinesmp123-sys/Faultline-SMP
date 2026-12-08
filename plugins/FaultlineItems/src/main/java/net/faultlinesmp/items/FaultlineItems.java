@@ -1369,8 +1369,32 @@ public final class FaultlineItems extends JavaPlugin {
                 sender.sendMessage(ChatColor.RED + "Only players can use this command.");
                 return true;
             }
+            if (args.length > 0 && args[0].equalsIgnoreCase("check")) { check(player, args); return true; }
             plugin.getWardrobe().open(player, Wardrobe.tabOf(args.length > 0 ? args[0] : null));
             return true;
+        }
+
+        /** /accessories check [player]: what's in each slot, which mobility / tracker accessories count as worn, last errors. */
+        private void check(Player s, String[] args) {
+            Player p = s;
+            if (args.length > 1) {
+                if (!s.isOp()) { s.sendMessage(ChatColor.RED + "Only staff can check someone else."); return; }
+                p = Bukkit.getPlayerExact(args[1]);
+                if (p == null) { s.sendMessage(ChatColor.RED + "Not online: " + args[1]); return; }
+            }
+            ItemStack[] slots = plugin.getAccessoryManager().getSlots(p.getUniqueId());
+            s.sendMessage(ChatColor.GOLD + "Accessories of " + p.getName() + " (" + p.getGameMode().name().toLowerCase() + "):");
+            for (int i = 0; i < slots.length; i++) {
+                ItemStack it = slots[i];
+                String name = it == null ? ChatColor.DARK_GRAY + "empty" : (it.hasItemMeta() && it.getItemMeta().hasDisplayName() ? it.getItemMeta().getDisplayName() : it.getType().name())
+                        + (AccessoryManager.isAccessory(plugin, it) ? "" : ChatColor.RED + " (not an accessory item!)");
+                s.sendMessage(ChatColor.GRAY + " " + (i + 1) + ". " + ChatColor.WHITE + name);
+            }
+            try { s.sendMessage(ChatColor.YELLOW + "Mobility working: " + ChatColor.WHITE + plugin.mobility.report(p)); } catch (Throwable t) { s.sendMessage(ChatColor.RED + "Mobility: " + t); }
+            try { s.sendMessage(ChatColor.YELLOW + "Trackers working: " + ChatColor.WHITE + plugin.trackers.report(p)); } catch (Throwable t) { s.sendMessage(ChatColor.RED + "Trackers: " + t); }
+            if (plugin.mobility != null && plugin.mobility.lastError != null) s.sendMessage(ChatColor.RED + "Mobility error: " + plugin.mobility.lastError);
+            if (plugin.trackers != null && plugin.trackers.lastError != null) s.sendMessage(ChatColor.RED + "Tracker error: " + plugin.trackers.lastError);
+            s.sendMessage(ChatColor.GRAY + "Trackers show in the action bar (most only while sneaking). Saved slots update when /accessories closes.");
         }
     }
 

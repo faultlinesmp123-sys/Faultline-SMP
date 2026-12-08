@@ -142,7 +142,7 @@ final class MobilityGear implements Listener {
     private double cfg(String path, double def) { return plugin.getConfig().getDouble("mobility." + path, def); }
 
     private boolean active(Player p) {
-        return (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE) && !p.isFlying() && !p.isInsideVehicle()
+        return p.getGameMode() != GameMode.SPECTATOR && !p.isFlying() && !p.isInsideVehicle()
                 && !p.isGliding() && !p.isDead();
     }
 
@@ -204,6 +204,24 @@ final class MobilityGear implements Listener {
         boolean remodel = slowCount++ % 20 == 0;
         tickers.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
+            try { slowOne(p, remodel); } catch (Throwable t) { lastError = p.getName() + ": " + t; if (errLogged++ < 5) plugin.getLogger().warning("[Mobility] " + lastError); }
+        }
+    }
+
+    /** The last error the accessory loops hit (shown by /accessories check), so a silent failure can be seen. */
+    String lastError;
+    private int errLogged;
+
+    /** For /accessories check: which mobility pieces count as worn, and why the active ones may be off. */
+    java.util.List<String> report(Player p) {
+        java.util.List<String> out = new ArrayList<>();
+        for (Piece pc : Piece.values()) if (wearing(p, pc)) out.add(pc.name);
+        if (!out.isEmpty() && !active(p)) out.add("(off right now: flying, riding, gliding or spectating)");
+        return out;
+    }
+
+    private void slowOne(Player p, boolean remodel) {
+        {
             if (wearing(p, Piece.GRIPS) || wearing(p, Piece.ZEPHYR) || wearing(p, Piece.CLOAK)) tickers.add(p.getUniqueId());
             if (remodel) { try { remodel(p); } catch (RuntimeException ignored) { } }
             boolean run = wearing(p, Piece.ANKLET) && p.isSprinting();

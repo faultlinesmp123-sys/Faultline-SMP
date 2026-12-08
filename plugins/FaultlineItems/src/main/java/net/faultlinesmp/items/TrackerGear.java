@@ -95,6 +95,15 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
     private final Map<UUID, Long> eyeSwitch = new HashMap<>(), echoReady = new HashMap<>(), echoTap = new HashMap<>(), spiderWarn = new HashMap<>();
     private final Map<UUID, Long> echoUntil = new HashMap<>();
     private int ticks;
+    String lastError;
+    private int errLogged;
+
+    /** For /accessories check: which trackers count as worn. */
+    List<String> report(Player p) {
+        List<String> out = new ArrayList<>();
+        for (Piece pc : Piece.values()) if (wearing(p, pc)) out.add(pc.name);
+        return out;
+    }
 
     TrackerGear(FaultlineItems plugin) {
         this.plugin = plugin;
@@ -283,7 +292,7 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getGameMode() == GameMode.SPECTATOR || p.isDead()) continue;
             List<String> line = new ArrayList<>();
-            try { run(p, now, line); } catch (RuntimeException ex) { continue; }
+            try { run(p, now, line); } catch (Throwable ex) { lastError = p.getName() + ": " + ex; if (errLogged++ < 5) plugin.getLogger().warning("[Trackers] " + lastError); continue; }
             if (!line.isEmpty()) p.sendActionBar(net.kyori.adventure.text.Component.text(String.join(ChatColor.DARK_GRAY + "  |  ", line)));
         }
     }
@@ -397,7 +406,7 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
     }
 
     private boolean candidate(Player me, Player o) {
-        return !o.equals(me) && o.getWorld().equals(me.getWorld()) && visible(o) && o.getGameMode() != GameMode.CREATIVE;
+        return !o.equals(me) && o.getWorld().equals(me.getWorld()) && visible(o);
     }
 
     private Player nearest(Player p, double r) {

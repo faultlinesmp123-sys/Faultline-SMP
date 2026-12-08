@@ -461,6 +461,12 @@ def main():
         for name, m in models.items():
             with open(os.path.join(mdir, f'{pre}_{name}.json'), 'w') as f:
                 json.dump(m.json(), f, separators=(',', ':'))
+            # the item definition the plugin's item_model points at (faultline:<pre>_<name>); without it the client
+            # draws nothing / a missing model (the Magmaw shipped without these)
+            idir = os.path.join(pack, 'assets/faultline/items')
+            os.makedirs(idir, exist_ok=True)
+            with open(os.path.join(idir, f'{pre}_{name}.json'), 'w') as f:
+                json.dump({'model': {'type': 'minecraft:model', 'model': f'faultline:item/{pre}_{name}'}}, f, indent=1)
             print(f'{pre}_{name}: {len(m.els)} boxes')
             if prev:
                 sheets.append(render(m.json(), texs, yaw=40))

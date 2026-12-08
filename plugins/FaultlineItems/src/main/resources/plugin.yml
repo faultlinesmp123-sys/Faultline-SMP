@@ -7,6 +7,9 @@ author: FaultlineSMP
 description: Custom items for Faultline SMP — Magic Mirror, Cloud Potion, Darkness Potion, Golden Ring, Goodie Bag
 
 commands:
+  track:
+    description: Follow a player with The All-Seeing Eye accessory
+    usage: "/track <player|off>"
   mobspawns:
     description: Show or set how many natural hostile mob spawns are cut
     usage: /mobspawns [percent]
@@ -72,7 +75,7 @@ commands:
     usage: /itemsreload
     permission: items.reload
   accessories:
-    description: The Wardrobe - your 3 accessories, cosmetics and armour in one menu
+    description: The Wardrobe - your 5 accessories, cosmetics and armour in one menu
     usage: /accessories [accessories|hat|neck|back|body]
     aliases: [wardrobe]
   giveaccessory:

@@ -34,6 +34,36 @@ entries:
   - {chapter: accessories, name: "Alpine Harness", icon: featherfall_charm, detect: "faultlineitems:alpine_harness",
      how: "Craft: 4 Leads and 4 String (LTL / T T / LTL). Mountain Zombies sometimes carry one (10% drop).",
      does: "40% less fall damage, and a fall that would kill you leaves you on 1 heart instead (once a minute)."}
+  - {chapter: accessories, name: "Hunter's Compass", icon: treasure_sense, detect: "faultlineitems:hunters_compass",
+     how: "Craft: Gold Ingots, Redstone Blocks, a Compass and an Eye of Ender (GRG / RCR / GEG).",
+     does: "A tracking accessory. Sneak: the nearest player within 150 blocks, distance rounded to 25. Hidden outlaws show as ???, vanished staff never."}
+  - {chapter: accessories, name: "Bloodhound Collar", icon: wolfcaller_whistle, detect: "faultlineitems:bloodhound_collar",
+     how: "Craft: Leather, Iron Ingots, Bones and a Diamond (LIL / BDB / LIL).",
+     does: "A tracking accessory. Sneak: where the last player who hurt you is, for 60 seconds after the hit."}
+  - {chapter: accessories, name: "Scout's Lens", icon: hawkeye_monocle, detect: "faultlineitems:scouts_lens",
+     how: "Pillagers killed by a player drop it 1% of the time.",
+     does: "A tracking accessory. Look straight at a player within 80 blocks: their name, health and distance."}
+  - {chapter: accessories, name: "Spider Sense Charm", icon: weaver_spider, detect: "faultlineitems:spider_sense",
+     how: "Spiders and Cave Spiders killed by a player drop it 0.6% of the time.",
+     does: "A tracking accessory. Warns you, with a hiss and the direction, when a player within 24 blocks is looking right at you (once every 10 s)."}
+  - {chapter: accessories, name: "Owl Feather", icon: phantom_fletching, detect: "faultlineitems:owl_feather",
+     how: "Phantoms killed by a player drop it 2% of the time.",
+     does: "A tracking accessory. At night in the Overworld, players within 48 blocks get a faint marker over their heads only you can see (not invisible ones)."}
+  - {chapter: accessories, name: "Ender Tracker", icon: ender_anchor, detect: "faultlineitems:ender_tracker",
+     how: "Endermen killed by a player drop it 0.5% of the time.",
+     does: "A tracking accessory. For 5 minutes after a player kills you, sneak: where your killer is (rounded to 50 blocks)."}
+  - {chapter: accessories, name: "Echo Bell", icon: krampus_bell, detect: "faultlineitems:echo_bell",
+     how: "Wardens killed by a player drop it 10% of the time.",
+     does: "A tracking accessory. Double-tap sneak: every player within 40 blocks is traced in light only you see for 3 seconds. 60 s cooldown."}
+  - {chapter: accessories, name: "The All-Seeing Eye", icon: suspicious_eye, detect: "faultlineitems:all_seeing_eye",
+     how: "Really rare: 0.02% from any hostile mob a player kills (no spawner mobs), 2% from Elite Captains, 5% from the Wither.",
+     does: "The tracker with no limits. /track <player> follows anyone online, any distance, any world, until /track off. The target feels something watching them (no name), and switching targets takes 60 s."}
+  - {chapter: accessories, name: "Abyssal Sonar Pearl", icon: umbral_sonar, detect: "faultlineitems:abyssal_sonar",
+     how: "Dark Ocean creatures killed by a player drop it 0.4% of the time.",
+     does: "A tracking accessory. In water: how many players are in the water within 200 blocks, and the nearest one's rough direction."}
+  - {chapter: accessories, name: "Leviathan's Eye", icon: leviathan, detect: "faultlineitems:leviathans_eye",
+     how: "15% for each fighter who beats the Kraken, the Abyssal Kraken or the Leviathan.",
+     does: "A tracking accessory. In water or anywhere in the Dark Ocean: the three nearest players within 400 blocks, by name and distance."}
   - {chapter: accessories, name: "Sprinter's Anklet", icon: sprinters_anklet, detect: "faultlineitems:sprinters_anklet",
      how: "Craft: Sugar, Leather and a Rabbit's Foot (SLS / LRL / SLS).",
      does: "+7% speed while sprinting. Movement accessories stack only so far: speed bonuses from all accessories stop at +15%, jump at +15%."}

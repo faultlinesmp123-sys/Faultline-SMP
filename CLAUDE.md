@@ -5002,6 +5002,22 @@ Notes:
   owner's anime reference): endless Strength III (`juggernaut.strength-level` 3), takes damage / `juggernaut.resistance` 1.25
   (`onJuggernautHurt`), SCALE x`juggernaut.scale` 1.5 (`ability_scale`), MOVEMENT_SPEED x`juggernaut.speed` 0.9 (`ability_slow`).
   The Sovereign keeps the old Leaping jump + mace slam (and isn't a Juggernaut).
+- **Five accessory slots + ten trackers (Items, Index; same 2.0.0; FaultlineSMP.zip)**: `AccessoryManager.SLOT_COUNT` 5,
+  `AccessoryGuiHolder.SLOTS` {1, 10, 19, 28, 37} (the Wardrobe's list column rows 0-4; old 3-slot data loads as is; the
+  background `wardrobe_0.png` from `tools/gui_assets.py` draws 5 slots). `Items/TrackerGear.java` (`trackers:`): ten tracking
+  accessories sharing one action-bar line (every 10 ticks, only when one has something), hidden outlaws shown as ???, never
+  vanished staff / spectators / creative, cooldowns x2 in combat. CRAFTED: Hunter's Compass (`huntercompass`, GRG/RCR/GEG:
+  sneak = nearest player within 150, rounded to 25), Bloodhound Collar (`collar`, LIL/BDB/LIL: sneak = the last player who hurt
+  you, 60 s). MOBS (player kills, no spawners): Scout's Lens (Pillagers 1%: look at a player within 80 = name, health,
+  distance), Spider Sense Charm (spiders 0.6%: a player within 24 looking at you = warning + direction, 10 s), Owl Feather
+  (Phantoms 2%: night, markers over players within 48 only you see), Ender Tracker (Endermen 0.5%: 5 min after a player kills
+  you, sneak = them rounded to 50), Echo Bell (Wardens 10%: double-tap sneak = players within 40 traced 3 s, 60 s), THE
+  ALL-SEEING EYE (0.02% any hostile mob, 2% Elite Captains, 5% the Wither; found = broadcast): `/track <player|off>` follows
+  anyone online in any world with no range, the target is told something is watching them (no name), 60 s to switch target.
+  AQUATIC: Abyssal Sonar Pearl (Dark Ocean creatures `faultline_deep_mob` 0.4%: in water, players in water within 200),
+  Leviathan's Eye (`TrackerGear.bossDrop` from the Index's `fenchant bossdrop` hook: the Kraken / Abyssal Kraken / Leviathan 15%
+  per fighter: in water or the Dark Ocean, the 3 nearest players within 400 by name). Vanilla item looks. Index entries,
+  /itemsmenu, `/giveaccessory` names in `Piece.command`.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

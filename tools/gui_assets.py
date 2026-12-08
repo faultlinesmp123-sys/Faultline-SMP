@@ -8,7 +8,7 @@ column's slot outlines and the lit tab change with it. Bedrock (Geyser) can't dr
 
 Layout (chest grid col c, row r = pixel 7+18c, 17+18r):
   col 0      tabs: Accessories, Hat, Neck, Back, Body (row 5: take everything off)
-  col 1      that tab's list: 3 accessory slots, or the cosmetics you own for that slot
+  col 1      that tab's list: 5 accessory slots, or the cosmetics you own for that slot
   col 2      scroll up (row 0) / down (row 5)
   col 3      armour: helmet, chestplate, leggings, boots (rows 0-3)
   cols 4-7   the black preview: your outfit from the front (col 5) and the back (col 7), rows 0-3
@@ -342,10 +342,10 @@ def wardrobe(tab):
             panel(d, x + 1, y + 1, x + 16, y + 16, (160, 160, 160))
             icon(img, x + 1, y + 1, TAB_ICON[name], (84, 84, 84))
     slot(d, sx(0), sy(5)); icon(img, sx(0) + 1, sy(5) + 1, "x", (150, 50, 50))
-    # col 1: the list (accessories: three slots, then a recess)
+    # col 1: the list (accessories: five slots, then a recess)
     panel(d, sx(1) - 1, sy(0) - 1, sx(1) + 18, sy(6), (214, 214, 214), raised=False)
     for r in range(6):
-        if tab == 0 and r >= 3:
+        if tab == 0 and r >= 5:
             d.rectangle([sx(1) + 2, sy(r) + 2, sx(1) + 15, sy(r) + 15], fill=(176, 176, 176))
             continue
         slot(d, sx(1), sy(r))

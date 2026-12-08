@@ -410,6 +410,10 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(rangerGear, this);
         trinkets = new TrinketGear(this); // 1.2.28: nine more accessories
         getServer().getPluginManager().registerEvents(trinkets, this);
+        trackers = new TrackerGear(this); // 2.0: ten tracking accessories
+        getServer().getPluginManager().registerEvents(trackers, this);
+        getCommand("track").setExecutor(trackers);
+        getCommand("track").setTabCompleter(trackers);
         mobility = new MobilityGear(this); // 2.0: eleven movement accessories + the stacking caps
         getServer().getPluginManager().registerEvents(mobility, this);
         sit = new Sit(this);
@@ -1153,6 +1157,7 @@ public final class FaultlineItems extends JavaPlugin {
     RangerGear rangerGear;
     RangerGear getRangerGear() { return rangerGear; }
     TrinketGear trinkets;
+    TrackerGear trackers;
     MobilityGear mobility;
     TrinketGear getTrinkets() { return trinkets; }
     Race race;
@@ -1190,7 +1195,7 @@ public final class FaultlineItems extends JavaPlugin {
 
     static class AccessoryManager {
 
-        public static final int SLOT_COUNT = 3;
+        public static final int SLOT_COUNT = 5;
 
         private final FaultlineItems plugin;
         private final File file;
@@ -1327,8 +1332,8 @@ public final class FaultlineItems extends JavaPlugin {
     /** The menu that holds the accessory slots: the Wardrobe (Wardrobe.Menu), slots in its list column while its Accessories tab is open. */
     static class AccessoryGuiHolder implements InventoryHolder {
 
-        /** Menu slots that hold accessories, in order (index 0 = first accessory slot): the Wardrobe's list column, rows 0-2. */
-        public static final int[] SLOTS = {1, 10, 19};
+        /** Menu slots that hold accessories, in order (index 0 = first accessory slot): the Wardrobe's list column, rows 0-4 (5 slots since 2.0). */
+        public static final int[] SLOTS = {1, 10, 19, 28, 37};
 
         static int indexOf(int menuSlot) {
             for (int i = 0; i < SLOTS.length; i++) if (SLOTS[i] == menuSlot) return i;
@@ -6755,6 +6760,7 @@ public final class FaultlineItems extends JavaPlugin {
             ACCESSORY_TYPES.put("lostmirror", pl -> pl.getMirrorGear().item()); // (not an accessory since 1.2.66; kept so old give commands still work)
             for (RangerGear.Piece rp : RangerGear.Piece.values()) ACCESSORY_TYPES.put(rp.command, pl -> pl.getRangerGear().item(rp)); ACCESSORY_TYPES.put("scope", pl -> pl.getRangerGear().scopeItem()); // (an anvil attachment, not an accessory) // 1.2.27
             for (TrinketGear.Piece tp : TrinketGear.Piece.values()) ACCESSORY_TYPES.put(tp.command, pl -> pl.getTrinkets().item(tp)); // 1.2.28
+            for (TrackerGear.Piece tp : TrackerGear.Piece.values()) ACCESSORY_TYPES.put(tp.command, pl -> pl.trackers.item(tp)); // 2.0
             for (MobilityGear.Piece mp : MobilityGear.Piece.values()) ACCESSORY_TYPES.put(mp.command, pl -> pl.mobility.item(mp)); // 2.0
             ACCESSORY_TYPES.put("broodeye", pl -> pl.spiderForm.item()); // 1.3.47
 
@@ -6897,7 +6903,18 @@ public final class FaultlineItems extends JavaPlugin {
                 pl -> pl.mobility.item(MobilityGear.Piece.STEPPER),
                 pl -> pl.mobility.item(MobilityGear.Piece.PATHFINDER),
                 pl -> pl.mobility.item(MobilityGear.Piece.SKYWARD),
-                pl -> pl.mobility.item(MobilityGear.Piece.SPURS));
+                pl -> pl.mobility.item(MobilityGear.Piece.SPURS),
+                // trackers (2.0)
+                pl -> pl.trackers.item(TrackerGear.Piece.COMPASS),
+                pl -> pl.trackers.item(TrackerGear.Piece.COLLAR),
+                pl -> pl.trackers.item(TrackerGear.Piece.LENS),
+                pl -> pl.trackers.item(TrackerGear.Piece.SPIDER),
+                pl -> pl.trackers.item(TrackerGear.Piece.OWL),
+                pl -> pl.trackers.item(TrackerGear.Piece.ENDER),
+                pl -> pl.trackers.item(TrackerGear.Piece.ECHO),
+                pl -> pl.trackers.item(TrackerGear.Piece.EYE),
+                pl -> pl.trackers.item(TrackerGear.Piece.SONAR),
+                pl -> pl.trackers.item(TrackerGear.Piece.LEVIATHAN));
 
         static Map<String, Function<FaultlineItems, ItemStack>> single(Function<FaultlineItems, ItemStack> factory) {
             return Map.of("", factory);

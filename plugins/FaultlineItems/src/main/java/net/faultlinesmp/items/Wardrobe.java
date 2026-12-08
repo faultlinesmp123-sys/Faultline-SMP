@@ -39,7 +39,7 @@ import java.util.UUID;
  * font faultline:gui, one glyph per tab, drawn through the title) laid out like this (chest grid, col c / row r):
  *
  *   col 0      tabs: Accessories, Hat, Neck, Back, Body; row 5 = take every cosmetic off
- *   col 1      the open tab's list: your 3 ACCESSORY slots (put them in / take them out, as before), or that slot's
+ *   col 1      the open tab's list: your 5 ACCESSORY slots (put them in / take them out, as before), or that slot's
  *              cosmetics (owned first, then locked) from FaultlineCosmetics, click to wear / take off
  *   col 2      scroll up (row 0) / down (row 5) through a long cosmetic list
  *   col 3      your ARMOUR: helmet, chestplate, leggings, boots: take pieces off and put them on right here (the
@@ -65,7 +65,7 @@ final class Wardrobe implements Listener {
     static final int[] FRONT = {5, 14, 23, 32}, BACK = {7, 16, 25, 34};
     static final int NECK_FRONT = 13;
 
-    /** The open menu. tab 0 = accessories: then its LIST rows 0-2 hold the real accessory items (AccessoryManager reads them). */
+    /** The open menu. tab 0 = accessories: then its LIST rows 0-4 hold the real accessory items (AccessoryManager reads them). */
     static final class Menu extends FaultlineItems.AccessoryGuiHolder {
         final UUID owner;
         int tab, scroll;
@@ -110,18 +110,18 @@ final class Wardrobe implements Listener {
         boolean bedrock = Edition.bedrock(p);
         ItemStack blank = blank(bedrock);
         for (int i = 0; i < 54; i++) {
-            if (m.tab == 0 && (i == LIST[0] || i == LIST[1] || i == LIST[2])) continue;
+            if (m.tab == 0 && FaultlineItems.AccessoryGuiHolder.indexOf(i) >= 0) continue;
             inv.setItem(i, blank);
         }
         boolean cos = Cosmetics.present();
         for (int t = 0; t < TABS.length; t++)
             inv.setItem(TAB_AT[t], button(bedrock ? (t == m.tab ? Material.LIME_STAINED_GLASS_PANE : tabMaterial(t)) : Material.PAPER, bedrock,
                     (t == m.tab ? ChatColor.GREEN + "▶ " : ChatColor.YELLOW) + TAB_NAMES[t] + (t == 0 ? "" : " cosmetics"),
-                    t == 0 ? ChatColor.GRAY + "Your 3 accessory slots." : cos ? ChatColor.GRAY + "Cosmetics show over your armour" : ChatColor.RED + "FaultlineCosmetics isn't installed.",
+                    t == 0 ? ChatColor.GRAY + "Your 5 accessory slots." : cos ? ChatColor.GRAY + "Cosmetics show over your armour" : ChatColor.RED + "FaultlineCosmetics isn't installed.",
                     t == 0 ? "" : ChatColor.GRAY + "and don't change your stats."));
         m.ids.clear();
         if (m.tab == 0) {
-            for (int r = 3; r < LIST.length; r++) inv.setItem(LIST[r], blank);
+            for (int r = FaultlineItems.AccessoryManager.SLOT_COUNT; r < LIST.length; r++) inv.setItem(LIST[r], blank);
         } else if (cos) {
             List<String> list = Cosmetics.list(p.getUniqueId(), TABS[m.tab]);
             m.scroll = Math.max(0, Math.min(m.scroll, Math.max(0, list.size() - LIST.length)));
@@ -158,7 +158,7 @@ final class Wardrobe implements Listener {
                 ChatColor.GRAY + "A copy of you, wearing everything,", ChatColor.GRAY + "turns in front of you for a few seconds.",
                 ChatColor.DARK_GRAY + "(it also shows when you close this", ChatColor.DARK_GRAY + "after changing your cosmetics)"));
         inv.setItem(HELP, button(bedrock ? Material.BOOK : Material.PAPER, bedrock, ChatColor.GOLD + "The Wardrobe",
-                ChatColor.GRAY + "Left: your 3 accessories, and your", ChatColor.GRAY + "cosmetics by slot (the tabs).",
+                ChatColor.GRAY + "Left: your 5 accessories, and your", ChatColor.GRAY + "cosmetics by slot (the tabs).",
                 ChatColor.GRAY + "Middle: your armour; put pieces on", ChatColor.GRAY + "and take them off here.",
                 ChatColor.GRAY + "The black window shows your outfit", ChatColor.GRAY + "from the front and the back.",
                 ChatColor.GRAY + "Accessories don't stack: one of each."));
@@ -385,7 +385,7 @@ final class Wardrobe implements Listener {
                 refreshLater(p, m);
                 return;
             }
-            p.sendMessage(ChatColor.RED + "All 3 accessory slots are full.");
+            p.sendMessage(ChatColor.RED + "All 5 accessory slots are full.");
             return;
         }
         for (int i = 0; i < ARMOR_SLOT.length; i++) {

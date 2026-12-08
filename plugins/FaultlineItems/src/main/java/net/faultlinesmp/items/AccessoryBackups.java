@@ -39,7 +39,7 @@ import java.util.UUID;
 /**
  * 1.3.13: ACCESSORY BACKUPS, so an InventoryRollbackPlus restore brings the accessories back too.
  * IRP only knows the vanilla inventory; worn accessories live in accessories.yml. At the same moments IRP takes a backup
- * (join, quit, death (before they drop), world change, /irp forcebackup) the 3 accessory slots are snapshotted here with
+ * (join, quit, death (before they drop), world change, /irp forcebackup) the accessory slots are snapshotted here with
  * the time (accessory_backups.yml, the newest {@code accessory-backups.keep} per player). When staff click IRP's
  * "restore whole inventory" button (the Nether Star in its "Main Inventory Backup" menu: it carries the player's uuid and
  * the backup's timestamp in its PDC), the snapshot taken at that moment is put back in the player's accessory slots.

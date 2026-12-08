@@ -704,6 +704,7 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
                 Player to = Bukkit.getPlayerExact(args[1]);
                 if (to != null && plugin.getConfig().getBoolean("enchants.boss-drops-enabled", true)) bossDrop(to, args[2].toLowerCase(Locale.ROOT));
                 if (to != null && plugin.trinkets != null) plugin.trinkets.bossDrop(to, args[2].toLowerCase(Locale.ROOT)); // 1.2.28: the Gladiator's Crest
+                if (to != null && plugin.trackers != null) plugin.trackers.bossDrop(to, args[2].toLowerCase(Locale.ROOT)); // 2.0: Leviathan's Eye
                 if (to != null) armorDrop(to, args[2].toLowerCase(Locale.ROOT)); // 2.0: boss armour
             }
             default -> {

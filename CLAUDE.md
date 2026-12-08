@@ -5028,6 +5028,16 @@ Notes:
   riding / gliding); trackers count creative players as targets. Both loops catch any error per player (`lastError`, first 5
   logged "[Mobility]" / "[Trackers]"). `/accessories check [player]` (others: op) = each slot, which mobility / tracker pieces count
   as worn, the last errors.
+- **Audit: farmed tracker drops, the cloak, relog cooldowns (Items, same 2.0.0)**: tracker and mobility mob drops never come
+  from mob farms: `TrackerGear.farmed(mob, trialToo)` = a mob from a spawner (trackers: trial spawners too; the Zephyr still
+  drops from trial-spawner Breezes, its only source) or one tagged `faultline_env_hurt` (`onFarmDamage`: it took fall, lava,
+  fire, contact, suffocation, drowning, cramming, freeze, magma, void... damage). Each tracker drops at most
+  `trackers.max-mob-drops-per-day` 1 a day per player from mobs (player PDC `faultlineitems:trk_day_<id>`), and the All-Seeing
+  Eye from a RANDOM hostile mob only once per `trackers.eye-random-days` 7 on the whole server (main world PDC
+  `faultlineitems:eye_random_at`; the Wither / Elite Captain rolls aren't limited by that). The Scout's Lens can't aim at an
+  invisible player (Spider Sense still warns about one). Featherweight Cloak: letting go of sneak in the air ends the "no fall
+  damage" (it used to cancel any fall after a moment of drifting). Double jump / dash cooldowns survive relogging. Tracker
+  memory maps are pruned every minute.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

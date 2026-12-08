@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -85,6 +86,7 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
     private final FaultlineItems plugin;
     private final Random random = new Random();
     private final Map<Piece, NamespacedKey> keys = new EnumMap<>(Piece.class);
+    private final NamespacedKey eyeAt;
     /** Who last hurt this player (a player), and when. */
     private final Map<UUID, UUID> lastHit = new HashMap<>();
     private final Map<UUID, Long> lastHitAt = new HashMap<>();
@@ -108,7 +110,9 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
     TrackerGear(FaultlineItems plugin) {
         this.plugin = plugin;
         for (Piece p : Piece.values()) keys.put(p, new NamespacedKey(plugin, p.id));
+        eyeAt = new NamespacedKey(plugin, "eye_random_at");
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 10L, 10L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::prune, 1200L, 1200L);
         recipes();
     }
 
@@ -157,8 +161,7 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
     public void onKill(EntityDeathEvent e) {
         LivingEntity v = e.getEntity();
         Player k = v.getKiller();
-        if (k == null || v instanceof Player) return;
-        try { if (v.fromMobSpawner()) return; } catch (RuntimeException ignored) { }
+        if (k == null || v instanceof Player || farmed(v, true)) return;
         if (v.getScoreboardTags().contains("faultline_mutant_minion")) return;
         switch (v.getType()) {
             case PILLAGER -> roll(e, "lens-pillager-chance", 0.01, Piece.LENS);
@@ -171,12 +174,59 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
         }
         if (v.getScoreboardTags().contains("faultline_deep_mob")) roll(e, "sonar-deep-chance", 0.004, Piece.SONAR);
         if (v.getScoreboardTags().contains("faultline_elite_captain")) roll(e, "eye-captain-chance", 0.02, Piece.EYE);
-        else if (v instanceof org.bukkit.entity.Enemy && v.getType() != org.bukkit.entity.EntityType.WITHER)
+        else if (v instanceof org.bukkit.entity.Enemy && v.getType() != org.bukkit.entity.EntityType.WITHER && randomEyeReady())
             roll(e, "eye-any-hostile-chance", 0.0002, Piece.EYE);
     }
 
+    /** Mob farms: a mob from a spawner (trial spawners too unless allowed) or one that took farm damage (falls, lava, crushing,
+     *  drowning, suffocating, freezing, magma) drops nothing of ours. */
+    static final String ENV_TAG = "faultline_env_hurt";
+    private static final Set<String> FARM_DAMAGE = Set.of("FALL", "LAVA", "FIRE", "CONTACT", "SUFFOCATION", "DROWNING", "CRAMMING",
+            "ENTITY_CRAMMING", "FREEZE", "HOT_FLOOR", "CAMPFIRE", "VOID", "FLY_INTO_WALL", "FALLING_BLOCK", "BLOCK_EXPLOSION");
+
+    static boolean farmed(LivingEntity v, boolean trialToo) {
+        if (v.getScoreboardTags().contains(ENV_TAG)) return true;
+        try { if (v.fromMobSpawner()) return true; } catch (RuntimeException ignored) { }
+        try {
+            String r = v.getEntitySpawnReason().name();
+            if (r.equals("SPAWNER") || (trialToo && r.equals("TRIAL_SPAWNER"))) return true;
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFarmDamage(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (e.getEntity() instanceof LivingEntity le && !(le instanceof Player) && FARM_DAMAGE.contains(e.getCause().name())
+                && !le.getScoreboardTags().contains(ENV_TAG)) le.addScoreboardTag(ENV_TAG);
+    }
+
+    /** The All-Seeing Eye from a random hostile mob: once per trackers.eye-random-days (7) on the whole server. */
+    private boolean randomEyeReady() {
+        World w = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0);
+        if (w == null) return false;
+        Long at = w.getPersistentDataContainer().get(eyeAt, org.bukkit.persistence.PersistentDataType.LONG);
+        return at == null || System.currentTimeMillis() - at >= cfg("eye-random-days", 7) * 86_400_000L;
+    }
+
+    /** One of each tracker a day per player from mobs (trackers.max-mob-drops-per-day 1), saved on the player. */
+    private boolean dailyOk(Player k, Piece p) {
+        int max = (int) cfg("max-mob-drops-per-day", 1);
+        if (max <= 0) return true;
+        NamespacedKey dk = new NamespacedKey(plugin, "trk_day_" + p.id);
+        long day = System.currentTimeMillis() / 86_400_000L;
+        String v = k.getPersistentDataContainer().get(dk, org.bukkit.persistence.PersistentDataType.STRING);
+        int n = 0;
+        if (v != null && v.startsWith(day + ":")) try { n = Integer.parseInt(v.substring(v.indexOf(':') + 1)); } catch (NumberFormatException ignored) { }
+        if (n >= max) return false;
+        k.getPersistentDataContainer().set(dk, org.bukkit.persistence.PersistentDataType.STRING, day + ":" + (n + 1));
+        return true;
+    }
+
     private void roll(EntityDeathEvent e, String path, double def, Piece p) {
-        if (random.nextDouble() < cfg(path, def) * plugin.eventDropMultiplier()) {
+        Player k = e.getEntity().getKiller();
+        if (k != null && random.nextDouble() < cfg(path, def) * plugin.eventDropMultiplier() && dailyOk(k, p)) {
+            if (p == Piece.EYE && path.equals("eye-any-hostile-chance") && !Bukkit.getWorlds().isEmpty())
+                Bukkit.getWorlds().get(0).getPersistentDataContainer().set(eyeAt, org.bukkit.persistence.PersistentDataType.LONG, System.currentTimeMillis());
             e.getDrops().add(item(p));
             if (p == Piece.EYE && e.getEntity().getKiller() != null)
                 Bukkit.broadcastMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + "✦ " + ChatColor.RED + shown(e.getEntity().getKiller())
@@ -284,6 +334,15 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
         return out;
     }
 
+    /** Old entries of offline / long-gone players. */
+    private void prune() {
+        long now = System.currentTimeMillis();
+        for (UUID id : new ArrayList<>(killerUntil.keySet())) if (killerUntil.get(id) < now) { killerUntil.remove(id); killer.remove(id); }
+        for (UUID id : new ArrayList<>(lastHitAt.keySet())) if (now - lastHitAt.get(id) > 600_000) { lastHitAt.remove(id); lastHit.remove(id); }
+        echoReady.values().removeIf(t -> t < now);
+        eyeSwitch.values().removeIf(t -> t < now);
+    }
+
     // ---------------------------------------------------------------- the tick
 
     private void tick() {
@@ -336,7 +395,7 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
             double r = cfg("spider-range", 24);
             for (Player o : p.getWorld().getPlayers()) {
                 if (!candidate(p, o) || o.getLocation().distanceSquared(at) > r * r) continue;
-                if (lookedAt(o, r) != p) continue;
+                if (lookedAt(o, r, true) != p) continue;
                 if (spiderWarn.getOrDefault(me, 0L) > now) break;
                 spiderWarn.put(me, now + cd(p, 10));
                 p.playSound(p, Sound.ENTITY_SPIDER_AMBIENT, 0.6f, 1.6f);
@@ -420,12 +479,15 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
     }
 
     /** The player p is looking at within r (a 4 degree cone, nothing solid in between). */
-    private Player lookedAt(Player p, double r) {
+    private Player lookedAt(Player p, double r) { return lookedAt(p, r, false); }
+
+    /** seesInvisible: the Spider Sense asks who is looking at YOU (an invisible player still looks); the Lens can't aim at one. */
+    private Player lookedAt(Player p, double r, boolean seesInvisible) {
         Location eye = p.getEyeLocation();
         Vector dir = eye.getDirection();
         Player best = null; double bestDot = Math.cos(Math.toRadians(4));
         for (Player o : p.getWorld().getPlayers()) {
-            if (!candidate(p, o)) continue;
+            if (!candidate(p, o) || (o.isInvisible() && !seesInvisible)) continue;
             Vector to = o.getLocation().add(0, 1, 0).toVector().subtract(eye.toVector());
             double len = to.length();
             if (len > r || len < 0.5) continue;

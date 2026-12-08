@@ -183,7 +183,7 @@ final class MobilityGear implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onKill(EntityDeathEvent e) {
         LivingEntity v = e.getEntity();
-        if (v.getKiller() == null || v instanceof Player) return;
+        if (v.getKiller() == null || v instanceof Player || TrackerGear.farmed(v, false)) return;
         double chance = switch (v.getType()) {
             case BREEZE -> cfg("zephyr-breeze-chance", 0.03);
             case DROWNED -> cfg("fins-drowned-chance", 0.005);
@@ -369,7 +369,7 @@ final class MobilityGear implements Listener {
                 p.setFallDistance(0);
                 drifting.add(id);
                 if (Bukkit.getCurrentTick() % 4 == 0) p.getWorld().spawnParticle(Particle.WHITE_ASH, p.getLocation().add(0, 1, 0), 3, 0.3, 0.3, 0.3, 0);
-            } else if (ground) drifting.remove(id);
+            } else if (ground || !p.isSneaking()) drifting.remove(id); // letting go of sneak in the air = no more free landing
         }
     }
 
@@ -436,7 +436,7 @@ final class MobilityGear implements Listener {
         UUID m = spurred.remove(p.getUniqueId());
         if (m != null && Bukkit.getEntity(m) instanceof LivingEntity le) unspur(le);
         UUID id = p.getUniqueId();
-        jumpReady.remove(id); dashReady.remove(id); lastSneak.remove(id); airJumped.remove(id); jumpHeld.remove(id); drifting.remove(id); wallTicks.remove(id);
+        lastSneak.remove(id); // cooldowns (jumpReady, dashReady) are kept: relogging must not reset them airJumped.remove(id); jumpHeld.remove(id); drifting.remove(id); wallTicks.remove(id);
     }
 
     void shutdown() { for (Player p : Bukkit.getOnlinePlayers()) clear(p); }

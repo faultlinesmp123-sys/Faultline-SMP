@@ -74,8 +74,8 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     enum Kind {
         FROST("frost", "Bedrock Combat", "Star", Material.PAPER, "blue_ice", ChatColor.AQUA,
                 "Bedrock combat: a much shorter attack cooldown, sprint hits,", "air crits (x1.25). /ability pvp (or sneak + F) switches."),
-        LEAP("leap", "Leaping", "", Material.PAPER, "rabbit_foot", ChatColor.GREEN,
-                "You jump far higher and fall twice as far unhurt.", "Your mace slams hit everything round your target."),
+        LEAP("leap", "Juggernaut", "", Material.PAPER, "netherite_sword", ChatColor.DARK_RED, // 2.0: replaced Leaping (id kept, holders keep it)
+                "Strength III forever, and you take 1.25x less damage.", "But you're 1.5x bigger and a bit slower."),
         AIM("aim", "Engineer", "Lucian", Material.PAPER, "dispenser", ChatColor.GOLD,
                 "Secret recipes: Turrets, Wooden Walls, a Healing Station.", "Build 2x faster, mine 1.5x faster."),
         SPEED("speed", "Swiftwind", "Voise", Material.PAPER, "feather", ChatColor.WHITE,
@@ -83,7 +83,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         HOPS("hops", "Warlord", "Zombie", Material.PAPER, "blaze_powder", ChatColor.RED,
                 "Strength II, Swiftness II and Fire Resistance,", "forever."),
         ALL("all", "Sovereign", "", Material.PAPER, "nether_star", ChatColor.LIGHT_PURPLE,
-                "EVERY outlaw ability in one (each a little weaker):", "Bedrock Combat, Leaping, Engineer, Swiftwind, Warlord.");
+                "EVERY outlaw ability in one (each a little weaker):", "Bedrock Combat, Leaping, Engineer, Swiftwind, Warlord (not the Juggernaut).");
 
         final String id, title, owner, model, line1, line2;
         final Material base;
@@ -106,7 +106,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     private final File file;
     private final Map<UUID, Kind> owned = new HashMap<>();
     private final Map<UUID, String> names = new HashMap<>();
-    private final NamespacedKey itemKey, arrowKey, speedKey, jumpKey, fallKey, mineKey, combatKey;
+    private final NamespacedKey itemKey, arrowKey, speedKey, jumpKey, fallKey, mineKey, combatKey, scaleKey, slowKey;
     /** Frostbite players who switched back to normal (Java) combat. */
     private final Set<UUID> javaCombat = new HashSet<>();
     /** Outlaws' real skins, while we show them faceless (put back when the ability goes). */
@@ -131,6 +131,8 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         fallKey = new NamespacedKey(plugin, "ability_fall");
         mineKey = new NamespacedKey(plugin, "ability_mine");
         combatKey = new NamespacedKey(plugin, "ability_combat");
+        scaleKey = new NamespacedKey(plugin, "ability_scale");
+        slowKey = new NamespacedKey(plugin, "ability_slow");
         load();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::autoMaskSkin, 60L, 20L * 300); // until it has one
@@ -362,9 +364,13 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         // Strength I (not II), air crits x1.15.
         boolean sov = k == Kind.ALL;
         modifier(p, Attribute.MOVEMENT_SPEED, speedKey, is(k, Kind.SPEED) ? (sov ? cfg("sovereign.speed-multiplier", 1.12) : Balance.num(plugin, "abilities.speed.multiplier", 2.0, 1.2)) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
-        // LEAPING: a far higher jump (x1.6 jump strength = about 3 blocks), twice the safe fall
-        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, is(k, Kind.LEAP) ? (sov ? cfg("sovereign.jump", 0.45) : cfg("leap.jump", 0.6)) : 0);
-        modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, is(k, Kind.LEAP) ? cfg("leap.safe-fall", 1.0) : 0);
+        // the Sovereign keeps the old Leaping jump (higher jump, twice the safe fall)
+        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, sov ? cfg("sovereign.jump", 0.45) : 0);
+        modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, sov ? cfg("leap.safe-fall", 1.0) : 0);
+        // JUGGERNAUT (2.0, replaced Leaping): 1.5x bigger, a bit slower (Strength III + the resistance below)
+        boolean jug = k == Kind.LEAP;
+        modifier(p, Attribute.SCALE, scaleKey, jug ? cfg("juggernaut.scale", 1.5) - 1 : 0);
+        modifier(p, Attribute.MOVEMENT_SPEED, slowKey, jug ? cfg("juggernaut.speed", 0.9) - 1 : 0);
         modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 1.5, 1.25) - 1 : 0);
         // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
         modifier(p, Attribute.ATTACK_SPEED, combatKey, is(k, Kind.FROST) && !javaCombat.contains(p.getUniqueId()) ? tuned("frost.bedrock-attack-speed", 8, 4, 100) : 0 /* NERF: a shorter cooldown, not none (an old 100 reads as 4) */, AttributeModifier.Operation.ADD_NUMBER);
@@ -372,6 +378,9 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (k != null && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
             if (is(k, Kind.FROST) && chill() && cfg("frost.speed-level", 1) > 0) { // the buff: Swiftness I forever
                 effect(p, PotionEffectType.SPEED, (int) cfg("frost.speed-level", 1) - 1); want.add(PotionEffectType.SPEED);
+            }
+            if (k == Kind.LEAP) { // Juggernaut
+                effect(p, PotionEffectType.STRENGTH, (int) cfg("juggernaut.strength-level", 3) - 1); want.add(PotionEffectType.STRENGTH);
             }
             if (is(k, Kind.HOPS)) {
                 effect(p, PotionEffectType.STRENGTH, (int) (sov ? cfg("sovereign.strength-level", 1) : cfg("warlord.strength-level", 2)) - 1); want.add(PotionEffectType.STRENGTH);
@@ -585,7 +594,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     /** Takes off everything an ability gave (removed, or a different one now). */
     void strip(Player p) {
-        for (NamespacedKey key : List.of(speedKey, jumpKey, fallKey, mineKey, combatKey)) for (Attribute a : List.of(Attribute.MOVEMENT_SPEED, Attribute.JUMP_STRENGTH, Attribute.SAFE_FALL_DISTANCE, Attribute.BLOCK_BREAK_SPEED, Attribute.ATTACK_SPEED))
+        for (NamespacedKey key : List.of(speedKey, jumpKey, fallKey, mineKey, combatKey, scaleKey, slowKey)) for (Attribute a : List.of(Attribute.MOVEMENT_SPEED, Attribute.JUMP_STRENGTH, Attribute.SAFE_FALL_DISTANCE, Attribute.BLOCK_BREAK_SPEED, Attribute.ATTACK_SPEED, Attribute.SCALE))
             modifier(p, a, key, 0);
         for (PotionEffectType t : OURS) {
             PotionEffect cur = p.getPotionEffect(t);
@@ -746,11 +755,19 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     private boolean slamming;
 
+    /** JUGGERNAUT: takes `juggernaut.resistance` 1.25x less damage from everything (damage / 1.25). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onJuggernautHurt(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player p) || of(p) != Kind.LEAP) return;
+        double r = Math.max(1.0, cfg("juggernaut.resistance", 1.25));
+        e.setDamage(e.getDamage() / r);
+    }
+
     /** LEAPING: a mace slam (a mace hit after falling 1.5+ blocks) also hits everything within `leap.slam-radius` 4.5 of the
      *  target for `leap.slam-share` 0.5 of the hit, and throws it outward. Never the slammer, their pets, or hidden hitboxes. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onLeapSlam(EntityDamageByEntityEvent e) {
-        if (slamming || !(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || !is(of(p), Kind.LEAP)) return;
+        if (slamming || !(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || of(p) != Kind.ALL) return; // 2.0: only the Sovereign keeps the old Leaping slam (Leaping became the Juggernaut)
         if (e.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
         if (p.getInventory().getItemInMainHand().getType() != Material.MACE || p.getFallDistance() < 1.5f) return;
         double r = cfg("leap.slam-radius", 4.5), dmg = e.getDamage() * cfg("leap.slam-share", 0.5), push = cfg("leap.slam-knockback", 0.9);

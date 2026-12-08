@@ -169,6 +169,15 @@ entries:
      does: "Immune to Bad Luck, Wind Charged, Weaving, Oozing, and Infested. One of the three charms in the Ankh Shield recipe."}
 
   # ---------------------------------------------------------------- WEAPONS & TOOLS
+  - {chapter: weapons, name: "Suspicious Eye", icon: suspicious_eye, detect: "faultlinebosses:suspicious_eye",
+     how: "Very rarely dropped by ordinary mobs you kill (0.05%; never spawner or egg mobs).",
+     does: "Use it at night in the Overworld to summon the Demon Eye. Used up only if he really comes."}
+  - {chapter: weapons, name: "Twin Eye Staff", icon: twin_eye_staff, detect: "faultlinebosses:twin_eye_staff",
+     how: "20% from the Demon Eye (each fighter rolls).",
+     does: "Right-click: two small eyes fight monsters (and anyone who attacks you) for 30 seconds. 60 second cooldown."}
+  - {chapter: weapons, name: "Shield of the Demon Eye", icon: demon_eye_shield, detect: "faultlinebosses:demon_eye_shield",
+     how: "25% from the Demon Eye (each fighter rolls).",
+     does: "A shield. Press F while holding it to dash forward, knocking aside whatever you hit."}
   - {chapter: weapons, name: "Lorenzo's Ball", icon: lorenzos_ball, detect: "faultlinebosses:lorenzos_ball",
      how: "50% from Don Lorenzo (each fighter rolls).",
      does: "Right-click to kick it: about 18 damage (3x an arrow) plus Frostbite (frozen, Slowness II, 1 damage a second for 4 seconds). It always comes back to you. 2-second cooldown."}
@@ -214,9 +223,9 @@ entries:
   - {chapter: weapons, id: ability_frost, name: "Ability: Bedrock Combat", icon: frost_flare, detect: "faultlineitems:ability_frost",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
      does: "An outlaw ability: Bedrock combat (a near-instant attack cooldown, every hit is a sprint hit, and a hit while jumping is a crit, x1.4); sneak + F or /ability pvp switches back to normal combat. Outlaws are invisible until another player pops their totem; killed by a player (or combat logging) with no totem, their real head drops. They aren't in the tab list, and can't be named in other players' commands (only admins can teleport to them). /shroud (or sneak + F looking straight up) hides them even deeper: chat as ???, no join / leave / death lines, nothing on Discord."}
-  - {chapter: weapons, id: ability_leap, name: "Ability: Leaping", icon: windrunner_band, detect: "faultlineitems:ability_leap",
+  - {chapter: weapons, id: ability_leap, name: "Ability: Juggernaut", icon: windrunner_band, detect: "faultlineitems:ability_leap",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
-     does: "An outlaw ability: you jump about 3 blocks high and fall twice as far unhurt, and your mace slams also hit everything within 4.5 blocks of your target for half the hit and throw it back."}
+     does: "An outlaw ability (it replaced Leaping): Strength III forever and you take 1.25x less damage from everything, but you are 1.5x bigger and 10% slower."}
   - {chapter: weapons, id: ability_aim, name: "Ability: Engineer", icon: hawkeye_monocle, detect: "faultlineitems:ability_aim",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
      does: "An outlaw ability: secret recipes only you can see: TURRETS (a bow, 2 iron, a dispenser, 3 cobblestone: they shoot monsters and enemies within 16 blocks; 3 hits break one) and WOODEN WALLS (8 logs round an iron ingot: right-click a block for a 9 x 6 wall) and a HEALING STATION (a glistering melon, 2 iron, a gold block, 3 cobblestone: heals you, your faction and allies within 8 blocks). You build 2x and mine 1.5x faster."}
@@ -228,7 +237,7 @@ entries:
      does: "An outlaw ability: Strength II, Swiftness II and Fire Resistance, forever."}
   - {chapter: weapons, id: ability_all, name: "Ability: Sovereign", icon: shrieking_phantom, detect: "faultlineitems:ability_all",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
-     does: "The last outlaw ability: every one of the others at once: Bedrock Combat, Leaping, Engineer, Swiftwind and Warlord."}
+     does: "The last outlaw ability: every one of the others at once (each a little weaker): Bedrock Combat, the old Leaping jump, Engineer, Swiftwind and Warlord. Not the Juggernaut."}
   - {chapter: weapons, id: outlaw_turret, name: "Turret", icon: ship_cannon, detect: "faultlineitems:outlaw_turret",
      how: "Only an Engineer can see and craft it: a bow over 2 iron ingots and a dispenser, on 3 cobblestone.",
      does: "Place it like a block. Every second it turns and fires an arrow at the nearest monster or enemy player within 16 blocks it can see (never its owner, their faction, allies or guests). 3 hits from another player break it; its owner breaks it to pick it back up. Up to 4 each."}
@@ -353,6 +362,10 @@ entries:
      does: "Boots: +3 armor, +15% speed, AND rocket flight. Never break. While rocket-flying (until you land) you can only hit with swords or axes, and you can't swap armor."}
 
   # ---------------------------------------------------------------- BOSSES
+  - {chapter: bosses, weakness: "Stay mobile and keep your shield up for his charges; kill the Servants fast or they swarm you. Below 15% he never stops charging.", id: demon_eye, name: "The Demon Eye", icon: demon_eye, detect-tag: faultline_demon_eye,
+     where: "Summoned at night in the Overworld with a Suspicious Eye. 1,000 health. Beatable in Protection I diamond or netherite: he doesn't get the other bosses' overwhelm buff.",
+     does: "A great bloodshot eye trailing its nerves, that blinks and throbs as it watches you. Phase 1: hovers over you, calls Servants of the Eye and charges. From 80% he opens into a fanged maw: Spin Dashes, Tooth Vomit and Blood Rain. From 35%: Blood Shots that home in and Phantom Dashes out of nowhere. From 15% he goes berserk. You can't sleep while he's out.",
+     drops: ["10 Mythic Goodie Bags|100%", "12-16 Diamonds|100%", "Netherite Ingots|50%", "Unholy Arrows|100%", "Shield of the Demon Eye|25%", "Twin Eye Staff|20%", "Ankh piece|50%", "2 Zombie Omens|100%", "1,000 XP|100%"]}
   - {chapter: bosses, weakness: "His men keep him safe: thin them out first, then put everything into the Don. Never take his offer.", name: "Don Lorenzo", icon: don_lorenzo, detect-tag: faultline_don,
      where: "An ADMIN boss: only staff call him (/don summon or a Captain's Armband), on flat, open ground. Right-click him to accept his challenge.",
      does: "Phase 1: 500 health, all ball: Rapid Fire (three quick shots) and a big kick. At 50 health, a cutscene, and the music starts. At the beat drop, a 32x32 box slams up around you. Phase 2: 1,500 health, 5% defense, extremely fast, with Blink Shot, Overtime Rush, Direct Shot, Ricochet, Ground Spike (jump it), Zombie Guard (don't hit him while he guards), Price Check (marks you: slower, and he hunts you), Zombie Dribble (untouchable: get out of his way), and below 60% health, Ace Eater (Feeding time... then Undead Crash and Soulless Strike). A pink orb rises every 10 seconds: hit it into him for 100-150 damage. Not dead by 2:43 of the song? At 3:05 the ceiling comes down, and nothing saves you.",
@@ -387,6 +400,9 @@ entries:
 
 
   # ---------------------------------------------------------------- ENEMIES
+  - {chapter: enemies, name: "Servant of the Eye", icon: servant_eye, detect-tag: faultline_demon_servant,
+     where: "Called by the Demon Eye during his fight.",
+     does: "Small eyes that swarm and bite. A few hits kill one; leave them and there are soon a dozen.", drops: []}
   - {chapter: enemies, id: drowned_of_the_deep, name: "Drowned of the Deep", icon: leviathan, detect-tag: faultline_leviathan_minion,
      where: "Called up by the Leviathan.", does: "Drowned with tridents."}
   - {chapter: enemies, name: "Vulture", icon: vulture, detect-name: "Vulture",
@@ -1695,7 +1711,7 @@ entries:
 
 achievements:
   - {id: first_blood, name: "First Blood", icon: demon_eye, desc: "Defeat any boss.",
-     defeat: [queen_spider, diamond_jacob, the_abyssal_kraken, captain_rotbeard, the_great_hog, the_bulwark, the_skeleton_captain, ghost_captain, brine_scourge, umbral_leviathan, coralia, old_inkjaw, grandmaw_clam, the_lament, abyssal_titan, deep_goblin, deep_rimeback, deep_drownking, stone_golem, the_magmaw],
+     defeat: [queen_spider, diamond_jacob, the_abyssal_kraken, captain_rotbeard, the_great_hog, the_bulwark, the_skeleton_captain, ghost_captain, brine_scourge, umbral_leviathan, coralia, old_inkjaw, grandmaw_clam, the_lament, abyssal_titan, deep_goblin, deep_rimeback, deep_drownking, stone_golem, the_magmaw, demon_eye, leviathan, don_lorenzo],
      need: any, reward: {items: ["DIAMOND:8"], xp: 200}}
   - {id: den_delver, name: "Den Delver", icon: queen_spider, desc: "Clear 5 Brood Dens in Spider Nests.",
      stat: brood_dens, count: 5, reward: {items: ["DIAMOND:6", "GOLDEN_APPLE:2"], xp: 600}}

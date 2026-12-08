@@ -7,6 +7,9 @@ description: Bosses for Faultline SMP - Diamond Jacob, the Abyssal Kraken and th
 softdepend: [FaultlineItems, FaultlineRaids, FaultlineCosmetics, floodgate, Geyser-Spigot]
 
 commands:
+  demoneye:
+    description: "Admin: the Demon Eye (summon, kill, give, item)"
+    usage: /demoneye <summon|kill|give|item>
   don:
     description: "Admin: Don Lorenzo (summon, kill, phase2, speech, armband, ball)"
     usage: /don <summon|kill|phase2|speech|armband|ball>

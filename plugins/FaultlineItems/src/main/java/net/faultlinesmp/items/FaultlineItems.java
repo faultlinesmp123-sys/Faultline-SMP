@@ -7172,6 +7172,10 @@ public final class FaultlineItems extends JavaPlugin {
                 list.add(external(icon(Material.PAPER, "sandworm_drum", ChatColor.GOLD + "" + ChatColor.BOLD + "Sandworm Drum " + ChatColor.GRAY + "(the Sandworm King)", "FaultlineBosses"), "sandworm item sandworm_drum {amount} {player}", "FaultlineBosses"));
                 list.add(external(icon(Material.DIAMOND_SWORD, "sandworm_fang", ChatColor.GOLD + "" + ChatColor.BOLD + "Sandworm Fang", "FaultlineBosses"), "sandworm item sandworm_fang {amount} {player}", "FaultlineBosses"));
                 list.add(external(icon(Material.SILVERFISH_SPAWN_EGG, null, ChatColor.GOLD + "" + ChatColor.BOLD + "The Sandworm King " + ChatColor.GRAY + "(summons it, on sand)", "FaultlineBosses"), "sandworm summon {world} {x} {y} {z}", "FaultlineBosses"));
+                // 2.0: the Demon Eye is back
+                list.add(external(icon(Material.ENDER_EYE, "suspicious_eye", ChatColor.DARK_RED + "" + ChatColor.BOLD + "Suspicious Eye " + ChatColor.GRAY + "(summons the Demon Eye, at night)", "FaultlineBosses"), "demoneye give {amount} {player}", "FaultlineBosses"));
+                list.add(external(icon(Material.BLAZE_ROD, "twin_eye_staff", ChatColor.RED + "" + ChatColor.BOLD + "Twin Eye Staff", "FaultlineBosses"), "demoneye item staff 1 {player}", "FaultlineBosses"));
+                list.add(external(icon(Material.SHIELD, null, ChatColor.DARK_RED + "" + ChatColor.BOLD + "Shield of the Demon Eye", "FaultlineBosses"), "demoneye item shield 1 {player}", "FaultlineBosses"));
                 // 2.0: back (owner): the Leviathan, and Don Lorenzo as an ADMIN boss
                 list.add(external(icon(Material.PAPER, "abyssal_lure", ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "Abyssal Lure " + ChatColor.GRAY + "(the Leviathan)", "FaultlineBosses"), "leviathan item abyssal_lure {amount} {player}", "FaultlineBosses"));
                 list.add(external(icon(Material.TRIDENT, "tidebreaker", ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "Tidebreaker", "FaultlineBosses"), "leviathan item tidebreaker {amount} {player}", "FaultlineBosses"));

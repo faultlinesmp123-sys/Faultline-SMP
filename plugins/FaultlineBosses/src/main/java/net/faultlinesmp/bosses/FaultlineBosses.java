@@ -179,7 +179,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     static final String DISPLAY_TAG = "faultline_boss_display";
     /** 2.0.0: tags of the removed land bosses (Frostbeard, the Twin Eye staff, the Dune worm, vultures, Don, Rocco, Grimtusk, the
      *  land wild bosses): swept on startup so nothing they left behind hangs in a world. */
-    static final List<String> OLD_TAGS = List.of("faultline_mortimer", "faultline_icicle_runner", "faultline_mortimer_orb", "faultline_twin_eye",
+    static final List<String> OLD_TAGS = List.of("faultline_mortimer", "faultline_icicle_runner", "faultline_mortimer_orb",
             // (2.0: the Dune Devourer, the Frostmaw, their Vultures and Don Lorenzo are back)
             "faultline_rocco", "faultline_werner", "faultline_vendetta", "faultline_grimtusk", "faultline_ironhide",
             "faultline_lich_bolt", "faultline_soul_bolt", "faultline_wild_boulder", "faultline_lich_crystal");
@@ -273,6 +273,10 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         magmaEggKey = new NamespacedKey(this, "magmaw_egg");
         talonKey = new NamespacedKey(this, "talon");
         armbandKey = new NamespacedKey(this, "captains_armband");
+        summonKey = new NamespacedKey(this, "suspicious_eye");
+        staffKey = new NamespacedKey(this, "twin_eye_staff");
+        shieldKey = new NamespacedKey(this, "demon_eye_shield");
+        getCommand("demoneye").setExecutor(new BossCommand());
         lorenzoBallKey = new NamespacedKey(this, "lorenzos_ball");
         restoreBoxFromFile(); // a Don arena left over from a crash
         idolKey = new NamespacedKey(this, "dune_idol");
@@ -391,6 +395,9 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             safely("Diamond Jacob", () -> { if (jacob != null) jacob.tick(); });
             safely("Don Lorenzo", () -> { if (don != null) don.tick(); });
             safely("Lorenzo's Ball", this::ballTick);
+            safely("Demon Eye", () -> { if (eye != null) eye.tick(); });
+            safely("Twin Eyes", this::minionTick);
+            safely("Shield dash", this::dashTick);
             safely("Wild bosses", () -> { if (wild != null) wild.tick(); });
             safely("Bedrock moves", bedrockFx::tick);
             safely("Boss form", this::morphTick);
@@ -413,10 +420,12 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         safely("shutdown: Dune worm", () -> { if (dune != null) dune.removeEverything(); });
         safely("shutdown: Kraken", () -> { if (kraken != null) kraken.removeEverything(); });
         safely("shutdown: Diamond Jacob", () -> { if (jacob != null) jacob.removeEverything(); });
+        safely("shutdown: Twin Eyes", () -> { for (UUID owner : new ArrayList<>(minions.keySet())) dismissMinions(owner); });
+        safely("shutdown: Demon Eye", () -> { if (eye != null) eye.removeEverything(); });
         safely("shutdown: Don Lorenzo", () -> { if (don != null) don.cleanup(); }); // restores the arena and anyone mid-cutscene
         safely("shutdown: Lorenzo's Ball", () -> { for (KickedBall b : kickedBalls) if (b.display.isValid()) b.display.remove(); });
         safely("shutdown: Wild bosses", () -> { if (wild != null) wild.shutdown(); });
-        dune = null; kraken = null; jacob = null; don = null;
+        dune = null; kraken = null; jacob = null; don = null; eye = null;
         proxies.clear();
         SafeYaml.flush(); // let data files still being written finish
     }
@@ -578,8 +587,12 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         if (source != null && source.getScoreboardTags().contains(KRAKEN_TAG)) amount *= kcfg("damage-multiplier", 1.2) / Math.max(0.01, cfg("damage-multiplier", 1.0)); // his own multiplier
         if (source != null && source.getScoreboardTags().contains(KRAKEN_ABYSSAL_TAG)) amount *= kcfg("abyssal.damage-multiplier", 1.5); // the Abyssal Kraken hits harder still
         if (source != null && source.getScoreboardTags().contains(JACOB_TAG)) amount *= jcfg("damage-multiplier", 1.0) / Math.max(0.01, cfg("damage-multiplier", 1.0));
-        amount *= cfg("damage-multiplier", 1.0);
-        amount *= owDamage();
+        boolean eyeHit = source != null && (source.getScoreboardTags().contains(BOSS_TAG) || source.getScoreboardTags().contains(SERVANT_TAG));
+        if (eyeHit) amount *= ecfg("damage-scale", 0.85); // 2.0: the Demon Eye is beatable in Protection I diamond / netherite: no overwhelm layer
+        else {
+            amount *= cfg("damage-multiplier", 1.0);
+            amount *= owDamage();
+        }
         if (source != null && owOn()) {
             Set<String> tg = source.getScoreboardTags();
             boolean mad = (kraken != null && (tg.contains(KRAKEN_TAG) || tg.contains(KRAKEN_ABYSSAL_TAG)) && kraken.enraged)
@@ -657,7 +670,8 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         Set<String> t = e.getScoreboardTags();
         return t.contains(DUNE_TAG) || t.contains(DUNE_SEG_TAG) || t.contains(VULTURE_TAG)
                 || t.contains(KRAKEN_TAG) || t.contains(KRAKEN_TENT_TAG) || t.contains(KRAKEN_PINK_TAG) || t.contains(KRAKEN_EEL_TAG)
-                || t.contains(JACOB_TAG) || t.contains(JACOB_BIRD_TAG) || t.contains(JACOB_ORB_TAG) || t.contains(DON_TAG) || t.contains(DON_ORB_TAG);
+                || t.contains(JACOB_TAG) || t.contains(JACOB_BIRD_TAG) || t.contains(JACOB_ORB_TAG) || t.contains(DON_TAG) || t.contains(DON_ORB_TAG)
+                || t.contains(BOSS_TAG) || t.contains(SERVANT_TAG) || t.contains(TWIN_EYE_TAG);
     }
 
     /** Hitboxes and Icicle Runners take no potion effects (no Glowing, Slowness, Poison...), and never lose Invisibility. */
@@ -6743,6 +6757,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             case "Kraken" -> () -> { try { if (kraken != null) kraken.removeEverything(); } finally { kraken = null; } };
             case "Dune worm" -> () -> { try { if (dune != null) dune.removeEverything(); } finally { dune = null; } };
             case "Diamond Jacob" -> () -> { try { if (jacob != null) jacob.removeEverything(); } finally { jacob = null; } };
+            case "Demon Eye" -> () -> { try { if (eye != null) eye.removeEverything(); } finally { eye = null; } };
             case "Don Lorenzo" -> () -> { try { if (don != null) don.cleanup(); } finally { don = null; } };
             default -> null;
         };
@@ -7162,6 +7177,1487 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     // ---------- the fight ----------
     static final int TALK = 0, PHASE1 = 1, CUTSCENE = 2, PHASE2 = 3, SPEECH = 4, SPEARS = 5, DYING = 6, LEAVING = 7;
+
+    // ===================== THE DEMON EYE (back in 2.0) =====================
+    /** The Demon Eye's own settings (demon-eye.*): never the shared bosses.* keys. */
+    double ecfg(String key, double def) { return getConfig().getDouble("demon-eye." + key, def); }
+
+    enum Attack { HOVER, SERVANTS, BLOOD_CHARGE, SPIN_DASH, TOOTH_VOMIT, BLOOD_SHOTS, BLOOD_RAIN, PHANTOM_DASH, GAZE, TEAR_STORM }
+    private static final Attack[] PATTERN_1 = {Attack.HOVER, Attack.HOVER, Attack.SERVANTS, Attack.HOVER, Attack.BLOOD_CHARGE, Attack.HOVER, Attack.SERVANTS};
+    private static final Attack[] PATTERN_2 = {Attack.HOVER, Attack.HOVER, Attack.SERVANTS, Attack.SPIN_DASH, Attack.HOVER, Attack.HOVER, Attack.TOOTH_VOMIT,
+            Attack.HOVER, Attack.HOVER, Attack.SPIN_DASH, Attack.BLOOD_CHARGE, Attack.HOVER, Attack.BLOOD_RAIN, Attack.HOVER, Attack.TOOTH_VOMIT, Attack.SPIN_DASH};
+    private static final Attack[] PATTERN_3 = {Attack.HOVER, Attack.HOVER, Attack.BLOOD_SHOTS, Attack.SERVANTS, Attack.SPIN_DASH, Attack.HOVER, Attack.HOVER,
+            Attack.BLOOD_SHOTS, Attack.HOVER, Attack.PHANTOM_DASH, Attack.BLOOD_CHARGE, Attack.BLOOD_SHOTS, Attack.HOVER, Attack.BLOOD_RAIN,
+            Attack.HOVER, Attack.TOOTH_VOMIT, Attack.PHANTOM_DASH, Attack.SPIN_DASH};
+    private NamespacedKey summonKey;
+    private DemonEye eye;
+
+
+    // ===================== SUSPICIOUS EYE (summon item) =====================
+
+    ItemStack summonItem() {
+        ItemStack item = new ItemStack(Material.ENDER_EYE);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(new NamespacedKey("faultline", "suspicious_eye"));
+        meta.setDisplayName(ChatColor.DARK_RED + "" + ChatColor.BOLD + "Suspicious Eye");
+        meta.setLore(List.of(ChatColor.GRAY + "Use at night to summon", ChatColor.GRAY + "the Demon Eye.",
+                ChatColor.DARK_GRAY + "" + ChatColor.ITALIC + "It's watching you..."));
+        meta.getPersistentDataContainer().set(summonKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private boolean isSummonItem(ItemStack item) {
+        if (item == null || item.getType() != Material.ENDER_EYE || !item.hasItemMeta()) return false;
+        Byte tag = item.getItemMeta().getPersistentDataContainer().get(summonKey, PersistentDataType.BYTE);
+        return tag != null && tag == (byte) 1;
+    }
+
+    /** 0.05% from vanilla mobs only: no custom/raid/summoned mobs, no spawner or spawn-egg mobs. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onMobDeath(EntityDeathEvent event) {
+        LivingEntity dead = event.getEntity();
+        if (dead instanceof Player || dead.getKiller() == null) return;
+        if (dead.getScoreboardTags().stream().anyMatch(t -> t.startsWith("faultline_"))) return;
+        if (dead.fromMobSpawner()) return;
+        CreatureSpawnEvent.SpawnReason reason = dead.getEntitySpawnReason();
+        if (reason == CreatureSpawnEvent.SpawnReason.CUSTOM || reason == CreatureSpawnEvent.SpawnReason.SPAWNER
+                || reason == CreatureSpawnEvent.SpawnReason.SPAWNER_EGG || reason == CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER) return;
+        if (random.nextDouble() < ecfg("summon-item-drop-chance", 0.0005)) {
+            event.getDrops().add(summonItem());
+            dead.getKiller().sendMessage(ChatColor.DARK_RED + "Something dropped a Suspicious Eye... it's watching you.");
+        }
+    }
+
+    @EventHandler
+    public void onSummon(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return;
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
+        if (!isSummonItem(event.getItem())) return;
+        // Always deny: it's an Ender Eye underneath, which would otherwise be thrown.
+        event.setUseInteractedBlock(Result.DENY);
+        event.setUseItemInHand(Result.DENY);
+
+        Player player = event.getPlayer();
+        World world = player.getWorld();
+        if (eye != null) {
+            player.sendMessage(ChatColor.RED + "The Demon Eye is already here.");
+            return;
+        }
+        if (world.getEnvironment() != World.Environment.NORMAL) {
+            player.sendMessage(ChatColor.RED + "The eye only opens in the Overworld.");
+            return;
+        }
+        if (!isNight(world)) {
+            player.sendMessage(ChatColor.RED + "The eye only opens at night.");
+            return;
+        }
+        if (world.getDifficulty() == Difficulty.PEACEFUL) {
+            player.sendMessage(ChatColor.RED + "Nothing answers on Peaceful.");
+            return;
+        }
+        if (!summon(player)) return; // BUG FIX: only use up the eye if something actually appeared
+        if (player.getGameMode() != GameMode.CREATIVE) {
+            ItemStack hand = player.getInventory().getItemInMainHand();
+            hand.setAmount(hand.getAmount() - 1);
+            player.getInventory().setItemInMainHand(hand.getAmount() > 0 ? hand : null);
+        }
+    }
+
+    /** Returns false if it couldn't appear (e.g. WorldGuard blocks mob spawning there). */
+    boolean summon(Player summoner) {
+        double angle = random.nextDouble() * Math.PI * 2;
+        Location at = summoner.getLocation().add(Math.cos(angle) * 18, 10, Math.sin(angle) * 18);
+        eye = new DemonEye(at, summoner);
+        if (!eye.hitbox.isValid()) {
+            eye.removeEverything();
+            eye = null;
+            summoner.sendMessage(ChatColor.RED + "The Demon Eye can't appear here (mob spawning is blocked in this area).");
+            return false;
+        }
+        Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "The Demon Eye has awoken!");
+        for (Player p : summoner.getWorld().getPlayers()) {
+            if (p.getLocation().distanceSquared(at) > 128 * 128) continue;
+            p.showTitle(Title.title(legacy(ChatColor.DARK_RED + "" + ChatColor.BOLD + "THE DEMON EYE"),
+                    legacy(ChatColor.GRAY + "has awoken..."),
+                    Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(3), Duration.ofSeconds(1))));
+        }
+        sound(at, "summon", 4f, 1f);
+        return true;
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onSleep(PlayerBedEnterEvent event) {
+        if (eye == null) return;
+        event.setCancelled(true);
+        event.getPlayer().sendMessage(ChatColor.DARK_RED + "You can't sleep while the Demon Eye is watching.");
+    }
+
+
+    /** The hitbox passes through terrain, so terrain damage is ignored; transformations make it untouchable. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBossDamage(EntityDamageEvent event) {
+        if (eye == null || !event.getEntity().getScoreboardTags().contains(BOSS_TAG)) return;
+        EntityDamageEvent.DamageCause c = event.getCause();
+        boolean allowed = c == EntityDamageEvent.DamageCause.ENTITY_ATTACK || c == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK
+                || c == EntityDamageEvent.DamageCause.PROJECTILE || c == EntityDamageEvent.DamageCause.MAGIC
+                || c == EntityDamageEvent.DamageCause.THORNS || c == EntityDamageEvent.DamageCause.ENTITY_EXPLOSION
+                || c == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION || c == EntityDamageEvent.DamageCause.CUSTOM;
+        if (!allowed || eye.transitionTicks > 0 || eye.dying || !byPlayer(event)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!event.isCancelled()) eye.onHurt(); // BUG FIX: a hit blocked by another plugin shouldn't flash/sound
+    }
+
+    /** Hitting the Demon Eye (or a Servant), or getting hit by it, puts you in the fight. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFight(EntityDamageByEntityEvent event) {
+        if (eye == null) return;
+        Player attacker = event.getDamager() instanceof Player p ? p
+                : event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player s ? s : null;
+        Set<String> tags = event.getEntity().getScoreboardTags();
+        if (attacker != null && (tags.contains(BOSS_TAG) || tags.contains(SERVANT_TAG))) eye.join(attacker);
+        if (event.getEntity() instanceof Player victim && event.getDamager().getScoreboardTags().contains(BOSS_TAG)) eye.join(victim);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onEyeDeath(EntityDeathEvent event) {
+        Set<String> tags = event.getEntity().getScoreboardTags();
+        if (tags.contains(SERVANT_TAG)) {
+            event.getDrops().clear();
+            event.setDroppedExp(0);
+            if (eye != null) eye.servantKilled(event.getEntity());
+            return;
+        }
+        if (!tags.contains(BOSS_TAG)) return;
+        event.getDrops().clear();
+        event.setDroppedExp(0);
+        if (eye != null) eye.die();
+    }
+
+    @EventHandler
+    public void onEyeFighterDeath(PlayerDeathEvent event) {
+        if (eye != null) eye.fighterDied(event.getEntity());
+    }
+
+    private class Shot {
+        static final int TOOTH = 0, TOOTH_BALL = 1, BLOOD = 2;
+        final int type;
+        final ItemDisplay display;
+        Vector pos, vel;
+        boolean stuck;
+        int life, stuckAt;
+        UUID homing;
+
+        Shot(int type, Vector pos, Vector vel) {
+            this.type = type;
+            this.pos = pos;
+            this.vel = vel;
+            String model = type == TOOTH ? "demon_tooth" : type == TOOTH_BALL ? "tooth_ball" : "blood_glob";
+            float scale = type == TOOTH_BALL ? 1.4f : 1.1f;
+            this.display = spawnDisplay(pos.toLocation(eye.world), model, scale, 1, Display.Billboard.CENTER);
+        }
+    }
+
+    private class Servant {
+        final Slime hitbox;
+        final ItemDisplay display;
+        Vector pos, vel;
+        UUID target;
+        int life;
+
+        Servant(Vector pos, UUID target) {
+            this.pos = pos;
+            this.vel = new Vector(0, 0.2, 0);
+            this.target = target;
+            Location at = pos.toLocation(eye.world);
+            this.hitbox = (Slime) eye.world.spawnEntity(at, EntityType.SLIME, false);
+            hitbox.setSize(1);
+            setupHitbox(hitbox, ecfg("servant-health", 8), SERVANT_TAG, "Servant of the Eye");
+            this.display = spawnDisplay(at, "demon_eye", 0.9f, 1, Display.Billboard.FIXED);
+            proxy(hitbox, display, EntityType.GUARDIAN, 0.7);
+        }
+    }
+
+    private class DemonEye {
+        int blinkT, nextBlink = 80; // 2.0 detail: blinking
+        final World world;
+        final Slime hitbox;
+        final ItemDisplay model;
+        final BossBar bar;
+        Vector pos, vel = new Vector();
+        int phase = 1;
+        Attack[] pattern = PATTERN_1;
+        int patternIndex = -1;
+        Attack attack;
+        int t;                     // ticks into the current attack
+        UUID target;
+        boolean contact, lookUp, stretch;
+        Vector lastLook = new Vector(0, 0, 1);
+        final Set<UUID> fighters = new HashSet<>();
+        final Set<UUID> down = new HashSet<>();
+        final Map<UUID, Integer> contactCooldown = new HashMap<>();
+        final List<Shot> shots = new ArrayList<>();
+        final List<Servant> servants = new ArrayList<>();
+        final Map<UUID, Long> musicUntil = new HashMap<>(); // who's hearing the theme, and when their loop ends
+        float musicPitch = 1f;
+        int transitionTicks, hurtFlash, hurtSoundCd, lonelyTicks, ticksAlive, leaveTicks, deathTicks;
+        boolean mouth, dying, leaving, enraged, vanished;
+        float roll;
+        // per-attack scratch
+        double angle, side;
+        int axisX;
+        int shotsFired, burstsFired;
+
+        DemonEye(Location at, Player summoner) {
+            this.world = at.getWorld();
+            this.pos = at.toVector();
+            this.hitbox = (Slime) world.spawnEntity(at.clone().subtract(0, 1.3, 0), EntityType.SLIME, false);
+            hitbox.setSize(5); // ~2.6 block hitbox (set first: it resets health)
+            setupHitbox(hitbox, ecfg("health", 1000), BOSS_TAG, "The Demon Eye");
+            this.model = spawnDisplay(at, "demon_eye", (float) ecfg("model-scale", 3.0), 2, Display.Billboard.FIXED);
+            proxy(hitbox, model, EntityType.GUARDIAN, ecfg("bedrock.eye-scale", 3.2));
+            this.bar = Bukkit.createBossBar(ChatColor.DARK_RED + "" + ChatColor.BOLD + "The Demon Eye", BarColor.RED, BarStyle.SEGMENTED_20);
+            for (Player p : world.getPlayers()) {
+                if (survival(p) && p.getLocation().distanceSquared(summoner.getLocation()) <= 64 * 64) fighters.add(p.getUniqueId());
+            }
+            if (survival(summoner)) fighters.add(summoner.getUniqueId()); // an admin in creative isn't a fighter
+            target = summoner.getUniqueId();
+            nextAttack();
+        }
+
+        // ---------- fighters ----------
+
+        void join(Player p) {
+            if (!survival(p)) return;
+            fighters.add(p.getUniqueId());
+            down.remove(p.getUniqueId()); // back in the fight
+        }
+
+        void fighterDied(Player p) {
+            if (!fighters.contains(p.getUniqueId()) || dying || leaving) return;
+            down.add(p.getUniqueId());
+            // BUG FIX: offline, creative, or other-world fighters used to count as
+            // "still fighting", so a wipe could never be detected.
+            boolean anyoneUp = fighters.stream().anyMatch(id -> {
+                if (down.contains(id)) return false;
+                Player f = Bukkit.getPlayer(id);
+                return f != null && !f.isDead() && survival(f) && f.getWorld().equals(world);
+            });
+            if (!anyoneUp) leave(ChatColor.DARK_RED + "Everyone fighting the Demon Eye has fallen... it drifts away into the night.");
+        }
+
+        List<Player> activeFighters() {
+            List<Player> list = new ArrayList<>();
+            for (UUID id : fighters) {
+                if (down.contains(id)) continue;
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || p.isDead() || !survival(p) || !p.getWorld().equals(world)) continue;
+                if (p.getLocation().toVector().distanceSquared(pos) > 120 * 120) continue;
+                list.add(p);
+            }
+            return list;
+        }
+
+        Player targetPlayer() {
+            Player p = target == null ? null : Bukkit.getPlayer(target);
+            if (p != null && activeFighters().contains(p)) return p;
+            List<Player> active = activeFighters();
+            if (active.isEmpty()) return null;
+            Player pick = active.get(random.nextInt(active.size()));
+            target = pick.getUniqueId();
+            return pick;
+        }
+
+        Vector eyeOf(Player p) {
+            return p.getLocation().toVector().add(new Vector(0, 1.2, 0));
+        }
+
+        double speed() {
+            return (1 + 0.15 * (phase - 1)) * (enraged ? 1.4 : 1.0);
+        }
+
+        /** How high it hovers above you (0.6 = 60% of its original heights, so melee can reach it more). */
+        double low() {
+            return ecfg("hover-height-scale", 0.6);
+        }
+
+        // ---------- main loop (every tick) ----------
+
+        void tick() {
+            ticksAlive++;
+            if (dying) {
+                deathTick();
+                return;
+            }
+            if (leaving) {
+                leaveTick();
+                return;
+            }
+            if (!hitbox.isValid() || !model.isValid()) { // e.g. its area unloaded
+                Bukkit.broadcastMessage(ChatColor.DARK_RED + "The Demon Eye has vanished into the night...");
+                removeEverything();
+                eye = null;
+                return;
+            }
+            enraged = !isNight(world);
+
+            double engage = ecfg("engage-radius", 48);
+            // Anyone in survival nearby is in the fight (including players back after dying).
+            for (Player p : world.getPlayers()) {
+                if (survival(p) && !p.isDead() && p.getLocation().toVector().distanceSquared(pos) < engage * engage) join(p);
+            }
+            List<Player> active = activeFighters();
+            if (active.isEmpty() && pilot(this) == null) {
+                if (++lonelyTicks > 200) { // nobody left in the fight for 10 seconds
+                    leave(ChatColor.DARK_RED + "The Demon Eye has lost interest...");
+                    return;
+                }
+            } else {
+                lonelyTicks = 0;
+            }
+
+            // BUG FIX: everything here ran as one chain, so ONE error froze the Eye for good. Now each part recovers,
+            // and a broken move is skipped instead of repeating forever.
+            try {
+                checkPhase();
+                if (transitionTicks > 0) {
+                    transitionTick();
+                } else {
+                    Player pl = pilot(this);
+                    if (pl != null && attack == Attack.HOVER) pilotIdle(pl, active); // boss form: it floats in front of the admin
+                    else {
+                        Player target = pl != null ? pilotTarget(pl, active) : targetPlayer();
+                        if (target != null) runAttack(target);
+                        else vel.multiply(0.9);
+                    }
+                }
+                eyeFails = 0;
+            } catch (RuntimeException e) {
+                logBossPart("Demon Eye", "move " + attack + " (tick " + t + ")", e);
+                contact = false; stretch = false;
+                nextAttack();
+                if (++eyeFails > 100) { leave(ChatColor.DARK_RED + "The Demon Eye has vanished into the night..."); return; }
+            }
+
+            pos.add(vel);
+            bossPart("Demon Eye", "contact damage", () -> contactDamage(active));
+            bossPart("Demon Eye", "servants", this::tickServants);
+            bossPart("Demon Eye", "shots", this::tickShots);
+            if (pilot(this) == null) bossPart("Demon Eye", "progress watchdog", () -> eyeWatchdog(active));
+            updateBar();
+            if (ticksAlive % 10 == 0) musicTick();
+            render();
+            contactCooldown.replaceAll((k, v) -> v - 1);
+            contactCooldown.values().removeIf(v -> v <= 0);
+            if (hurtFlash > 0 && --hurtFlash == 0) model.setGlowing(false);
+            if (hurtSoundCd > 0) hurtSoundCd--;
+        }
+
+        int eyeFails, eyeLastSeen;
+
+        /** Nowhere a fighter can see it for 15 seconds (inside terrain, walled off): it blinks back above one. */
+        void eyeWatchdog(List<Player> active) {
+            if (active.isEmpty() || transitionTicks > 0) { eyeLastSeen = ticksAlive; return; }
+            for (Player p : active) {
+                Vector d = eyeOf(p).subtract(pos);
+                double len = d.length();
+                if (len > 24) continue;
+                if (len < 0.5 || (!world.getBlockAt(pos.toLocation(world)).getType().isSolid()
+                        && world.rayTraceBlocks(pos.toLocation(world), d.multiply(1 / len), len, org.bukkit.FluidCollisionMode.NEVER, true) == null)) {
+                    eyeLastSeen = ticksAlive; return;
+                }
+            }
+            if (ticksAlive - eyeLastSeen < 300) return;
+            eyeLastSeen = ticksAlive;
+            Player f = active.get(random.nextInt(active.size()));
+            Vector spot = eyeOf(f);
+            for (int up = 6; up >= 2; up--) { // as high as there's open air over them (under a roof: lower)
+                Vector c = eyeOf(f).add(new Vector(0, up, 0));
+                if (!world.getBlockAt(c.toLocation(world)).getType().isSolid()) { spot = c; break; }
+            }
+            world.spawnParticle(Particle.DUST, pos.toLocation(world), 30, 1, 1, 1, 0, new Particle.DustOptions(Color.fromRGB(140, 0, 0), 1.6f));
+            pos = spot; vel = new Vector(); contact = false; stretch = false;
+            world.spawnParticle(Particle.DUST, pos.toLocation(world), 30, 1, 1, 1, 0, new Particle.DustOptions(Color.fromRGB(140, 0, 0), 1.6f));
+            getLogger().info("[Demon Eye] was out of sight of everyone for 15s: brought it back above " + f.getName() + ".");
+            nextAttack();
+        }
+
+        void fly(Vector goal, double maxSpeed, double accel) {
+            Vector desired = goal.clone().subtract(pos);
+            if (desired.length() > maxSpeed) desired.normalize().multiply(maxSpeed);
+            vel.add(desired.subtract(vel).multiply(accel));
+        }
+
+        Vector toward(Player p, double sp) {
+            Vector v = eyeOf(p).subtract(pos);
+            return v.lengthSquared() < 0.01 ? new Vector() : v.normalize().multiply(sp);
+        }
+
+        void look(Vector at) {
+            Vector d = at.clone().subtract(pos);
+            if (d.lengthSquared() > 0.01) lastLook = d.normalize();
+        }
+
+        double chargeSpeed() {
+            return ecfg("charge-speed", 0.75);
+        }
+
+        /**
+         * The launch velocity that makes a projectile with this gravity land on
+         * `target` after exactly `ticks` ticks (matches the shot physics: each tick
+         * gravity is applied, then it moves).
+         */
+        Vector lob(Vector from, Vector target, int ticks, double gravity) {
+            Vector d = target.clone().subtract(from);
+            double vy = (d.getY() + gravity * ticks * (ticks + 1) / 2.0) / ticks;
+            return new Vector(d.getX() / ticks, vy, d.getZ() / ticks);
+        }
+
+        /** Boss form, between moves: float a few blocks in front of the admin, watching what they're looking at. */
+        void pilotIdle(Player pl, List<Player> active) {
+            Location e = pl.getEyeLocation();
+            Vector goal = e.toVector().add(e.getDirection().multiply(5)).add(new Vector(0, 0.4, 0));
+            Vector want = goal.subtract(pos);
+            if (want.length() > 1.2) want.normalize().multiply(1.2);
+            vel.multiply(0.5).add(want.multiply(0.5));
+            Player aim = pilotTarget(pl, active);
+            look(aim == pl ? e.toVector().add(e.getDirection().multiply(30)) : eyeOf(aim));
+            if (morphQueued(this)) nextAttack();
+        }
+
+        void nextAttack() {
+            if (pilot(this) != null) { int q = takeMove(this); attack = q >= 0 ? Attack.values()[q] : Attack.HOVER; } // boss form: the admin's pick
+            else { patternIndex = (patternIndex + 1) % pattern.length; attack = pattern[patternIndex]; }
+            t = 0;
+            contact = false;
+            vanished = false;
+            lookUp = false;
+            stretch = false;
+            shotsFired = 0;
+            burstsFired = 0;
+            target = null; // every attack picks a fighter (spreads the pressure across players)
+        }
+
+        // ---------- attacks ----------
+
+        void runAttack(Player target) {
+            Vector tp = eyeOf(target);
+            double sp = speed();
+            switch (attack) {
+                case HOVER -> { // drift above, then charge
+                    if (t < 30) {
+                        fly(tp.clone().add(new Vector(Math.sin(ticksAlive * 0.05) * 5, 7 * low(), Math.cos(ticksAlive * 0.05) * 5)), 0.6 * sp, 0.15);
+                        look(tp);
+                    } else if (t == 30) {
+                        vel = toward(target, 1.1 * sp * chargeSpeed());
+                        contact = true;
+                        stretch = true;
+                        sound(pos.toLocation(world), "dash", 2f, 1f);
+                    } else if (t > 50) {
+                        // recovery: brakes hard and hangs in the air, no ramming damage.
+                        // This is the window to hit it (like Terraria's pause between dashes).
+                        vel.multiply(0.7);
+                        stretch = false;
+                        contact = false;
+                    }
+                    if (t >= 50 + (int) ecfg("recovery-ticks", 30)) nextAttack();
+                }
+                case SERVANTS -> { // rush overhead, stop, birth servants in bursts of blood
+                    int count = phase == 1 ? 6 : 9;
+                    int every = phase >= 4 ? 2 : 4;
+                    if (t < 20) {
+                        fly(tp.clone().add(new Vector(0, 9 * low(), 0)), 0.9 * sp, 0.2);
+                    } else {
+                        vel.multiply(0.7);
+                        if ((t - 20) % every == 0 && shotsFired < count && servants.size() < (int) ecfg("max-servants", 14)) {
+                            List<Player> active = activeFighters();
+                            Player aim = active.isEmpty() ? target : active.get(shotsFired % active.size());
+                            Vector at = pos.clone().add(new Vector(random.nextDouble() * 3 - 1.5, -1, random.nextDouble() * 3 - 1.5));
+                            servants.add(new Servant(at, aim.getUniqueId()));
+                            bloodBurst(at, 12);
+                            sound(at.toLocation(world), "spit", 1.2f, 1.3f);
+                            shotsFired++;
+                        }
+                    }
+                    look(tp);
+                    if (t >= 20 + count * every + 10) nextAttack();
+                }
+                case BLOOD_CHARGE -> { // fly far to the side, then sweep across dropping Tooth Balls
+                    int prep = 35;
+                    int length = phase == 1 ? 45 : phase >= 4 ? 30 : 38;
+                    int dropEvery = phase == 1 ? 6 : phase >= 4 ? 3 : 4;
+                    if (t == 0) {
+                        side = random.nextBoolean() ? 1 : -1;
+                        axisX = random.nextBoolean() ? 1 : 0;
+                    }
+                    Vector sideways = axisX == 1 ? new Vector(side, 0, 0) : new Vector(0, 0, side);
+                    if (t < prep) {
+                        fly(tp.clone().add(sideways.clone().multiply(18)).add(new Vector(0, 10 * low(), 0)), 1.3 * sp, 0.25);
+                        look(tp);
+                    } else if (t == prep) {
+                        vel = sideways.clone().multiply(-1.0 * sp * chargeSpeed());
+                        contact = true;
+                        stretch = true;
+                        sound(pos.toLocation(world), "roar", 2.5f, 1.1f);
+                    } else if (t < prep + length) {
+                        look(pos.clone().add(vel));
+                        if ((t - prep) % dropEvery == 0) addShot(Shot.TOOTH_BALL, pos.clone().add(new Vector(0, -1.2, 0)), new Vector(0, -0.1, 0), null);
+                    } else {
+                        vel.multiply(0.8);
+                        stretch = false;
+                        if (t >= prep + length + 12) nextAttack();
+                    }
+                }
+                case SPIN_DASH -> { // circle the target, a long charge, then 4 short charges
+                    int spin = phase >= 4 ? 28 : 40;
+                    if (t == 0) angle = random.nextDouble() * Math.PI * 2;
+                    if (t < 25) {
+                        fly(tp.clone().add(new Vector(Math.cos(angle) * 12, 3, Math.sin(angle) * 12)), 1.4 * sp, 0.3);
+                        look(tp);
+                    } else if (t < 25 + spin) {
+                        contact = true;
+                        angle += Math.PI * 2 / spin;
+                        Vector goal = tp.clone().add(new Vector(Math.cos(angle) * 12, 3, Math.sin(angle) * 12));
+                        vel = goal.subtract(pos).multiply(0.6);
+                        look(tp);
+                    } else if (t == 25 + spin) {
+                        vel = toward(target, 1.45 * sp * chargeSpeed());
+                        stretch = true;
+                        sound(pos.toLocation(world), "roar", 2.5f, 0.9f);
+                    } else if (t < 25 + spin + 20) {
+                        // long charge
+                    } else {
+                        int s = t - (25 + spin + 20);
+                        int cycle = s % 18;
+                        if (cycle < 8) {
+                            vel.multiply(0.6);
+                            stretch = false;
+                            look(tp);
+                        } else if (cycle == 8) {
+                            vel = toward(target, 1.2 * sp * chargeSpeed());
+                            stretch = true;
+                            sound(pos.toLocation(world), "dash", 1.8f, 1.2f);
+                        }
+                        if (s >= 18 * 4) nextAttack();
+                    }
+                }
+                case TOOTH_VOMIT -> { // hover just above, turn up, roar, spray arcs of teeth
+                    int spreads = phase == 2 ? 4 : 6;
+                    int perSpread = phase == 2 ? 4 : phase == 3 ? 7 : 9;
+                    if (t < 25) {
+                        fly(tp.clone().add(new Vector(0, 8 * low(), 0)), 1.3 * sp, 0.3);
+                        look(tp);
+                    } else if (t < 35) {
+                        vel.multiply(0.6);
+                        lookUp = true;
+                    } else {
+                        if (t == 35) sound(pos.toLocation(world), "roar", 3f, 0.8f);
+                        if ((t - 35) % 6 == 0 && burstsFired < spreads) {
+                            List<Player> active = activeFighters();
+                            Vector mouth = pos.clone().add(new Vector(0, 1.2, 0));
+                            for (int i = 0; i < perSpread; i++) {
+                                if (active.isEmpty()) break;
+                                // spread the teeth across everyone fighting, landing around (and on) each of them
+                                Player aim = active.get((burstsFired + i) % active.size());
+                                double spread = ecfg("tooth-spread", 2.5) * Math.sqrt(random.nextDouble());
+                                double a = random.nextDouble() * Math.PI * 2;
+                                Vector landing = aim.getLocation().toVector().add(new Vector(Math.cos(a) * spread, 0.9, Math.sin(a) * spread));
+                                int flight = (int) ecfg("tooth-flight-ticks", 30) + random.nextInt(12);
+                                addShot(Shot.TOOTH, mouth.clone(), lob(mouth, landing, flight, 0.045), null);
+                            }
+                            sound(pos.toLocation(world), "spit", 1.5f, 0.9f);
+                            burstsFired++;
+                        }
+                        if (burstsFired >= spreads && t > 35 + spreads * 6 + 15) nextAttack();
+                    }
+                }
+                case BLOOD_SHOTS -> { // keep ~16 blocks away and fire homing blood, recoiling each time
+                    int every = phase >= 4 ? 8 : 12;
+                    if (t < 30) {
+                        Vector away = pos.clone().subtract(tp);
+                        away.setY(0);
+                        if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
+                        fly(tp.clone().add(away.normalize().multiply(16)).add(new Vector(0, 4, 0)), 1.1 * sp, 0.25);
+                        look(tp);
+                    } else {
+                        vel.multiply(0.85);
+                        look(tp);
+                        if ((t - 30) % every == 0 && burstsFired < 4) {
+                            List<Player> active = activeFighters();
+                            for (int i = 0; i < 3; i++) {
+                                Player aim = active.isEmpty() ? target : active.get(random.nextInt(active.size()));
+                                Vector dir = eyeOf(aim).subtract(pos).normalize()
+                                        .add(new Vector(random.nextGaussian() * 0.25, random.nextGaussian() * 0.25, random.nextGaussian() * 0.25));
+                                addShot(Shot.BLOOD, pos.clone().add(lastLook.clone().multiply(1.6)), dir.normalize().multiply(0.4), aim.getUniqueId());
+                            }
+                            vel.add(toward(target, 0.4).multiply(-1)); // recoil
+                            sound(pos.toLocation(world), "spit", 1.6f, 0.7f);
+                            burstsFired++;
+                        }
+                        if (burstsFired >= 4 && t > 30 + every * 4 + 10) nextAttack();
+                    }
+                }
+                case BLOOD_RAIN -> { // flies high overhead and rains blood down on everyone (look up and block)
+                    if (t < 25) {
+                        fly(tp.clone().add(new Vector(0, 12 * low(), 0)), 1.2 * sp, 0.25);
+                        look(tp);
+                    } else if (t < 75) {
+                        vel.multiply(0.8);
+                        lookUp = true;
+                        if (t == 25) sound(pos.toLocation(world), "roar", 2.5f, 1.3f);
+                        if (t % 2 == 0) {
+                            for (Player p : activeFighters()) {
+                                for (int i = 0; i < (phase >= 4 ? 2 : 1); i++) {
+                                    Vector drop = eyeOf(p).add(new Vector(random.nextGaussian() * 4, 12 + random.nextDouble() * 3, random.nextGaussian() * 4));
+                                    addShot(Shot.BLOOD, drop, new Vector(0, -0.4, 0), null); // no homing: it just falls
+                                }
+                            }
+                        }
+                        if (t % 10 == 0) sound(pos.toLocation(world), "spit", 1.2f, 0.6f);
+                    } else if (t >= 85) nextAttack();
+                }
+                case PHANTOM_DASH -> { // vanishes, reappears off to the side, and charges. Three times.
+                    int cycle = t % 40;
+                    if (cycle == 0) {
+                        vanished = true;
+                        vel = new Vector();
+                        world.spawnParticle(Particle.LARGE_SMOKE, pos.toLocation(world), 30, 1, 1, 1, 0.05);
+                        bloodBurst(pos, 20);
+                        sound(pos.toLocation(world), "dash", 1.5f, 0.6f);
+                    }
+                    if (cycle == 10) {
+                        double a = random.nextDouble() * Math.PI * 2;
+                        pos = tp.clone().add(new Vector(Math.cos(a) * 14, 3, Math.sin(a) * 14));
+                        vanished = false;
+                        world.spawnParticle(Particle.LARGE_SMOKE, pos.toLocation(world), 30, 1, 1, 1, 0.05);
+                        bloodBurst(pos, 25);
+                        sound(pos.toLocation(world), "roar", 2f, 1.2f);
+                    }
+                    if (cycle > 10 && cycle < 18) { vel.multiply(0.5); look(tp); } // a short tell before it charges
+                    if (cycle == 18) {
+                        vel = toward(target, 1.5 * sp * chargeSpeed());
+                        contact = true;
+                        stretch = true;
+                        sound(pos.toLocation(world), "dash", 2f, 1.1f);
+                    }
+                    if (cycle > 34) { vel.multiply(0.8); contact = false; stretch = false; }
+                    if (t >= 40 * 3) nextAttack();
+                }
+            }
+            t++;
+        }
+
+        // ---------- phases ----------
+
+        void checkPhase() {
+            double frac = hitbox.getHealth() / ecfg("health", 1000);
+            int want = frac <= ecfg("phase-4-at", 0.15) ? 4 : frac <= ecfg("phase-3-at", 0.35) ? 3 : frac <= ecfg("phase-2-at", 0.80) ? 2 : 1;
+            if (want <= phase) return;
+            phase = want;
+            pattern = phase == 1 ? PATTERN_1 : phase == 2 ? PATTERN_2 : PATTERN_3;
+            patternIndex = -1;
+            transitionTicks = !mouth ? 50 : 24; // the full transformation if it hasn't opened its mouth yet
+            contact = false;
+            stretch = false;
+            sound(pos.toLocation(world), !mouth ? "phase" : "roar", 4f, !mouth ? 1f : 0.7f);
+            bloodBurst(pos, 50);
+        }
+
+        /** Phase 2: spins, flashes red, splits open into the mouth form. Later phases: a shorter roar-spin. */
+        void transitionTick() {
+            transitionTicks--;
+            vel.multiply(0.8);
+            roll += !mouth ? 0.55f : 0.4f;
+            // BUG FIX: a big burst of damage can jump from phase 1 straight to 3 or 4;
+            // it still has to open into its mouth form.
+            if (!mouth && transitionTicks == 25) {
+                mouth = true;
+                model.setItemStack(modelItem("demon_eye_mouth"));
+                proxy(hitbox, model, EntityType.ELDER_GUARDIAN, ecfg("bedrock.mouth-scale", 1.4));
+                world.spawnParticle(Particle.DUST, pos.toLocation(world), 80, 1.6, 1.6, 1.6, 0,
+                        new Particle.DustOptions(Color.fromRGB(200, 0, 0), 2.2f));
+                world.spawnParticle(Particle.EXPLOSION, pos.toLocation(world), 2, 0.5, 0.5, 0.5, 0);
+            }
+            if (transitionTicks == 0) {
+                roll = 0;
+                nextAttack();
+            }
+        }
+
+        // ---------- contact, servants, shots ----------
+
+        void contactDamage(List<Player> active) {
+            if (!contact || transitionTicks > 0) return;
+            double radius = 2.4;
+            double dmg = (phase == 1 ? ecfg("contact-damage", 6) : ecfg("contact-damage-mouth", 8)) + (enraged ? 2 : 0);
+            for (Player p : active) {
+                if (contactCooldown.containsKey(p.getUniqueId())) continue;
+                if (eyeOf(p).subtract(new Vector(0, 0.4, 0)).distanceSquared(pos) > radius * radius) continue;
+                hurt(p, dmg, hitbox, pos, Guard.HEAVY); // rams: heavy
+                Vector push = p.getLocation().toVector().subtract(pos).setY(0);
+                if (push.lengthSquared() < 0.01) push = new Vector(1, 0, 0);
+                Safe.vel(p, push.normalize().multiply(0.9).setY(0.45));
+                contactCooldown.put(p.getUniqueId(), 12);
+            }
+        }
+
+        void tickServants() {
+            Iterator<Servant> it = servants.iterator();
+            while (it.hasNext()) {
+                Servant s = it.next();
+                s.life++;
+                Player t = Bukkit.getPlayer(s.target);
+                if (!s.hitbox.isValid() || s.life > 240 || t == null || t.isDead() || !t.getWorld().equals(world)) {
+                    killServant(s, false);
+                    it.remove();
+                    continue;
+                }
+                // constant acceleration toward its target, with a low turning speed
+                Vector dir = eyeOf(t).subtract(s.pos).normalize();
+                s.vel.multiply(0.97).add(dir.multiply(0.06));
+                if (s.vel.length() > 1.0) s.vel.normalize().multiply(1.0);
+                Vector next = s.pos.clone().add(s.vel);
+                if (next.toLocation(world).getBlock().getType().isSolid()) { // dies against terrain
+                    killServant(s, true);
+                    it.remove();
+                    continue;
+                }
+                s.pos = next;
+                if (eyeOf(t).distanceSquared(s.pos) < 1.4 * 1.4) {
+                    hurt(t, ecfg("servant-damage", 4), hitbox, s.pos, Guard.BLOCKABLE);
+                    join(t);
+                    killServant(s, true);
+                    it.remove();
+                    continue;
+                }
+                Location at = s.pos.toLocation(world);
+                s.hitbox.teleport(at.clone().subtract(0, 0.26, 0));
+                Vector look = s.vel.clone();
+                at.setDirection(look.lengthSquared() > 0.001 ? look : new Vector(0, 0, 1));
+                at.setYaw(at.getYaw() + (float) ecfg("model-yaw-offset", 0));
+                s.display.teleport(at);
+            }
+        }
+
+        void servantKilled(LivingEntity hitbox) {
+            servants.removeIf(s -> {
+                if (!s.hitbox.equals(hitbox)) return false;
+                bloodBurst(s.pos, 10);
+                s.display.remove();
+                return true;
+            });
+        }
+
+        void killServant(Servant s, boolean burst) {
+            if (burst) bloodBurst(s.pos, 10);
+            s.display.remove();
+            if (s.hitbox.isValid()) s.hitbox.remove();
+        }
+
+        void addShot(int type, Vector at, Vector v, UUID homing) {
+            if (shots.size() >= (int) ecfg("max-projectiles", 160)) return;
+            Shot s = new Shot(type, at, v);
+            s.homing = homing;
+            shots.add(s);
+        }
+
+        void tickShots() {
+            List<Player> active = activeFighters();
+            // BUG FIX: loop over a COPY. A bursting Tooth Ball adds new teeth to this
+            // list mid-loop, which threw a ConcurrentModificationException.
+            for (Shot s : new ArrayList<>(shots)) {
+                s.life++;
+                boolean remove = false;
+                if (!s.stuck) {
+                    if (s.type == Shot.BLOOD && s.homing != null) {
+                        Player h = Bukkit.getPlayer(s.homing);
+                        if (h != null && h.getWorld().equals(world)) {
+                            s.vel.multiply(0.95).add(eyeOf(h).subtract(s.pos).normalize().multiply(0.035));
+                            double max = enraged ? 0.6 : 0.45;
+                            if (s.vel.length() > max) s.vel.normalize().multiply(max);
+                        }
+                    } else {
+                        s.vel.setY(s.vel.getY() - (s.type == Shot.TOOTH ? 0.045 : 0.05)); // gravity
+                    }
+                    Vector next = s.pos.clone().add(s.vel);
+                    if (next.toLocation(world).getBlock().getType().isSolid()) {
+                        if (s.type == Shot.BLOOD) remove = true;
+                        else { // teeth stick where they land; tooth balls come to rest
+                            s.stuck = true;
+                            s.stuckAt = s.life;
+                            s.vel = new Vector();
+                        }
+                    } else {
+                        s.pos = next;
+                    }
+                }
+                // hits
+                double radius = s.type == Shot.TOOTH_BALL ? 1.1 : 0.9;
+                double dmg = s.type == Shot.TOOTH ? ecfg("tooth-damage", 4) : s.type == Shot.TOOTH_BALL ? ecfg("tooth-ball-damage", 5) : ecfg("blood-damage", 5);
+                for (Player p : active) {
+                    if (contactCooldown.containsKey(p.getUniqueId())) continue;
+                    if (p.getLocation().toVector().add(new Vector(0, 0.9, 0)).distanceSquared(s.pos) > radius * radius) continue;
+                    hurt(p, dmg, hitbox, s.pos, Guard.BLOCKABLE); // teeth, tooth balls, blood
+                    contactCooldown.put(p.getUniqueId(), 10);
+                    if (s.type != Shot.TOOTH_BALL) remove = true;
+                }
+                // lifetimes
+                if (s.type == Shot.TOOTH_BALL && s.life >= 110) { // bursts into 2 teeth after 5.5s
+                    Vector from = s.pos.clone().add(new Vector(0, 0.5, 0));
+                    Player near = null;
+                    double best = 18 * 18;
+                    for (Player p : active) {
+                        double d = p.getLocation().toVector().distanceSquared(s.pos);
+                        if (d < best) { best = d; near = p; }
+                    }
+                    for (int i = -1; i <= 1; i += 2) {
+                        if (near != null) { // arc up and down onto the nearest player
+                            double a = random.nextDouble() * Math.PI * 2;
+                            Vector landing = near.getLocation().toVector().add(new Vector(Math.cos(a) * 1.5, 0.9, Math.sin(a) * 1.5));
+                            addShot(Shot.TOOTH, from.clone(), lob(from, landing, 22 + random.nextInt(8), 0.045), null);
+                        } else {
+                            double a = random.nextDouble() * Math.PI * 2;
+                            addShot(Shot.TOOTH, from.clone(), new Vector(Math.cos(a) * 0.25 * i, 1.0, Math.sin(a) * 0.25 * i), null);
+                        }
+                    }
+                    bloodBurst(s.pos, 12);
+                    sound(s.pos.toLocation(world), "spit", 1f, 1.4f);
+                    remove = true;
+                }
+                if (s.type == Shot.TOOTH && (s.stuck ? s.life - s.stuckAt > 180 : s.life > 200)) remove = true;
+                if (s.type == Shot.BLOOD && s.life > 100) remove = true;
+                if (s.type == Shot.TOOTH_BALL && !s.stuck && s.life > 200) remove = true;
+
+                if (remove) {
+                    s.display.remove();
+                    shots.remove(s);
+                } else {
+                    s.display.teleport(s.pos.toLocation(world));
+                    if (s.life % 2 == 0) bedrockTrail(s.pos.toLocation(world), s.type == Shot.BLOOD ? Color.fromRGB(170, 0, 0)
+                            : s.type == Shot.TOOTH_BALL ? Color.fromRGB(120, 20, 30) : Color.fromRGB(240, 235, 220), 1.2f);
+                    if (s.type == Shot.BLOOD && s.life % 2 == 0) {
+                        world.spawnParticle(Particle.DUST, s.pos.toLocation(world), 2, 0.1, 0.1, 0.1, 0,
+                                new Particle.DustOptions(Color.fromRGB(150, 0, 0), 1.1f));
+                    }
+                }
+            }
+        }
+
+        void bloodBurst(Vector at, int count) {
+            world.spawnParticle(Particle.DUST, at.toLocation(world), count, 0.6, 0.6, 0.6, 0,
+                    new Particle.DustOptions(Color.fromRGB(160, 0, 0), 1.5f));
+        }
+
+        // ---------- look & feel ----------
+
+        void render() {
+            Location at = pos.toLocation(world);
+            hitbox.teleport(at.clone().subtract(0, 1.3, 0));
+
+            Vector dir = lookUp ? new Vector(0, 1, 0.001) : lastLook;
+            Location view = at.clone();
+            view.setDirection(dir);
+            view.setYaw(view.getYaw() + (float) ecfg("model-yaw-offset", 0));
+            view.setPitch(view.getPitch() * (float) ecfg("model-pitch-sign", 1));
+            model.teleport(view);
+
+            // animations: idle bob, stretch on dashes, spin during transformations
+            if (ticksAlive % 2 == 0) {
+                float base = (float) ecfg("model-scale", 3.0);
+                float bob = (float) Math.sin(ticksAlive * 0.12) * 0.15f;
+                // 2.0 detail: a wet heartbeat (two quick swells, then a rest), a blink every few seconds, a recoil when hit
+                double beat = (ticksAlive % 30);
+                float pulse = (float) (beat < 4 ? Math.sin(beat / 4 * Math.PI) * 0.06 : beat >= 6 && beat < 10 ? Math.sin((beat - 6) / 4 * Math.PI) * 0.035 : 0);
+                if (blinkT == 0 && ticksAlive >= nextBlink && !contact) { blinkT = 6; nextBlink = ticksAlive + 100 + random.nextInt(80); }
+                float blink = blinkT > 0 ? (float) (1 - Math.sin((6 - blinkT) / 6.0 * Math.PI) * 0.75) : 1f; // squeezes shut and opens
+                if (blinkT > 0) blinkT = Math.max(0, blinkT - 2);
+                float recoil = hurtFlash > 0 ? 0.92f : 1f;
+                float sx = base * (1 + pulse) * recoil, sy = base * (1 + pulse) * blink * recoil, sz = base * (1 - pulse * 0.5f) * recoil;
+                Vector3f scale = vanished ? new Vector3f(0.01f, 0.01f, 0.01f)
+                        : stretch ? new Vector3f(base * 0.85f, base * 0.85f, base * 1.25f) : new Vector3f(sx, sy, sz);
+                model.setInterpolationDelay(0);
+                model.setTransformation(new Transformation(new Vector3f(0, bob, 0), facing(roll),
+                        scale, new Quaternionf()));
+            }
+            // a faint blood trail while charging
+            if (contact && ticksAlive % 2 == 0) {
+                world.spawnParticle(Particle.DUST, at, 3, 0.5, 0.5, 0.5, 0, new Particle.DustOptions(Color.fromRGB(120, 0, 0), 1.3f));
+            }
+            // blood drips off him and a dark haze trails the tendrils
+            if (!vanished && ticksAlive % 5 == 0) {
+                world.spawnParticle(Particle.FALLING_DUST, at.clone().add(0, -1.0, 0), 1, 0.7, 0.3, 0.7, 0,
+                        org.bukkit.Material.REDSTONE_BLOCK.createBlockData());
+                Vector back = lastLook.lengthSquared() > 0.01 ? lastLook.clone().normalize().multiply(-2.2) : new Vector();
+                world.spawnParticle(Particle.DUST, at.clone().add(back), 2, 0.35, 0.35, 0.35, 0, new Particle.DustOptions(Color.fromRGB(70, 0, 8), 1.6f));
+            }
+        }
+
+        void onHurt() {
+            model.setGlowColorOverride(Color.RED);
+            model.setGlowing(true);
+            hurtFlash = 3;
+            if (hurtSoundCd == 0) {
+                sound(pos.toLocation(world), "hurt", 1.2f, 0.9f + random.nextFloat() * 0.3f);
+                hurtSoundCd = 5;
+            }
+        }
+
+        void updateBar() {
+            double max = ecfg("health", 1000);
+            bar.setProgress(Math.max(0, Math.min(1, hitbox.getHealth() / max)));
+            bar.setTitle(ChatColor.DARK_RED + "" + ChatColor.BOLD + "The Demon Eye" + (enraged ? ChatColor.GOLD + " (ENRAGED)" : ""));
+            if (ticksAlive % 10 != 0) return;
+            for (Player p : new ArrayList<>(bar.getPlayers())) {
+                if (!p.isOnline() || !p.getWorld().equals(world) || p.getLocation().toVector().distanceSquared(pos) > 96 * 96) bar.removePlayer(p);
+            }
+            for (Player p : world.getPlayers()) {
+                if (p.getLocation().toVector().distanceSquared(pos) <= 96 * 96 && !bar.getPlayers().contains(p)) bar.addPlayer(p);
+            }
+        }
+
+        // ---------- boss music ----------
+        //
+        // Plays for everyone within the radius, attached to the player so it
+        // doesn't fade as they move. Loops for the whole fight, stops when they
+        // leave the radius or the fight ends. Uses the Jukebox/Note Blocks
+        // volume slider, and pauses vanilla's background music so they don't clash.
+        // Phases 3-4 play it slightly faster (and higher) for extra intensity.
+
+        static final String MUSIC = "faultline:demon_eye.music";
+
+        void musicTick() {
+            if (!getConfig().getBoolean("demon-eye.music.enabled", true)) return;
+            float wantPitch = phase >= 3 ? (float) ecfg("music.intense-speed", 1.0) : 1f;
+            if (wantPitch != musicPitch) { // phase 3: restart everyone's loop at the faster speed
+                musicPitch = wantPitch;
+                stopMusicAll();
+            }
+            double radius = ecfg("music.radius", 64);
+            long now = System.currentTimeMillis();
+            long loopMs = (long) (ecfg("music.length-seconds", 316.42) * 1000 / musicPitch);
+            Set<UUID> inRange = new HashSet<>();
+            for (Player p : world.getPlayers()) {
+                if (p.getLocation().toVector().distanceSquared(pos) > radius * radius) continue;
+                inRange.add(p.getUniqueId());
+                Long until = musicUntil.get(p.getUniqueId());
+                if (until == null || now >= until - 150) {
+                    p.stopSound(SoundCategory.MUSIC); // pause vanilla's background track
+                    p.playSound(p, MUSIC, SoundCategory.RECORDS, (float) ecfg("music.volume", 0.8), musicPitch);
+                    heardMusic(p, "demoneye");
+                    musicUntil.put(p.getUniqueId(), now + loopMs);
+                }
+            }
+            // left the radius (or the server): stop their music
+            for (UUID id : new ArrayList<>(musicUntil.keySet())) {
+                if (inRange.contains(id)) continue;
+                Player p = Bukkit.getPlayer(id);
+                if (p != null) p.stopSound(MUSIC, SoundCategory.RECORDS);
+                musicUntil.remove(id);
+            }
+        }
+
+        void stopMusicAll() {
+            for (UUID id : musicUntil.keySet()) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null) p.stopSound(MUSIC, SoundCategory.RECORDS);
+            }
+            musicUntil.clear();
+        }
+
+        // ---------- endings ----------
+
+        void die() {
+            if (dying) return;
+            dying = true;
+            stopMusicAll();
+            contact = false;
+            bar.removeAll();
+            sound(pos.toLocation(world), "death", 4f, 1f);
+            Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "The Demon Eye has been defeated!");
+            clearMinions();
+            rewardFighters();
+        }
+
+        /** Spins faster and faster, shrinks, and bursts. */
+        void deathTick() {
+            deathTicks++;
+            roll += 0.15f + deathTicks * 0.012f;
+            pos.add(new Vector(0, -0.03, 0));
+            float base = (float) ecfg("model-scale", 3.0);
+            float s = Math.max(0.05f, base * (1 - deathTicks / 60f));
+            model.setInterpolationDelay(0);
+            model.setTransformation(new Transformation(new Vector3f(), facing(roll), new Vector3f(s, s, s), new Quaternionf()));
+            model.teleport(pos.toLocation(world));
+            if (deathTicks % 3 == 0) bloodBurst(pos, 15);
+            if (deathTicks >= 60) {
+                world.spawnParticle(Particle.EXPLOSION, pos.toLocation(world), 3, 0.5, 0.5, 0.5, 0);
+                bloodBurst(pos, 120);
+                removeEverything();
+                eye = null;
+            }
+        }
+
+        /**
+         * BUG FIX: this can be triggered mid-loop (a projectile kills the last fighter),
+         * so it only flags; the actual cleanup runs at the start of the next tick.
+         * Clearing the lists here threw a ConcurrentModificationException.
+         */
+        void leave(String message) {
+            if (leaving || dying) return;
+            leaving = true;
+            stopMusicAll();
+            contact = false;
+            Bukkit.broadcastMessage(message);
+        }
+
+        /** Rises up and away, then vanishes. */
+        void leaveTick() {
+            leaveTicks++;
+            if (leaveTicks == 1) {
+                bar.removeAll();
+                clearMinions();
+                if (hitbox.isValid()) hitbox.remove();
+            }
+            pos.add(new Vector(0, 0.6, 0));
+            if (model.isValid()) model.teleport(pos.toLocation(world));
+            if (leaveTicks >= 40) {
+                removeEverything();
+                eye = null;
+            }
+        }
+
+        void clearMinions() {
+            for (Servant s : servants) killServant(s, false);
+            servants.clear();
+            for (Shot s : shots) s.display.remove();
+            shots.clear();
+        }
+
+        void removeEverything() {
+            stopMusicAll();
+            clearMinions();
+            bar.removeAll();
+            if (hitbox.isValid()) hitbox.remove();
+            if (model.isValid()) model.remove();
+        }
+
+        /**
+         * The loot bursts out of the eye where it died and falls to the ground (like a
+         * Terraria boss), instead of appearing in inventories. Each fighter's share is
+         * locked to them, so only they can pick it up. XP drops as orbs.
+         */
+        void rewardFighters() {
+            Location at = pos.toLocation(world);
+            String spot = "at:" + world.getName() + "," + at.getX() + "," + at.getY() + "," + at.getZ();
+            int orbs = 0;
+            for (UUID id : fighters) {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null) continue;
+                console("givemythicbag " + (int) ecfg("rewards.mythic-bags", 10) + " " + p.getName() + " " + spot, p, at);
+                if (random.nextDouble() < ecfg("rewards.ankh-piece-chance", 0.5)) // a piece of the Ankh Shield
+                    console("giveaccessory ankhpiece 1 " + p.getName() + " " + spot, p, at);
+                for (int i = 0; i < 2; i++) console("zraid omen " + (random.nextBoolean() ? 4 : 5) + " 1 " + p.getName() + " " + spot, p, at);
+                dropLocked(at, p, new ItemStack(Material.DIAMOND, 12 + random.nextInt(5)));
+                if (random.nextDouble() < ecfg("rewards.netherite-chance", 0.5)) dropLocked(at, p, new ItemStack(Material.NETHERITE_INGOT, 1 + random.nextInt(3)));
+                // the Demon Eye's own gear
+                console("giveunholy " + (4 + random.nextInt(5)) + " " + p.getName(), p, at); // FaultlineItems' Unholy Arrows
+                if (random.nextDouble() < ecfg("rewards.shield-chance", 0.25)) dropLocked(at, p, eyeShield());
+                if (random.nextDouble() < ecfg("rewards.twin-staff-chance", 0.20)) dropLocked(at, p, twinEyeStaff());
+                orbs += (int) ecfg("rewards.xp", 1000);
+                p.showTitle(Title.title(legacy(ChatColor.GOLD + "" + ChatColor.BOLD + "DEMON EYE DEFEATED"),
+                        legacy(ChatColor.GRAY + "Your loot dropped where it fell. Only you can pick it up."),
+                        Title.Times.times(Duration.ofMillis(400), Duration.ofSeconds(4), Duration.ofSeconds(1))));
+            }
+            for (int left = orbs; left > 0; ) { // XP rains down as orbs
+                int amount = Math.min(left, 100);
+                left -= amount;
+                org.bukkit.entity.ExperienceOrb orb = world.spawn(at, org.bukkit.entity.ExperienceOrb.class);
+                orb.setExperience(amount);
+            }
+        }
+    }
+
+
+    // ===================== DEMON EYE GEAR: TWIN EYE STAFF, SHIELD, UNHOLY ARROWS =====================
+
+    private NamespacedKey staffKey, shieldKey;
+
+    ItemStack twinEyeStaff() {
+        ItemStack item = new ItemStack(Material.BLAZE_ROD);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(new NamespacedKey("faultline", "twin_eye_staff"));
+        meta.setDisplayName(ChatColor.RED + "" + ChatColor.BOLD + "Twin Eye Staff");
+        meta.setLore(List.of(ChatColor.GRAY + "Right-click to summon two small eyes", ChatColor.GRAY + "that fight monsters for you for 30 seconds.",
+                ChatColor.DARK_GRAY + "60 second cooldown. From the Demon Eye."));
+        meta.setMaxStackSize(1);
+        meta.getPersistentDataContainer().set(staffKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** Shields can't take custom textures without changing every shield, so it's a banner design: red with a white eye. */
+    ItemStack eyeShield() {
+        ItemStack item = new ItemStack(Material.SHIELD);
+        ItemMeta meta = item.getItemMeta();
+        if (meta instanceof org.bukkit.inventory.meta.ShieldMeta shield) {
+            shield.setBaseColor(org.bukkit.DyeColor.RED);
+            shield.addPattern(new org.bukkit.block.banner.Pattern(org.bukkit.DyeColor.WHITE, org.bukkit.block.banner.PatternType.CIRCLE));
+            shield.addPattern(new org.bukkit.block.banner.Pattern(org.bukkit.DyeColor.BLACK, org.bukkit.block.banner.PatternType.BORDER));
+        }
+        meta.setDisplayName(ChatColor.DARK_RED + "" + ChatColor.BOLD + "Shield of the Demon Eye");
+        meta.setLore(List.of(ChatColor.GRAY + "Press F while holding it to dash.",
+                ChatColor.GREEN + "Players you slam into get knocked back.", ChatColor.DARK_GRAY + "20 second cooldown. From the Demon Eye."));
+        meta.getPersistentDataContainer().set(shieldKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+
+
+    // ---------- Twin Eye Staff ----------
+
+    static final String TWIN_EYE_TAG = "faultline_twin_eye";
+
+    private class Minion {
+        final ItemDisplay display;
+        final Slime hitbox; // invisible, so other players can hit the eye off
+        final UUID owner;
+        Vector pos, vel = new Vector();
+        final int index;
+        long nextHit;
+        Minion(Vector pos, int index, World world, UUID owner) {
+            this.pos = pos;
+            this.index = index;
+            this.owner = owner;
+            this.display = spawnDisplay(pos.toLocation(world), "demon_eye", (float) ecfg("twin-staff.eye-scale", 0.55), 1, Display.Billboard.FIXED);
+            this.hitbox = (Slime) world.spawnEntity(pos.toLocation(world), EntityType.SLIME, false);
+            hitbox.setSize(1); // small: about the size of the eye (size 1 slimes never split or deal touch damage)
+            setupHitbox(hitbox, ecfg("twin-staff.eye-health", 10), TWIN_EYE_TAG, "Twin Eye");
+            proxy(hitbox, display, EntityType.GUARDIAN, 0.5);
+        }
+    }
+
+    private Minion minionFor(Entity hitbox) {
+        for (List<Minion> list : minions.values()) for (Minion m : list) if (m.hitbox.equals(hitbox)) return m;
+        return null;
+    }
+
+    /** The owner's own hits pass through their eyes; anyone else can knock them out. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTwinEyeHit(EntityDamageEvent event) {
+        if (!event.getEntity().getScoreboardTags().contains(TWIN_EYE_TAG)) return;
+        Minion m = minionFor(event.getEntity());
+        if (m == null) { event.setCancelled(true); return; }
+        if (!(event instanceof EntityDamageByEntityEvent byEntity)) { event.setCancelled(true); return; } // no fall/suffocation/etc.
+        Entity d = byEntity.getDamager();
+        Player attacker = d instanceof Player pl ? pl : d instanceof Projectile pr && pr.getShooter() instanceof Player s ? s : null;
+        // Only OTHER players (and their arrows) can knock eyes out. Iron Golems attack slimes on sight,
+        // and Necromancer zombies target hostile mobs, so any other source is ignored.
+        if (attacker == null || attacker.getUniqueId().equals(m.owner)) { event.setCancelled(true); return; }
+        m.display.setGlowColorOverride(Color.RED);
+        m.display.setGlowing(true);
+        Bukkit.getScheduler().runTaskLater(this, () -> { if (m.display.isValid()) m.display.setGlowing(false); }, 3L);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onTwinEyeDeath(EntityDeathEvent event) {
+        if (!event.getEntity().getScoreboardTags().contains(TWIN_EYE_TAG)) return;
+        event.getDrops().clear();
+        event.setDroppedExp(0);
+        Minion m = minionFor(event.getEntity());
+        if (m == null) return;
+        List<Minion> list = minions.get(m.owner);
+        list.remove(m);
+        m.display.getWorld().spawnParticle(Particle.DUST, m.display.getLocation(), 20, 0.25, 0.25, 0.25, 0,
+                new Particle.DustOptions(Color.fromRGB(150, 0, 0), 1.4f));
+        m.display.getWorld().playSound(m.display.getLocation(), org.bukkit.Sound.ENTITY_SLIME_SQUISH, 1f, 0.7f);
+        m.display.remove();
+        Player owner = Bukkit.getPlayer(m.owner);
+        if (owner != null) owner.sendActionBar(legacy(ChatColor.RED + (list.isEmpty() ? "Both of your eyes were knocked out!" : "One of your eyes was knocked out!")));
+        if (list.isEmpty()) dismissMinions(m.owner); // the cooldown still applies
+    }
+    private final Map<UUID, List<Minion>> minions = new HashMap<>();
+    private final Map<UUID, Long> minionsUntil = new HashMap<>();
+    private final Map<UUID, Long> staffCooldown = new HashMap<>();
+    private final Map<UUID, UUID> lastOpponent = new HashMap<>();
+    private final Map<UUID, Long> lastOpponentAt = new HashMap<>();
+
+    @EventHandler
+    public void onStaffUse(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return;
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
+        if (!tagged(event.getItem(), staffKey)) return;
+        event.setUseInteractedBlock(Result.DENY);
+        event.setUseItemInHand(Result.DENY);
+        Player p = event.getPlayer();
+        long now = System.currentTimeMillis();
+        long cd = staffCooldown.getOrDefault(p.getUniqueId(), 0L);
+        if (cd > now) {
+            p.sendMessage(ChatColor.RED + "The staff is recharging: " + ((cd - now + 999) / 1000) + "s left.");
+            return;
+        }
+        dismissMinions(p.getUniqueId());
+        List<Minion> pair = new ArrayList<>();
+        for (int i = 0; i < 2; i++) pair.add(new Minion(p.getEyeLocation().toVector().add(new Vector(i == 0 ? 1 : -1, 0.5, 0)), i, p.getWorld(), p.getUniqueId()));
+        minions.put(p.getUniqueId(), pair);
+        minionsUntil.put(p.getUniqueId(), now + (long) (ecfg("twin-staff.seconds", 30) * 1000));
+        staffCooldown.put(p.getUniqueId(), now + (long) (ecfg("twin-staff.cooldown-seconds", 60) * 1000));
+        sound(p.getLocation(), "summon", 0.8f, 1.8f);
+        p.sendMessage(ChatColor.RED + "Two small eyes open beside you...");
+    }
+
+    /** Remember who each player is fighting, so the eyes know who to go after. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPvpTag(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player victim)) return;
+        Player attacker = event.getDamager() instanceof Player a ? a
+                : event.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Player s ? s : null;
+        if (attacker == null || attacker.equals(victim)) return;
+        long now = System.currentTimeMillis();
+        lastOpponent.put(attacker.getUniqueId(), victim.getUniqueId());
+        lastOpponentAt.put(attacker.getUniqueId(), now);
+        lastOpponent.put(victim.getUniqueId(), attacker.getUniqueId());
+        lastOpponentAt.put(victim.getUniqueId(), now);
+    }
+
+    private void dismissMinions(UUID owner) {
+        List<Minion> list = minions.remove(owner);
+        minionsUntil.remove(owner);
+        if (list == null) return;
+        for (Minion m : list) {
+            if (m.hitbox.isValid()) m.hitbox.remove();
+            if (m.display.isValid()) {
+                m.display.getWorld().spawnParticle(Particle.DUST, m.display.getLocation(), 12, 0.2, 0.2, 0.2, 0,
+                        new Particle.DustOptions(Color.fromRGB(150, 0, 0), 1.2f));
+                m.display.remove();
+            }
+        }
+    }
+
+    /** Every tick: eyes orbit you, and dive at the player you're fighting or the nearest hostile mob. */
+    private void minionTick() {
+        long now = System.currentTimeMillis();
+        for (UUID owner : new ArrayList<>(minions.keySet())) {
+            Player p = Bukkit.getPlayer(owner);
+            if (p == null || p.isDead() || now >= minionsUntil.getOrDefault(owner, 0L)) {
+                dismissMinions(owner);
+                continue;
+            }
+            LivingEntity target = minionTarget(p, now);
+            for (Minion m : minions.get(owner)) {
+                if (!m.display.isValid() || !m.display.getWorld().equals(p.getWorld())) {
+                    m.pos = p.getEyeLocation().toVector();
+                    continue;
+                }
+                Vector goal;
+                double speed;
+                if (target != null) {
+                    goal = target.getLocation().toVector().add(new Vector(0, target.getHeight() * 0.6, 0));
+                    speed = ecfg("twin-staff.dive-speed", 0.8);
+                } else {
+                    double a = now / 400.0 + m.index * Math.PI;
+                    goal = p.getEyeLocation().toVector().add(new Vector(Math.cos(a) * 1.6, 0.6, Math.sin(a) * 1.6));
+                    speed = 0.6;
+                }
+                Vector want = goal.clone().subtract(m.pos);
+                if (want.length() > speed) want.normalize().multiply(speed);
+                m.vel.add(want.subtract(m.vel).multiply(0.3));
+                m.pos.add(m.vel);
+                if (target != null && now >= m.nextHit && target.getLocation().toVector().add(new Vector(0, target.getHeight() * 0.6, 0)).distanceSquared(m.pos) < 1.4 * 1.4) {
+                    target.damage(ecfg("twin-staff.damage", 4), abilityDamage(p)); // credited to the owner (kills, loot)
+                    m.nextHit = now + 800;
+                    m.vel = m.vel.clone().multiply(-0.7).add(new Vector(0, 0.3, 0)); // bounce back off
+                }
+                Location at = m.pos.toLocation(p.getWorld());
+                Vector face = target != null ? target.getLocation().toVector().subtract(m.pos) : m.vel.clone();
+                if (face.lengthSquared() > 0.001) at.setDirection(face);
+                m.display.teleport(at);
+                if (m.hitbox.isValid()) m.hitbox.teleport(at.clone().subtract(0, 0.26, 0));
+            }
+        }
+    }
+
+    /**
+     * The eyes only fight hostile mobs now (PvE only: they were too strong in PvP), never a player and never their owner.
+     */
+    private LivingEntity minionTarget(Player owner, long now) {
+        LivingEntity best = null;
+        double bestDist = 16 * 16;
+        for (Entity e : owner.getNearbyEntities(16, 8, 16)) {
+            if (!(e instanceof org.bukkit.entity.Enemy) || !(e instanceof LivingEntity le) || le.isDead() || e instanceof Player) continue;
+            if (e.getScoreboardTags().contains("faultline_summon") || e.getScoreboardTags().contains(TWIN_EYE_TAG)) continue; // other players' minions
+            double d = e.getLocation().distanceSquared(owner.getLocation());
+            if (d < bestDist) { bestDist = d; best = le; }
+        }
+        return best;
+    }
+
+    // ---------- Shield of the Demon Eye: F to dash ----------
+
+    private final Map<UUID, Long> dashCooldown = new HashMap<>();
+    private final Map<UUID, Long> dashingUntil = new HashMap<>();
+    private final Map<UUID, Set<UUID>> dashHits = new HashMap<>();
+    private boolean dashDealing, dashLanded;
+
+    @EventHandler(ignoreCancelled = true)
+    public void onShieldDash(org.bukkit.event.player.PlayerSwapHandItemsEvent event) {
+        Player p = event.getPlayer();
+        if (p.isSneaking()) return; // Shift + F stays free (Moon Stone bat form)
+        if (!tagged(p.getInventory().getItemInMainHand(), shieldKey) && !tagged(p.getInventory().getItemInOffHand(), shieldKey)) return;
+        event.setCancelled(true);
+        long now = System.currentTimeMillis();
+        long cd = dashCooldown.getOrDefault(p.getUniqueId(), 0L);
+        if (cd > now) {
+            p.sendActionBar(legacy(ChatColor.RED + "Shield dash: " + ((cd - now + 999) / 1000) + "s"));
+            return;
+        }
+        Vector dir = p.getLocation().getDirection().setY(0);
+        if (dir.lengthSquared() < 0.01) return;
+        Safe.vel(p, dir.normalize().multiply(ecfg("shield.dash-speed", 1.8)).setY(0.25));
+        dashCooldown.put(p.getUniqueId(), now + (long) (ecfg("shield.cooldown-seconds", 20) * 1000));
+        dashingUntil.put(p.getUniqueId(), now + 600);
+        dashHits.put(p.getUniqueId(), new HashSet<>());
+        sound(p.getLocation(), "dash", 1.2f, 1.3f);
+        p.getWorld().spawnParticle(Particle.DUST, p.getLocation().add(0, 1, 0), 20, 0.4, 0.5, 0.4, 0,
+                new Particle.DustOptions(Color.fromRGB(160, 0, 0), 1.3f));
+    }
+
+    /** Every tick: slamming into a player during the dash knocks them back. */
+    private void dashTick() {
+        long now = System.currentTimeMillis();
+        for (UUID id : new ArrayList<>(dashingUntil.keySet())) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || now > dashingUntil.get(id)) {
+                dashingUntil.remove(id);
+                dashHits.remove(id);
+                continue;
+            }
+            p.getWorld().spawnParticle(Particle.DUST, p.getLocation().add(0, 1, 0), 3, 0.3, 0.4, 0.3, 0,
+                    new Particle.DustOptions(Color.fromRGB(130, 0, 0), 1.1f));
+            for (Entity e : p.getNearbyEntities(1.2, 1.5, 1.2)) {
+                if (!(e instanceof Player victim) || victim.equals(p) || !dashHits.get(id).add(victim.getUniqueId())) continue;
+                // hit through the normal damage event, so no-PvP zones and teams can stop it
+                dashDealing = true;
+                dashLanded = false;
+                try {
+                    victim.damage(ecfg("shield.dash-damage", 2), p);
+                } finally {
+                    dashDealing = false;
+                }
+                if (!dashLanded) continue;
+                Vector push = victim.getLocation().toVector().subtract(p.getLocation().toVector()).setY(0);
+                if (push.lengthSquared() < 0.01) push = p.getLocation().getDirection().setY(0);
+                Safe.vel(victim, push.normalize().multiply(ecfg("shield.knockback", 1.5)).setY(0.45));
+                victim.getWorld().playSound(victim.getLocation(), org.bukkit.Sound.ITEM_SHIELD_BLOCK, 1f, 0.6f);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDashLanded(EntityDamageByEntityEvent event) {
+        if (dashDealing) dashLanded = true; // it got through protection plugins
+    }
+
+    // ---------- Unholy Arrows: +2.5% damage (1.5.10; was 2x) + a purple trail ----------
+
+    /** 1.5.10: 1.025 (a server config still holding the old 2.0 reads as the new value). */
+
+    @EventHandler
+    public void onEyeCraft(org.bukkit.event.inventory.PrepareItemCraftEvent event) {
+        for (ItemStack ingredient : event.getInventory().getMatrix())
+            if (tagged(ingredient, staffKey) || tagged(ingredient, shieldKey) || tagged(ingredient, summonKey)) { event.getInventory().setResult(null); return; }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onEyeFuel(org.bukkit.event.inventory.FurnaceBurnEvent event) {
+        if (tagged(event.getFuel(), staffKey)) event.setCancelled(true);
+    }
+
+
+    private class BossCommand implements CommandExecutor {
+        @Override
+        public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+            if (!sender.hasPermission("bosses.admin")) {
+                sender.sendMessage(ChatColor.RED + "You don't have permission to do that.");
+                return true;
+            }
+            String sub = args.length > 0 ? args[0].toLowerCase() : "";
+            switch (sub) {
+                case "summon" -> {
+                    if (!(sender instanceof Player p)) {
+                        sender.sendMessage("Only players can summon it.");
+                        return true;
+                    }
+                    if (eye != null) {
+                        sender.sendMessage(ChatColor.RED + "The Demon Eye is already here.");
+                        return true;
+                    }
+                    if (summon(p)) sender.sendMessage(ChatColor.GRAY + "(Tip: fight it in survival — creative players don't count as fighters.)");
+                }
+                case "kill" -> {
+                    if (eye == null) {
+                        sender.sendMessage(ChatColor.GRAY + "No Demon Eye is active.");
+                        return true;
+                    }
+                    eye.removeEverything();
+                    eye = null;
+                    sender.sendMessage(ChatColor.GREEN + "Removed the Demon Eye.");
+                }
+                case "give" -> {
+                    int amount = 1;
+                    Player target = sender instanceof Player p ? p : null;
+                    for (int i = 1; i < args.length; i++) {
+                        Player online = Bukkit.getPlayerExact(args[i]);
+                        if (online != null) target = online;
+                        else try {
+                            amount = Math.max(1, Math.min(64, Integer.parseInt(args[i])));
+                        } catch (NumberFormatException ignored) {
+                        }
+                    }
+                    if (target == null) {
+                        sender.sendMessage(ChatColor.RED + "Usage: /demoneye give [amount] [player]");
+                        return true;
+                    }
+                    ItemStack item = summonItem();
+                    item.setAmount(amount);
+                    give(target, item);
+                    sender.sendMessage(ChatColor.GREEN + "Gave " + target.getName() + " " + amount + "x Suspicious Eye.");
+                }
+                case "item" -> {
+                    String which = args.length > 1 ? args[1].toLowerCase() : "";
+                    int amount = 1;
+                    Player target = sender instanceof Player p ? p : null;
+                    for (int i = 2; i < args.length; i++) {
+                        Player online = Bukkit.getPlayerExact(args[i]);
+                        if (online != null) target = online;
+                        else try { amount = Math.max(1, Math.min(64, Integer.parseInt(args[i]))); } catch (NumberFormatException ignored) { }
+                    }
+                    if (target == null) {
+                        sender.sendMessage(ChatColor.RED + "Usage: /demoneye item <staff|shield|arrows> [amount] [player]");
+                        return true;
+                    }
+                    if (which.equals("arrows")) { Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "giveunholy " + amount + " " + target.getName()); return true; }
+                    ItemStack item = switch (which) {
+                        case "staff" -> twinEyeStaff();
+                        case "shield" -> eyeShield();
+                        default -> null;
+                    };
+                    if (item == null) {
+                        sender.sendMessage(ChatColor.RED + "Usage: /demoneye item <staff|shield|arrows> [amount] [player]");
+                        return true;
+                    }
+                    give(target, item);
+                    sender.sendMessage(ChatColor.GREEN + "Gave " + target.getName() + " " + item.getItemMeta().getDisplayName() + ChatColor.GREEN + ".");
+                }
+                default -> sender.sendMessage(ChatColor.YELLOW + "/demoneye summon | kill | give [amount] [player] | item <staff|shield|arrows> [amount] [player]");
+            }
+            return true;
+        }
+    }
 
     private final class DonShot {
         final ItemDisplay display;
@@ -9019,7 +10515,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             MUSIC_HEARD.remove(id, h);
             if (p != null) {
                 if (h[0].equals("jacob")) { p.stopSound("faultline:jacob.music1", SoundCategory.RECORDS); p.stopSound("faultline:jacob.music2", SoundCategory.RECORDS); }
-                else p.stopSound("faultline:" + (h[0].equals("frostmaw") || h[0].equals("magmaw") ? "dune" : h[0]) + ".music", SoundCategory.RECORDS);
+                else p.stopSound("faultline:" + (h[0].equals("frostmaw") || h[0].equals("magmaw") ? "dune" : h[0].equals("demoneye") ? "demon_eye" : h[0]) + ".music", SoundCategory.RECORDS);
             }
         }
         return live;
@@ -9048,6 +10544,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
     boolean bossAlive(String kind) {
         return switch (kind) {
             case "kraken" -> kraken != null; case "jacob" -> jacob != null; case "dune", "frostmaw", "magmaw" -> dune != null;
+            case "demoneye" -> eye != null; case "don" -> don != null;
             case "scourge", "umbral", "coralia", "inkjaw", "grandmaw", "lament", "titan", "golem", "sandworm", "leviathan" -> wild != null && wild.get(kind) != null;
             default -> false;
         };

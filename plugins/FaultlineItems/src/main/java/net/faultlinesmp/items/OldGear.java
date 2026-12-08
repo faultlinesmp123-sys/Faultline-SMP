@@ -45,12 +45,12 @@ final class OldGear implements Listener {
     private final NamespacedKey sweptKey, sweptEntitiesKey;
 
     /** faultlinebosses keys whose item is gone whatever its value. */
-    static final Set<String> BOSS_KEYS = Set.of("suspicious_eye", "twin_eye_staff", "demon_eye_shield", "mortimer_egg", // (1.3.8: Unholy Arrows are back, not taken)
+    static final Set<String> BOSS_KEYS = Set.of("mortimer_egg", // (2.0: the Demon Eye is back: his summon, staff and shield are kept) // (1.3.8: Unholy Arrows are back, not taken)
             "vendetta_item", "warlord_item", "rush_sigil"); // (2.0: the Dune Devourer / Frostmaw and Don Lorenzo are back: their eggs, Talon, Idol, Armband and Ball stay)
     /** faultlinebosses:wild_item values that are still in the game (the Dark Ocean's summons). */
     static final Set<String> WILD_KEEP = Set.of("brine_bait", "umbral_sonar", "sirens_comb", "inkjaw_bait", "glistening_pearl", "mournful_shell", "sandworm_drum", "sandworm_fang", "abyssal_lure", "tidebreaker"); // (2.0: the Sandworm King and the Leviathan are back)
     /** faultlineitems:gear values that are gone. */
-    static final Set<String> GEAR_GONE = Set.of("disc_demon_eye", "disc_dune", "disc_rocco", "disc_explorer");
+    static final Set<String> GEAR_GONE = Set.of("disc_dune", "disc_rocco", "disc_explorer");
 
     /** What a crafted summon gives back (per item). */
     static final Map<String, List<ItemStack>> REFUND = Map.of(

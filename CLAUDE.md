@@ -4985,6 +4985,23 @@ Notes:
   trident, natural spawns every 2 min roll (`Leviathan.naturalSpawns`), boss form. OldGear keeps their items. /itemsmenu: Lure,
   Tidebreaker, Leviathan summon, Armband, Ball. Index: Don Lorenzo, The Leviathan, Lorenzo's Ball, Tidebreaker, Captain's
   Armband, Abyssal Lure, Drowned of the Deep.
+- **The Demon Eye is back + the Juggernaut (Bosses, Items, Index, FaultlineSMP.zip; same 2.0.0)**: THE DEMON EYE restored from before
+  2.0.0 (`DemonEye`, `Shot`, `Servant`, the Twin Eye Staff + Shield of the Demon Eye (`Minion`, shield dash), `BossCommand` =
+  `/demoneye summon|kill|give|item <staff|shield|arrows>`; the Suspicious Eye drops 0.05% from vanilla mobs, works at night in the
+  Overworld). His settings are read ONLY from `demon-eye.*` (`ecfg`; `cfg` reads `bosses.*` first and his keys like `health`
+  clashed). BALANCE (owner: Protection I diamond / netherite must beat him): his and his Servants' hits skip the global multiplier
+  and the overwhelm layer, scaled by `demon-eye.damage-scale` 0.85 instead (`hurt`: `eyeHit`); 1000 hp, no overwhelm on his health.
+  Unholy Arrows in his loot come from Items (`giveunholy`, 4-8). DETAIL: `tools/demon_eye_models.py <pack> [--preview]` (run with
+  `/usr/bin/python3`: the default python3's Pillow is broken here): a round bloodshot eyeball of crossed slabs, darker back, a raised
+  iris plate with a slit pupil + highlight in a dark lid crease, six 3-segment tapering nerve tendrils; the mouth form has a gaping
+  maw with gums and jutting teeth (same model names / envelope); previews `tools/previews/demon_eye_model.png`, `_textures.png`.
+  In game: a two-beat heartbeat pulse, a blink every 5-9 s, a recoil when hit, blood drips and a dark haze behind him. OldGear keeps
+  his items + disc; `bossAlive` / the music stop know `demoneye` (and `don`); Index: The Demon Eye, Servant of the Eye, Suspicious
+  Eye, Twin Eye Staff, Shield of the Demon Eye, First Blood; /itemsmenu: Suspicious Eye, staff, shield. No boss form for him.
+  THE JUGGERNAUT replaced LEAPING (`Abilities.Kind.LEAP`, id `leap` kept so holders keep it; an original name, inspired by the
+  owner's anime reference): endless Strength III (`juggernaut.strength-level` 3), takes damage / `juggernaut.resistance` 1.25
+  (`onJuggernautHurt`), SCALE x`juggernaut.scale` 1.5 (`ability_scale`), MOVEMENT_SPEED x`juggernaut.speed` 0.9 (`ability_slow`).
+  The Sovereign keeps the old Leaping jump + mace slam (and isn't a Juggernaut).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -141,6 +141,13 @@ final class MobilityGear implements Listener {
 
     private double cfg(String path, double def) { return plugin.getConfig().getDouble("mobility." + path, def); }
 
+    /** The water buff (2.0): a server config still holding an old default reads the new value. */
+    private double w(String path, double now, double... olds) {
+        double v = plugin.getConfig().getDouble(path, now);
+        for (double o : olds) if (Math.abs(v - o) < 1e-9) return now;
+        return v;
+    }
+
     private boolean active(Player p) {
         return p.getGameMode() != GameMode.SPECTATOR && !p.isFlying() && !p.isInsideVehicle()
                 && !p.isGliding() && !p.isDead();
@@ -229,7 +236,7 @@ final class MobilityGear implements Listener {
             boolean leap = wearing(p, Piece.LEAPER);
             mod(p, Attribute.JUMP_STRENGTH, leaperMod, leap ? cfg("leaper-jump", 0.12) : 0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
             mod(p, Attribute.SAFE_FALL_DISTANCE, leaperFall, leap ? cfg("leaper-safe-fall", 1) : 0, AttributeModifier.Operation.ADD_NUMBER);
-            mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, finsMod, wearing(p, Piece.FINS) ? Balance.num(plugin, "mobility.fins-water-efficiency", 0.45, 0.1) : 0, AttributeModifier.Operation.ADD_NUMBER);
+            mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, finsMod, wearing(p, Piece.FINS) ? w("mobility.fins-water-efficiency", 0.22, 0.45, 0.1) : 0, AttributeModifier.Operation.ADD_NUMBER);
             mod(p, Attribute.STEP_HEIGHT, stepMod, wearing(p, Piece.STEPPER) ? cfg("stepper-step", 0.5) : 0, AttributeModifier.Operation.ADD_NUMBER);
             mod(p, Attribute.MOVEMENT_EFFICIENCY, pathMod, wearing(p, Piece.PATHFINDER) ? 1.0 : 0, AttributeModifier.Operation.ADD_NUMBER);
             caps(p);
@@ -244,15 +251,15 @@ final class MobilityGear implements Listener {
         boolean on = plugin.getConfig().getBoolean("water-speed.enabled", true);
         double swim = 0;
         if (on) {
-            try { if (plugin.getDivingGear() != null && plugin.getDivingGear().swimmer(p)) swim += plugin.getConfig().getDouble("water-speed.diving-gear", 0.06); } catch (RuntimeException ignored) { }
-            try { if (plugin.enchants != null && plugin.enchants.level(p.getInventory().getBoots(), "tidecaller") > 0) swim += plugin.getConfig().getDouble("water-speed.tidecaller", 0.06); } catch (RuntimeException ignored) { }
+            try { if (plugin.getDivingGear() != null && plugin.getDivingGear().swimmer(p)) swim += w("water-speed.diving-gear", 0.12, 0.06); } catch (RuntimeException ignored) { }
+            try { if (plugin.enchants != null && plugin.enchants.level(p.getInventory().getBoots(), "tidecaller") > 0) swim += w("water-speed.tidecaller", 0.12, 0.06); } catch (RuntimeException ignored) { }
         }
         mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, waterSwim, swim, AttributeModifier.Operation.ADD_NUMBER);
         AttributeInstance eff = p.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY);
         double ours = 0;
         if (eff != null) for (AttributeModifier m : eff.getModifiers())
             if (m.getKey().getNamespace().equals(waterCap.getNamespace()) && !m.getKey().equals(waterCap) && m.getAmount() > 0) ours += m.getAmount();
-        double max = plugin.getConfig().getDouble("water-speed.efficiency-cap", 0.12);
+        double max = w("water-speed.efficiency-cap", 0.3, 0.12);
         mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, waterCap, on && ours > max + 1e-9 ? -(ours - max) : 0, AttributeModifier.Operation.ADD_NUMBER);
         double bonus = 0;
         boolean wet = on && (p.isInWater() || p.isSwimming());
@@ -260,7 +267,7 @@ final class MobilityGear implements Listener {
         if (wet && sp != null) for (AttributeModifier m : sp.getModifiers())
             if (m.getKey().getNamespace().equals(waterSpeed.getNamespace()) && !m.getKey().equals(waterSpeed)
                     && m.getOperation() == AttributeModifier.Operation.MULTIPLY_SCALAR_1) bonus += m.getAmount();
-        double keep = plugin.getConfig().getDouble("water-speed.land-speed-kept", 0);
+        double keep = w("water-speed.land-speed-kept", 0.35, 0);
         mod(p, Attribute.MOVEMENT_SPEED, waterSpeed, bonus > 1e-9 ? -bonus * (1 - keep) : 0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
     }
 

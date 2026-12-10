@@ -22,6 +22,13 @@ final class Balance {
         return Math.abs(v - oldDefault) < 1e-9 ? newDefault : v;
     }
 
+    /** Like num, but any of several old defaults reads as the new value. */
+    static double tuned(FaultlineItems p, String path, double now, double... olds) {
+        double v = p.getConfig().getDouble(path, now);
+        for (double o : olds) if (Math.abs(v - o) < 1e-9) return now;
+        return v;
+    }
+
     /** 0.075 -> "7.5", 0.1 -> "10". */
     static String pct(double fraction) {
         double v = Math.round(fraction * 1000) / 10.0;

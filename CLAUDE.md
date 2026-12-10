@@ -5038,6 +5038,16 @@ Notes:
   invisible player (Spider Sense still warns about one). Featherweight Cloak: letting go of sneak in the air ends the "no fall
   damage" (it used to cancel any fall after a moment of drifting). Double jump / dash cooldowns survive relogging. Tracker
   memory maps are pruned every minute.
+- **Buff: water gear, abilities, boss enchants (Items, Index; same 2.0.0)**: every number through an old-default reader (a server
+  config still on any older default reads the new one). WATER (`MobilityGear.w`, `Balance.tuned`): Tidal Fins 0.1 -> 0.22, Diving
+  Gear 0.06 -> 0.12, Tidecaller 0.06 -> 0.12, Shield of the Ocean swim 0.06 -> 0.14, `water-speed.efficiency-cap` 0.12 -> 0.3,
+  `land-speed-kept` 0 -> 0.35 (35% of land speed bonuses work in water). ABILITIES (`Abilities.BUFF` map, read by Abilities.cfg and
+  Engineer.cfg): Bedrock Combat attack speed +10, air crits x1.5; Juggernaut takes /1.4, speed x0.95; Engineer mines x1.75, turrets
+  2.2 damage every 14 ticks, range 22, 5 hits, max 6, healer 1.5 within 10; Swiftwind x1.3, aim cone 18 / range 80 / turn 0.45 / 3
+  bounces; Warlord + Resistance I (`warlord.resistance-level`, not the Sovereign); Sovereign speed x1.18, jump +55%, crits x1.25,
+  slam share 0.65. ENCHANTS (`Enchants.tune` first numbers): Lifesteal 3.5%/lvl, max 1.5, 750 ms, PvP every 6th; Executioner +8%
+  below 30%; Thunderstrike 6% / +4.5 / 11 s; Frostbite 6% / 6 s; Venom 9%; Bleed 8%, 2 s base; Cleave 15%; Arrowguard 7%; Thornhide
+  6%; Swiftstride 3%; Vitality I below 50%, II below 75%; Featherstep 30%; Vein Miner 18; Autosmelt / Clearsight 75%. Index texts updated.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -232,7 +232,33 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     }
 
     private boolean on() { return plugin.getConfig().getBoolean("abilities.enabled", true); }
-    private double cfg(String path, double def) { return plugin.getConfig().getDouble("abilities." + path, def); }
+    private double cfg(String path, double def) {
+        double v = plugin.getConfig().getDouble("abilities." + path, def);
+        double[] b = BUFF.get(path);
+        if (b != null) for (int i = 1; i < b.length; i++) if (Math.abs(v - b[i]) < 1e-9) return b[0];
+        return v;
+    }
+
+    /** The ability buff (2.0): path -> {new value, old defaults...}; a server config still on an old default reads the new value. */
+    static final java.util.Map<String, double[]> BUFF = java.util.Map.ofEntries(
+            java.util.Map.entry("sovereign.speed-multiplier", new double[]{1.18, 1.12}),
+            java.util.Map.entry("sovereign.jump", new double[]{0.55, 0.45}),
+            java.util.Map.entry("sovereign.crit-multiplier", new double[]{1.25, 1.15}),
+            java.util.Map.entry("juggernaut.speed", new double[]{0.95, 0.9}),
+            java.util.Map.entry("juggernaut.resistance", new double[]{1.4, 1.25}),
+            java.util.Map.entry("leap.slam-share", new double[]{0.65, 0.5}),
+            java.util.Map.entry("aim.cone-degrees", new double[]{18, 14}),
+            java.util.Map.entry("aim.range", new double[]{80, 64}),
+            java.util.Map.entry("aim.turn", new double[]{0.45, 0.35}),
+            java.util.Map.entry("aim.bounces", new double[]{3, 2}),
+            java.util.Map.entry("warlord.resistance-level", new double[]{1}),
+            java.util.Map.entry("engineer.arrow-damage", new double[]{2.2, 1.4}),
+            java.util.Map.entry("engineer.fire-ticks", new double[]{14, 20}),
+            java.util.Map.entry("engineer.range", new double[]{22, 16}),
+            java.util.Map.entry("engineer.turret-hp", new double[]{5, 3}),
+            java.util.Map.entry("engineer.max-turrets", new double[]{6, 4}),
+            java.util.Map.entry("engineer.heal-amount", new double[]{1.5, 1.0}),
+            java.util.Map.entry("engineer.heal-radius", new double[]{10, 8}));
 
     /** A server config still holding one of the OLD defaults reads as the new value (an owner-picked number is kept). */
     private double tuned(String path, double now, double... olds) {
@@ -363,7 +389,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         // THE SOVEREIGN IS SLIGHTLY WEAKER than each single ability (`abilities.sovereign.*`): x1.12 speed, jump +45%,
         // Strength I (not II), air crits x1.15.
         boolean sov = k == Kind.ALL;
-        modifier(p, Attribute.MOVEMENT_SPEED, speedKey, is(k, Kind.SPEED) ? (sov ? cfg("sovereign.speed-multiplier", 1.12) : Balance.num(plugin, "abilities.speed.multiplier", 2.0, 1.2)) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
+        modifier(p, Attribute.MOVEMENT_SPEED, speedKey, is(k, Kind.SPEED) ? (sov ? cfg("sovereign.speed-multiplier", 1.12) : tuned("speed.multiplier", 1.3, 2.0, 1.2)) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
         // the Sovereign keeps the old Leaping jump (higher jump, twice the safe fall)
         modifier(p, Attribute.JUMP_STRENGTH, jumpKey, sov ? cfg("sovereign.jump", 0.45) : 0);
         modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, sov ? cfg("leap.safe-fall", 1.0) : 0);
@@ -371,9 +397,9 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         boolean jug = k == Kind.LEAP;
         modifier(p, Attribute.SCALE, scaleKey, jug ? cfg("juggernaut.scale", 1.5) - 1 : 0);
         modifier(p, Attribute.MOVEMENT_SPEED, slowKey, jug ? cfg("juggernaut.speed", 0.9) - 1 : 0);
-        modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 1.5, 1.25) - 1 : 0);
+        modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 1.75, 1.25, 1.5) - 1 : 0);
         // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
-        modifier(p, Attribute.ATTACK_SPEED, combatKey, is(k, Kind.FROST) && !javaCombat.contains(p.getUniqueId()) ? tuned("frost.bedrock-attack-speed", 8, 4, 100) : 0 /* NERF: a shorter cooldown, not none (an old 100 reads as 4) */, AttributeModifier.Operation.ADD_NUMBER);
+        modifier(p, Attribute.ATTACK_SPEED, combatKey, is(k, Kind.FROST) && !javaCombat.contains(p.getUniqueId()) ? tuned("frost.bedrock-attack-speed", 10, 4, 8, 100) : 0 /* NERF: a shorter cooldown, not none (an old 100 reads as 4) */, AttributeModifier.Operation.ADD_NUMBER);
         Set<PotionEffectType> want = new HashSet<>();
         if (k != null && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
             if (is(k, Kind.FROST) && chill() && cfg("frost.speed-level", 1) > 0) { // the buff: Swiftness I forever
@@ -386,6 +412,8 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
                 effect(p, PotionEffectType.STRENGTH, (int) (sov ? cfg("sovereign.strength-level", 1) : cfg("warlord.strength-level", 2)) - 1); want.add(PotionEffectType.STRENGTH);
                 effect(p, PotionEffectType.SPEED, (int) cfg("warlord.swiftness-level", 2) - 1); want.add(PotionEffectType.SPEED);
                 effect(p, PotionEffectType.FIRE_RESISTANCE, 0); want.add(PotionEffectType.FIRE_RESISTANCE);
+                int res = (int) cfg("warlord.resistance-level", 1); // 2.0 buff: Resistance I for the Warlord (not the Sovereign)
+                if (!sov && res > 0) { effect(p, PotionEffectType.RESISTANCE, res - 1); want.add(PotionEffectType.RESISTANCE); }
             }
             if (outlaw(p) && plugin.getConfig().getBoolean("abilities.outlaws.invisible", true)) {
                 Long back = invisBackAt.get(p.getUniqueId());
@@ -727,7 +755,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
         boolean crit = e.isCritical();
         if (!crit && plugin.getConfig().getBoolean("abilities.frost.air-crits", true) && airborne(p)) {
-            e.setDamage(e.getDamage() * (of(p) == Kind.ALL ? cfg("sovereign.crit-multiplier", 1.15) : tuned("frost.crit-multiplier", 1.4, 1.25, 1.5)));
+            e.setDamage(e.getDamage() * (of(p) == Kind.ALL ? cfg("sovereign.crit-multiplier", 1.15) : tuned("frost.crit-multiplier", 1.5, 1.25, 1.4)));
             Location at = victim.getLocation().add(0, victim.getHeight() * 0.7, 0);
             victim.getWorld().spawnParticle(Particle.CRIT, at, 14, 0.3, 0.4, 0.3, 0.25);
             victim.getWorld().playSound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);

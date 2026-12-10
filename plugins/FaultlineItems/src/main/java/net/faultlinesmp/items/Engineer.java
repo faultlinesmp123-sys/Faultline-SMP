@@ -101,7 +101,12 @@ final class Engineer implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 1L);
     }
 
-    private double cfg(String path, double def) { return plugin.getConfig().getDouble("abilities.engineer." + path, def); }
+    private double cfg(String path, double def) {
+        double v = plugin.getConfig().getDouble("abilities.engineer." + path, def);
+        double[] b = Abilities.BUFF.get("engineer." + path);
+        if (b != null) for (int i = 1; i < b.length; i++) if (Math.abs(v - b[i]) < 1e-9) return b[0];
+        return v;
+    }
 
     boolean engineer(Player p) { return Abilities.is(abilities.of(p), Abilities.Kind.AIM); }
     /** Who may set up turrets and walls: the Engineer, and the owner (who hands them out from /adminmenu). */

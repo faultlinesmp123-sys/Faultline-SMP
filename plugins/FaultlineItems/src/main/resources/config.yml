@@ -103,7 +103,7 @@ shield-of-the-ocean:
   # 0.3 is roughly one level of Depth Strider. Nerfed down from the
   # original full Dolphin's Grace effect, which was way too fast — lower
   # this further if it's still too much.
-  swim-efficiency-boost: 0.3
+  swim-efficiency-boost: 0.14
 
 # Mobs from spawners never drop Lava Charms, Black Belts, Moon Stones,
 # Ranger Emblems, or Necromancer Staffs (otherwise a grinder farms them).
@@ -610,22 +610,22 @@ enchants:
   max-per-armor: 1
   enforce-caps: true
   # 1.3.6: EVERY boss enchant nerfed again (a server config still holding any older default reads as the new value)
-  lifesteal: {per-level: 0.02, max-per-hit: 1, cooldown-ms: 1000, pvp-every-hits: 8}   # 2% / 4% of the hit, max half a heart, once a second; on players every 8th hit
-  executioner: {below: 0.25, bonus-per-level: 0.05}      # +5% / +10% damage to anything under 25% health
-  cleave: {share-per-level: 0.10, radius: 2.5}           # charged swings: 10% / 20% of the hit to everything beside the target
-  bleed: {chance-per-level: 0.05, seconds: 1, damage: 1} # 5% / 10%: bleeds 1 a second for 2 / 3 s
-  arrowguard: {reduction-per-level: 0.05}                # chestplates: -5% / -10% projectile damage
-  thornhide: {reflect-per-level: 0.04}                   # leggings: 4% / 8% of a melee hit back at the attacker
-  swiftstride: {speed-per-level: 0.02}                   # boots: +2% / +4% speed
-  frostbite: {chance-per-level: 0.04, cooldown-seconds: 8}   # 4% / 8%: Slowness I for 1.5 / 2 s, once every 8 s per target
-  venom: {chance-per-level: 0.06}                        # 6% / 12%: Poison for 3 s
-  thunderstrike: {chance: 0.04, damage: 3, cooldown-seconds: 15}
-  vitality: {max-regeneration-level: 1, level1-below: 0.35, level2-below: 0.6}   # Regeneration I, only below 35% (I) / 60% (II) health
-  featherstep: {fall-reduction: 0.2}
+  lifesteal: {per-level: 0.035, max-per-hit: 1.5, cooldown-ms: 750, pvp-every-hits: 6}   # 3.5% / 7% of the hit, max 3/4 heart, every 0.75 s; on players every 6th hit
+  executioner: {below: 0.3, bonus-per-level: 0.08}      # +8% / +16% damage to anything under 30% health
+  cleave: {share-per-level: 0.15, radius: 2.5}           # charged swings: 15% / 30% of the hit to everything beside the target
+  bleed: {chance-per-level: 0.08, seconds: 2, damage: 1} # 8% / 16%: bleeds 1 a second for 3 / 4 s
+  arrowguard: {reduction-per-level: 0.07}                # chestplates: -7% / -14% projectile damage
+  thornhide: {reflect-per-level: 0.06}                   # leggings: 6% / 12% of a melee hit back at the attacker
+  swiftstride: {speed-per-level: 0.03}                   # boots: +3% / +6% speed
+  frostbite: {chance-per-level: 0.06, cooldown-seconds: 6}   # 6% / 12%: Slowness I, once every 6 s per target
+  venom: {chance-per-level: 0.09}                        # 9% / 18%: Poison for 3 s
+  thunderstrike: {chance: 0.06, damage: 4.5, cooldown-seconds: 11}
+  vitality: {max-regeneration-level: 1, level1-below: 0.5, level2-below: 0.75}   # Regeneration I below 50% (I) / 75% (II) health
+  featherstep: {fall-reduction: 0.3}
   tidecaller: {pvp-off-seconds: 10}                      # no Dolphin's Grace for 10 s after a player fight
-  autosmelt: {chance: 0.5}                               # half the raw ore stacks come out as ingots
-  clearsight: {chance: 0.5}                              # blocks Blindness / Darkness half the time
-  veinminer: {max-blocks: 12, exclude: []}  # Vein Miner (pickaxes): sneak + mine an ore; exclude e.g. [ANCIENT_DEBRIS]
+  autosmelt: {chance: 0.75}                              # 3 in 4 raw ore stacks come out as ingots
+  clearsight: {chance: 0.75}                             # blocks Blindness / Darkness 3 times in 4
+  veinminer: {max-blocks: 18, exclude: []}  # Vein Miner (pickaxes): sneak + mine an ore; exclude e.g. [ANCIENT_DEBRIS]
   # 1.2.65: which boss drops which book is in the code (only the bosses that are left: Jacob, the raid / pirate bosses,
   # the Abyssal Kraken and the Dark Ocean's bosses). The old boss-drops / new-boss-drops lists are NOT read any more.
   # To change one boss: drops: {<Index boss entry id>: ["enchant:level:chance", ...]} (each rolled on every defeat, per fighter)
@@ -733,8 +733,8 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     slam-share: 0.5                #   ... for this share of the hit
     slam-knockback: 0.9
   frost:                           # Frostbite: Bedrock combat + a chill + Swiftness I
-    bedrock-attack-speed: 8        #   BUFFED: a near-instant attack cooldown (an old 4 / 100 reads as 8)
-    crit-multiplier: 1.4           #   air crits (an old 1.25 / 1.5 reads as 1.4)
+    bedrock-attack-speed: 10        #   BUFFED: a near-instant attack cooldown (an old 4 / 100 reads as 8)
+    crit-multiplier: 1.5           #   air crits (an old 1.25 / 1.5 reads as 1.4)
     sprint-hit-every: 1            #   the free sprint knockback on every hit (an old 2 reads as 1)
     chill: false                   #   the frost chill + Swiftness I were removed (true = back)
     chance: 0.25                   #   buffed (was 0.12; old 0.5 / 0.12 read as 0.25)
@@ -748,26 +748,26 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     crit-multiplier: 1.5
   engineer:                        # Engineer (Lucian): secret Turret + Wooden Wall + Healing Station recipes
     build-speed: 2.0               #   every block placed puts down 1 more in the same line
-    mine-speed: 1.5                #   (was 1.25; an old 1.25 reads as 1.5)
+    mine-speed: 1.75                #   (was 1.25; an old 1.25 reads as 1.5)
     max-healers: 1                 #   Healing Stations each
-    heal-radius: 8                 #   heals the owner, their faction and allies within this
-    heal-amount: 1.0               #   health (half a heart) per heal
+    heal-radius: 10                 #   heals the owner, their faction and allies within this
+    heal-amount: 1.5               #   health (half a heart) per heal
     heal-every-ticks: 20
-    max-turrets: 4
-    turret-hp: 3                   #   hits by other players to break one
-    range: 16
-    fire-ticks: 20                 #   a shot every second
-    arrow-damage: 1.4
+    max-turrets: 6
+    turret-hp: 5                   #   hits by other players to break one
+    range: 22
+    fire-ticks: 14                 #   a shot every second
+    arrow-damage: 2.2
     arrow-speed: 1.9
     spread: 2
   aim:                             # Swiftwind's arrows (the old Hawkeye)
-    cone-degrees: 14
+    cone-degrees: 18
     range: 64
-    turn: 0.35
-    bounces: 2
+    turn: 0.45
+    bounces: 3
     bounce-range: 32
   speed:                           # Swiftwind (Voise)
-    multiplier: 1.2
+    multiplier: 1.3
   warlord:                         # Warlord (Zombie): Strength II, Swiftness II, Fire Resistance forever
     strength-level: 2
     swiftness-level: 2
@@ -1390,7 +1390,7 @@ mobility:
   walljump-push: 0.45
   walljump-up: 0.5
   cloak-fall-speed: 0.12
-  fins-water-efficiency: 0.45
+  fins-water-efficiency: 0.22
   stepper-step: 0.5
   skyward-boost: 0.4
   spurs-speed: 0.15

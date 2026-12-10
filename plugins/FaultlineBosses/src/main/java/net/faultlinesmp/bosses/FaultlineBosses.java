@@ -1014,7 +1014,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         }
         if (!dune.head().hitbox.isValid()) { dune.removeEverything(); dune = null; return; }
         // chat only: the rumble under your feet is the real warning
-        Bukkit.broadcastMessage(dune.tint() + "" + ChatColor.BOLD + "The ground trembles beneath " + near.getName() + "... "
+        Bukkit.broadcastMessage(dune.tint() + "" + ChatColor.BOLD + "The ground trembles beneath " + Anon.name(near) + "... "
                 + (kind == 1 ? ChatColor.WHITE + "the Frostmaw is rising!" : kind == 2 ? ChatColor.GOLD + "the Magmaw is rising!" : ChatColor.YELLOW + "the Dune Devourer is rising!"));
     }
 
@@ -2223,7 +2223,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
                 dropLocked(at, p, new ItemStack(Material.DIAMOND, 8 + random.nextInt(7)));
                 if (random.nextDouble() < dcfg("rewards.ankh-chance", 0.0001)) {
                     console("giveaccessory ankh 1 " + p.getName() + " " + spot, p, at);
-                    Bukkit.broadcastMessage(tint() + "" + ChatColor.BOLD + p.getName() + " found an Ankh Shield in " + name() + "'s remains!");
+                    Bukkit.broadcastMessage(tint() + "" + ChatColor.BOLD + Anon.name(p) + " found an Ankh Shield in " + name() + "'s remains!");
                 }
                 orbs += (int) dcfg("rewards.xp", 600);
                 p.sendMessage(tint() + "Your loot dropped where " + name() + " fell. Only you can pick it up.");
@@ -2616,7 +2616,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             if (survival(p)) Safe.vel(p, p.getVelocity().add(shake));
         }
         kraken = new Kraken(at, by);
-        Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + kraken.title() + " " + ChatColor.GRAY + "has risen from the " + (abyss ? "Dark Ocean" : "deep") + (by != null ? " (summoned by " + by.getName() + ")" : "") + "!");
+        Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + kraken.title() + " " + ChatColor.GRAY + "has risen from the " + (abyss ? "Dark Ocean" : "deep") + (by != null ? " (summoned by " + Anon.name(by) + ")" : "") + "!");
     }
 
     // ---------- the boss ----------
@@ -4849,7 +4849,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
             p.playSound(p.getLocation(), Sound.ITEM_GOAT_HORN_SOUND_7, 3f, 0.6f);
         }
         jacob = new Jacob(at, by);
-        Bukkit.broadcastMessage(ChatColor.AQUA + "" + ChatColor.BOLD + "Diamond Jacob " + ChatColor.GRAY + "answers the horn" + (by != null ? " (blown by " + by.getName() + ")" : "") + "!");
+        Bukkit.broadcastMessage(ChatColor.AQUA + "" + ChatColor.BOLD + "Diamond Jacob " + ChatColor.GRAY + "answers the horn" + (by != null ? " (blown by " + Anon.name(by) + ")" : "") + "!");
     }
 
     // ---------- his cutscenes: a spectator camera; everyone is put back exactly where they were ----------
@@ -7075,7 +7075,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
         Location spot = at.clone();
         spot.setX(spot.getBlockX() + 0.5); spot.setZ(spot.getBlockZ() + 0.5); spot.setY(spot.getBlockY());
         don = new Don(spot, by);
-        Bukkit.broadcastMessage(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Don Lorenzo " + ChatColor.GRAY + "has arrived near " + by.getName() + "...");
+        Bukkit.broadcastMessage(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Don Lorenzo " + ChatColor.GRAY + "has arrived near " + Anon.name(by) + "...");
     }
 
     // ---------- Lorenzo's Ball (a kicked weapon that comes back) ----------

@@ -215,7 +215,7 @@ public class QuestService {
         player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
 
         if (quest.difficulty() == QuestRegistry.Difficulty.EXTREME) {
-            Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + player.getName()
+            Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + Anon.name(player)
                     + " completed the " + quest.name() + "!");
         }
     }

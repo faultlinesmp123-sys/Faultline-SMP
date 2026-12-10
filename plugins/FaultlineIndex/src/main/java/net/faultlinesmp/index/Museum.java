@@ -75,7 +75,7 @@ final class Museum implements Listener {
         dirty = true;
         if (!index.getConfig().getBoolean("museum.announce-firsts", true)) return;
         String what = e.creature ? (e.chapter.equals("bosses") ? "the first to defeat " : "the first to defeat a ") : "the first to find ";
-        String line = ChatColor.GOLD + "✦ " + ChatColor.YELLOW + p.getName() + " is " + what + ChatColor.WHITE + ChatColor.BOLD + e.name + ChatColor.YELLOW + "! " + ChatColor.GRAY + "(/museum)";
+        String line = ChatColor.GOLD + "✦ " + ChatColor.YELLOW + Anon.name(p) + " is " + what + ChatColor.WHITE + ChatColor.BOLD + e.name + ChatColor.YELLOW + "! " + ChatColor.GRAY + "(/museum)";
         if (e.chapter.equals("bosses") || index.getConfig().getBoolean("museum.announce-item-firsts", false) || e.creature) Bukkit.broadcastMessage(line);
     }
 

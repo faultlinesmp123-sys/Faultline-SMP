@@ -121,7 +121,7 @@ final class Truce implements Listener, org.bukkit.command.CommandExecutor {
     private void run(Player p) {
         if (!on()) { p.sendMessage(Component.text("Truces are off on this server.", NamedTextColor.GRAY)); return; }
         if (opponents(p.getUniqueId()).isEmpty()) { p.sendMessage(Component.text("You're not fighting anyone right now.", NamedTextColor.GRAY)); return; }
-        Bukkit.broadcast(Component.text("<" + p.getName() + "> mb all")); // everyone sees it like the chat line
+        Bukkit.broadcast(Component.text("<" + OutlawNames.name(p) + "> mb all")); // everyone sees it like the chat line
         mb(p.getUniqueId());
     }
 

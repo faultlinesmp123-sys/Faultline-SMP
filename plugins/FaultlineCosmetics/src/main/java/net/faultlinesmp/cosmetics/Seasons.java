@@ -245,7 +245,7 @@ final class Seasons implements Listener {
             if (left.isEmpty()) return null;
             FaultlineCosmetics.Cosmetic c = left.get(random.nextInt(left.size()));
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "cosmetic unlock " + p.getName() + " " + c.id());
-            Bukkit.broadcast(FaultlineCosmetics.text(s.color() + "&l✦ &f" + p.getName() + " &7found the &f" + c.name()
+            Bukkit.broadcast(FaultlineCosmetics.text(s.color() + "&l✦ &f" + Anon.name(p) + " &7found the &f" + c.name()
                     + " &7cosmetic in a " + s.tokenName() + "!"));
             return "the " + c.name() + " cosmetic";
         }

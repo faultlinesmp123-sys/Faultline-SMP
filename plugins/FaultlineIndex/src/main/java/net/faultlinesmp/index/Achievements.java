@@ -147,7 +147,7 @@ final class Achievements {
         if (index.daily != null) index.daily.achievement(p, g.name);
         Component name = Component.text(g.name, NamedTextColor.GOLD, TextDecoration.BOLD)
                 .hoverEvent(HoverEvent.showText(Component.text(g.desc == null ? g.name : g.desc, NamedTextColor.GRAY)));
-        Component all = Component.text("✦ ", NamedTextColor.GOLD).append(Component.text(p.getName(), NamedTextColor.WHITE))
+        Component all = Component.text("✦ ", NamedTextColor.GOLD).append(Component.text(Anon.name(p), NamedTextColor.WHITE))
                 .append(Component.text(" earned the achievement ", NamedTextColor.YELLOW)).append(name);
         for (Player o : Bukkit.getOnlinePlayers()) o.sendMessage(all);
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);

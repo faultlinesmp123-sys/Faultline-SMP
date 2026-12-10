@@ -1240,17 +1240,17 @@ final class QueenSpiderManager implements Listener {
         if (random.nextDouble() < Balance.num(plugin, "queen-spider-boss.spider-staff-chance", 0.10, 1.0)) event.getDrops().add(FaultlineItems.SpiderStaffItem.create(plugin)); // 1.3.44: always
         if (random.nextDouble() < cfg("ankh-chance", 0.02)) {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "giveaccessory ankhpiece 1 " + killer.getName());
-            Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + killer.getName() + " found an Ankh in the Queen's nest of bones!");
+            Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + OutlawNames.name(killer) + " found an Ankh in the Queen's nest of bones!");
         }
         if (random.nextDouble() < Balance.num(plugin, "boss-loot.queen-silk-chance", 0.05, 1.0) * plugin.eventDropMultiplier()) { // 1.3.47: always
             event.getDrops().add(FaultlineItems.QueenSilkItem.create(plugin));
-            Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + killer.getName() + " claimed the Queen's Silk!");
+            Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + OutlawNames.name(killer) + " claimed the Queen's Silk!");
         }
         if (plugin.spiderForm != null && random.nextDouble() < cfg("brood-eye-chance", 0.025)) { // 1.3.47: become a spider
             event.getDrops().add(plugin.spiderForm.item());
-            Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + killer.getName() + " tore out the Broodmother's Eye!");
+            Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + OutlawNames.name(killer) + " tore out the Broodmother's Eye!");
         }
-        Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + killer.getName() + " slew the Queen Spider!");
+        Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + OutlawNames.name(killer) + " slew the Queen Spider!");
     }
 
     static final List<String> NEST_REWARDS = List.of("item DIAMOND 14", "item NETHERITE_SCRAP 3", "item SPIDER_EYE 16", "item EXPERIENCE_BOTTLE 24",
@@ -1268,15 +1268,15 @@ final class QueenSpiderManager implements Listener {
             if (random.nextDouble() < cfg("nest.spider-staff-chance", 1.0)) give(p, FaultlineItems.SpiderStaffItem.create(plugin));
             if (random.nextDouble() < cfg("nest.ankh-chance", 0.02)) {
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "giveaccessory ankhpiece 1 " + p.getName());
-                Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + p.getName() + " found an Ankh in the Queen's nest!");
+                Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + OutlawNames.name(p) + " found an Ankh in the Queen's nest!");
             }
             if (plugin.spiderForm != null && random.nextDouble() < cfg("nest.brood-eye-chance", 0.025)) { // 1.3.47
                 give(p, plugin.spiderForm.item());
-                Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + p.getName() + " tore out the Broodmother's Eye!");
+                Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + OutlawNames.name(p) + " tore out the Broodmother's Eye!");
             }
             if (random.nextDouble() < Balance.num(plugin, "queen-spider-boss.nest.queen-silk-chance", 0.20, 1.0)) { // 1.3.47: always
                 give(p, FaultlineItems.QueenSilkItem.create(plugin));
-                Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + p.getName() + " claimed the Queen's Silk!");
+                Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + OutlawNames.name(p) + " claimed the Queen's Silk!");
             }
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index stat " + p.getName() + " nest_queens 1");
             if (q.abyssal) { // 1.3.57
@@ -1286,7 +1286,7 @@ final class QueenSpiderManager implements Listener {
             }
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index discover " + p.getName() + " queen_spider");
         }
-        Bukkit.broadcastMessage((q.abyssal ? ChatColor.DARK_AQUA : ChatColor.DARK_PURPLE) + "" + ChatColor.BOLD + (q.abyssal ? "The Abyssal Queen" : "The Queen of the Nest") + " has fallen" + (killer != null ? " to " + killer.getName() : "") + "!");
+        Bukkit.broadcastMessage((q.abyssal ? ChatColor.DARK_AQUA : ChatColor.DARK_PURPLE) + "" + ChatColor.BOLD + (q.abyssal ? "The Abyssal Queen" : "The Queen of the Nest") + " has fallen" + (killer != null ? " to " + OutlawNames.name(killer) : "") + "!");
     }
 
     private void give(Player p, ItemStack it) {

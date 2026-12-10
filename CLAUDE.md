@@ -5052,6 +5052,16 @@ Notes:
   boots in water = ambient Dolphin's Grace (`enchants.tidecaller.dolphins-grace` true, not tied to `water-speed.dolphins-grace`),
   but NOT in combat (a player fight within `tidecaller.pvp-off-seconds` 10 or `riptideLock.inCombat`): then our Dolphin's Grace is
   taken off at once and only its small swim bonus is left (`water-speed.tidecaller` back to 0.06; the buff's 0.12 reads as 0.06).
+- **Outlaws stay anonymous everywhere (Items, LimboBlackMarket, Raids, Bosses, Ships, Cosmetics, Index, World; same 2.0.0)**: players
+  worked out who the outlaw was from messages that named them while they were missing from the tab list. `Items/OutlawNames.java`
+  (public: `name(Player)`, `name(UUID, fallback)`, `hidden(UUID)`; the set is rebuilt every second by `Shroud.tick` = shrouded or
+  `Abilities.anonymous`) is the one place to ask; every other plugin has an `Anon` helper (reflection, re-found after a reload,
+  falls back to the real name). "???" now in: the kill feed (an anonymous killer gets no kill line at all, like an invisible one;
+  an anonymous victim is ???), rank up / down, quest + Ankh / loot / record / forge / Queen / treasure / boss-summon broadcasts,
+  Index firsts and achievements, the Zombie Giant line, "mb all". Their join / quit lines are hidden and their chat name is ???
+  (metadata `faultline_anon_outlaw`; admins still see "??? (name)"). `Abilities.factionCheck` asks FaultlineKingdoms at join, so a
+  faction member holding an ability isn't treated as an outlaw for the first second. RULE: any new public message naming a player
+  uses `OutlawNames.name` (Items) or `Anon.name` (other plugins), never `getName()`.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

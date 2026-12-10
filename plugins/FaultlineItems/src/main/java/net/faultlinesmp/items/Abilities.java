@@ -484,6 +484,17 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         } catch (ReflectiveOperationException | RuntimeException ex) { kingdomOf = null; }
     }
 
+    /** One player's faction, right now (on join, before the every-second factions() pass has seen them). */
+    void factionCheck(Player p) {
+        if (p == null || !owned.containsKey(p.getUniqueId()) || !plugin.getConfig().getBoolean("abilities.outlaws.not-in-factions", true)) return;
+        try {
+            org.bukkit.plugin.Plugin k = Bukkit.getPluginManager().getPlugin("FaultlineKingdoms");
+            if (k == null || !k.isEnabled()) return;
+            if ((int) k.getClass().getMethod("kingdomOf", UUID.class).invoke(null, p.getUniqueId()) > 0) inFaction.add(p.getUniqueId());
+            else inFaction.remove(p.getUniqueId());
+        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+    }
+
     /** A player popped this outlaw's totem and they're visible right now (back in the tab list too). */
     boolean revealed(UUID id) { Long t = invisBackAt.get(id); return t != null && (t < 0 || t > System.currentTimeMillis()); }
 

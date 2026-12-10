@@ -190,7 +190,7 @@ final class TreasureMaps implements Listener {
         Location l = at.getLocation().add(0.5, 1, 0.5);
         at.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, l, 40, 0.5, 0.5, 0.5, 0.3);
         at.getWorld().playSound(l, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
-        Bukkit.broadcastMessage(ChatColor.GOLD + "☠ " + p.getName() + " dug up a pirate's buried treasure!");
+        Bukkit.broadcastMessage(ChatColor.GOLD + "☠ " + Anon.name(p) + " dug up a pirate's buried treasure!");
         if (Bukkit.getPluginManager().getPlugin("FaultlineIndex") != null)
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index stat " + p.getName() + " treasure_maps 1");
     }

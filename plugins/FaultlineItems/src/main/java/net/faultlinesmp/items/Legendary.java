@@ -217,7 +217,7 @@ final class Legendary implements Listener, CommandExecutor, TabCompleter {
         crafted.put(k, p.getName() + " (" + p.getUniqueId() + ") " + new java.util.Date());
         save();
         e.setCurrentItem(item(k));
-        Bukkit.broadcastMessage(ChatColor.GOLD + "⚔ " + ChatColor.YELLOW + p.getName() + " has forged " + ChatColor.BOLD + k.title + ChatColor.YELLOW + ". The only one there will ever be.");
+        Bukkit.broadcastMessage(ChatColor.GOLD + "⚔ " + ChatColor.YELLOW + OutlawNames.name(p) + " has forged " + ChatColor.BOLD + k.title + ChatColor.YELLOW + ". The only one there will ever be.");
         p.getWorld().playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1, 1);
         plugin.getLogger().info("[Legendary] " + p.getName() + " crafted " + k.id);
     }

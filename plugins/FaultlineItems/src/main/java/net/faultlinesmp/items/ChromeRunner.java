@@ -205,7 +205,7 @@ final class ChromeRunner implements Listener, CommandExecutor, TabCompleter {
         w.playSound(at, Sound.ENTITY_WARDEN_SONIC_CHARGE, 2, 1.8f);
         w.spawnParticle(Particle.DUST, at.clone().add(0, 1, 0), 120, 1, 1.2, 1, 0, CYAN);
         w.spawnParticle(Particle.DUST, at.clone().add(0, 1, 0), 80, 1, 1.2, 1, 0, PINK);
-        Bukkit.broadcastMessage(ChatColor.YELLOW + "⚡ " + ChatColor.GOLD + "Kade Voss, the Chrome Runner, " + ChatColor.YELLOW + "is hunting near " + near.getName() + ".");
+        Bukkit.broadcastMessage(ChatColor.YELLOW + "⚡ " + ChatColor.GOLD + "Kade Voss, the Chrome Runner, " + ChatColor.YELLOW + "is hunting near " + OutlawNames.name(near) + ".");
         return f;
     }
 
@@ -487,7 +487,7 @@ final class ChromeRunner implements Listener, CommandExecutor, TabCompleter {
             ToiletRaid.rewards(plugin, p, "chrome-runner.rewards", DEFAULT_REWARDS, random);
             if (id.equals(top) || random.nextDouble() < cfg("spine-chance", 0.25)) {
                 for (ItemStack left : p.getInventory().addItem(spine()).values()) p.getWorld().dropItem(p.getLocation(), left);
-                Bukkit.broadcastMessage(ChatColor.AQUA + "⚡ " + p.getName() + " tore out the Chrono Spine!");
+                Bukkit.broadcastMessage(ChatColor.AQUA + "⚡ " + OutlawNames.name(p) + " tore out the Chrono Spine!");
             }
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index stat " + p.getName() + " chrome_runner 1");
             given++;

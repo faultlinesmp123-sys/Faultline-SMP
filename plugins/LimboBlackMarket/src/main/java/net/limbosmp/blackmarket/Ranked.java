@@ -322,7 +322,7 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         Prog np = carry(prog.get(p.getUniqueId()));
         prog.put(p.getUniqueId(), np);
         String d = plugin.getMarketConfig().getDisplayName(String.valueOf(to));
-        Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "RANK UP! " + ChatColor.RESET + p.getName() + ChatColor.GRAY + " climbed to " + d + ChatColor.GRAY + "!");
+        Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "RANK UP! " + ChatColor.RESET + Anon.name(p) + ChatColor.GRAY + " climbed to " + d + ChatColor.GRAY + "!");
         p.showTitle(net.kyori.adventure.title.Title.title(
                 net.kyori.adventure.text.Component.text("RANK UP", net.kyori.adventure.text.format.NamedTextColor.GOLD),
                 net.kyori.adventure.text.Component.text(ChatColor.stripColor(d), net.kyori.adventure.text.format.NamedTextColor.YELLOW)));
@@ -338,7 +338,7 @@ final class Ranked implements Listener, CommandExecutor, TabCompleter {
         Prog n = carry(prog.get(id));
         prog.put(id, n);
         String d = plugin.getMarketConfig().getDisplayName(String.valueOf(to));
-        Bukkit.broadcastMessage(ChatColor.DARK_RED + "Ranked: " + ChatColor.RESET + name(id) + ChatColor.GRAY + " " + why + " and dropped to " + d + ChatColor.GRAY + ".");
+        Bukkit.broadcastMessage(ChatColor.DARK_RED + "Ranked: " + ChatColor.RESET + (Bukkit.getPlayer(id) != null ? Anon.name(Bukkit.getPlayer(id)) : name(id)) + ChatColor.GRAY + " " + why + " and dropped to " + d + ChatColor.GRAY + ".");
         Player p = Bukkit.getPlayer(id);
         if (p != null) p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.8f);
         plugin.getLogger().info("[Ranked] " + name(id) + " " + from + " -> " + to + " (" + why + ")");

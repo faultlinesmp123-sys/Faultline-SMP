@@ -189,7 +189,7 @@ final class Piglins implements Listener {
                 event.getDrops().add(new ItemStack(Material.GOLD_INGOT, 8 + random.nextInt(9)));
                 event.getDrops().add(new ItemStack(Material.NETHERITE_SCRAP, 1 + random.nextInt(3)));
                 event.setDroppedExp((int) cfg("great-hog.xp", 400));
-                Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "The Great Hog has fallen" + (killer != null ? " to " + killer.getName() : "") + "!");
+                Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "The Great Hog has fallen" + (killer != null ? " to " + Anon.name(killer) : "") + "!");
             } else {
                 event.getDrops().add(new ItemStack(Material.GOLD_BLOCK, 1 + random.nextInt(3)));
                 event.setDroppedExp((int) cfg("bulwark.xp", 150));

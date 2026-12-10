@@ -205,7 +205,7 @@ final class Giants implements Listener {
         if (k != null) {
             if (Bukkit.getPluginCommand("index") != null) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index stat " + k.getName() + " zombie_giants 1");
             if (Bukkit.getPluginCommand("index") != null) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index discover " + k.getName() + " zombie_giant");
-            Bukkit.broadcastMessage("§2" + k.getName() + " brought down a Zombie Giant in the Fibers!");
+            Bukkit.broadcastMessage("§2" + Anon.name(k) + " brought down a Zombie Giant in the Fibers!");
         }
     }
 

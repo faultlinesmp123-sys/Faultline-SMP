@@ -321,7 +321,7 @@ final class DarkLoot implements Listener, CommandExecutor {
                 List<ItemStack> got = rare(which);
                 Player dest = to;
                 for (ItemStack it : got) dest.getInventory().addItem(it).values().forEach(l -> dest.getWorld().dropItemNaturally(dest.getLocation(), l));
-                Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "✦ " + dest.getName() + ChatColor.AQUA + " pulled a rare from the Dark Ocean: " + ChatColor.GOLD + describe(got));
+                Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "✦ " + OutlawNames.name(dest) + ChatColor.AQUA + " pulled a rare from the Dark Ocean: " + ChatColor.GOLD + describe(got));
             }
             case "give" -> { // /darkloot give <suit|elytra|totems|invisibility|godset> [player]
                 String which = args.length > 1 ? args[1].toLowerCase() : "";
@@ -347,7 +347,7 @@ final class DarkLoot implements Listener, CommandExecutor {
                 loot.addAll(extra);
                 mark(b, doneKey);
                 fill(b.getState() instanceof Chest fresh ? fresh.getBlockInventory() : c.getBlockInventory(), loot);
-                if (rare && who != null) Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "✦ " + who.getName() + ChatColor.AQUA + " found a rare in a cave cache: " + ChatColor.GOLD + describe(extra));
+                if (rare && who != null) Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "✦ " + OutlawNames.name(who) + ChatColor.AQUA + " found a rare in a cave cache: " + ChatColor.GOLD + describe(extra));
             }
             case "roll" -> {
                 Player to = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : self;

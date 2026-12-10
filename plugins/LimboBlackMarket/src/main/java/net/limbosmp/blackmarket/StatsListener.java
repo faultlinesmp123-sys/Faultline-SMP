@@ -59,11 +59,11 @@ public class StatsListener implements Listener {
         // Invisible killers get NO announcement at all (and no streak message). Showing
         // "??? killed X (Tier 6, 6 kills)" gave away who it was through the tier and
         // kill count. Stats and streaks above still count, just silently.
-        if (killer.hasPotionEffect(PotionEffectType.INVISIBILITY)) return;
+        if (killer.hasPotionEffect(PotionEffectType.INVISIBILITY) || Anon.hidden(killer)) return;
         String killerDisplayName = killer.getName();
 
         String announcement = ChatColor.DARK_RED + "[Faultline] " + ChatColor.RESET
-                + killerDisplayName + ChatColor.GRAY + " killed " + ChatColor.RESET + victim.getName()
+                + killerDisplayName + ChatColor.GRAY + " killed " + ChatColor.RESET + Anon.name(victim)
                 + ChatColor.GRAY + "! (" + tierDisplay + ChatColor.GRAY + ", " + killerKills + " kills)";
         Bukkit.broadcastMessage(announcement);
 

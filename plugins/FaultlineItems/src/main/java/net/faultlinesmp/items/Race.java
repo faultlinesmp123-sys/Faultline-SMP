@@ -202,7 +202,7 @@ final class Race implements Listener, CommandExecutor, TabCompleter {
     boolean join(Player p) {
         if (live == null || running || racers.containsKey(p.getUniqueId())) return false;
         racers.put(p.getUniqueId(), new Racer(p.getUniqueId()));
-        broadcastRacers(ChatColor.AQUA + p.getName() + ChatColor.GRAY + " joined the race (" + racers.size() + ").");
+        broadcastRacers(ChatColor.AQUA + OutlawNames.name(p) + ChatColor.GRAY + " joined the race (" + racers.size() + ").");
         return true;
     }
 
@@ -354,7 +354,7 @@ final class Race implements Listener, CommandExecutor, TabCompleter {
         boolean newBest = pb == null || ms < pb;
         if (newBest) { live.best.put(p.getUniqueId(), ms); live.names.put(p.getUniqueId(), p.getName()); }
         String medal = place == 1 ? ChatColor.GOLD + "1st" : place == 2 ? ChatColor.WHITE + "2nd" : place == 3 ? ChatColor.RED + "3rd" : ChatColor.GRAY + "#" + place;
-        Bukkit.broadcastMessage(ChatColor.AQUA + icon(live) + " " + p.getName() + ChatColor.GRAY + " finished " + live.name + " " + medal
+        Bukkit.broadcastMessage(ChatColor.AQUA + icon(live) + " " + OutlawNames.name(p) + ChatColor.GRAY + " finished " + live.name + " " + medal
                 + ChatColor.GRAY + " in " + ChatColor.WHITE + time(ms) + (newBest ? ChatColor.GREEN + " (personal best!)" : ""));
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
         p.getWorld().spawnParticle(Particle.FIREWORK, p.getLocation(), 60, 1, 1, 1, 0.2);

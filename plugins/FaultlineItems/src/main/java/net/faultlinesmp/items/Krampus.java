@@ -187,7 +187,7 @@ final class Krampus implements Listener {
         at.getWorld().playSound(at, Sound.BLOCK_BELL_RESONATE, 3, 0.5f);
         at.getWorld().playSound(at, Sound.ENTITY_RAVAGER_ROAR, 3, 0.6f);
         at.getWorld().spawnParticle(Particle.SNOWFLAKE, at.clone().add(0, 2, 0), 120, 1.5, 2, 1.5, 0.05);
-        Bukkit.broadcastMessage(ChatColor.DARK_RED + "🔔 " + ChatColor.RED + "Krampus has come for " + ChatColor.WHITE + near.getName() + ChatColor.RED + "!");
+        Bukkit.broadcastMessage(ChatColor.DARK_RED + "🔔 " + ChatColor.RED + "Krampus has come for " + ChatColor.WHITE + OutlawNames.name(near) + ChatColor.RED + "!");
         return f;
     }
 

@@ -59,8 +59,13 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
     /** Outlaws whose armour other players are being shown with the redstone Vex trim. */
     private final Set<UUID> trimmed = new java.util.HashSet<>();
 
+    static final String ANON = "faultline_anon_outlaw";
+
+    private static Set<UUID> plus(Set<UUID> s, UUID id) { java.util.Set<UUID> n = new java.util.HashSet<>(s); n.add(id); return Set.copyOf(n); }
+
     Shroud(FaultlineItems plugin) {
         this.plugin = plugin;
+        OutlawNames.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "shroud.yml");
         if (file.exists()) for (String s : SafeYaml.load(plugin, file).yaml.getStringList("shrouded"))
             try { on.add(UUID.fromString(s)); } catch (IllegalArgumentException ignored) { }
@@ -81,6 +86,14 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
 
     /** Shrouded right now (and still allowed to be). */
     boolean is(Player p) { return p != null && on.contains(p.getUniqueId()) && enabled() && (outlaw(p) || owner(p)); }
+
+    /** Anonymous to everyone right now: shrouded, or an anonymous hidden outlaw. Their chat is ???, no join / leave lines,
+     *  and every broadcast names them ??? (OutlawNames). */
+    boolean anon(Player p) {
+        if (p == null) return false;
+        if (is(p)) return true;
+        return plugin.abilities != null && plugin.abilities.anonymous(p);
+    }
 
     /** The owner (owner-only.users) may shroud themself and force outlaws into the shroud. */
     private boolean owner(CommandSender s) { return OwnerOnly.is(plugin, s, "items.abilities.admin"); }
@@ -131,6 +144,8 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
         boolean hid = is(p), unlist = tabHidden(p);
         if (hid) { if (!p.hasMetadata(META)) p.setMetadata(META, new FixedMetadataValue(plugin, true)); }
         else if (p.hasMetadata(META)) p.removeMetadata(META, plugin);
+        if (anon(p)) { if (!p.hasMetadata(ANON)) p.setMetadata(ANON, new FixedMetadataValue(plugin, true)); }
+        else if (p.hasMetadata(ANON)) p.removeMetadata(ANON, plugin);
         for (Player o : Bukkit.getOnlinePlayers()) if (!o.equals(p)) list(o, p, !(unlist && !sees(o)));
         Team t = team();
         boolean tagless = hid || outlaw(p) && p.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
@@ -165,9 +180,16 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
 
     /** Every second: ability lost = shroud ends; a viewer who arrived late gets the outlaw unlisted. */
     private void tick() {
-        java.util.Set<String> h = new java.util.HashSet<>();
-        for (Player p : Bukkit.getOnlinePlayers()) { refresh(p); if (cmdHidden(p)) h.add(p.getName().toLowerCase(java.util.Locale.ROOT)); }
+        java.util.Set<String> h = new java.util.HashSet<>(), an = new java.util.HashSet<>();
+        java.util.Set<UUID> ids = new java.util.HashSet<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            refresh(p);
+            if (cmdHidden(p)) h.add(p.getName().toLowerCase(java.util.Locale.ROOT));
+            if (anon(p)) { ids.add(p.getUniqueId()); an.add(p.getName().toLowerCase(java.util.Locale.ROOT)); }
+        }
         hiddenNames = h;
+        OutlawNames.anon = Set.copyOf(ids);
+        OutlawNames.anonNames = Set.copyOf(an);
     }
 
     /** Lower-case names of online outlaws hidden from commands; rebuilt every second on the main thread (read async). */
@@ -176,6 +198,7 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
     void disable() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.hasMetadata(META)) p.removeMetadata(META, plugin);
+            if (p.hasMetadata(ANON)) p.removeMetadata(ANON, plugin);
             for (Player o : Bukkit.getOnlinePlayers()) if (!o.equals(p)) list(o, p, true);
         }
         Team t = team();
@@ -196,13 +219,15 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
     @EventHandler(priority = EventPriority.LOWEST)
     public void onJoinEarly(PlayerJoinEvent e) {
         Player p = e.getPlayer();
+        if (plugin.abilities != null) plugin.abilities.factionCheck(p);
         if (on.contains(p.getUniqueId()) && enabled() && outlaw(p)) p.setMetadata(META, new FixedMetadataValue(plugin, true));
+        if (anon(p)) { p.setMetadata(ANON, new FixedMetadataValue(plugin, true)); OutlawNames.anon = plus(OutlawNames.anon, p.getUniqueId()); }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        if (is(p)) e.joinMessage(null);
+        if (is(p) || anon(p)) e.joinMessage(null); // an outlaw's join line + no tab entry = everyone knows
         refresh(p);
         // the newcomer must not see anyone already shrouded
         for (Player o : Bukkit.getOnlinePlayers()) if (!o.equals(p) && tabHidden(o) && !sees(p)) list(p, o, false);
@@ -211,7 +236,7 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent e) {
-        if (is(e.getPlayer())) e.quitMessage(null);
+        if (is(e.getPlayer()) || anon(e.getPlayer())) e.quitMessage(null);
     }
 
     /** After Abilities' "??? has died" (HIGH): a shrouded outlaw's death isn't announced at all. */
@@ -223,7 +248,7 @@ final class Shroud implements Listener, CommandExecutor, org.bukkit.command.TabC
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onChat(AsyncChatEvent e) {
         UUID id = e.getPlayer().getUniqueId();
-        if (!on.contains(id) || !e.getPlayer().hasMetadata(META)) return; // metadata = refresh() said yes on the main thread
+        if (!e.getPlayer().hasMetadata(META) && !e.getPlayer().hasMetadata(ANON)) return; // metadata = refresh() said yes on the main thread
         String real = e.getPlayer().getName();
         ChatRenderer old = e.renderer();
         e.renderer((source, name, message, viewer) -> {

@@ -167,7 +167,7 @@ final class Fishing implements Listener, CommandExecutor, TabCompleter {
             index(e.getPlayer(), "hadal_fish");
             if (h.id().equals("blind_king")) {
                 index(e.getPlayer(), "blind_king");
-                Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + e.getPlayer().getName() + ChatColor.AQUA
+                Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "" + ChatColor.BOLD + OutlawNames.name(e.getPlayer()) + ChatColor.AQUA
                         + " pulled THE BLIND KING out of the Trench!");
             }
         }
@@ -226,7 +226,7 @@ final class Fishing implements Listener, CommandExecutor, TabCompleter {
             records.put(species.id(), new Record(kg, p.getName(), System.currentTimeMillis()));
             save();
             if (rec != null || plugin.getConfig().getBoolean("fishing.announce-first-records", false))
-                Bukkit.broadcastMessage(ChatColor.AQUA + "🎣 NEW RECORD: " + ChatColor.WHITE + p.getName() + ChatColor.AQUA + " caught a "
+                Bukkit.broadcastMessage(ChatColor.AQUA + "🎣 NEW RECORD: " + ChatColor.WHITE + OutlawNames.name(p) + ChatColor.AQUA + " caught a "
                         + ChatColor.WHITE + kg(kg) + " " + name(species) + ChatColor.GRAY + (rec != null ? " (old record " + kg(rec.kg()) + " by " + rec.name() + ")" : ""));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.4f);
         }

@@ -2712,7 +2712,7 @@ public final class FaultlineItems extends JavaPlugin {
             }
 
             if (loot.items().get(0).getType() == Material.ELYTRA) {
-                Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + player.getName()
+                Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + OutlawNames.name(player)
                         + " pulled an ELYTRA from a Mythic Goodie Bag!");
                 player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             } else {
@@ -4618,7 +4618,7 @@ public final class FaultlineItems extends JavaPlugin {
             double c = 0;
             if (r < (c += plugin.getConfig().getDouble("fishing.ankh-shield-chance", 0.001) * luck)) {
                 caught.setItemStack(NewAccessoryItems.ankhShield(plugin));
-                Bukkit.broadcastMessage(ChatColor.YELLOW + "" + ChatColor.BOLD + player.getName() + " fished up an ANKH SHIELD!");
+                Bukkit.broadcastMessage(ChatColor.YELLOW + "" + ChatColor.BOLD + OutlawNames.name(player) + " fished up an ANKH SHIELD!");
                 player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             } else if (r < (c += plugin.getConfig().getDouble("fishing.mythic-goodie-bag-chance", 0.025) * luck)) {
                 caught.setItemStack(MythicGoodieBagItem.create(plugin));
@@ -6350,7 +6350,7 @@ public final class FaultlineItems extends JavaPlugin {
             if (killer == null) return;
             if (random.nextDouble() < cfg("grappling-hook-chance", 0.10) * plugin.eventDropMultiplier()) {
                 event.getDrops().add(GrapplingHookItem.create(plugin));
-                Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + killer.getName()
+                Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + OutlawNames.name(killer)
                         + " claimed Rotbeard's Grappling Hook!");
             }
         }

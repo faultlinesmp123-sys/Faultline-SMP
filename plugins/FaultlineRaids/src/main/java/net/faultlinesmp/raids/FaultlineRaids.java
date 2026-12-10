@@ -799,7 +799,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             }
             if (ankh) {
                 give(p, "giveaccessory ankh 1 " + p.getName());
-                Bukkit.broadcastMessage(ChatColor.YELLOW + "" + ChatColor.BOLD + p.getName() + " earned an ANKH SHIELD from a " + raid.kindName() + "!");
+                Bukkit.broadcastMessage(ChatColor.YELLOW + "" + ChatColor.BOLD + Anon.name(p) + " earned an ANKH SHIELD from a " + raid.kindName() + "!");
             }
             p.addPotionEffect(new PotionEffect(PotionEffectType.HERO_OF_THE_VILLAGE, 48000, lv - 1));
             p.showTitle(Title.title(legacy(ChatColor.GOLD + "" + ChatColor.BOLD + "RAID DEFEATED"),

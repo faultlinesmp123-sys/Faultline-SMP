@@ -5048,6 +5048,10 @@ Notes:
   slam share 0.65. ENCHANTS (`Enchants.tune` first numbers): Lifesteal 3.5%/lvl, max 1.5, 750 ms, PvP every 6th; Executioner +8%
   below 30%; Thunderstrike 6% / +4.5 / 11 s; Frostbite 6% / 6 s; Venom 9%; Bleed 8%, 2 s base; Cleave 15%; Arrowguard 7%; Thornhide
   6%; Swiftstride 3%; Vitality I below 50%, II below 75%; Featherstep 30%; Vein Miner 18; Autosmelt / Clearsight 75%. Index texts updated.
+- **Tidecaller is Dolphin's Grace again (Items, Index; same 2.0.0)**: `Enchants.tidecaller(p, has)` (every second): Tidecaller
+  boots in water = ambient Dolphin's Grace (`enchants.tidecaller.dolphins-grace` true, not tied to `water-speed.dolphins-grace`),
+  but NOT in combat (a player fight within `tidecaller.pvp-off-seconds` 10 or `riptideLock.inCombat`): then our Dolphin's Grace is
+  taken off at once and only its small swim bonus is left (`water-speed.tidecaller` back to 0.06; the buff's 0.12 reads as 0.06).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

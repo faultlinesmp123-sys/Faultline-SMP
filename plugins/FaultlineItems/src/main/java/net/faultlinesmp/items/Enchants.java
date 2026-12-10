@@ -168,6 +168,21 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
     private double nerf(String path, double oldDefault, double newDefault) { return Balance.num(plugin, "enchants." + path, oldDefault, newDefault); }
 
     /** 1.2.65's balance pass: a value still equal to ANY of its old defaults reads as the new one. */
+    /** Tidecaller (2.0, reverted): Dolphin's Grace in water again, but NOT in combat (a player fight in the last
+     *  tidecaller.pvp-off-seconds, or a PvPManager / built-in combat tag): then only its small swim bonus is left. */
+    private void tidecaller(Player p, boolean has) {
+        boolean wet = p.isInWater() || p.isSwimming();
+        boolean fight = System.currentTimeMillis() - lastPvp.getOrDefault(p.getUniqueId(), 0L) < tune("tidecaller.pvp-off-seconds", 10) * 1000;
+        try { fight |= plugin.riptideLock != null && plugin.riptideLock.inCombat(p); } catch (RuntimeException ignored) { }
+        boolean on = has && wet && !fight && plugin.getConfig().getBoolean("enchants.tidecaller.dolphins-grace", true);
+        PotionEffect cur = p.getPotionEffect(PotionEffectType.DOLPHINS_GRACE);
+        if (on) {
+            if (cur == null || (cur.isAmbient() && cur.getDuration() < 30)) p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, 40, 0, true, false, true));
+        } else if (has && fight && cur != null && cur.isAmbient() && !cur.hasParticles() && cur.getAmplifier() == 0 && cur.getDuration() <= 40) {
+            p.removePotionEffect(PotionEffectType.DOLPHINS_GRACE); // ours: off the moment combat starts
+        }
+    }
+
     private double tune(String path, double newDefault, double... olds) {
         double v = plugin.getConfig().getDouble("enchants." + path, newDefault);
         for (double o : olds) if (Math.abs(v - o) < 1e-9) return newDefault;
@@ -598,7 +613,7 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
             vitality(p, level(p.getInventory().getChestplate(), "vitality"));
             ItemStack boots = p.getInventory().getBoots();
             swift(p, level(boots, "swiftstride"));
-            if (level(boots, "tidecaller") > 0 && p.isInWater() && plugin.getConfig().getBoolean("water-speed.dolphins-grace", false) && System.currentTimeMillis() - lastPvp.getOrDefault(p.getUniqueId(), 0L) > tune("tidecaller.pvp-off-seconds", 10) * 1000) p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, 40, 0, true, false, true));
+            tidecaller(p, level(boots, "tidecaller") > 0);
         }
         // Bleed: 1 damage a second while it lasts (from whoever cut them, so kills are credited)
         for (var it = bleeding.entrySet().iterator(); it.hasNext(); ) {

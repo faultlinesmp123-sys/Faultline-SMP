@@ -252,7 +252,7 @@ final class MobilityGear implements Listener {
         double swim = 0;
         if (on) {
             try { if (plugin.getDivingGear() != null && plugin.getDivingGear().swimmer(p)) swim += w("water-speed.diving-gear", 0.12, 0.06); } catch (RuntimeException ignored) { }
-            try { if (plugin.enchants != null && plugin.enchants.level(p.getInventory().getBoots(), "tidecaller") > 0) swim += w("water-speed.tidecaller", 0.12, 0.06); } catch (RuntimeException ignored) { }
+            try { if (plugin.enchants != null && plugin.enchants.level(p.getInventory().getBoots(), "tidecaller") > 0) swim += w("water-speed.tidecaller", 0.06, 0.12); } catch (RuntimeException ignored) { }
         }
         mod(p, Attribute.WATER_MOVEMENT_EFFICIENCY, waterSwim, swim, AttributeModifier.Operation.ADD_NUMBER);
         AttributeInstance eff = p.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY);

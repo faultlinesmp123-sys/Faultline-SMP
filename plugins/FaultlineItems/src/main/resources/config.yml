@@ -734,6 +734,7 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     slam-knockback: 0.9
   frost:                           # Frostbite: Bedrock combat + a chill + Swiftness I
     bedrock-attack-speed: 10        #   BUFFED: a near-instant attack cooldown (an old 4 / 100 reads as 8)
+    bedrock-spear-attack-speed: 0.5 #   ...but with a SPEAR in hand only this much (spears keep a real cooldown)
     crit-multiplier: 1.5           #   air crits (an old 1.25 / 1.5 reads as 1.4)
     sprint-hit-every: 1            #   the free sprint knockback on every hit (an old 2 reads as 1)
     chill: false                   #   the frost chill + Swiftness I were removed (true = back)

@@ -383,6 +383,30 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (tick % 1200 == 0) frostReady.values().removeIf(t -> t < tick); // mobs Star hit (they never "quit")
     }
 
+    /** Bedrock Combat's attack speed. A SPEAR in the main hand only gets `frost.bedrock-spear-attack-speed` 0.5 (the full +10
+     *  made spears spammable with no cooldown); re-checked the tick after every hotbar change / hand swap. */
+    void combatSpeed(Player p, Kind k) {
+        double amt = 0;
+        if (is(k, Kind.FROST) && !javaCombat.contains(p.getUniqueId())) {
+            org.bukkit.inventory.ItemStack hand = p.getInventory().getItemInMainHand();
+            amt = hand != null && hand.getType().name().endsWith("_SPEAR")
+                ? cfg("frost.bedrock-spear-attack-speed", 0.5)
+                : tuned("frost.bedrock-attack-speed", 10, 4, 8, 100); /* NERF: a shorter cooldown, not none (an old 100 reads as 4) */
+        }
+        modifier(p, Attribute.ATTACK_SPEED, combatKey, amt, AttributeModifier.Operation.ADD_NUMBER);
+    }
+
+    @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+    public void onSpearHeld(org.bukkit.event.player.PlayerItemHeldEvent e) { recheckCombat(e.getPlayer()); }
+
+    @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+    public void onSpearSwap(org.bukkit.event.player.PlayerSwapHandItemsEvent e) { recheckCombat(e.getPlayer()); }
+
+    private void recheckCombat(Player p) {
+        if (!is(of(p), Kind.FROST)) return;
+        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) combatSpeed(p, of(p)); });
+    }
+
     /** Puts this player's ability on (and nothing else). Every second. */
     void apply(Player p) {
         Kind k = of(p);
@@ -399,7 +423,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         modifier(p, Attribute.MOVEMENT_SPEED, slowKey, jug ? cfg("juggernaut.speed", 0.9) - 1 : 0);
         modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 1.75, 1.25, 1.5) - 1 : 0);
         // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
-        modifier(p, Attribute.ATTACK_SPEED, combatKey, is(k, Kind.FROST) && !javaCombat.contains(p.getUniqueId()) ? tuned("frost.bedrock-attack-speed", 10, 4, 8, 100) : 0 /* NERF: a shorter cooldown, not none (an old 100 reads as 4) */, AttributeModifier.Operation.ADD_NUMBER);
+        combatSpeed(p, k);
         Set<PotionEffectType> want = new HashSet<>();
         if (k != null && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
             if (is(k, Kind.FROST) && chill() && cfg("frost.speed-level", 1) > 0) { // the buff: Swiftness I forever

@@ -5065,6 +5065,9 @@ Notes:
 - **Spear Lunge 20 s (Items, same 2.0.0)**: every Lunge level (I-V) waits `pvp-limits.lunge-cooldown-seconds` 20 between lunges
   (`PvpLimits.lungeSeconds`: an old 5 reads as 20); the Lunge II = vanilla exception is gone (`lunge-vanilla-level` ignored). Mimics
   use the same 20 s (`lungeTicks`). Creative / spectator still aren't limited.
+- **Bedrock Combat spears (Items, Index; same 2.0.0)**: Bedrock Combat's +10 attack speed made spears spammable. With a SPEAR
+  (`*_SPEAR`) in the main hand it's only `abilities.frost.bedrock-spear-attack-speed` 0.5 (`Abilities.combatSpeed`, re-set the tick
+  after every hotbar change / hand swap and every second); other weapons keep +10.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

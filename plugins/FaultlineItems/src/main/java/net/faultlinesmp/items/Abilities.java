@@ -83,7 +83,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         HOPS("hops", "Warlord", "Zombie", Material.PAPER, "blaze_powder", ChatColor.RED,
                 "Strength II, Swiftness II and Fire Resistance,", "forever."),
         ALL("all", "Sovereign", "", Material.PAPER, "nether_star", ChatColor.LIGHT_PURPLE,
-                "EVERY outlaw ability in one (each a little weaker):", "Bedrock Combat, Leaping, Engineer, Swiftwind, Warlord (not the Juggernaut).");
+                "EVERY outlaw ability in one (each a little weaker):", "Bedrock Combat, Leaping, Engineer, Swiftwind, Warlord, Juggernaut.");
 
         final String id, title, owner, model, line1, line2;
         final Material base;
@@ -422,9 +422,10 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         modifier(p, Attribute.JUMP_STRENGTH, jumpKey, sov ? cfg("sovereign.jump", 0.45) : 0);
         modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, sov ? cfg("leap.safe-fall", 1.0) : 0);
         // JUGGERNAUT (2.0, replaced Leaping): 1.5x bigger, a bit slower (Strength III + the resistance below)
+        // the Sovereign carries a lighter Juggernaut too (sovereign.juggernaut-*: x1.25 size, no slowdown, damage / 1.2, Strength II)
         boolean jug = k == Kind.LEAP;
-        modifier(p, Attribute.SCALE, scaleKey, jug ? cfg("juggernaut.scale", 1.5) - 1 : 0);
-        modifier(p, Attribute.MOVEMENT_SPEED, slowKey, jug ? cfg("juggernaut.speed", 0.9) - 1 : 0);
+        modifier(p, Attribute.SCALE, scaleKey, jug ? cfg("juggernaut.scale", 1.5) - 1 : sov ? cfg("sovereign.juggernaut-scale", 1.25) - 1 : 0);
+        modifier(p, Attribute.MOVEMENT_SPEED, slowKey, jug ? cfg("juggernaut.speed", 0.9) - 1 : sov ? cfg("sovereign.juggernaut-speed", 1.0) - 1 : 0);
         modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 2.25, 1.25, 1.5, 1.75) - 1 : 0);
         // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
         combatSpeed(p, k);
@@ -437,7 +438,8 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
                 effect(p, PotionEffectType.STRENGTH, (int) cfg("juggernaut.strength-level", 3) - 1); want.add(PotionEffectType.STRENGTH);
             }
             if (is(k, Kind.HOPS)) {
-                effect(p, PotionEffectType.STRENGTH, (int) (sov ? cfg("sovereign.strength-level", 1) : cfg("warlord.strength-level", 2)) - 1); want.add(PotionEffectType.STRENGTH);
+                int str = (int) (sov ? Math.max(cfg("sovereign.strength-level", 1), cfg("sovereign.juggernaut-strength", 2)) : cfg("warlord.strength-level", 2));
+                effect(p, PotionEffectType.STRENGTH, str - 1); want.add(PotionEffectType.STRENGTH);
                 effect(p, PotionEffectType.SPEED, (int) cfg("warlord.swiftness-level", 2) - 1); want.add(PotionEffectType.SPEED);
                 effect(p, PotionEffectType.FIRE_RESISTANCE, 0); want.add(PotionEffectType.FIRE_RESISTANCE);
                 int res = (int) cfg("warlord.resistance-level", 1); // 2.0 buff: Resistance I for the Warlord (not the Sovereign)
@@ -825,8 +827,10 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     /** JUGGERNAUT: takes `juggernaut.resistance` 1.25x less damage from everything (damage / 1.25). */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onJuggernautHurt(org.bukkit.event.entity.EntityDamageEvent e) {
-        if (!(e.getEntity() instanceof Player p) || of(p) != Kind.LEAP) return;
-        double r = Math.max(1.0, cfg("juggernaut.resistance", 1.25));
+        if (!(e.getEntity() instanceof Player p)) return;
+        Kind k = of(p);
+        if (k != Kind.LEAP && k != Kind.ALL) return;
+        double r = Math.max(1.0, k == Kind.ALL ? cfg("sovereign.juggernaut-resistance", 1.2) : cfg("juggernaut.resistance", 1.25));
         e.setDamage(e.getDamage() / r);
     }
 

@@ -5079,6 +5079,9 @@ Notes:
 - **Engineer buff (Items, Index; same 2.0.0)**: through `Abilities.BUFF` (older defaults read as the new values): builds x3
   (`engineer.build-speed` 3.0 = 2 extra blocks a place), mines x2.25, turrets 3.0 damage every 10 ticks, range 26, 7 hits, up to 8,
   Healing Stations 2.0 within 12, up to 2, the Wooden Wall 11 x 7 (`wall-width` / `wall-height`, new keys).
+- **The Sovereign has the Juggernaut too (Items, Index; same 2.0.0)**: a lighter one: SCALE x`abilities.sovereign.juggernaut-scale`
+  1.25, no slowdown (`juggernaut-speed` 1.0), damage taken / `juggernaut-resistance` 1.2 (`onJuggernautHurt`), Strength II
+  (`juggernaut-strength` 2, the higher of it and `sovereign.strength-level`). Code defaults only (not in the shipped config).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

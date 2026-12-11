@@ -3139,13 +3139,38 @@ public final class FaultlineItems extends JavaPlugin {
                 for (int slot : new int[]{0, 2, 4, 6, 8}) {
                     for (int i = 0; i < need.size(); i++) if (need.get(i).isSimilar(m[slot])) found.add(i);
                 }
-                if (found.size() != 5) event.getInventory().setResult(null);
+                if (found.size() != 5) {
+                    event.getInventory().setResult(null);
+                    List<String> missing = new ArrayList<>();
+                    for (int i = 0; i < need.size(); i++) if (!found.contains(i)) {
+                        ItemMeta nm = need.get(i).getItemMeta();
+                        missing.add(nm != null && nm.hasDisplayName() ? ChatColor.stripColor(nm.getDisplayName()) : need.get(i).getType().name());
+                    }
+                    hint(event, ChatColor.RED + combo.name + " needs 5 DIFFERENT charms. Missing: " + ChatColor.YELLOW + String.join(", ", missing));
+                }
             } else if (k.getKey().equals(ankhRecipeKey)) {
                 Set<Combo> found = new HashSet<>();
                 for (int slot : new int[]{1, 3, 5}) {
                     for (Combo c : Combo.values()) if (combo(plugin, c).isSimilar(m[slot])) found.add(c);
                 }
-                if (found.size() != 3) event.getInventory().setResult(null);
+                if (found.size() != 3) {
+                    event.getInventory().setResult(null);
+                    hint(event, ChatColor.RED + "The Ankh Shield needs all 3 combination charms (Nightwatch, Wayfarer's, Fortune's), one of each.");
+                }
+            }
+        }
+
+        private final Map<UUID, Long> hinted = new HashMap<>();
+
+        /** Tells whoever is at the grid why it shows nothing (at most every 2 s). */
+        private void hint(PrepareItemCraftEvent event, String msg) {
+            long now = System.currentTimeMillis();
+            for (org.bukkit.entity.HumanEntity h : event.getViewers()) {
+                if (!(h instanceof Player p)) continue;
+                Long last = hinted.get(p.getUniqueId());
+                if (last != null && now - last < 2000) continue;
+                hinted.put(p.getUniqueId(), now);
+                p.sendActionBar(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(msg));
             }
         }
 

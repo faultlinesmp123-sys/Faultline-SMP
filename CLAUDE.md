@@ -5082,6 +5082,10 @@ Notes:
 - **The Sovereign has the Juggernaut too (Items, Index; same 2.0.0)**: a lighter one: SCALE x`abilities.sovereign.juggernaut-scale`
   1.25, no slowdown (`juggernaut-speed` 1.0), damage taken / `juggernaut-resistance` 1.2 (`onJuggernautHurt`), Strength II
   (`juggernaut-strength` 2, the higher of it and `sovereign.strength-level`). Code defaults only (not in the shipped config).
+- **Combination charm hint (Items, same 2.0.0)**: the X recipes (Nightwatch / Wayfarer's / Fortune's) need FIVE DIFFERENT charms
+  (`ImmunityCharms.onPrepareOurs` clears the result on repeats, e.g. 5 Soul Wards); the grid used to just show nothing, so players
+  called it a bug. Now the viewer gets an action bar "<charm> needs 5 DIFFERENT charms. Missing: ..." (`hint`, every 2 s at most);
+  the Ankh Shield says it needs one of each combination charm.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

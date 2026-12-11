@@ -5068,6 +5068,14 @@ Notes:
 - **Bedrock Combat spears (Items, Index; same 2.0.0)**: Bedrock Combat's +10 attack speed made spears spammable. With a SPEAR
   (`*_SPEAR`) in the main hand it's only `abilities.frost.bedrock-spear-attack-speed` 0.5 (`Abilities.combatSpeed`, re-set the tick
   after every hotbar change / hand swap and every second); other weapons keep +10.
+- **DonutCombat is back + 5-minute combat (Items, same 2.0.0)**: the owner is on DonutCombat 1.1.0 again. `PvpLink` prefers
+  DonutCombat when it's enabled (else PvPManager): inCombat = its private `combatLog` map, tag = public `tagPlayer(Player)` (+
+  `combatPairs` both ways), untag = private `endCombatForPlayer(UUID)`, dropPair = removes the pair from `combatPairs`, otherEnemies
+  = its paired opponent if someone else, seconds = its `combatDuration` field. `combat-link.combat-seconds` 300 is FORCED into
+  DonutCombat's live `combatDuration` every 10 s (its own config / reload can't undo it; 0 = leave it alone). The built-in tag
+  `mimic-player.combat-tag.seconds` 300 (old 30 / 120 read as 300). DonutCombat blocks commands at HIGHEST + ignoreCancelled, so
+  `/mball` (handled and cancelled at LOWEST) always runs. Softdepend DonutCombat. Tested with the real jar (scratch `dct/DcT`: tag 300,
+  /mball in combat, both "mb all" = both out of DonutCombat's combat).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

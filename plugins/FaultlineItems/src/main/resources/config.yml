@@ -1036,12 +1036,17 @@ mimic-player:
   combat-tag:           # it hitting you / you hitting it = in combat. With PvPManager installed its own tag is used (its duration, blocked commands, combat-log punishment)
     enabled: true
     use-pvpmanager: true
-    seconds: 120        # the built-in tag (no PvPManager); PvPManager's own length is Combat Tag.Time in ITS config
+    seconds: 300        # the built-in tag (no combat plugin): 5 minutes
     max-teleport: 16    # built-in: command / plugin teleports further than this are cancelled while tagged (ender pearls still work)
     blocked-commands: [tpa, tpahere, tpaccept, tpaaccept, tpyes, home, homes, spawn, warp, rtp, back]
 
 # 1.3.20 "MB" TRUCE: two players fighting each other both say "mb" in chat within confirm-seconds = the fight stops and both
 # are out of combat (PvPManager's tag too), unless one is still fighting someone else.
+# The combat plugin (DonutCombat, else PvPManager): DonutCombat's tag is forced to this many seconds (300 = 5 minutes),
+# whatever its own config says. 0 = leave DonutCombat's own combat-duration alone.
+combat-link:
+  combat-seconds: 300
+
 truce:
   enabled: true
   confirm-seconds: 30

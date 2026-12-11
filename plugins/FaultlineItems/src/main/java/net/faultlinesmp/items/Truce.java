@@ -49,7 +49,7 @@ final class Truce implements Listener, org.bukkit.command.CommandExecutor {
     long windowMs() {
         int pm = PvpLink.seconds();
         if (pm > 0) return pm * 1000L;
-        return plugin.getConfig().getLong("mimic-player.combat-tag.seconds", 120) * 1000L;
+        return plugin.combatTag != null ? plugin.combatTag.ms() : 300_000L;
     }
 
     void noteMimic(Player p) { mimicAt.put(p.getUniqueId(), System.currentTimeMillis()); }

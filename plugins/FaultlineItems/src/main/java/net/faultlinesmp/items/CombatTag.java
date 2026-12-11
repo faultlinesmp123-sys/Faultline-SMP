@@ -37,10 +37,12 @@ final class CombatTag implements Listener {
         this.plugin = plugin;
         this.mimics = mimics;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+        // DonutCombat's tag length = ours (combat-link.combat-seconds, 300 = 5 minutes); re-applied every 10 s (its /donutcombat reload resets it)
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> PvpLink.forceSeconds(plugin.getConfig().getInt("combat-link.combat-seconds", 300)), 40L, 200L);
     }
 
     boolean on() { return plugin.getConfig().getBoolean("mimic-player.combat-tag.enabled", true); }
-    long ms() { return (long) (Balance.num(plugin, "mimic-player.combat-tag.seconds", 30, 120) * 1000L); } // 1.3.20: 2 minutes (an old 30 reads as 120)
+    long ms() { return (long) (Balance.tuned(plugin, "mimic-player.combat-tag.seconds", 300, 30, 120) * 1000L); } // 5 minutes (old 30 / 120 read as 300)
 
     void clear(UUID id) { until.remove(id); }
 

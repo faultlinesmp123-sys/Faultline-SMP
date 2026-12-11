@@ -130,7 +130,7 @@ final class Engineer implements Listener {
         ItemStack it = new ItemStack(Material.OAK_LOG);
         ItemMeta m = it.getItemMeta();
         m.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "Wooden Wall");
-        m.setLore(List.of(ChatColor.GRAY + "Right-click a block: a 9 x 6 wall", ChatColor.GRAY + "goes up across where you look."));
+        m.setLore(List.of(ChatColor.GRAY + "Right-click a block: an 11 x 7 wall", ChatColor.GRAY + "goes up across where you look."));
         try { m.setEnchantmentGlintOverride(true); } catch (Throwable ignored) { }
         m.getPersistentDataContainer().set(wallKey, PersistentDataType.BYTE, (byte) 1);
         it.setItemMeta(m);
@@ -554,7 +554,7 @@ final class Engineer implements Listener {
         // the wall runs across the look direction
         Vector look = p.getLocation().getDirection().setY(0);
         boolean alongX = Math.abs(look.getZ()) >= Math.abs(look.getX()); // looking north/south = wall along x
-        int w = 9, h = 6, half = w / 2;
+        int w = Math.max(3, (int) cfg("wall-width", 11)) | 1, h = Math.max(2, (int) cfg("wall-height", 7)), half = w / 2;
         List<int[]> cells = new ArrayList<>();
         for (int y = 0; y < h; y++) for (int i = -half; i <= half; i++) cells.add(new int[]{i, y});
         ItemStack hand = e.getHand() == EquipmentSlot.OFF_HAND ? p.getInventory().getItemInOffHand() : p.getInventory().getItemInMainHand();
@@ -610,7 +610,7 @@ final class Engineer implements Listener {
         if (placing) return;
         Player p = e.getPlayer();
         Abilities.Kind k = abilities.of(p);
-        double speed = Abilities.is(k, Abilities.Kind.AIM) ? cfg("build-speed", 2.0) : 1;
+        double speed = Abilities.is(k, Abilities.Kind.AIM) ? cfg("build-speed", 3.0) : 1;
         if (speed <= 1) return;
         ItemStack item = e.getItemInHand();
         if (!plain(item)) return;

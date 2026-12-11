@@ -5076,6 +5076,9 @@ Notes:
   `mimic-player.combat-tag.seconds` 300 (old 30 / 120 read as 300). DonutCombat blocks commands at HIGHEST + ignoreCancelled, so
   `/mball` (handled and cancelled at LOWEST) always runs. Softdepend DonutCombat. Tested with the real jar (scratch `dct/DcT`: tag 300,
   /mball in combat, both "mb all" = both out of DonutCombat's combat).
+- **Engineer buff (Items, Index; same 2.0.0)**: through `Abilities.BUFF` (older defaults read as the new values): builds x3
+  (`engineer.build-speed` 3.0 = 2 extra blocks a place), mines x2.25, turrets 3.0 damage every 10 ticks, range 26, 7 hits, up to 8,
+  Healing Stations 2.0 within 12, up to 2, the Wooden Wall 11 x 7 (`wall-width` / `wall-height`, new keys).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -748,17 +748,19 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     air-crits: true                #   any hit while off the ground (jumping) is a crit: jump + spam click = crits
     crit-multiplier: 1.5
   engineer:                        # Engineer (Lucian): secret Turret + Wooden Wall + Healing Station recipes
-    build-speed: 2.0               #   every block placed puts down 1 more in the same line
-    mine-speed: 1.75                #   (was 1.25; an old 1.25 reads as 1.5)
-    max-healers: 1                 #   Healing Stations each
-    heal-radius: 10                 #   heals the owner, their faction and allies within this
-    heal-amount: 1.5               #   health (half a heart) per heal
+    build-speed: 3.0               #   every block placed puts down 2 more in the same line
+    mine-speed: 2.25               #   mining x2.25
+    max-healers: 2                 #   Healing Stations each
+    heal-radius: 12                 #   heals the owner, their faction and allies within this
+    heal-amount: 2.0               #   health (half a heart) per heal
     heal-every-ticks: 20
-    max-turrets: 6
-    turret-hp: 5                   #   hits by other players to break one
-    range: 22
-    fire-ticks: 14                 #   a shot every second
-    arrow-damage: 2.2
+    max-turrets: 8
+    turret-hp: 7                   #   hits by other players to break one
+    range: 26
+    fire-ticks: 10                 #   two shots a second
+    arrow-damage: 3.0
+    wall-width: 11                 #   the Wooden Wall
+    wall-height: 7
     arrow-speed: 1.9
     spread: 2
   aim:                             # Swiftwind's arrows (the old Hawkeye)

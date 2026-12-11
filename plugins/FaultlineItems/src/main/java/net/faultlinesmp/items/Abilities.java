@@ -252,13 +252,17 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             java.util.Map.entry("aim.turn", new double[]{0.45, 0.35}),
             java.util.Map.entry("aim.bounces", new double[]{3, 2}),
             java.util.Map.entry("warlord.resistance-level", new double[]{1}),
-            java.util.Map.entry("engineer.arrow-damage", new double[]{2.2, 1.4}),
-            java.util.Map.entry("engineer.fire-ticks", new double[]{14, 20}),
-            java.util.Map.entry("engineer.range", new double[]{22, 16}),
-            java.util.Map.entry("engineer.turret-hp", new double[]{5, 3}),
-            java.util.Map.entry("engineer.max-turrets", new double[]{6, 4}),
-            java.util.Map.entry("engineer.heal-amount", new double[]{1.5, 1.0}),
-            java.util.Map.entry("engineer.heal-radius", new double[]{10, 8}));
+            java.util.Map.entry("engineer.arrow-damage", new double[]{3.0, 1.4, 2.2}),
+            java.util.Map.entry("engineer.fire-ticks", new double[]{10, 20, 14}),
+            java.util.Map.entry("engineer.range", new double[]{26, 16, 22}),
+            java.util.Map.entry("engineer.turret-hp", new double[]{7, 3, 5}),
+            java.util.Map.entry("engineer.max-turrets", new double[]{8, 4, 6}),
+            java.util.Map.entry("engineer.heal-amount", new double[]{2.0, 1.0, 1.5}),
+            java.util.Map.entry("engineer.heal-radius", new double[]{12, 8, 10}),
+            java.util.Map.entry("engineer.max-healers", new double[]{2, 1}),
+            java.util.Map.entry("engineer.build-speed", new double[]{3.0, 2.0}),
+            java.util.Map.entry("engineer.wall-width", new double[]{11, 9}),
+            java.util.Map.entry("engineer.wall-height", new double[]{7, 6}));
 
     /** A server config still holding one of the OLD defaults reads as the new value (an owner-picked number is kept). */
     private double tuned(String path, double now, double... olds) {
@@ -421,7 +425,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         boolean jug = k == Kind.LEAP;
         modifier(p, Attribute.SCALE, scaleKey, jug ? cfg("juggernaut.scale", 1.5) - 1 : 0);
         modifier(p, Attribute.MOVEMENT_SPEED, slowKey, jug ? cfg("juggernaut.speed", 0.9) - 1 : 0);
-        modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 1.75, 1.25, 1.5) - 1 : 0);
+        modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 2.25, 1.25, 1.5, 1.75) - 1 : 0);
         // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
         combatSpeed(p, k);
         Set<PotionEffectType> want = new HashSet<>();

@@ -258,7 +258,7 @@ entries:
      does: "An outlaw ability (it replaced Leaping): Strength III forever and you take 1.4x less damage from everything, but you are 1.5x bigger and 5% slower."}
   - {chapter: weapons, id: ability_aim, name: "Ability: Engineer", icon: hawkeye_monocle, detect: "faultlineitems:ability_aim",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
-     does: "An outlaw ability: secret recipes only you can see: TURRETS (a bow, 2 iron, a dispenser, 3 cobblestone: they shoot monsters and enemies within 22 blocks, up to 6; 5 hits break one) and WOODEN WALLS (8 logs round an iron ingot: right-click a block for a 9 x 6 wall) and a HEALING STATION (a glistering melon, 2 iron, a gold block, 3 cobblestone: heals you, your faction and allies within 10 blocks). You build 2x and mine 1.75x faster."}
+     does: "An outlaw ability: secret recipes only you can see: TURRETS (a bow, 2 iron, a dispenser, 3 cobblestone: they shoot monsters and enemies within 26 blocks twice a second, up to 8; 7 hits break one) and WOODEN WALLS (8 logs round an iron ingot: right-click a block for an 11 x 7 wall) and a HEALING STATION (a glistering melon, 2 iron, a gold block, 3 cobblestone: heals you, your faction and allies within 12 blocks, up to 2). You build 3x and mine 2.25x faster."}
   - {chapter: weapons, id: ability_speed, name: "Ability: Swiftwind", icon: harpy_ring, detect: "faultlineitems:ability_speed",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
      does: "An outlaw ability: you move 30% faster, and your arrows lock onto whoever you aim at, curve to them and bounce off walls up to 3 times (a shield still blocks them)."}

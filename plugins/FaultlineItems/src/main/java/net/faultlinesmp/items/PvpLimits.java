@@ -21,7 +21,7 @@ import java.util.UUID;
 
 /**
  * PVP LIMITS (Items 1.2.37, config pvp-limits:).
- *  - SPEAR LUNGE: once every lunge-cooldown-seconds (5) per player. A lunge on cooldown is cancelled (the jab still
+ *  - SPEAR LUNGE: once every lunge-cooldown-seconds (20, any Lunge level) per player. A lunge on cooldown is cancelled (the jab still
  *    hits, you just don't fly forward) and the action bar says when it's back. Paper's EntityLungeEvent only exists in
  *    the 26.x API, and the release jars are built against 1.21.11, so it's registered by name at startup.
  *  - COBWEBS: one placed every cobweb-place-cooldown-ms (250) per player (web spam in fights).
@@ -55,17 +55,13 @@ final class PvpLimits implements Listener {
         lungeHooked = true;
     }
 
+    /** Every Lunge level (I-V) waits this long between lunges (20 s; an old config's 5 reads as 20). */
+    static double lungeSeconds(FaultlineItems plugin) { return Balance.tuned(plugin, "pvp-limits.lunge-cooldown-seconds", 20, 5); }
+
     /** May this player lunge now? (true starts the cooldown) */
     boolean lunge(Player p) {
-        // Lunge II exactly: plain vanilla, no cooldown of ours (`pvp-limits.lunge-vanilla-level` 2; 0 = no exception)
-        int vanillaLevel = plugin.getConfig().getInt("pvp-limits.lunge-vanilla-level", 2);
-        if (vanillaLevel > 0) for (org.bukkit.inventory.ItemStack it : new org.bukkit.inventory.ItemStack[]{p.getInventory().getItemInMainHand(), p.getInventory().getItemInOffHand()}) {
-            if (it == null || it.getType().isAir()) continue;
-            for (java.util.Map.Entry<org.bukkit.enchantments.Enchantment, Integer> en : it.getEnchantments().entrySet())
-                if (en.getKey().getKey().getKey().equals("lunge") && en.getValue() == vanillaLevel) return true;
-        }
         if (!limited(p)) return true;
-        long now = System.currentTimeMillis(), cd = (long) (plugin.getConfig().getDouble("pvp-limits.lunge-cooldown-seconds", 5) * 1000);
+        long now = System.currentTimeMillis(), cd = (long) (lungeSeconds(plugin) * 1000);
         if (cd <= 0) return true;
         Long ready = lungeReady.get(p.getUniqueId());
         if (ready != null && ready > now) {

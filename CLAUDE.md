@@ -5062,6 +5062,9 @@ Notes:
   (metadata `faultline_anon_outlaw`; admins still see "??? (name)"). `Abilities.factionCheck` asks FaultlineKingdoms at join, so a
   faction member holding an ability isn't treated as an outlaw for the first second. RULE: any new public message naming a player
   uses `OutlawNames.name` (Items) or `Anon.name` (other plugins), never `getName()`.
+- **Spear Lunge 20 s (Items, same 2.0.0)**: every Lunge level (I-V) waits `pvp-limits.lunge-cooldown-seconds` 20 between lunges
+  (`PvpLimits.lungeSeconds`: an old 5 reads as 20); the Lunge II = vanilla exception is gone (`lunge-vanilla-level` ignored). Mimics
+  use the same 20 s (`lungeTicks`). Creative / spectator still aren't limited.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

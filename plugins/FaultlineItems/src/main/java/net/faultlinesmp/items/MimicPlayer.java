@@ -3831,7 +3831,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
 
     /** Ticks between lunges: the server's own lunge rule (pvp-limits.lunge-cooldown-seconds) applies to it like a player. */
     int lungeTicks(Mimic m) {
-        double secs = plugin.getConfig().getDouble("pvp-limits.lunge-cooldown-seconds", 5);
+        double secs = PvpLimits.lungeSeconds(plugin);
         int server = (int) Math.round(secs * 20);
         return Math.max(tier(m) >= 3 ? 10 : 50, server); // LUNGE SWAP (hard+): from a no-cooldown item = no spear cooldown of its own
     }

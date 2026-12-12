@@ -5090,6 +5090,38 @@ Notes:
   charm (one "any member" ExactChoice in every spot), so players copied that and got nothing. The three combo recipes are
   SHAPELESS now, one ExactChoice per charm (any order, the book shows all 5 different), and the Ankh Shield has a fixed spot per
   combination charm (top Nightwatch, left Wayfarer's, right Fortune's).
+- **THE WORLD REWORK: TerraformGenerator + the Ocean faction (World, Items, Kingdoms, Index, Raids, Bosses, LimboBlackMarket,
+  FAULTLINESMPJAR; same 2.0.0; NEEDS TerraformGenerator 28.1.2 in plugins/ AND A BRAND-NEW WORLD)**: FaultlineWorld `depend:
+  [TerraformGenerator]` (the loader softdepends it; compile-time jar `tools/lib/TerraformGenerator-28.1.2.jar`, never bundled).
+  `WorldGen extends TerraformGenerator`: Terraform draws the inner world (its biomes, caves, ores, structures, its desert = the
+  deep desert); our generator only draws Farlands columns (`ours(c)` = `c.farlands > 0`, our old painters through `Masked` = a
+  Proxy ChunkData limited to those columns; our own bedrock, skin, ores there). `getDefaultPopulators` = a `Gate` that skips
+  Terraform's populators in the Farlands, on builds, at the Ocean faction and at shrines. STEERING (`TerraSteer extends
+  TerraformWorld`, per-thread `Bent` noise wrappers): the islands `Layout.ISLES` (A 0,-1600 / B -1450,950 / C 1450,950, r 900,
+  further apart) are land, everything else deep ocean (the Great Sea), the Ocean faction forced deep, mountain ranges
+  `Layout.RANGES` pushed up, climates (B hot + a wet jungle corner `JUNGLE_X/Z`, C cold / snowy, A temperate). `TerraHook`:
+  puts the steer into Terraform's private `WORLDS` map (getDefaultPopulators + WorldInit MONITOR) and repoints
+  `NMSChunkGenerator`'s TerraformWorld fields by reflection; `TerraHook.height(seed, x, z)` = Terraform's ground height.
+  `FaultlineWorld.terraform()` sets TConfig (sea 200, no mushroom islands, no spawn flat). UNTESTED ON A REAL SERVER (the
+  reflection + Terraform under the bundle loader). REMOVED: the Wasteland, the Deep Desert, the pyramids + underworld, illager
+  cities, dungeons, roads, the Fibers (caverns, paths, builds), the abyss. BUILDS are placed per seed (`Sites.placed(t)`: FLAT
+  builds search +-260 for flat dry ground, no overlaps; levelled by a distance field; greenery round them). THE FIBERS ARE THE
+  OCEAN (faction 4, "The Ocean", BLUE; an old "The Fibers" / DARK_PURPLE reads as Ocean): `OceanFaction.java` at
+  `Layout.OCEAN_X/Z` -1500, 2200 (deep sea between the jungle island and the Farlands, sea floor `SEABED` 136): the Ocean Base
+  under a glass DOME (`DX/DZ` -1800, 2100, r 176, dry inside), a glass tube to PIRATE CITY on the surface, the Diving Tower
+  (ladder from the sea down into the dome), the death statue on the open sea floor, KIRBY FEET (tiny easter egg), kelp
+  forests, reefs, vents, stacks, ruins. Jungle: the Manepear TREE HOUSE replaced starry_night_town. SHRINES (`Shrines.java`,
+  one per faction, a command block each, placed on flat ground per seed): Forge of the Mountain King, Temple of the Serpent
+  (jungle), Frost Spire (ice), Temple of the Tides (ocean, an air bubble), Celestial Observatory (sky). `SeaDetail` = 659 sea
+  landmarks (stacks, lighthouses, sunken towers, arches, whale falls, wrecks, vent gardens, kelp cathedrals); `FarDetail` =
+  Farlands wall faces (vines, moss, lichen, ore streaks, amethyst, springs, scaffolds, hanging roots). Spawn = island A's
+  nearest dry land (`FaultlineWorld.spawnSpot`); the sky kingdom gets `faultline:sky_isles` back over Terraform's ocean biome
+  (`Life.fixFarlandsBiome`, chunk PDC `sky_biome`). The Zombie Giant spawns in deep caves now (`giant.chance`). Compasses ask
+  `MapApi.home(faction)`. PREVIEWS: MockBukkit harness with a remapped Terraform jar (`tools/world_preview/TfInit.java`,
+  `TfItf.java`, `tf_remap.py`; `IsoShot`), images `tools/previews/world2_*.png`.
+  PvP (Items): maces back, 3 max (`mace-limit.max` 3), Wind Burst I-III, Density up to III, `mace.hit-cooldown-seconds` 20
+  after every mace hit (a shield block counts), a bigger forge announcement; TNT minecarts x0.55 damage and never a one-shot;
+  at most 5 TNT carts, 5 shulker boxes, 5 bundles in an inventory. Crystal / anchor PvP stay banned (rule only). Guide: "PvP rules".
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

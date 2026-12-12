@@ -109,9 +109,16 @@ final class Sites {
      * flattest dry ground and goes there; the others (sea, sea floor, dome, sky) stay where Layout says. Builds never
      * overlap. Decided once per seed (TerraformGenerator heights, cached).
      */
+    static boolean mainThread() {
+        try { return org.bukkit.Bukkit.isPrimaryThread(); } catch (Throwable e) { return false; }
+    }
+
     static List<Layout.Site> placed(Terrain t) {
         List<Layout.Site> got = PLACED.get(t.seed);
         if (got != null) return got;
+        // CRASH (watchdog dump: KingdomCompass -> MapApi.home -> here, BLOCKED on this lock while the placement thread worked):
+        // the server thread never waits for, or does, the placement; until TerraHook.warm is done the answer is "nothing yet"
+        if (mainThread()) return List.of();
         synchronized (PLACED) {
             got = PLACED.get(t.seed);
             if (got != null) return got;

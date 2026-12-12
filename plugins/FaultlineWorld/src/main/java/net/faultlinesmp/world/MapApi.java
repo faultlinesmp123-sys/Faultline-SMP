@@ -77,6 +77,7 @@ public final class MapApi {
         FaultlineWorld pl = FaultlineWorld.INSTANCE;
         if (pl == null || org.bukkit.Bukkit.getWorlds().isEmpty()) return null;
         Terrain t = pl.gen.terrain(org.bukkit.Bukkit.getWorlds().get(0));
+        if (!ready(t.seed)) return null; // audit: never work out the builds' places on the main thread (seconds of Terraform maths)
         String file = switch (faction) { case 1 -> "mountain/fantasy_castle"; case 2 -> "jungle/himeji_castle"; case 3 -> "ice/cathedral"; default -> null; };
         if (file != null) {
             Layout.Site s = Sites.site(t, file);

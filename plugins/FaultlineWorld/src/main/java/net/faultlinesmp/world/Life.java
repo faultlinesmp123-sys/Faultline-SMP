@@ -95,6 +95,71 @@ final class Life implements Listener {
 
     boolean exempt(Player p) { return p.getGameMode() == GameMode.CREATIVE && p.hasPermission("faultlineworld.build"); }
 
+    // ---------------------------------------------------------------- vanilla structure searches
+    /** Crash audit: vanilla searches the world for a structure in several places, and on this world that goes through
+     *  TerraformGenerator's own locator, which can run 30+ s on the main thread (the watchdog dump). Each one is stopped here:
+     *  a fed dolphin swimming to treasure, a thrown eye of ender, /locate structure|biome. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onFeedDolphin(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if (!(e.getRightClicked() instanceof Dolphin) || !ours(e.getRightClicked().getWorld())) return;
+        org.bukkit.inventory.ItemStack it = e.getPlayer().getInventory().getItem(e.getHand());
+        if (it == null || !Tag.ITEMS_FISHES.isTagged(it.getType())) return;
+        e.setCancelled(true);
+        e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("Dolphins here don't lead you to treasure.", net.kyori.adventure.text.format.NamedTextColor.GRAY));
+    }
+
+    /** Until the new datapack is loaded (one more restart), a cartographer levelling up rolls an explorer-map trade = the same
+     *  world search. Nobody trades with cartographers until then. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onCartographer(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if (!FaultlineWorld.DATAPACK_PENDING || !(e.getRightClicked() instanceof Villager v) || v.getProfession() != Villager.Profession.CARTOGRAPHER) return;
+        e.setCancelled(true);
+        e.getPlayer().sendMessage("§7Cartographers are closed until the server restarts once more (a world update).");
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDolphinsLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        if (!ours(e.getWorld())) return;
+        for (Entity en : e.getEntities()) if (en instanceof Dolphin d) {
+            try { if (d.hasFish()) d.setHasFish(false); } catch (RuntimeException | LinkageError ignored) { }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onEnderEye(org.bukkit.event.player.PlayerInteractEvent e) {
+        if (e.getItem() == null || e.getItem().getType() != Material.ENDER_EYE || !ours(e.getPlayer().getWorld())) return;
+        var a = e.getAction();
+        if (a != org.bukkit.event.block.Action.RIGHT_CLICK_AIR && a != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+        if (e.getClickedBlock() != null && e.getClickedBlock().getType() == Material.END_PORTAL_FRAME) return; // filling a frame is fine
+        e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+        if (a == org.bukkit.event.block.Action.RIGHT_CLICK_AIR) e.setCancelled(true);
+        e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("The eye won't fly in this world.", net.kyori.adventure.text.format.NamedTextColor.GRAY));
+    }
+
+    private static boolean locateCommand(String line) {
+        String l = line.trim().toLowerCase(Locale.ROOT);
+        if (l.startsWith("/")) l = l.substring(1);
+        String[] w = l.split("\\s+");
+        if (w.length < 2) return false;
+        String cmd = w[0].replace("minecraft:", "");
+        if (cmd.equals("execute")) return l.contains(" run locate ") || l.contains(" run minecraft:locate ");
+        return cmd.equals("locate") && (w[1].equals("structure") || w[1].equals("biome"));
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onLocate(org.bukkit.event.player.PlayerCommandPreprocessEvent e) {
+        if (!locateCommand(e.getMessage()) || !ours(e.getPlayer().getWorld())) return;
+        e.setCancelled(true);
+        e.getPlayer().sendMessage("§c/locate structure|biome is off in this world: it freezes the server (TerraformGenerator searches the whole world). Use /fworld tp for our places.");
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onLocateConsole(org.bukkit.event.server.ServerCommandEvent e) {
+        if (!locateCommand("/" + e.getCommand())) return;
+        e.setCancelled(true);
+        e.getSender().sendMessage("/locate structure|biome is off: it freezes the server on the TerraformGenerator world.");
+    }
+
     // ---------------------------------------------------------------- no explorer maps
     /** The live server froze: an explorer / treasure map (shipwreck, ocean ruin, abandoned camp chests) made TerraformGenerator
      *  search the whole world for its structure on the main thread. The datapack drops those maps from the vanilla tables; until it

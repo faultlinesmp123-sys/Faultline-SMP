@@ -5256,6 +5256,15 @@ Notes:
   `locateNearestStructure` (Haunted Villages, Treasure Sense, the mimic hunt's stronghold). RULE: never call
   `locateNearestStructure` / `locateNearestBiome` on the Terraform world; cartographer villagers still hold old map trades
   made before the datapack loaded.
+- **Crash audit: nothing on the server thread waits for world generation (World, Items; same 2.0.0)**: a second watchdog dump
+  showed the server thread BLOCKED in `Sites.placed` (the Faction Compass -> `MapApi.home` asked for the builds' places while
+  `TerraHook.warm` still held the lock). `Sites.placed` / `Shrines.placed` now return an empty list on the server thread until
+  the placement is done (`Sites.mainThread`), `MapApi.home` returns null until `ready`, and `KingdomCompass.target` caches its
+  answer (it reflected + asked twice a second per holder). Every vanilla whole-world structure search is stopped on the Terraform
+  world (`Life`): feeding a dolphin fish (`onFeedDolphin`; loaded dolphins lose their fish), throwing an eye of ender (filling an
+  end portal frame still works), `/locate structure|biome` (players, console, `execute ... run locate`), and trading with
+  cartographers while `FaultlineWorld.DATAPACK_PENDING` (this start wrote a new datapack; the old one with map trades is live
+  until the next restart). RULE: no main-thread code may take `Sites` / `Shrines` / `SkyCity` locks or call Terraform's locators.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

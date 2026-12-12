@@ -148,6 +148,7 @@ public final class FaultlineWorld extends JavaPlugin {
                 File tmp = new File(dp.getPath() + ".tmp");
                 Files.write(tmp.toPath(), ours);
                 Files.move(tmp.toPath(), dp.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                DATAPACK_PENDING = true;
                 changed = !datapackLoaded;
                 if (stale && !fresh) getLogger().warning("[World] the Faultline datapack was updated by this jar. RESTART the server once more for it to take effect (mob spawn lists, biome looks).");
             }
@@ -267,6 +268,10 @@ public final class FaultlineWorld extends JavaPlugin {
 
     /** The datapack biomes are in the registry, or the installed datapack is already this jar's (installed on an earlier
      *  start, so it's what the world loads now). */
+    /** This start wrote a new datapack: the server runs on the OLD one until the next restart (cartographers still roll the
+     *  explorer-map trades that freeze the server; Life refuses trading with them until then). */
+    static volatile boolean DATAPACK_PENDING;
+
     boolean datapackReady(File worldDir) {
         if (WorldGen.BiomeMap.lookup("faultline:missing_chunks") != null) return true;
         try (InputStream in = getResource("faultline_world.zip")) {

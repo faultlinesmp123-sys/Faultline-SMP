@@ -32,17 +32,27 @@ final class KingdomCompass {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40, 10);
     }
 
+    private final java.util.Map<Integer, int[]> homes = new java.util.HashMap<>();
+    private final java.util.Map<Integer, Long> askAt = new java.util.HashMap<>();
+
     int[] target(int k) {
         String s = plugin.getConfig().getString("kingdom-compass.targets." + k, "");
         try {
             String[] p = s.split(",");
             if (p.length == 3) return new int[]{Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()), Integer.parseInt(p[2].trim())};
         } catch (NumberFormatException ignored) { }
-        try {
-            Class<?> api = Class.forName("net.faultlinesmp.world.MapApi", true, Bukkit.getPluginManager().getPlugin("FaultlineWorld").getClass().getClassLoader());
-            int[] h = (int[]) api.getMethod("home", int.class).invoke(null, k);
-            if (h != null) return h;
-        } catch (Throwable ignored) { }
+        // crash audit: asked twice a second per compass holder; FaultlineWorld's answer is cached (it never changes for a world)
+        int[] c = homes.get(k);
+        if (c != null) return c;
+        long now = System.currentTimeMillis();
+        if (now >= askAt.getOrDefault(k, 0L)) {
+            askAt.put(k, now + 30_000L);
+            try {
+                Class<?> api = Class.forName("net.faultlinesmp.world.MapApi", true, Bukkit.getPluginManager().getPlugin("FaultlineWorld").getClass().getClassLoader());
+                int[] h = (int[]) api.getMethod("home", int.class).invoke(null, k);
+                if (h != null) { homes.put(k, h); return h; }
+            } catch (Throwable ignored) { }
+        }
         return DEFAULTS[k - 1];
     }
 

@@ -39,6 +39,7 @@ final class Shrines {
     static List<Placed> placed(Terrain t) {
         List<Placed> got = PLACED.get(t.seed);
         if (got != null) return got;
+        if (Sites.mainThread()) return List.of(); // crash audit: the server thread never waits for (or does) placement
         synchronized (PLACED) {
             got = PLACED.get(t.seed);
             if (got == null) { got = resolve(t); PLACED.put(t.seed, got); }

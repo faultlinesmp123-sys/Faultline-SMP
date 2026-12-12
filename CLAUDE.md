@@ -5214,6 +5214,10 @@ Notes:
   cooldown `mace.hit-cooldown-seconds` 30 (an old 20 reads as 30). Only Wind Burst I, Unbreaking I-III and Mending
   (`MaceEnchants.allowed`; 2.0's five-key list reads as the new one): Density and Fire Aspect are stripped, Wind Burst II/III
   capped to I. Inventory-only rules unchanged.
+- **/factions set all (Kingdoms; same 2.0.0, `Kingdoms/MassSet.java`)**: `/factions set all <1-5|none>` (`kingdoms.admin`) puts every
+  known player (data.yml members + anyone online; Special Guests left alone) in that faction or none, pinned (`manual`). Java: a
+  confirm chest menu (slot 11 CONFIRM, 15 CANCEL, drag guard, permission re-checked on click); Bedrock: a Yes/No form; console:
+  add `confirm`. Logged "[Factions] X set everyone (n) to ...".
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -54,6 +54,8 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
 
     static FaultlineKingdoms instance;
 
+    MassSet massSet;
+
     static final class Member {
         String name;
         int kingdom;      // 0 = none
@@ -96,6 +98,8 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(chat, this);
         newbie = new NewbieGrace(this); // a 3-7 real-day grace period new players can choose
         getServer().getPluginManager().registerEvents(newbie, this);
+        massSet = new MassSet(this);
+        getServer().getPluginManager().registerEvents(massSet, this);
         if (getCommand("grace") != null) { getCommand("grace").setExecutor(newbie); getCommand("grace").setTabCompleter(newbie); }
         checkTreaties(false);
         discord = new DiscordLink(this);
@@ -692,7 +696,12 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
                 msg(sender, on ? ChatColor.LIGHT_PURPLE + op.getName() + " is now a Special Guest." : ChatColor.YELLOW + op.getName() + " is no longer a Special Guest.");
             }
             case "set" -> { // /kingdoms set <player> <1-5|none|auto|guest>
-                if (args.length < 3) return msg(sender, ChatColor.RED + "/factions set <player> <1-5|none|auto|guest>");
+                if (args.length < 3) return msg(sender, ChatColor.RED + "/factions set <player|all> <1-5|none|auto|guest>");
+                if (args[1].equalsIgnoreCase("all")) { // everyone at once, after a confirm menu
+                    int k = parseKingdom(args[2]);
+                    if (k < 0) return msg(sender, ChatColor.RED + "/factions set all <1-5|none>");
+                    return massSet.ask(sender, k, args.length > 3 && args[3].equalsIgnoreCase("confirm"));
+                }
                 OfflinePlayer op = Bukkit.getPlayerExact(args[1]) != null ? Bukkit.getPlayerExact(args[1]) : Bukkit.getOfflinePlayerIfCached(args[1]); // never a blocking web lookup
                 if (op == null || !op.hasPlayedBefore() && !op.isOnline()) return msg(sender, ChatColor.RED + "Never seen " + args[1] + " on this server.");
                 if (args[2].equalsIgnoreCase("guest")) {
@@ -842,7 +851,7 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
             if (args.length == 2 && args[0].equalsIgnoreCase("grace")) return List.of("all", "1", "2", "3", "4", "5");
             if (args.length == 3 && args[0].equalsIgnoreCase("grace")) return List.of("on", "off");
             if (args.length == 4 && args[0].equalsIgnoreCase("grace")) return List.of("30m", "1h", "2h", "1d");
-            if (args.length == 3 && args[0].equalsIgnoreCase("set")) return List.of("1", "2", "3", "4", "5", "none", "auto", "guest");
+            if (args.length == 3 && args[0].equalsIgnoreCase("set")) return args[1].equalsIgnoreCase("all") ? List.of("1", "2", "3", "4", "5", "none") : List.of("1", "2", "3", "4", "5", "none", "auto", "guest");
             return null;
         }
         if (command.getName().equalsIgnoreCase("fc") || command.getName().equalsIgnoreCase("ac")) return null;

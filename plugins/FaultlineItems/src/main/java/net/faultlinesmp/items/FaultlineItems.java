@@ -431,6 +431,7 @@ public final class FaultlineItems extends JavaPlugin {
         if (getCommand("ghost") != null) getCommand("ghost").setExecutor(ghostFix);
         getServer().getPluginManager().registerEvents(new NestGuard(this), this); // 1.3.28: no shulker boxes inside shulker boxes
         pvpLimits = new PvpLimits(this); // 1.2.37: spear lunge cooldown, cobweb place rate
+        new CartPvp(this); // 2.0: TNT cart PvP x0.55 and no one-shots; 5 TNT carts / shulkers / bundles max in an inventory
         getServer().getPluginManager().registerEvents(pvpLimits, this);
         dimensionLock = new DimensionLock(this); // 2.0: Nether / End portals can be locked (/dimlock)
         getServer().getPluginManager().registerEvents(dimensionLock, this);

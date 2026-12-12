@@ -82,7 +82,7 @@ final class MaceLimit implements Listener, TabExecutor {
     }
 
     boolean on() { return !MaceRules.gone(plugin) && plugin.getConfig().getBoolean("mace-limit.enabled", true); }
-    int max() { return Math.max(0, plugin.getConfig().getInt("mace-limit.max", 5)); }
+    int max() { int m = plugin.getConfig().getInt("mace-limit.max", 3); return Math.max(0, m == 5 ? 3 : m); } // 3 maces; an old config's 5 reads as 3
     boolean full() { return on() && maces.size() >= max(); }
 
     void save() {
@@ -459,28 +459,98 @@ final class MaceLimit implements Listener, TabExecutor {
                 if (maces.containsKey(made)) { free(made); save(); plugin.getLogger().info("[MaceLimit] mace #" + made + " wasn't really crafted, place freed"); }
                 return;
             }
-            announceForge(p, max() - maces.size());
+            announceForge(p, max() - maces.size(), slot(made));
         });
     }
 
-    /** Everyone hears about a new mace: chat line, a title, a sound (each can be turned off under mace-limit.announce). */
-    void announceForge(Player p, int left) {
-        String tail = left <= 0 ? "That was the last one." : left + (left == 1 ? " mace left." : " maces left.");
+    /** Everyone hears about a new mace: a framed chat line, a title naming the smith, a storm over the forge (each can be
+     *  turned off under mace-limit.announce). Hidden outlaws are named "???". */
+    void announceForge(Player p, int left, int number) {
+        String who = nm(p.getName());
+        String tail = left <= 0 ? ChatColor.DARK_RED + "That was the last one." : ChatColor.GRAY + "" + left + (left == 1 ? " mace left" : " maces left") + " in the world.";
+        String num = number > 0 ? ChatColor.RED + "#" + number + ChatColor.GRAY + " of " + ChatColor.RED + max() : ChatColor.RED + "a new one";
         String path = "mace-limit.announce.";
-        if (plugin.getConfig().getBoolean(path + "chat", true))
-            Bukkit.broadcastMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + "A mace has been forged" + ChatColor.GRAY + " by "
-                    + ChatColor.WHITE + nm(p.getName()) + ChatColor.GRAY + ". " + tail);
+        if (plugin.getConfig().getBoolean(path + "chat", true)) {
+            String bar = ChatColor.DARK_GRAY + "" + ChatColor.STRIKETHROUGH + "                                                    ";
+            Bukkit.broadcastMessage(bar);
+            Bukkit.broadcastMessage("  " + ChatColor.GOLD + "\u2692 " + ChatColor.DARK_RED + ChatColor.BOLD + "A MACE HAS BEEN FORGED " + ChatColor.GOLD + "\u2692");
+            Bukkit.broadcastMessage("  " + ChatColor.GRAY + "The smith: " + ChatColor.YELLOW + ChatColor.BOLD + who);
+            Bukkit.broadcastMessage("  " + ChatColor.GRAY + "Mace " + num + ChatColor.DARK_GRAY + "  \u00b7  " + tail);
+            Bukkit.broadcastMessage("  " + ChatColor.DARK_GRAY + ChatColor.ITALIC + "It crumbles if nobody carries it for 14 days.");
+            Bukkit.broadcastMessage(bar);
+        }
         boolean title = plugin.getConfig().getBoolean(path + "title", true);
         boolean sound = plugin.getConfig().getBoolean(path + "sound", true);
         for (Player o : Bukkit.getOnlinePlayers()) {
-            if (title) o.sendTitle(ChatColor.DARK_RED + "" + ChatColor.BOLD + "A MACE HAS BEEN FORGED",
-                    ChatColor.GRAY + "by " + ChatColor.WHITE + nm(p.getName()) + ChatColor.GRAY + " · " + tail, 10, 60, 20);
+            if (title) o.sendTitle(ChatColor.YELLOW + "" + ChatColor.BOLD + who,
+                    ChatColor.DARK_RED + "has forged mace " + (number > 0 ? "#" + number : "") + ChatColor.GRAY + "  \u00b7  " + tail, 10, 80, 25);
             if (sound) {
+                o.playSound(o.getLocation(), org.bukkit.Sound.ENTITY_LIGHTNING_BOLT_THUNDER, org.bukkit.SoundCategory.MASTER, 0.7f, 0.6f);
                 o.playSound(o.getLocation(), org.bukkit.Sound.BLOCK_ANVIL_USE, org.bukkit.SoundCategory.MASTER, 1f, 0.6f);
                 o.playSound(o.getLocation(), org.bukkit.Sound.ITEM_MACE_SMASH_GROUND_HEAVY, org.bukkit.SoundCategory.MASTER, 1f, 0.8f);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (o.isOnline()) o.playSound(o.getLocation(), org.bukkit.Sound.BLOCK_BELL_RESONATE, org.bukkit.SoundCategory.MASTER, 1f, 0.5f);
+                }, 14L);
             }
         }
-        plugin.getLogger().info("[MaceLimit] " + p.getName() + " forged a mace, " + maces.size() + "/" + max());
+        if (plugin.getConfig().getBoolean(path + "storm", true) && p.isOnline()) {
+            // a harmless lightning flash + a column of sparks over the forge (no fire, no damage)
+            p.getWorld().strikeLightningEffect(p.getLocation());
+            org.bukkit.Location base = p.getLocation();
+            new org.bukkit.scheduler.BukkitRunnable() {
+                int t = 0;
+                @Override public void run() {
+                    if (t++ > 30 || !p.isOnline()) { cancel(); return; }
+                    for (int i = 0; i < 6; i++) {
+                        double a = (t * 0.45) + i * Math.PI / 3, r = 0.9 + t * 0.03;
+                        p.getWorld().spawnParticle(org.bukkit.Particle.ELECTRIC_SPARK, base.clone().add(Math.cos(a) * r, t * 0.18, Math.sin(a) * r), 1, 0, 0, 0, 0);
+                    }
+                    p.getWorld().spawnParticle(org.bukkit.Particle.LAVA, base.clone().add(0, 1, 0), 2, 0.3, 0.3, 0.3, 0);
+                }
+            }.runTaskTimer(plugin, 2L, 1L);
+        }
+        plugin.getLogger().info("[MaceLimit] " + p.getName() + " forged mace #" + number + ", " + maces.size() + "/" + max());
+    }
+
+    // ------------------------------------------------------------------ 20 s between mace hits
+
+    private final Map<UUID, Long> maceHitAt = new HashMap<>();
+
+    long hitCooldownTicks() { return Math.max(0, plugin.getConfig().getInt("mace.hit-cooldown-seconds", 20)) * 20L; }
+
+    static boolean maceMelee(org.bukkit.event.entity.EntityDamageByEntityEvent e, Player p) {
+        org.bukkit.event.entity.EntityDamageEvent.DamageCause c = e.getCause();
+        if (c != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                && c != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) return false;
+        if (!(e.getEntity() instanceof org.bukkit.entity.LivingEntity)) return false;
+        if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) return false;
+        return p.getInventory().getItemInMainHand().getType() == Material.MACE;
+    }
+
+    /** EVERY mace hit (it lands, or a shield blocks it: the event fires either way) starts a 20 s wait for the next one. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onMaceHit(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (MaceRules.gone(plugin) || !(e.getDamager() instanceof Player p) || !maceMelee(e, p)) return;
+        long cd = hitCooldownTicks();
+        if (cd <= 0) return;
+        Long at = maceHitAt.get(p.getUniqueId());
+        long now = Bukkit.getCurrentTick();
+        if (at != null && now - at < cd) {
+            e.setCancelled(true);
+            p.sendActionBar(ChatColor.RED + "Your mace is recovering: " + ChatColor.WHITE + ((cd - (now - at)) / 20 + 1) + "s");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMaceHitLanded(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (MaceRules.gone(plugin) || !(e.getDamager() instanceof Player p) || !maceMelee(e, p)) return;
+        long cd = hitCooldownTicks();
+        if (cd <= 0) return;
+        long now = Bukkit.getCurrentTick();
+        Long at = maceHitAt.get(p.getUniqueId());
+        if (at != null && at == now) return; // the same swing reaching more than once
+        maceHitAt.put(p.getUniqueId(), now);
+        p.setCooldown(Material.MACE, (int) cd); // the hotbar shows the wait
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

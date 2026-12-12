@@ -92,7 +92,7 @@ final class MaceRules implements Listener {
     /** MACES ARE GONE (the owner): every mace anywhere is deleted, none can be crafted, nobody is exempt (not ops, not
      *  creative, not faultline.mace.bypass). Old configs' modes are ignored; `mace.allow-maces: true` brings back the
      *  2.0 inventory-only rules. */
-    static boolean gone(org.bukkit.plugin.Plugin pl) { return !pl.getConfig().getBoolean("mace.allow-maces", false); }
+    static boolean gone(org.bukkit.plugin.Plugin pl) { return pl.getConfig().getBoolean("mace.maces-removed", false); } // maces are BACK (3-mace limit); the old allow-maces key is ignored
 
     String mode() {
         if (gone(plugin)) return "remove";
@@ -100,7 +100,7 @@ final class MaceRules implements Listener {
         String m = plugin.getConfig().getString("mace.mode", "restrict");
         m = m == null ? "off" : m.toLowerCase(java.util.Locale.ROOT);
         if ((m.equals("off") || m.equals("false")) && !plugin.getConfig().getBoolean("mace.really-off", false)) m = "restrict";
-        if (m.equals("remove") && !plugin.getConfig().getBoolean("mace.really-remove", false)) m = "off";
+        if (m.equals("remove") && !plugin.getConfig().getBoolean("mace.really-remove", false)) m = "restrict"; // the 2.0 removal config still says remove: maces are back, inventory-only
         return m.equals("remove") || m.equals("restrict") ? m : "off";
     }
 

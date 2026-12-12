@@ -49,10 +49,11 @@ final class MaceEnchants implements Listener {
         if (s != null) m.putAll(s.getValues(false));
         // 2.0 (the owner): Unbreaking III, Wind Burst III, Mending, Density IV, Fire Aspect II. A server config still
         // holding one of the older lists (1.2.55's three, 1.3.35's five) reads as the new one.
-        Map<String, Object> now = new HashMap<>(Map.of("unbreaking", 3, "wind_burst", 3, "mending", 1, "density", 4, "fire_aspect", 2));
+        Map<String, Object> now = new HashMap<>(Map.of("unbreaking", 3, "wind_burst", 3, "mending", 1, "density", 3, "fire_aspect", 2));
+        Map<String, Object> old3 = Map.of("unbreaking", 3, "wind_burst", 3, "mending", 1, "density", 4, "fire_aspect", 2);
         Map<String, Object> old1 = Map.of("unbreaking", 3, "wind_burst", 2, "mending", 1);
         Map<String, Object> old2 = Map.of("unbreaking", 3, "wind_burst", 2, "mending", 1, "density", 1, "fire_aspect", 2);
-        if (m.isEmpty() || same(m, old1) || same(m, old2)) { m.clear(); m.putAll(now); }
+        if (m.isEmpty() || same(m, old1) || same(m, old2) || same(m, old3)) { m.clear(); m.putAll(now); }
         for (var e : m.entrySet()) {
             int lvl = e.getValue() instanceof Number n ? n.intValue() : parse(String.valueOf(e.getValue()));
             if (lvl > 0) out.put(id(e.getKey()), lvl);

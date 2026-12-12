@@ -80,7 +80,7 @@ public final class MapApi {
             if (s == null) return null;
             return new int[]{s.x(), Math.max(Layout.SEA, TerraHook.height(t.seed, s.x(), s.z())) + 2, s.z()};
         }
-        if (faction == 4) return new int[]{OceanFaction.TOWER_X, Layout.SEA + 1, OceanFaction.TOWER_Z - 7};
+        if (faction == 4) return new int[]{OceanFaction.BASE_X, Layout.SEA + 1, OceanFaction.BASE_Z};
         if (faction == 5) return new int[]{Structures.LADDER_X + 3, Layout.SEA + 1, Structures.LADDER_Z};
         return null;
     }

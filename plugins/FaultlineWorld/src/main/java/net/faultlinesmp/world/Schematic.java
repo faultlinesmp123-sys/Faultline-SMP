@@ -39,6 +39,48 @@ final class Schematic {
         return -1;
     }
 
+    /** Per column: the lowest / highest layer holding a SOLID block (-1 = none), and every solid layer (rising) in solYs from
+     *  solStart[c]; only made for Sites.DRY builds. */
+    short[] solLo, solHi, solYs;
+    int[] solStart;
+    /** A dry room is at most this tall: a gap between a floor and a ceiling higher than this is open water, not a room. */
+    static final int ROOM = 14;
+
+    void solidRange(int crop) {
+        int cols = sx * sz;
+        short[] lo = new short[cols], hi = new short[cols];
+        Arrays.fill(lo, (short) -1); Arrays.fill(hi, (short) -1);
+        int[] st = new int[cols + 1];
+        short[] list = new short[ys.length];
+        int n = 0;
+        for (int c = 0; c < cols; c++) {
+            st[c] = n;
+            for (int i = colStart[c]; i < colStart[c + 1]; i++) {
+                if (ys[i] > crop || palette[idx[i]] == null || !palette[idx[i]].getMaterial().isSolid()) continue;
+                if (lo[c] < 0) lo[c] = ys[i];
+                hi[c] = ys[i];
+                list[n++] = ys[i];
+            }
+        }
+        st[cols] = n;
+        solYs = Arrays.copyOf(list, n); solStart = st;
+        solLo = lo; solHi = hi;
+    }
+
+    /** True when (x, y, z) is empty-or-not and has a solid block within ROOM below AND above it, with the gap <= ROOM. */
+    boolean room(int x, int y, int z) {
+        if (x < 0 || z < 0 || x >= sx || z >= sz || solStart == null) return false;
+        int c = x * sz + z, a = solStart[c], b = solStart[c + 1] - 1;
+        if (a > b || y <= solYs[a] || y >= solYs[b]) return false;
+        int lo = a, hi = b;                                   // the last solid below y
+        while (lo < hi) { int mid = (lo + hi + 1) >>> 1; if (solYs[mid] < y) lo = mid; else hi = mid - 1; }
+        int below = solYs[lo];
+        if (lo + 1 > b) return false;
+        int above = solYs[lo + 1];
+        if (above == y) return false;                         // y itself is solid
+        return above - below - 1 <= ROOM;
+    }
+
     /** Per palette index: a water SOURCE (the kind that spreads). */
     boolean[] source;
     /** Air cells (local, +1 on each axis so the ring outside the box fits) beside or under a water source: the build's
@@ -79,7 +121,43 @@ final class Schematic {
             "minecraft:grass_path", "minecraft:dirt_path",
             "minecraft:chain", "minecraft:iron_chain");
 
-    static Schematic read(String name, InputStream raw) throws IOException {
+    static Schematic read(String name, InputStream raw) throws IOException { return read(name, raw, 0); }
+
+    /** Block-state text turned clockwise (seen from above) once: facings, axes, sign rotation, connection sides, rail shapes. */
+    static String turnState(String n) {
+        int b = n.indexOf('[');
+        if (b < 0) return n;
+        String[] props = n.substring(b + 1, n.length() - 1).split(",");
+        Map<String, String> m = new TreeMap<>();
+        for (String p : props) { int e = p.indexOf('='); if (e > 0) m.put(p.substring(0, e), p.substring(e + 1)); }
+        Map<String, String> out = new TreeMap<>();
+        String[] cw = {"north", "east", "south", "west"};
+        for (Map.Entry<String, String> e : m.entrySet()) {
+            String k = e.getKey(), v = e.getValue();
+            int ki = Arrays.asList(cw).indexOf(k);
+            if (ki >= 0) { out.put(cw[(ki + 1) % 4], v); continue; }                       // fences, walls, vines, glass panes...
+            switch (k) {
+                case "facing", "horizontal_facing" -> { int vi = Arrays.asList(cw).indexOf(v); out.put(k, vi >= 0 ? cw[(vi + 1) % 4] : v); }
+                case "axis" -> out.put(k, v.equals("x") ? "z" : v.equals("z") ? "x" : v);
+                case "rotation" -> { try { out.put(k, String.valueOf((Integer.parseInt(v) + 4) % 16)); } catch (NumberFormatException ex) { out.put(k, v); } }
+                case "shape" -> out.put(k, switch (v) {
+                    case "north_south" -> "east_west"; case "east_west" -> "north_south";
+                    case "ascending_north" -> "ascending_east"; case "ascending_east" -> "ascending_south";
+                    case "ascending_south" -> "ascending_west"; case "ascending_west" -> "ascending_north";
+                    case "south_east" -> "south_west"; case "south_west" -> "north_west"; case "north_west" -> "north_east"; case "north_east" -> "south_east";
+                    default -> v; });
+                default -> out.put(k, v);
+            }
+        }
+        StringBuilder sb = new StringBuilder(n.substring(0, b)).append('[');
+        boolean first = true;
+        for (Map.Entry<String, String> e : out.entrySet()) { if (!first) sb.append(','); first = false; sb.append(e.getKey()).append('=').append(e.getValue()); }
+        return sb.append(']').toString();
+    }
+
+    /** Reads a .litematic; turns = how many quarter turns clockwise (seen from above) the build is set down with. */
+    static Schematic read(String name, InputStream raw, int turns) throws IOException {
+        turns = Math.floorMod(turns, 4);
         DataInputStream in = new DataInputStream(new GZIPInputStream(raw, 1 << 16));
         int type = in.readUnsignedByte();
         if (type != 10) throw new IOException("not an NBT compound");
@@ -107,6 +185,12 @@ final class Schematic {
             names[i] = sb.toString();
             if (n.equals("minecraft:air") || n.equals("minecraft:structure_void") || n.equals("minecraft:void_air")) { if (airIdx < 0 || n.equals("minecraft:air")) airIdx = i; }
         }
+        for (int i = 0; i < names.length; i++) for (int k = 0; k < turns; k++) names[i] = turnState(names[i]);
+        final int ox = sx, oz = sz;                                  // the stored size; the turned one below
+        if (turns % 2 == 1) { int sw = sx; sx = sz; sz = sw; }
+        final int fsx = sx, fsz = sz, ft = turns;
+        java.util.function.IntBinaryOperator tx = (x0, z0) -> switch (ft) { case 1 -> oz - 1 - z0; case 2 -> ox - 1 - x0; case 3 -> z0; default -> x0; };
+        java.util.function.IntBinaryOperator tz = (x0, z0) -> switch (ft) { case 1 -> x0; case 2 -> oz - 1 - z0; case 3 -> ox - 1 - x0; default -> z0; };
         long[] bits = (long[]) reg.get("BlockStates");
         int b = Math.max(2, 32 - Integer.numberOfLeadingZeros(Math.max(1, names.length - 1)));
         boolean[] isAir = new boolean[names.length];
@@ -119,8 +203,9 @@ final class Schematic {
         for (long i = 0; i < vol; i++) {
             int v = get(bits, i, b, mask);
             if (v < isAir.length && !isAir[v]) {
-                int x = (int) (i % sx), z = (int) ((i / sx) % sz);
-                count[x * sz + z + 1]++;
+                int x0 = (int) (i % ox), z0 = (int) ((i / ox) % oz);
+                int x = tx.applyAsInt(x0, z0), z = tz.applyAsInt(x0, z0);
+                count[x * fsz + z + 1]++;
             }
         }
         for (int i = 0; i < cols; i++) count[i + 1] += count[i];
@@ -133,8 +218,9 @@ final class Schematic {
         for (long i = 0; i < vol; i++) {
             int v = get(bits, i, b, mask);
             if (v >= isAir.length || isAir[v]) continue;
-            int x = (int) (i % sx), z = (int) ((i / sx) % sz), y = (int) (i / ((long) sx * sz));
-            int c = x * sz + z, p = fill[c]++;
+            int x0 = (int) (i % ox), z0 = (int) ((i / ox) % oz), y = (int) (i / ((long) ox * oz));
+            int x = tx.applyAsInt(x0, z0), z = tz.applyAsInt(x0, z0);
+            int c = x * fsz + z, p = fill[c]++;
             ys[p] = (short) y; idx[p] = (short) v;
             if (mn[c] < 0 || y < mn[c]) mn[c] = (short) y;
             if (y > mx[c]) mx[c] = (short) y;

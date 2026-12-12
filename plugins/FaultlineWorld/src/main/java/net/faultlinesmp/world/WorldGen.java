@@ -385,7 +385,8 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
             int x = (cx << 4) + 8, z = (cz << 4) + 8;
             if (t.farlands(x, z) > 0 || t.farlands(x - 8, z - 8) > 0 || t.farlands(x + 7, z + 7) > 0
                     || t.farlands(x - 8, z + 7) > 0 || t.farlands(x + 7, z - 8) > 0) return true;
-            return Sites.onBuild(t, cx, cz, 4) || OceanFaction.near(x, z, 24) || Structures.nearCore(x, z, 30);
+            return Sites.onBuild(t, cx, cz, 14) || OceanFaction.near(x, z, 24) || OceanFaction.pitD(x, z) < OceanFaction.PIT_R + OceanFaction.PIT_E + 24 || Structures.nearCore(x, z, 30)
+                    || Math.hypot(x - Structures.STAIR_X, z - Structures.STAIR_Z) < 30;
         }
 
         @Override

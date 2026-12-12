@@ -33,7 +33,7 @@ final class SeaDetail {
         // half a wreck hung in the water at the seam. None within 80 of the Farlands.
         for (int a = 0; a < 8; a++) if (t.farlands(x + 80 * Math.cos(a * Math.PI / 4), z + 80 * Math.sin(a * Math.PI / 4)) > 0) return false;
         if (TerraSteer.land(s.coast, x, z) > -0.18) return false;
-        if (OceanFaction.near(x, z, 60) || Math.hypot(x - 2100, z + 1000) < 560) return false;   // the Ocean faction, the sky kingdom
+        if (OceanFaction.near(x, z, 60) || OceanFaction.pitD(x, z) < OceanFaction.PIT_R + OceanFaction.PIT_E + 60 || Math.hypot(x - 2150, z + 1000) < 640) return false;   // the Ocean faction, the sky kingdom
         return !Sites.near(x, z, 30);
     }
 

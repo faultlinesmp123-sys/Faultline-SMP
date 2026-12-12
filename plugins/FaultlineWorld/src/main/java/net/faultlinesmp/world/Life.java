@@ -166,7 +166,8 @@ final class Life implements Listener {
                 if (bb.getMaxX() >= p[0] - Structures.PH - pad && bb.getMinX() <= p[0] + Structures.PH + pad && bb.getMaxZ() >= p[1] - Structures.PH - pad && bb.getMinZ() <= p[1] + Structures.PH + pad) { e.setCancelled(true); return; }
             for (Shrines.Placed c : Shrines.placed(t))
                 if (bb.getMaxX() >= c.x() - 34 && bb.getMinX() <= c.x() + 34 && bb.getMaxZ() >= c.z() - 34 && bb.getMinZ() <= c.z() + 34) { e.setCancelled(true); return; }
-            if (OceanFaction.near((int) bb.getCenterX(), (int) bb.getCenterZ(), (int) Math.max(bb.getWidthX(), bb.getWidthZ()) / 2 + 20)) { e.setCancelled(true); return; }
+            if (OceanFaction.near((int) bb.getCenterX(), (int) bb.getCenterZ(), (int) Math.max(bb.getWidthX(), bb.getWidthZ()) / 2 + 20)
+                    || OceanFaction.pitD(bb.getCenterX(), bb.getCenterZ()) < OceanFaction.PIT_R + OceanFaction.PIT_E + Math.max(bb.getWidthX(), bb.getWidthZ()) / 2 + 20) { e.setCancelled(true); return; }
             // 2.0 rework audit: vanilla structures are placed at TERRAFORM's height, which in the Farlands (our columns) is
             // the sea floor Terraform would have drawn: shipwrecks / ruins / monuments came out buried inside our walls
             for (double fx : new double[]{bb.getMinX() - pad, bb.getCenterX(), bb.getMaxX() + pad})
@@ -211,6 +212,7 @@ final class Life implements Listener {
         try { fixFarlandsBiome(ch); } catch (Throwable err) { if (!biomeWarned) { biomeWarned = true; plugin.getLogger().warning("[World] couldn't fix a Farlands chunk's biome: " + err); } }
         if (ch.getPersistentDataContainer().has(filledKey, PersistentDataType.BYTE)) return;
         try { Sites.heal(terrain(ch.getWorld()), ch); } catch (Throwable err) { plugin.getLogger().warning("[World] healing builds in chunk " + ch.getX() + "," + ch.getZ() + ": " + err); }
+        try { JungleDetail.paint(terrain(ch.getWorld()), ch); } catch (Throwable err) { plugin.getLogger().warning("[World] jungle paths in chunk " + ch.getX() + "," + ch.getZ() + ": " + err); }
         try { fillChunk(ch); } catch (Throwable err) { plugin.getLogger().warning("[World] filling chunk " + ch.getX() + "," + ch.getZ() + ": " + err); }
         ch.getPersistentDataContainer().set(filledKey, PersistentDataType.BYTE, (byte) 1);
     }

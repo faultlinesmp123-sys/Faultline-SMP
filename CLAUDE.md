@@ -5139,6 +5139,26 @@ Notes:
   whale-fall ribs are face-connected, none within 80 of the Farlands. (8) Farlands vines / glow lichen only on real rock. (9) Vanilla
   structures can't spawn on Farlands columns (`Life.onStructure`). (10) The mountain forge's firebox has iron bars over the lava.
   Accepted: FarGen's floating chunks and the Missing Chunks' floating chunks float on purpose; builds' own lanterns / chains.
+- **Owner's first test of the new world (World; same 2.0.0)**: TREES IN BUILDS: Terraform's populators skip chunks within 14 of a
+  build (was 4), and `Sites.heal` clears wood / leaves / vines from a FLAT build's open cells. A standing build's span is
+  cleared of terrain above its floor (hills / rocks through statues). MOUNTAIN FACTION: its range is forced to Terraform's COLD
+  climate (`TerraSteer.mountainClimate`: COLD_JAGGED_PEAKS / BIRCH_MOUNTAINS, never FORESTED_PEAKS, which looked like jungle) and
+  island A is cold-temperate (taiga / birch / cherry, no jungle). The Giant Tower is at -1180, -1820 (off the range). ICE: its
+  range push is gone; the ocean arena is removed. SLOPES: levelling round FLAT builds eases over `Sites.ease(drop)` (14 up to
+  LEVEL 48 blocks, by the height difference, into water too) with banded fill (`strata`), and foundations are strata, not
+  plain stone. TREE HOUSE turned a quarter clockwise (`Sites.TURNS`, `Schematic.read(..., turns)` + `turnState`).
+  JUNGLE SHRINE: serpent heads joined to the corners (torches on top), vines facing the wall, a moat with lily pads and a
+  bridge, jaguars and torch posts on the real ground. `JungleDetail` (Life.onChunk, first load, after Terraform's trees): roads
+  between the jungle shrine, Himeji, the ghost statue and the tree house (dirt path, plank bridges, lantern posts) and detail
+  round the jungle bases (ferns, bushes, boulders, broken pillars, ponds). OCEAN: NO DOMES (dome, tube, tower and shaft gone; the
+  shrine's bubble is a prismarine hall). Everything under the water: the Ocean Base on the floor (top ~184), Pirate City (cropped
+  at layer 211, `Sites.CROP`) and the death statue on the floor (y -20) of THE DROWNED PIT (`OceanFaction.PIT_*`, centre -1450,
+  2450). `Sites.DRY` builds are dry and abandoned inside: an empty cell with solid build blocks above and below within
+  `Schematic.ROOM` 14 is air, nothing there is waterlogged, open water beside it gets light grey glass. No crops / farmland /
+  lit portals in any build (`Sites.FOOD`), wall torches / signs / ladders without their wall aren't placed. Prismarine paths with
+  sea lanterns and lamp posts join base, pit, city, statue, shrine and feet; lamp pillars, glowing pit walls, more sea pickles.
+  SKY: a land island "S" (`Layout.ISLES`, climate 3: low plains, no mountains) under the sky kingdom, the statue's island is
+  shallower so it clears the land, and `Structures.stairTower` (2212, -1000) is a spiral stair from the land up to it.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

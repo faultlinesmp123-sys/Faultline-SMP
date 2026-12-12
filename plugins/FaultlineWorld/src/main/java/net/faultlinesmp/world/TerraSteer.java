@@ -61,7 +61,7 @@ public class TerraSteer extends TerraformWorld {
 
     /** Terraform's "oceanic" noise value (x 50 = ocean level; ocean below -22, deep below -27). */
     double oceanic(double x, double z) {
-        if (Math.hypot(x - Layout.OCEAN_X, z - Layout.OCEAN_Z) < OceanFaction.R + 160) return -0.7;   // the Ocean faction: open deep sea
+        if (Math.hypot(x - Layout.OCEAN_X, z - Layout.OCEAN_Z) < 640 || OceanFaction.pitD(x, z) < OceanFaction.PIT_R + OceanFaction.PIT_E + 120) return -0.7;   // the Ocean faction: open deep sea
         double l = land(coast, x, z);
         if (l > 0.08) return 0.3;                       // land (Terraform's level 15: plain land, not ocean)
         if (l > -0.04) return 0.3 - (0.08 - l) / 0.12 * 0.78;   // the shore: down to -0.48 (= -24, ocean)
@@ -78,13 +78,25 @@ public class TerraSteer extends TerraformWorld {
         return m;
     }
 
+    /** 0..1: how much a spot is the Mountain faction's range (its climate is forced COLD there: rocky jagged peaks and birch
+     *  mountains, never Terraform's jungle-green FORESTED_PEAKS, which players took for a jungle). */
+    static double mountainClimate(double x, double z) {
+        for (Layout.Range r : Layout.RANGES) {
+            if (!r.id().equals("mountain")) continue;
+            double d = Math.hypot(x - r.x(), z - r.z()) / r.r();
+            double w = Math.max(0, Math.min(1, (1.35 - d) / 0.45));
+            return w * w * (3 - 2 * w);
+        }
+        return 0;
+    }
+
     double tempBias(double x, double z) {
         double t = 0;
         for (Layout.Isle i : Layout.ISLES) {
             double s = share(i, x, z);
             if (i.climate() == 1) t += 0.26 * s;        // hot (7.5 x 0.26 = +2: jungle where wet, desert where dry)
             else if (i.climate() == 2) t -= 0.46 * s;   // cold (-3.4 at the middle: snowy, cold round the coast)
-            else t -= 0.02 * s;                         // temperate
+            else t -= 0.12 * s;                         // temperate (was -0.02: Terraform still made jungles on the Mountain island)
         }
         return t;
     }
@@ -116,8 +128,17 @@ public class TerraSteer extends TerraformWorld {
     private Bent[] bents() {
         return BENT.get().computeIfAbsent(this, k -> new Bent[]{
                 new Bent() { float bend(float v, double bx, double bz) { return (float) oceanic(bx, bz); } },
-                new Bent() { float bend(float v, double bx, double bz) { return land(coast, bx, bz) <= 0.05 ? Math.min(v, 0.1f) : (float) (v + mountain(bx, bz)); } },
-                new Bent() { float bend(float v, double bx, double bz) { return (float) (v * 0.35 + tempBias(bx, bz)); } },
+                new Bent() { float bend(float v, double bx, double bz) {
+                    if (land(coast, bx, bz) <= 0.05) return Math.min(v, 0.1f);
+                    for (Layout.Isle i : Layout.ISLES) if (i.climate() == 3 && share(i, bx, bz) > 0) return Math.min(v, 0.02f);   // the sky land: low, no mountains under the islands
+                    return (float) (v + mountain(bx, bz)); } },
+                new Bent() { float bend(float v, double bx, double bz) {
+                    double t = v * 0.35 + tempBias(bx, bz), w = mountainClimate(bx, bz);
+                    // the Mountain island (A) is COLD-temperate: taiga, birch, cherry, cold peaks; never Terraform's
+                    // humid-vegetation pick (which includes jungles and bamboo)
+                    for (Layout.Isle i : Layout.ISLES) if (i.climate() == 0) { double sh = share(i, bx, bz); t += (v * 0.08 - 0.16 - t) * sh; }
+                    return (float) (t + (-0.22 + v * 0.05 - t) * w);     // x 7.5 = about -1.65: Terraform's COLD climate
+                } },
                 new Bent() { float bend(float v, double bx, double bz) { return (float) (v * 0.6 + moistBias(bx, bz)); } }});
     }
 

@@ -73,10 +73,9 @@ public class Audit {
         // 2.0 rework: builds and shrines move with the seed
         for (Layout.Site s : Sites.placed(t)) spots.add(new Object[]{s.file(), s.x(), s.z(), 4});
         for (Shrines.Placed p : Shrines.placed(t)) spots.add(new Object[]{"shrine:" + p.faction(), p.x(), p.z(), 2});
-        spots.add(new Object[]{"ocean:dome", OceanFaction.DX, OceanFaction.DZ, 5});
-        spots.add(new Object[]{"ocean:dome-edge", OceanFaction.DX + OceanFaction.DR, OceanFaction.DZ, 3});
-        spots.add(new Object[]{"ocean:tower", OceanFaction.TOWER_X, OceanFaction.TOWER_Z, 2});
-        spots.add(new Object[]{"ocean:tube", (OceanFaction.DX + Layout.OCEAN_X + 200) / 2, OceanFaction.DZ + 20, 3});
+        spots.add(new Object[]{"ocean:pit", OceanFaction.PIT_X, OceanFaction.PIT_Z, 4});
+        spots.add(new Object[]{"ocean:pit-wall", OceanFaction.PIT_X + OceanFaction.PIT_R + 30, OceanFaction.PIT_Z, 3});
+        spots.add(new Object[]{"ocean:path", OceanFaction.BASE_X, (OceanFaction.BASE_Z + OceanFaction.PIT_Z) / 2, 3});
         spots.add(new Object[]{"ocean:rim", Layout.OCEAN_X + OceanFaction.R, Layout.OCEAN_Z, 3});
         spots.add(new Object[]{"sky:ladder", Structures.LADDER_X, Structures.LADDER_Z, 3});
         spots.add(new Object[]{"sky:north", 2100, -1300, 4});

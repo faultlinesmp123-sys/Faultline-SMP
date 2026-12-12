@@ -21,20 +21,21 @@ final class Layout {
     static final int FARLANDS = 3280;    // the Farlands start this far from 0,0
     static final int SPAWN_X = 250, SPAWN_Z = -1250, SPAWN_Y = 249; // top block; players stand on 250
 
-    /** An island: centre, radius, climate (0 temperate, 1 hot, 2 cold). */
+    /** An island: centre, radius, climate (0 temperate, 1 hot, 2 cold, 3 low green plains: the land under the sky kingdom). */
     record Isle(String id, double x, double z, double r, int climate) {}
 
     static final List<Isle> ISLES = List.of(
             new Isle("A", 0, -1600, 900, 0),
             new Isle("B", -1450, 950, 900, 1),
-            new Isle("C", 1450, 950, 900, 2));
+            new Isle("C", 1450, 950, 900, 2),
+            new Isle("S", 2150, -1000, 420, 3));   // owner: the sky people need land to go down to (low plains under the islands)
 
     /** 2.0 rework: a mountain range Terraform is pushed to make (centre, radius, push in noise units: x 50 = level, 10.5 = mountains). */
     record Range(String id, double x, double z, double r, double push) {}
 
     static final List<Range> RANGES = List.of(
-            new Range("mountain", -700, -1740, 460, 0.65),   // the Mountain faction's range, island A west
-            new Range("ice", 1650, 1450, 460, 0.6));        // the Ice faction's peaks, island C south-east
+            new Range("mountain", -700, -1740, 460, 0.65));  // the Mountain faction's range, island A west
+            // (the Ice faction's range is gone: owner, "why is the ice faction in the mountains")
 
     /** 2.0 rework: the Ocean faction (replaced the Fibers): the deep sea south of island B, before the Farlands. */
     static final int OCEAN_X = -1500, OCEAN_Z = 2200;
@@ -74,7 +75,7 @@ final class Layout {
             // MOUNTAIN (island A, the west range) + the Giant Tower out of the sea off the west coast
             new Site("mountain", "mountain/fantasy_castle", -800, 0, -1800, 80, Shape.FLAT, true),
             new Site("mountain", "mountain/angel_statue", -560, 0, -1660, 60, Shape.FLAT, false),
-            new Site("mountain", "mountain/giant_tower", -1700, 0, -1950, 150, Shape.SEABED, true),
+            new Site("mountain", "mountain/giant_tower", -1180, 0, -1820, 150, Shape.SEABED, true),   // in the sea just off the range (was 1,000 away)
             // JUNGLE (island B, the wet west)
             new Site("jungle", "jungle/himeji_castle", -1650, 0, 1410, 150, Shape.FLAT, true),
             new Site("jungle", "jungle/ghost_statue", -1360, 0, 1230, 50, Shape.FLAT, false),
@@ -82,13 +83,14 @@ final class Layout {
             // ICE (island C, the south-east peaks)
             new Site("ice", "ice/cathedral", 1700, 0, 1500, 175, Shape.FLAT, true),               // 316 tall: capped under the world top
             new Site("ice", "ice/sightless_angel_statue", 1440, 0, 1720, 60, Shape.FLAT, false),
-            new Site("ice", "ice/ocean_arena", 1900, 0, 1230, 40, Shape.FLAT, true),
-            // OCEAN (the deep sea south of island B): the base under a glass dome, the death statue in the open water, Pirate
-            // City on the surface, and (hidden on the sea floor) a pair of pink feet
-            new Site("ocean", "ocean/ocean_base", -1800, 0, 2100, 0, Shape.DOME, true),
-            new Site("ocean", "ocean/death_statue", -1650, -3, 2420, 0, Shape.SEABED, false),
-            new Site("ocean", "ocean/pirate_city", -1300, 62, 2250, 0, Shape.SEA, true),
-            new Site("ocean", "ocean/kirby_feet", -1100, -6, 2560, 0, Shape.SEABED, false),
+            // OCEAN (owner, after testing: no domes, everything fully under the water, abandoned but dry inside, close
+            // together with paths, lit up): the base on the sea floor (~y 136), Pirate City and the death statue at the
+            // bottom of THE DROWNED PIT (OceanFaction.PIT, floor y PIT_Y) since they're 211 / 124 tall, a pair of pink feet
+            // hidden on the floor. SEABED y here = the offset from the faction's floor (OceanFaction.SEABED, 136).
+            new Site("ocean", "ocean/ocean_base", -1450, -3, 1970, 0, Shape.SEABED, true),
+            new Site("ocean", "ocean/pirate_city", -1450, -156, 2450, 0, Shape.SEABED, true),
+            new Site("ocean", "ocean/death_statue", -1450, -156, 2735, 0, Shape.SEABED, false),
+            new Site("ocean", "ocean/kirby_feet", -1150, -6, 2050, 0, Shape.SEABED, false),
             // SKY (over the open Great Sea: the statue stands in the water, the islands ring it high above)
             new Site("sky", "sky/greek_statue", 2100, 280, -1000, 0, Shape.SKY, false),     // on its own floating island (top y 300; its model starts 20 layers up)
             new Site("sky", "sky/factory_castle", 2320, 383, -1110, 0, Shape.SKY, true),
@@ -121,7 +123,7 @@ final class Layout {
 
     static final List<Core> CORES = List.of(
             new Core("mountain", -960, -1660, 0),   // y 0 = on the ground there
-            new Core("ocean", -1500, 1960, 0),       // on the sea floor between the dome and Pirate City (its own temple)
+            new Core("ocean", -1720, 2080, 0),       // on the sea floor west of the base (its own temple)
             new Core("jungle", -1860, 1300, 0),
             new Core("ice", 1460, 1470, 0),
             new Core("sky", 2010, -830, 440));        // floats over the crater

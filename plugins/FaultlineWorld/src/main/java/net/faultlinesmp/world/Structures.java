@@ -482,6 +482,7 @@ final class Structures {
             bridge(cv, t, m[0] - 14, m[1] + 4, m[2] + 2, box[3] + 1, s.z(), s.y() + sc.floorY + 1);
         }
         ladderPillar(cv, t);
+        stairTower(cv, t);
         SkyCity.paint(cv, t);   // round 7: the abandoned steam city on every island, all joined by bridges
     }
 
@@ -491,30 +492,75 @@ final class Structures {
         int x = LADDER_X, z = LADDER_Z, top = SKY_FIXED[0][2] + 2;
         if (!cv.touches(x - 30, z - 6, x + 8, z + 6)) return;
         BlockData brick = bd("minecraft:stone_bricks"), mossy = bd("minecraft:mossy_stone_bricks"), cracked = bd("minecraft:cracked_stone_bricks");
-        int bed = t.column(x, z).surface;
+        int bed = TerraHook.height(t.seed, x, z);      // the land under the sky kingdom (Terraform's), or the sea floor
+        boolean land = bed >= Layout.SEA;
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int y = bed - 2; y <= top; y++) {
             long h = hash3(t.seed, x + dx, y, z + dz, 0x1AD);
             cv.set(x + dx, y, z + dz, y < Layout.SEA + 6 && (h & 3) == 0 ? mossy : (h & 15) == 1 ? cracked : y % 16 == 0 ? bd("minecraft:chiseled_stone_bricks") : brick);
         }
-        for (int y = Layout.SEA + 1; y <= top; y++) cv.set(x + 2, y, z, bd("minecraft:ladder[facing=east]"));
+        for (int y = Math.max(Layout.SEA, bed) + 1; y <= top; y++) cv.set(x + 2, y, z, bd("minecraft:ladder[facing=east]"));
         // rest ledges every 24 rungs (a slab beside the ladder), lanterns on the pillar's corners
         for (int y = Layout.SEA + 24; y < top - 6; y += 24) {
             cv.set(x + 2, y, z - 1, bd("minecraft:stone_brick_slab[type=top]")); cv.set(x + 2, y, z + 1, bd("minecraft:stone_brick_slab[type=top]"));
             cv.set(x + 3, y, z - 1, bd("minecraft:stone_brick_slab[type=top]")); cv.set(x + 3, y, z + 1, bd("minecraft:stone_brick_slab[type=top]"));
             cv.set(x + 2, y + 1, z - 1, bd("minecraft:lantern"));
         }
-        // the dock at the water
-        for (int dx = 2; dx <= 7; dx++) for (int dz = -2; dz <= 2; dz++) {
+        // the dock at the water (on land: a door-step of stone instead)
+        if (land) for (int dx = 2; dx <= 4; dx++) for (int dz = -1; dz <= 1; dz++) cv.set(x + dx, bed, z + dz, bd("minecraft:stone_bricks"));
+        else for (int dx = 2; dx <= 7; dx++) for (int dz = -2; dz <= 2; dz++) {
             if (dx == 2 && dz == 0) continue;
             cv.set(x + dx, Layout.SEA, z + dz, bd("minecraft:spruce_planks"));
             if ((dx == 7) && Math.abs(dz) == 2) { cv.column(x + dx, z + dz, bed, Layout.SEA + 1, bd("minecraft:spruce_log")); cv.set(x + dx, Layout.SEA + 2, z + dz, bd("minecraft:lantern")); }
         }
-        cv.set(x + 2, Layout.SEA, z, bd("minecraft:spruce_planks"));
+        if (!land) cv.set(x + 2, Layout.SEA, z, bd("minecraft:spruce_planks"));
         // the landing and the bridge onto the island
         for (int dx = -2; dx <= 3; dx++) for (int dz = -2; dz <= 2; dz++) if (!(dx == 2 && dz == 0)) cv.set(x + dx, top, z + dz, bd("minecraft:stone_brick_slab[type=top]"));
         for (int dz = -2; dz <= 2; dz += 4) { cv.set(x + 3, top + 1, z + dz, brick); cv.set(x + 3, top + 2, z + dz, bd("minecraft:lantern")); }
         int[] isle = SKY_FIXED[0];
         bridge(cv, t, x - 3, z, top, isle[0] + (int) (isle[3] * 0.62), isle[1], isle[2] + 2);
+    }
+
+    /** Owner: "make it more accessible so the sky people can go on land as well". A square stone tower with a spiral stair
+     *  (8 steps a turn round a centre pillar) from the land under the sky kingdom up to the statue's island: an arched door at
+     *  the bottom, slit windows, a lantern every turn, a landing and a short bridge onto the island at the top. */
+    static final int STAIR_X = 2212, STAIR_Z = -1000;
+
+    static void stairTower(Canvas cv, Terrain t) {
+        int x = STAIR_X, z = STAIR_Z, top = SKY_FIXED[3][2] + 2;
+        if (!cv.touches(x - 40, z - 6, x + 6, z + 6)) return;
+        int bed = Math.max(Layout.SEA, TerraHook.height(t.seed, x, z));
+        BlockData brick = bd("minecraft:stone_bricks"), mossy = bd("minecraft:mossy_stone_bricks"), chis = bd("minecraft:chiseled_stone_bricks"),
+                air = WorldGen.Blocks.AIR, pillar = bd("minecraft:polished_andesite"), glass = bd("minecraft:glass_pane");
+        int[][] ring = {{-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}};   // clockwise; each step one lower
+        for (int y = bed - 3; y <= top + 4; y++) {
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                boolean wall = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+                long h = hash3(t.seed, x + dx, y, z + dz, 0x5A7);
+                if (wall) {
+                    boolean window = y > bed + 3 && y < top && y % 8 == 4 && (dx == 0 || dz == 0);
+                    cv.set(x + dx, y, z + dz, y <= bed ? brick : window ? glass : y % 16 == 0 ? chis : (h & 7) == 0 ? mossy : brick);
+                } else if (dx == 0 && dz == 0) cv.set(x, y, z, y > top ? air : pillar);
+                else cv.set(x + dx, y, z + dz, y <= bed ? brick : air);
+            }
+            if (y <= bed || y > top) continue;
+            int k = top - y, i = Math.floorMod(k, 8);
+            int[] c = ring[i], prev = ring[Math.floorMod(i - 1, 8)];
+            int fx = prev[0] - c[0], fz = prev[1] - c[1];       // you walk UP toward the previous step
+            String f = fx > 0 ? "east" : fx < 0 ? "west" : fz > 0 ? "south" : "north";
+            cv.set(x + c[0], y, z + c[1], bd("minecraft:stone_brick_stairs[facing=" + f + "]"));
+            if (i == 0) cv.set(x, y + 2, z, bd("minecraft:lantern[hanging=true]"));
+        }
+        // the door at the bottom (west), the landing and bridge at the top
+        for (int dy = 1; dy <= 3; dy++) cv.set(x - 2, bed + dy, z, air);
+        cv.set(x - 2, bed + 4, z, chis);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) cv.set(x + dx, top, z + dz, bd("minecraft:stone_brick_slab[type=top]"));
+        cv.set(x - 2, top + 1, z, air); cv.set(x - 2, top + 2, z, air); cv.set(x - 2, top + 3, z, air);
+        bridge(cv, t, x - 3, z, top, SKY_FIXED[3][0] + 70, z, SKY_FIXED[3][2] + 2);
+        // a path of gravel out from the door
+        for (int dx = 3; dx <= 10; dx++) for (int dz = -1; dz <= 1; dz++) if (cv.inXZ(x - dx, z + dz)) {
+            int g = cv.top(x - dx, z + dz);
+            if (g >= Layout.SEA) cv.set(x - dx, g, z + dz, bd(((dx + dz) & 3) == 0 ? "minecraft:cobblestone" : "minecraft:gravel"));
+        }
     }
 
     static void skyIsland(Canvas cv, Terrain t, int x, int z, int top, int r, long h) {
@@ -527,7 +573,7 @@ final class Structures {
             double d = Math.hypot(dx, dz) / (r * (1 + wob));
             if (d > 1) continue;
             int surf = top + (int) Math.round(2 * (1 - d * d));
-            int bottom = top - (int) Math.round(Math.min(r * 1.25, 78) * Math.pow(1 - d, 0.8)) - 2;   // the statue's wide island stays clear of the sea
+            int bottom = top - (int) Math.round(Math.min(r * 1.25, 56) * Math.pow(1 - d, 0.8)) - 2;   // the statue's wide island stays clear of the land under it
             for (int y = bottom; y <= surf; y++) cv.set(wx, y, wz, y == surf ? grass : y > surf - 3 ? dirt : ((hash3(h, wx, y, wz, 1) & 15) == 0 ? moss : stone));
             long hh = hash(h, wx, wz, 0x5F2);
             if ((hh & 63) == 0 && d < 0.8 && (r < 12 || d > 0.62) && r < 100) smallTree(cv, wx, surf + 1, wz, hh);

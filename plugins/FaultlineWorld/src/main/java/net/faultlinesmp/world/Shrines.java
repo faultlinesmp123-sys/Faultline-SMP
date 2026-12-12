@@ -127,6 +127,8 @@ final class Shrines {
         void col(int dx, int dz, int y0, int y1, BlockData b) { for (int k = y0; k <= y1; k++) set(dx, k, dz, b); }
         long h(int dx, int dy, int dz, int salt) { return hash3(t.seed, x + dx, y + dy, z + dz, salt); }
         boolean inXZ(int dx, int dz) { return cv.inXZ(x + dx, z + dz); }
+        /** The ground's top under (dx, dz), relative to the shrine's floor height y (0 = level with it). */
+        int ground(int dx, int dz) { return cv.top(x + dx, z + dz) - y; }
         /** The ground under the shrine's terrace: cut to the floor, filled under it, eased round it over `ease` blocks. */
         void pad(int half, int ease, BlockData top, BlockData fill) {
             for (int dx = -half - ease; dx <= half + ease; dx++) for (int dz = -half - ease; dz <= half + ease; dz++) {
@@ -250,7 +252,7 @@ final class Shrines {
         g.pad(HALF, 12, bd("minecraft:grass_block"), bd("minecraft:mossy_cobblestone"));
         BlockData moss = bd("minecraft:mossy_stone_bricks"), cob = bd("minecraft:mossy_cobblestone"), chis = bd("minecraft:chiseled_stone_bricks"),
                 crack = bd("minecraft:cracked_stone_bricks"), air = WorldGen.Blocks.AIR, green = bd("minecraft:green_terracotta"),
-                lime = bd("minecraft:lime_terracotta"), gold = bd("minecraft:gold_block"), vine = bd("minecraft:vine[south=true]");
+                lime = bd("minecraft:lime_terracotta"), gold = bd("minecraft:gold_block"), vine = bd("minecraft:vine[north=true]");   // (hangs on the wall north of it)
         // five tiers, 4 high, stepping in by 3; a stair up the south face
         for (int tier = 0; tier < 5; tier++) {
             int hs = HALF - 1 - tier * 3, y0 = 1 + tier * 4;
@@ -266,10 +268,14 @@ final class Shrines {
             }
             // vines down the walls
             for (int dx = -hs; dx <= hs; dx++) if ((g.h(dx, tier, hs, 0x2C) & 3) == 0) for (int dy = y0 + 2; dy >= y0; dy--) g.set(dx, dy, hs + 1, vine);
-            // serpent heads on the corners of each tier
+            // serpent heads on the corners of each tier (owner: they floated, touching the corner only at an edge, with
+            // torches hanging under them on nothing): a neck out of both walls, the head, red eyes on top
             for (int sx : new int[]{-1, 1}) for (int sz : new int[]{-1, 1}) {
-                g.set(sx * (hs + 1), y0 + 3, sz * (hs + 1), green); g.set(sx * (hs + 2), y0 + 3, sz * (hs + 2), lime);
-                g.set(sx * (hs + 2), y0 + 2, sz * (hs + 2), bd("minecraft:redstone_torch"));
+                g.set(sx * (hs + 1), y0 + 3, sz * hs, green); g.set(sx * hs, y0 + 3, sz * (hs + 1), green);
+                g.set(sx * (hs + 1), y0 + 3, sz * (hs + 1), green);
+                g.set(sx * (hs + 2), y0 + 3, sz * (hs + 1), lime); g.set(sx * (hs + 1), y0 + 3, sz * (hs + 2), lime);
+                g.set(sx * (hs + 2), y0 + 3, sz * (hs + 2), lime);
+                g.set(sx * (hs + 2), y0 + 4, sz * (hs + 1), bd("minecraft:redstone_torch")); g.set(sx * (hs + 1), y0 + 4, sz * (hs + 2), bd("minecraft:redstone_torch"));
             }
         }
         // the grand stair up the south face
@@ -289,18 +295,42 @@ final class Shrines {
         }
         g.set(0, top + 1, 0, gold); g.set(0, top + 2, 0, "minecraft:command_block[facing=up]");
         for (int sx : new int[]{-2, 2}) for (int sz : new int[]{-2, 2}) g.set(sx, top + 1, sz, "minecraft:lantern");
-        // the jaguar beside the stair
-        for (int s : new int[]{-1, 1}) jaguar(g, s * 7, HALF + 3);
-        // a ring of torches in the grass round the base
+        // THE MOAT (owner: "where is the water?"): a 2-wide channel round the temple, mossy banks, lily pads, a stone bridge
+        // at the stair. Its outer bank is built up to the floor so the water can't run out.
+        for (int dx = -HALF - 3; dx <= HALF + 3; dx++) for (int dz = -HALF - 3; dz <= HALF + 3; dz++) {
+            int r = Math.max(Math.abs(dx), Math.abs(dz));
+            if (r < HALF || r > HALF + 3 || !g.inXZ(dx, dz)) continue;
+            boolean bridge = Math.abs(dx) <= 3 && dz > 0;
+            // (the ground here is y - 1: the water's surface is level with it)
+            if (r == HALF + 3) { g.col(dx, dz, -5, -1, cob); continue; }              // the outer bank, solid down into the ground
+            if (r == HALF) { g.col(dx, dz, -5, -1, moss); continue; }                    // the inner bank
+            g.set(dx, -5, dz, cob);
+            for (int dy = -4; dy <= -1; dy++) g.set(dx, dy, dz, bridge ? (dy == -1 ? moss : cob) : WorldGen.Blocks.WATER);
+            for (int dy = 0; dy <= 4; dy++) g.set(dx, dy, dz, !bridge && dy == 0 && (g.h(dx, 0, dz, 0x2D) & 7) == 0 ? bd("minecraft:lily_pad") : WorldGen.Blocks.AIR);
+        }
+        for (int s : new int[]{-1, 1}) { g.set(s * 4, 0, HALF + 1, "minecraft:mossy_stone_brick_wall"); g.set(s * 4, 0, HALF + 2, "minecraft:mossy_stone_brick_wall");
+            g.set(s * 4, 1, HALF + 1, "minecraft:lantern"); }
+        // the jaguars beside the stair, on the real ground
+        for (int s : new int[]{-1, 1}) jaguar(g, s * 8, HALF + 8);
+        // a ring of torches in the grass round the base, each on the ground under it
         for (int k = 0; k < 16; k++) {
             double a = k * Math.PI / 8;
-            int dx = (int) Math.round(Math.cos(a) * (HALF + 5)), dz = (int) Math.round(Math.sin(a) * (HALF + 5));
-            if (Math.abs(dx) <= 3 && dz > 0) continue;
-            g.set(dx, 0, dz, "minecraft:mossy_cobblestone_wall"); g.set(dx, 1, dz, "minecraft:torch");
+            int dx = (int) Math.round(Math.cos(a) * (HALF + 6)), dz = (int) Math.round(Math.sin(a) * (HALF + 6));
+            if (Math.abs(dx) <= 5 && dz > 0 || !g.inXZ(dx, dz)) continue;
+            int gy = g.ground(dx, dz);
+            g.set(dx, gy + 1, dz, "minecraft:mossy_cobblestone_wall"); g.set(dx, gy + 2, dz, "minecraft:torch");
         }
     }
 
-    static void jaguar(Pen g, int cx, int cz) {
+    static void jaguar(Pen g, int cx0, int cz0) {
+        if (!g.inXZ(cx0, cz0)) return;
+        int base = g.ground(cx0, cz0);                                      // stands on the ground, not in the air
+        Pen p = new Pen(g.cv, g.t, g.x, g.y + base, g.z);
+        for (int dz = -4; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) if (p.inXZ(cx0 + dx, cz0 + dz)) p.col(cx0 + dx, cz0 + dz, p.ground(cx0 + dx, cz0 + dz) + 1, 0, bd("minecraft:mossy_cobblestone"));
+        jaguarBody(p, cx0, cz0);
+    }
+
+    static void jaguarBody(Pen g, int cx, int cz) {
         BlockData body = bd("minecraft:yellow_terracotta"), spot = bd("minecraft:black_terracotta"), eye = bd("minecraft:emerald_block");
         for (int dz = -3; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) for (int dy = 1; dy <= 2; dy++) g.set(cx + dx, dy, cz + dz, ((dx + dz + dy) & 3) == 0 ? spot : body);
         for (int dx = -1; dx <= 1; dx++) for (int dy = 2; dy <= 4; dy++) g.set(cx + dx, dy, cz + 2, dy == 3 && dx != 0 ? eye : body);
@@ -396,15 +426,13 @@ final class Shrines {
             double a = Math.toRadians(k);
             g.set((int) Math.round(Math.cos(a) * 17), 13, (int) Math.round(Math.sin(a) * 17), dark);
         }
-        // the sanctum: a sealed glass bubble (air inside) round the altar; prismarine ribs
-        double BR = 9.5;
-        for (int dx = -10; dx <= 10; dx++) for (int dz = -10; dz <= 10; dz++) for (int dy = 1; dy <= 11; dy++) {
-            double r = Math.sqrt(dx * dx + dz * dz + (dy - 1) * (dy - 1) * 0.85);
-            if (r > BR) continue;
-            boolean shell = r > BR - 1.6;
-            double ang = Math.toDegrees(Math.atan2(dz, dx));
-            boolean rib = shell && Math.abs(((ang % 45) + 45) % 45 - 22.5) > 20;
-            g.set(dx, dy, dz, !shell ? air : rib ? dark : dy > 8 ? clear : glass);
+        // the sanctum: a sealed prismarine hall (air inside) round the altar, glass windows between its pilasters (owner: no
+        // domes, so not a bubble any more)
+        for (int dx = -9; dx <= 9; dx++) for (int dz = -9; dz <= 9; dz++) for (int dy = 1; dy <= 10; dy++) {
+            boolean shell = Math.abs(dx) == 9 || Math.abs(dz) == 9 || dy == 10;
+            boolean pilaster = (Math.abs(dx) == 9 || Math.abs(dz) == 9) && ((dx + dz) & 3) == 0;
+            boolean window = shell && !pilaster && dy >= 3 && dy <= 7 && dy != 10;
+            g.set(dx, dy, dz, !shell ? air : dy == 10 ? (Math.abs(dx) % 4 == 0 && Math.abs(dz) % 4 == 0 ? lamp : bricks) : pilaster ? dark : window ? glass : bricks);
         }
         // the airlock: a short prismarine passage south with a door at each end (doors stop water)
         for (int dz = 9; dz <= 12; dz++) for (int dx = -2; dx <= 2; dx++) for (int dy = 1; dy <= 4; dy++) {
@@ -436,13 +464,12 @@ final class Shrines {
         // keep water over everything that isn't the temple (the bubble and the airlock hold the only air)
         for (int dx = -HALF; dx <= HALF; dx++) for (int dz = -HALF; dz <= HALF; dz++) for (int dy = 1; dy <= 16; dy++) {
             org.bukkit.Material m = g.cv.type(g.x + dx, g.y + dy, g.z + dz);
-            if (m.isAir() && !insideTemple(dx, dy, dz, BR)) g.set(dx, dy, dz, water);
+            if (m.isAir() && !insideTemple(dx, dy, dz, 0)) g.set(dx, dy, dz, water);
         }
     }
 
     static boolean insideTemple(int dx, int dy, int dz, double BR) {
-        double r = Math.sqrt(dx * dx + dz * dz + (dy - 1) * (dy - 1) * 0.85);
-        if (r <= BR) return true;
+        if (Math.abs(dx) <= 9 && Math.abs(dz) <= 9 && dy >= 1 && dy <= 10) return true;   // the hall (and its walls)
         return dz >= 9 && dz <= 12 && Math.abs(dx) <= 2 && dy >= 1 && dy <= 4;
     }
 

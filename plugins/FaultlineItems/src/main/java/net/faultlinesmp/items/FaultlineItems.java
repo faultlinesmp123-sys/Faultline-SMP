@@ -593,6 +593,9 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(weather, this);
         getCommand("fweather").setExecutor(weather);
         getCommand("fweather").setTabCompleter(weather);
+        Drain drain = new Drain(this); // 2.0: /drain [radius]
+        getServer().getPluginManager().registerEvents(drain, this);
+        if (getCommand("drain") != null) { getCommand("drain").setExecutor(drain); getCommand("drain").setTabCompleter(drain); }
         AllEvents allEvents = new AllEvents(this); // 2.0: /allevents off|on
         getServer().getPluginManager().registerEvents(allEvents, this);
         if (getCommand("allevents") != null) { getCommand("allevents").setExecutor(allEvents); getCommand("allevents").setTabCompleter(allEvents); }

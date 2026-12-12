@@ -165,6 +165,10 @@ commands:
     description: "Give the Mirror..?? (the Kraken's accessory, the way to the abandoned kingdom)"
     usage: /givelostmirror [amount] [player]
     permission: items.givelostmirror
+  drain:
+    aliases: [dry, drainwater]
+    description: "Admin: remove all water in a sphere round you, and keep the sea out of it"
+    usage: "/drain [radius|list|undo|clear]"
   allevents:
     aliases: [noevents, eventsoff]
     description: "Turn every weather and event on or off (vanilla rain, raids, patrols + all Faultline events)"
@@ -295,6 +299,8 @@ commands:
     usage: /givedisc <id|random> [player]
     permission: items.fgear
 permissions:
+  items.drain:
+    default: op
   items.allevents:
     default: op
   items.mobspawns:

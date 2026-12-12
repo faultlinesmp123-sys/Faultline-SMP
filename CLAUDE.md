@@ -5231,6 +5231,10 @@ Notes:
   outside into those cells; `Life.dryFix` (once per chunk, chunk PDC `faultlineworld:dry_fix`, also on already-made chunks)
   clears water / kelp / seagrass there and dries waterlogged blocks ("[World] dried N blocks" in the log). Rooms with a
   doorway straight onto open water AND a ceiling more than 24 up still count as outside.
+- **/drain (Items, same 2.0.0, `Items/Drain.java`, perm `items.drain` op, data `drained.yml`)**: `/drain [radius]` (default 32,
+  max 96; aliases dry, drainwater) removes water, kelp, seagrass and bubble columns and dries waterlogged blocks in a sphere round
+  the admin (15 ms a tick, loaded chunks only), and remembers the sphere: water flowing INTO it from outside is cancelled for good
+  (`onFlow`, BlockFromToEvent HIGH; water poured inside still flows inside). `/drain list | undo | clear`.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -276,6 +276,12 @@ final class Shrines {
                 g.set(sx * (hs + 2), y0 + 3, sz * (hs + 1), lime); g.set(sx * (hs + 1), y0 + 3, sz * (hs + 2), lime);
                 g.set(sx * (hs + 2), y0 + 3, sz * (hs + 2), lime);
                 g.set(sx * (hs + 2), y0 + 4, sz * (hs + 1), bd("minecraft:redstone_torch")); g.set(sx * (hs + 1), y0 + 4, sz * (hs + 2), bd("minecraft:redstone_torch"));
+                // owner (again): "shrine floating": the heads jutted out over nothing. Now each stands on a corner buttress down to
+                // the tier below (or the ground): carved green stone with a coiled band
+                for (int dy = tier == 0 ? -5 : y0; dy <= y0 + 2; dy++) for (int ex = 1; ex <= 2; ex++) for (int ez = 1; ez <= 2; ez++) {
+                    BlockData b = dy == y0 + 1 ? (ex == ez ? lime : green) : (g.h(sx * ex, dy, sz * ez, 0x2D) & 3) == 0 ? cob : moss;
+                    g.set(sx * (hs + ex), dy, sz * (hs + ez), b);
+                }
             }
         }
         // the grand stair up the south face
@@ -285,8 +291,8 @@ final class Shrines {
             g.set(dx, dy - 1, dz, moss);
             for (int c = 1; c <= 3; c++) g.set(dx, dy + c, dz, air);
         }
-        // the sanctum on top: a columned hut with a leaf roof
-        int top = 21;
+        // the sanctum on top: a columned hut with a leaf roof (owner: "its floating": it stood a block over the top tier, y 20)
+        int top = 20;
         for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
             int ax = Math.abs(dx), az = Math.abs(dz);
             for (int dy = 1; dy <= 5; dy++) g.set(dx, top + dy, dz, ax == 4 && az == 4 ? chis : (ax == 4 || az == 4) && dy == 5 ? moss : air);
@@ -300,6 +306,7 @@ final class Shrines {
         for (int dx = -HALF - 3; dx <= HALF + 3; dx++) for (int dz = -HALF - 3; dz <= HALF + 3; dz++) {
             int r = Math.max(Math.abs(dx), Math.abs(dz));
             if (r < HALF || r > HALF + 3 || !g.inXZ(dx, dz)) continue;
+            if (Math.abs(dx) >= HALF && Math.abs(dx) <= HALF + 1 && Math.abs(dz) >= HALF && Math.abs(dz) <= HALF + 1) continue;   // the corner buttresses stand in the moat
             boolean bridge = Math.abs(dx) <= 3 && dz > 0;
             // (the ground here is y - 1: the water's surface is level with it)
             if (r == HALF + 3) { g.col(dx, dz, -5, -1, cob); continue; }              // the outer bank, solid down into the ground

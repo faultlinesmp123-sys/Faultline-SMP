@@ -29,6 +29,7 @@ final class JungleDetail {
     private JungleDetail() {}
 
     static final String[] BASES = {"jungle/himeji_castle", "jungle/ghost_statue", "jungle/tree_house"};
+    static final String[] MOUNTAIN_BASES = {"mountain/fantasy_castle", "mountain/angel_statue"};
 
     /** The road network: {x0, z0, x1, z1} for each road (the builds' middles; a road isn't drawn inside a build's box). */
     static List<int[]> roads(Terrain t) {
@@ -47,13 +48,17 @@ final class JungleDetail {
         if (!Sites.ready) return;
         World w = ch.getWorld();
         int bx = ch.getX() << 4, bz = ch.getZ() << 4;
-        // quick reject: nowhere near the jungle faction
-        if (Math.hypot(bx + 8 - Layout.JUNGLE_X, bz + 8 - Layout.JUNGLE_Z) > 900) return;
-        for (int[] r : roads(t)) road(t, w, bx, bz, r);
+        FactionRoads.paint(t, ch);                       // every faction's roads (they replaced the jungle's own)
         for (String f : BASES) {
             Layout.Site s = Sites.site(t, f);
             Schematic sc = s == null ? null : Sites.LOADED.get(f);
-            if (sc != null) surroundings(t, w, bx, bz, s, sc);
+            if (sc != null) surroundings(t, w, bx, bz, s, sc, false);
+        }
+        // owner: "put nature stuff around the mountain base too"
+        for (String f : MOUNTAIN_BASES) {
+            Layout.Site s = Sites.site(t, f);
+            Schematic sc = s == null ? null : Sites.LOADED.get(f);
+            if (sc != null) surroundings(t, w, bx, bz, s, sc, true);
         }
     }
 
@@ -132,7 +137,7 @@ final class JungleDetail {
 
     // ------------------------------------------------------------------ round the bases
 
-    static void surroundings(Terrain t, World w, int bx, int bz, Layout.Site s, Schematic sc) {
+    static void surroundings(Terrain t, World w, int bx, int bz, Layout.Site s, Schematic sc, boolean mountain) {
         int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2, x1 = ox + sc.sx - 1, z1 = oz + sc.sz - 1;
         int R = 34;
         if (bx + 15 < ox - R || bx > x1 + R || bz + 15 < oz - R || bz > z1 + R) return;
@@ -141,6 +146,12 @@ final class JungleDetail {
                 cobble = bd("minecraft:mossy_cobblestone"), bricks = bd("minecraft:mossy_stone_bricks"), crack = bd("minecraft:cracked_stone_bricks"),
                 water = WorldGen.Blocks.WATER, lily = bd("minecraft:lily_pad"), clay = bd("minecraft:clay"), mud = bd("minecraft:mud");
         String[] flowers = {"minecraft:blue_orchid", "minecraft:poppy", "minecraft:allium", "minecraft:azure_bluet", "minecraft:oxeye_daisy", "minecraft:lily_of_the_valley"};
+        if (mountain) {                                  // alpine: spruce and oak bushes, mossy stone, meadow flowers, berries
+            flowers = new String[]{"minecraft:dandelion", "minecraft:poppy", "minecraft:cornflower", "minecraft:oxeye_daisy", "minecraft:allium", "minecraft:azure_bluet"};
+            leaves = bd("minecraft:spruce_leaves[persistent=true]"); azalea = bd("minecraft:oak_leaves[persistent=true]");
+            cobble = bd("minecraft:mossy_cobblestone"); bricks = bd("minecraft:cobblestone"); crack = bd("minecraft:mossy_stone_bricks");
+            fern = bd("minecraft:fern"); moss = bd("minecraft:sweet_berry_bush[age=1]");
+        }
         for (int x = bx; x < bx + 16; x++) for (int z = bz; z < bz + 16; z++) {
             int dx = Math.max(0, Math.max(ox - x, x - x1)), dz = Math.max(0, Math.max(oz - z, z - z1));
             double d = Math.hypot(dx, dz);

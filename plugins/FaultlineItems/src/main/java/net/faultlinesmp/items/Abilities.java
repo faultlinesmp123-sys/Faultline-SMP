@@ -241,9 +241,13 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     /** The ability buff (2.0): path -> {new value, old defaults...}; a server config still on an old default reads the new value. */
     static final java.util.Map<String, double[]> BUFF = java.util.Map.ofEntries(
-            java.util.Map.entry("sovereign.speed-multiplier", new double[]{1.18, 1.12}),
-            java.util.Map.entry("sovereign.jump", new double[]{0.55, 0.45}),
-            java.util.Map.entry("sovereign.crit-multiplier", new double[]{1.25, 1.15}),
+            // owner: "nerf sovereign by 15%": every Sovereign bonus x0.85 (the Strength level stays: it can't be 15% less)
+            java.util.Map.entry("sovereign.speed-multiplier", new double[]{1.153, 1.18, 1.12}),
+            java.util.Map.entry("sovereign.jump", new double[]{0.4675, 0.55, 0.45}),
+            java.util.Map.entry("sovereign.crit-multiplier", new double[]{1.2125, 1.25, 1.15}),
+            java.util.Map.entry("sovereign.juggernaut-scale", new double[]{1.2125, 1.25}),
+            java.util.Map.entry("sovereign.juggernaut-resistance", new double[]{1.17, 1.2}),
+            java.util.Map.entry("sovereign.slam-share", new double[]{0.5525, 0.65}),
             java.util.Map.entry("juggernaut.speed", new double[]{0.95, 0.9}),
             java.util.Map.entry("juggernaut.resistance", new double[]{1.4, 1.25}),
             java.util.Map.entry("leap.slam-share", new double[]{0.65, 0.5}),
@@ -417,14 +421,14 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         // THE SOVEREIGN IS SLIGHTLY WEAKER than each single ability (`abilities.sovereign.*`): x1.12 speed, jump +45%,
         // Strength I (not II), air crits x1.15.
         boolean sov = k == Kind.ALL;
-        modifier(p, Attribute.MOVEMENT_SPEED, speedKey, is(k, Kind.SPEED) ? (sov ? cfg("sovereign.speed-multiplier", 1.12) : tuned("speed.multiplier", 1.3, 2.0, 1.2)) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
+        modifier(p, Attribute.MOVEMENT_SPEED, speedKey, is(k, Kind.SPEED) ? (sov ? cfg("sovereign.speed-multiplier", 1.153) : tuned("speed.multiplier", 1.3, 2.0, 1.2)) - 1 : 0 /* 1.3.34: x1.2 (an old config's 2.0 reads as 1.2) */);
         // the Sovereign keeps the old Leaping jump (higher jump, twice the safe fall)
-        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, sov ? cfg("sovereign.jump", 0.45) : 0);
+        modifier(p, Attribute.JUMP_STRENGTH, jumpKey, sov ? cfg("sovereign.jump", 0.4675) : 0);
         modifier(p, Attribute.SAFE_FALL_DISTANCE, fallKey, sov ? cfg("leap.safe-fall", 1.0) : 0);
         // JUGGERNAUT (2.0, replaced Leaping): 1.5x bigger, a bit slower (Strength III + the resistance below)
         // the Sovereign carries a lighter Juggernaut too (sovereign.juggernaut-*: x1.25 size, no slowdown, damage / 1.2, Strength II)
         boolean jug = k == Kind.LEAP;
-        modifier(p, Attribute.SCALE, scaleKey, jug ? cfg("juggernaut.scale", 1.5) - 1 : sov ? cfg("sovereign.juggernaut-scale", 1.25) - 1 : 0);
+        modifier(p, Attribute.SCALE, scaleKey, jug ? cfg("juggernaut.scale", 1.5) - 1 : sov ? cfg("sovereign.juggernaut-scale", 1.2125) - 1 : 0);
         modifier(p, Attribute.MOVEMENT_SPEED, slowKey, jug ? cfg("juggernaut.speed", 0.9) - 1 : sov ? cfg("sovereign.juggernaut-speed", 1.0) - 1 : 0);
         modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 2.25, 1.25, 1.5, 1.75) - 1 : 0);
         // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
@@ -796,7 +800,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
         boolean crit = e.isCritical();
         if (!crit && plugin.getConfig().getBoolean("abilities.frost.air-crits", true) && airborne(p)) {
-            e.setDamage(e.getDamage() * (of(p) == Kind.ALL ? cfg("sovereign.crit-multiplier", 1.15) : tuned("frost.crit-multiplier", 1.5, 1.25, 1.4)));
+            e.setDamage(e.getDamage() * (of(p) == Kind.ALL ? cfg("sovereign.crit-multiplier", 1.2125) : tuned("frost.crit-multiplier", 1.5, 1.25, 1.4)));
             Location at = victim.getLocation().add(0, victim.getHeight() * 0.7, 0);
             victim.getWorld().spawnParticle(Particle.CRIT, at, 14, 0.3, 0.4, 0.3, 0.25);
             victim.getWorld().playSound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);
@@ -830,7 +834,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (!(e.getEntity() instanceof Player p)) return;
         Kind k = of(p);
         if (k != Kind.LEAP && k != Kind.ALL) return;
-        double r = Math.max(1.0, k == Kind.ALL ? cfg("sovereign.juggernaut-resistance", 1.2) : cfg("juggernaut.resistance", 1.25));
+        double r = Math.max(1.0, k == Kind.ALL ? cfg("sovereign.juggernaut-resistance", 1.17) : cfg("juggernaut.resistance", 1.25));
         e.setDamage(e.getDamage() / r);
     }
 
@@ -841,7 +845,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (slamming || !(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || of(p) != Kind.ALL) return; // 2.0: only the Sovereign keeps the old Leaping slam (Leaping became the Juggernaut)
         if (e.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
         if (p.getInventory().getItemInMainHand().getType() != Material.MACE || p.getFallDistance() < 1.5f) return;
-        double r = cfg("leap.slam-radius", 4.5), dmg = e.getDamage() * cfg("leap.slam-share", 0.5), push = cfg("leap.slam-knockback", 0.9);
+        double r = cfg("leap.slam-radius", 4.5), dmg = e.getDamage() * (of(p) == Kind.ALL ? cfg("sovereign.slam-share", 0.5525) : cfg("leap.slam-share", 0.5)), push = cfg("leap.slam-knockback", 0.9);
         Location at = victim.getLocation();
         at.getWorld().spawnParticle(Particle.EXPLOSION, at.clone().add(0, 0.3, 0), 3, r * 0.3, 0.1, r * 0.3, 0);
         at.getWorld().spawnParticle(Particle.CLOUD, at.clone().add(0, 0.2, 0), 60, r * 0.45, 0.1, r * 0.45, 0.05);

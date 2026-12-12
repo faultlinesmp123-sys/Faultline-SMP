@@ -25,7 +25,7 @@ final class Sites {
     static volatile boolean ready;
 
     /** Quarter turns clockwise (seen from above) a build is set down with. The tree house faces right (owner, after testing). */
-    static final Map<String, Integer> TURNS = Map.of("jungle/tree_house", 1);
+    static final Map<String, Integer> TURNS = Map.of("jungle/tree_house", 2, "mountain/angel_statue", 2);
     /** Layers above this are left out (Pirate City's 55-block mast, so the whole city fits under the water). */
     static final Map<String, Integer> CROP = Map.of("ocean/pirate_city", 211);
     /** Under the sea but DRY inside (owner: "dont get the inside of the structures filled with water, just make it abandoned"):
@@ -38,6 +38,17 @@ final class Sites {
         return sc.room(lx, ly, lz);
     }
 
+    /** Owner: "Remove the biome": the tree house came with its own 40-tall cliff of jungle ground. Its natural blocks are
+     *  STRIPPED (never placed: underground the real ground stays, above it the tree stands free), also its little jungle trees,
+     *  bamboo and plants below the canopy. */
+    static final Set<String> STRIP_GROUND = Set.of("jungle/tree_house");
+    static final Set<String> NATURAL = Set.of("stone", "dirt", "grass_block", "podzol", "coarse_dirt", "rooted_dirt", "coal_ore", "iron_ore",
+            "copper_ore", "dripstone_block", "pointed_dripstone", "moss_block", "moss_carpet", "mud", "gravel", "andesite", "granite", "diorite",
+            "clay", "tuff", "sand", "bamboo", "short_grass", "tall_grass", "fern", "large_fern", "dead_bush", "sweet_berry_bush", "azalea",
+            "flowering_azalea", "big_dripleaf", "big_dripleaf_stem", "small_dripleaf", "cave_vines", "cave_vines_plant", "glow_lichen",
+            "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "oxeye_daisy", "cornflower", "lily_of_the_valley", "water", "seagrass");
+    static BlockData STRIPPED;
+
     static void load(Logger log) {
         long t0 = System.currentTimeMillis();
         for (Layout.Site s : Layout.SITES) {
@@ -47,8 +58,16 @@ final class Sites {
                 Schematic sc = Schematic.read(s.file(), in, TURNS.getOrDefault(s.file(), 0));
                 sc.palette = new BlockData[sc.paletteNames.length];
                 for (int i = 0; i < sc.palette.length; i++) sc.palette[i] = bd(sc.paletteNames[i].replace("_concrete_powder", "_concrete"));   // round 7: ruined builds dropped their powder
+                if (STRIP_GROUND.contains(s.file())) {
+                    if (STRIPPED == null) STRIPPED = bd("minecraft:structure_void");
+                    for (int i = 0; i < sc.palette.length; i++) {
+                        String n = sc.paletteNames[i].replace("minecraft:", "").replaceAll("\\[.*", "");
+                        if (NATURAL.contains(n)) sc.palette[i] = STRIPPED;
+                    }
+                }
                 sc.findPlugs();
-                if (DRY.contains(s.file())) sc.solidRange(CROP.getOrDefault(s.file(), Integer.MAX_VALUE));
+                // DRY builds: their rooms; FLAT builds: the air under their floor (cellars, tunnels) is cleared of real ground
+                if (DRY.contains(s.file()) || s.shape() == Layout.Shape.FLAT) sc.solidRange(CROP.getOrDefault(s.file(), Integer.MAX_VALUE));
                 LOADED.put(s.file(), sc);
                 if (s.ruin()) ENTRANCES.put(s.file(), entrance(sc));
             } catch (Throwable e) {
@@ -189,6 +208,35 @@ final class Sites {
      * eased back to Terraform's round it (smooth, no cliff walls), in this chunk's columns. The ease is wider the bigger the
      * height difference, and it runs into water too (a build on a cliff over a lake gets a slope down into it, not a wall).
      */
+    static boolean natural(Material m) {
+        String n = m.name();
+        return m == Material.STONE || m == Material.GRANITE || m == Material.DIORITE || m == Material.ANDESITE || m == Material.TUFF
+                || m == Material.DEEPSLATE || m == Material.CALCITE || m == Material.DIRT || m == Material.GRASS_BLOCK || m == Material.COARSE_DIRT
+                || m == Material.PODZOL || m == Material.ROOTED_DIRT || m == Material.GRAVEL || m == Material.SNOW_BLOCK || m == Material.PACKED_ICE
+                || m == Material.ICE || m == Material.BLUE_ICE || m == Material.MOSS_BLOCK || m == Material.MUD || m == Material.CLAY || m == Material.SAND
+                || m == Material.SANDSTONE || m == Material.POWDER_SNOW || m == Material.DRIPSTONE_BLOCK || m == Material.COBBLESTONE
+                || m == Material.MOSSY_COBBLESTONE || m == Material.SMOOTH_BASALT || m == Material.MYCELIUM || n.endsWith("_ORE") || n.endsWith("TERRACOTTA");
+    }
+
+    /** Thin rock (up to 12 thick) with open air under it and ground further down: a ledge or a floating slab. It goes. */
+    static void unhang(Canvas cv, int x, int z, int floor) {
+        if (!cv.inXZ(x, z)) return;
+        int y = cv.top(x, z);
+        for (int k = 0; k < 6 && y > floor - 40; k++) {
+            int b = y;
+            while (b > cv.minY + 1 && cv.type(x, b - 1, z).isSolid()) b--;
+            int gap = 0;
+            while (b - 1 - gap > cv.minY + 1 && !cv.type(x, b - 1 - gap, z).isSolid() && cv.type(x, b - 1 - gap, z) != Material.WATER) gap++;
+            if (gap == 0 || b - 1 - gap <= cv.minY + 1 || !cv.type(x, b - 1 - gap, z).isSolid()) return;    // solid to the ground: done
+            if (y - b + 1 > 12) return;                                                                       // a real cliff
+            boolean all = true;
+            for (int yy = b; yy <= y; yy++) if (!natural(cv.type(x, yy, z)) && !cv.type(x, yy, z).isAir()) { all = false; break; }
+            if (!all) return;
+            for (int yy = b; yy <= y + 3; yy++) if (!cv.type(x, yy, z).isAir()) cv.set(x, yy, z, WorldGen.Blocks.AIR);   // (+ plants on it)
+            y = b - 1 - gap;
+        }
+    }
+
     static void level(Canvas cv, Layout.Site s, Schematic sc, int ox, int oy, int oz) {
         int floor = oy + sc.floorY;
         long seed = s.file().hashCode() * 31L + ox;
@@ -199,14 +247,25 @@ final class Sites {
         for (int x = Math.max(cv.bx, ox - LEVEL); x <= Math.min(cv.bx + 15, ox + sc.sx - 1 + LEVEL); x++)
             for (int z = Math.max(cv.bz, oz - LEVEL); z <= Math.min(cv.bz + 15, oz + sc.sz - 1 + LEVEL); z++) {
                 double d = dist[(x - ox + LEVEL) * D + (z - oz + LEVEL)];
+                // owner: "blocks floating due to the structures": thin overhangs and hanging slabs of rock round a build (cut
+                // under, or left on a cliff the build was set into) go, down to the solid ground under them
+                if (d > 0) unhang(cv, x, z, floor);
                 int top = cv.top(x, z);
                 double e = ease(floor - top);
                 if (d > e) continue;
+                // owner: "grass covers up the water": water standing over this column's ground (a stream the slope runs
+                // into) is filled up to the new ground, never left as holes under the grass
+                int wtop = top;
+                while (wtop < top + 12 && cv.type(x, wtop + 1, z) == Material.WATER) wtop++;
                 double f = d / e; f = f * f * (3 - 2 * f);
                 // a little noise on the slope so the edge isn't a perfect cone
                 double wob = (hash3(seed, x >> 2, 0, z >> 2, 0x5B1) & 7) / 7.0 - 0.5;
                 int want = (int) Math.round(floor + (top - floor) * f + wob * Math.min(2, d / 6));
-                if (want == top) continue;
+                if (want == top && wtop == top) continue;
+                if (wtop > top && want >= top && top >= Layout.SEA - 1) {
+                    for (int y = top + 1; y < want; y++) cv.set(x, y, z, y < want - 3 ? strata(seed, x, y, z) : dirt);
+                    for (int y = Math.max(want + 1, top + 1); y <= wtop; y++) cv.set(x, y, z, air);
+                } else if (want == top) continue;
                 if (want < top) for (int y = top; y > want; y--) cv.set(x, y, z, cv.type(x, y, z) == Material.WATER && y < Layout.SEA ? WorldGen.Blocks.WATER : air);
                 else for (int y = top + 1; y < want; y++) cv.set(x, y, z, y < want - 3 ? strata(seed, x, y, z) : dirt);
                 boolean wet = want < Layout.SEA && cv.type(x, want + 1, z) == Material.WATER;
@@ -299,7 +358,11 @@ final class Sites {
                     // owner: "the world generation colliding with the buildings": Terraform's hills, rocks and trees inside a
                     // standing build's span (a statue's wings, an arch) go; only cells the build leaves empty, above its floor
                     if (!fillAir && s.shape() == Layout.Shape.FLAT)
-                        for (int ly = Math.max(sc.colMin[c], sc.floorY + 1); ly <= sc.colMax[c]; ly++) if (sc.find(lx, ly, lz) < 0) cv.set(x, oy + ly, z, WorldGen.Blocks.AIR);
+                        for (int ly = Math.max(sc.colMin[c], sc.floorY + 1); ly <= sc.colMax[c]; ly++) { int i0 = sc.find(lx, ly, lz); if (i0 < 0 || sc.palette[i0] == STRIPPED) cv.set(x, oy + ly, z, WorldGen.Blocks.AIR); }
+                    // owner: "biome colliding with the structures underground": a build's cellars, tunnels and mines under its
+                    // floor (empty cells with build blocks above and below) are cleared of the real ground
+                    if (!fillAir && s.shape() == Layout.Shape.FLAT && sc.solLo != null)
+                        for (int ly = Math.max(0, sc.colMin[c]); ly <= sc.floorY; ly++) if (sc.find(lx, ly, lz) < 0 && sc.room(lx, ly, lz)) cv.set(x, oy + ly, z, WorldGen.Blocks.AIR);
                     for (int i = sc.colStart[c]; i < sc.colStart[c + 1]; i++) {
                         int ly = sc.ys[i], y = oy + ly;
                         BlockData b = finalBlock(t, s, sc, x, y, z, lx, ly, lz, sc.palette[sc.idx[i]]);
@@ -308,7 +371,8 @@ final class Sites {
                     // a foundation so nothing floats (castles / statues on the ground)
                     // AUDIT: only under the build's FOOT. It used to hang a 40-block stone column under every overhang too (a
                     // statue's arms and wings, the great ring, balconies, roof eaves).
-                    if (sc.colMin[c] <= sc.floorY + 2 && (s.shape() == Layout.Shape.FLAT || s.shape() == Layout.Shape.BASIN || s.shape() == Layout.Shape.CRATER || s.shape() == Layout.Shape.CANYON)) {
+                    if (sc.colMin[c] <= sc.floorY + 2 && (s.shape() == Layout.Shape.FLAT || s.shape() == Layout.Shape.BASIN || s.shape() == Layout.Shape.CRATER || s.shape() == Layout.Shape.CANYON
+                            || s.shape() == Layout.Shape.SEABED && s.faction().equals("ocean"))) {
                         int base = oy + sc.colMin[c] - 1;
                         for (int y = base; y > base - 60 && !cv.type(x, y, z).isSolid(); y--) cv.set(x, y, z, strata(s.file().hashCode() * 31L + ox, x, y, z));
                     }
@@ -332,33 +396,7 @@ final class Sites {
                         if (cv.type(x, wy, z).isAir() && cv.type(x, wy + 1, z).isSolid() && (hash3(t.seed, x, wy, z, 0x5EB) & 63) == 0) cv.set(x, wy, z, bd("minecraft:cobweb"));
                     }
                 }
-            // a dry build's glass: an open-water cell beside its inside (the sea would pour in there) gets a pane-less glass
-            // block. Also one column out round the build, so a chunk edge never leaves a hole.
-            if (dry) {
-                BlockData seal = bd("minecraft:light_gray_stained_glass");
-                int[][] four = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-                for (int x = Math.max(cv.bx, ox - 1); x <= Math.min(cv.bx + 15, ox + sc.sx); x++)
-                    for (int z = Math.max(cv.bz, oz - 1); z <= Math.min(cv.bz + 15, oz + sc.sz); z++) {
-                        int lx = x - ox, lz = z - oz;
-                        for (int[] o : four) {
-                            int nx = lx + o[0], nz = lz + o[1];
-                            if (nx < 0 || nz < 0 || nx >= sc.sx || nz >= sc.sz) continue;
-                            int nc = nx * sc.sz + nz;
-                            if (sc.solLo[nc] < 0) continue;
-                            for (int ly = sc.solLo[nc] + 1; ly < sc.solHi[nc]; ly++) {
-                                int y = oy + ly;
-                                if (y > Layout.SEA || !sc.room(nx, ly, nz) || sc.find(nx, ly, nz) >= 0 && sc.palette[sc.idx[sc.find(nx, ly, nz)]].getMaterial().isSolid() || interior(sc, lx, ly, lz)) continue;
-                                int i = sc.find(lx, ly, lz);
-                                BlockData here = i >= 0 ? sc.palette[sc.idx[i]] : null;
-                                if (here != null && here.getMaterial().isSolid() && !(here instanceof org.bukkit.block.data.Waterlogged)) continue;
-                                if (sc.find(nx, ly, nz) >= 0 && sc.palette[sc.idx[sc.find(nx, ly, nz)]].getMaterial().isSolid()) continue;   // the neighbour is wall: nothing to keep out
-                                // a stair / slab / fence there stays, just not waterlogged (flowing water can't get into it);
-                                // anything else (open water, a torch, a flower) becomes glass
-                                cv.set(x, y, z, here != null && here.getMaterial().isSolid() ? dryOf(here) : seal);
-                            }
-                        }
-                    }
-            }
+            // (owner: no glass round the dry builds: their insides are air, the sea stands still at the openings)
             // the entrance (under the sea it stays water)
             if (!dry) for (long k : door) {
                 int lx = (int) (k >> 40), ly = (int) ((k >> 20) & 0xFFFFF), lz = (int) (k & 0xFFFFF);
@@ -447,6 +485,11 @@ final class Sites {
      */
     static BlockData finalBlock(Terrain t, Layout.Site s, Schematic sc, int x, int y, int z, int lx, int ly, int lz, BlockData raw) {
         BlockData b = raw;
+        if (raw == STRIPPED && STRIPPED != null) return null;
+        if (STRIP_GROUND.contains(s.file()) && ly < 45) {                  // the cliff's own little jungle trees and vines
+            Material m0 = raw.getMaterial();
+            if (m0 == Material.JUNGLE_LOG || m0 == Material.JUNGLE_LEAVES || m0 == Material.JUNGLE_WOOD || m0 == Material.VINE) return null;
+        }
         Integer crop = CROP.get(s.file());
         if (crop != null && ly > crop) return null;
         Material rm = raw.getMaterial();

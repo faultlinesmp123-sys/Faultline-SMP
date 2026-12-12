@@ -411,13 +411,13 @@ final class Structures {
     record Isle(int x, int z, int top, int r, long h) {}   // also used by SkyCity
 
     /** The designated islands (under the sky faction's builds): castle, ballroom, the ship's mooring. Then the random ones. */
-    static final int[][] SKY_FIXED = {{2320, -1110, 380, 60}, {1940, -1160, 423, 38}, {2240, -850, 400, 24}, {2100, -1000, 298, 118}};   // [3] = the statue's island;
+    static final int[][] SKY_FIXED = {{2320, -1110, 420, 60}, {1940, -1160, 448, 38}, {2240, -850, 430, 24}, {2100, -1000, 298, 118}};   // owner: "the sky islands higher" (+25..40; the statue's can't: it reaches 511)   // [3] = the statue's island;
     /** The core's island (drawn by core()). */
-    static final int[] SKY_CORE = {2010, -830, 439, 20};
+    static final int[] SKY_CORE = {2010, -830, 465, 20};
     /** The bridges: a ring round the statue, island to island. Each {from isle, to isle} by index (3 = the core's). */
     static final int[][] SKY_BRIDGES = {{1, 0}, {0, 2}, {2, 4}, {4, 1}};
-    /** The ladder pillar from the sea up to the castle island. */
-    static final int LADDER_X = 2320 + 81, LADDER_Z = -1110;
+    /** Owner: "Remove this and put a waterfall flowing down": the ladder pillar is gone; a waterfall pours off the castle island's east rim. */
+    static final int LADDER_X = 2320 + 81, LADDER_Z = -1110, FALL_X = 2320 + 62, FALL_Z = -1110;
 
     static int[] skyIsle(int i) { return i == 4 ? SKY_CORE : SKY_FIXED[i]; }
 
@@ -444,13 +444,13 @@ final class Structures {
                 for (Layout.Site s : Layout.SITES) if (s.faction().equals("sky") && Math.abs(x - s.x()) < 120 + r && Math.abs(z - s.z()) < 125 + r
                         && (s.file().equals("sky/greek_statue") || Layout.dist(x, z, s.x(), s.z()) < 50 + r)) clash = true;
                 if (Layout.dist(x, z, SKY_CORE[0], SKY_CORE[1]) < 34 + r) clash = true;
-                if (Layout.dist(x, z, LADDER_X, LADDER_Z) < 12 + r) clash = true;
+                if (Layout.dist(x, z, FALL_X, FALL_Z) < 24 + r) clash = true;              // the waterfall
                 if (Layout.dist(x, z, 2300, -1230) < 30 + r || Layout.dist(x, z, 1880, -900) < 30 + r) clash = true;   // SkyCity's airships
                 for (int[] br : SKY_BRIDGES) { int[] a = skyIsle(br[0]), b = skyIsle(br[1]); if (Layout.segDist(x, z, a[0], a[1], b[0], b[1], null) < r + 10) clash = true; }
                 int[] m = SKY_FIXED[2];
                 if (Layout.segDist(x, z, m[0], m[1], 2150, -790, null) < r + 10) clash = true;      // the ship's gangway
                 if (clash) continue;
-                out.add(new Isle(x, z, 350 + (int) ((h >>> 32) % 110), r, h));   // round 7: y 350-459 (the world is 640 tall)
+                out.add(new Isle(x, z, 390 + (int) ((h >>> 32) % 90), r, h));    // y 390-479 (owner: higher; buildings on them stay under 511)
             }
         return out;
     }
@@ -481,9 +481,60 @@ final class Structures {
             int[] m = SKY_FIXED[2];
             bridge(cv, t, m[0] - 14, m[1] + 4, m[2] + 2, box[3] + 1, s.z(), s.y() + sc.floorY + 1);
         }
-        ladderPillar(cv, t);
+        waterfall(cv, t);
         stairTower(cv, t);
         SkyCity.paint(cv, t);   // round 7: the abandoned steam city on every island, all joined by bridges
+    }
+
+    /** A spring in a mossy basin on the castle island, a channel to the east rim and a curtain of falling water down to a
+     *  plunge pool on the land (or into the sea), mossy rocks and spray plants round it. */
+    static void waterfall(Canvas cv, Terrain t) {
+        int[] isle = SKY_FIXED[0];
+        int cx = isle[0], cz = isle[1], top = isle[2];
+        if (!cv.touches(cx + 20, FALL_Z - 12, cx + 100, FALL_Z + 12)) return;
+        BlockData water = WorldGen.Blocks.WATER, fall = bd("minecraft:water[level=8]"), moss = bd("minecraft:mossy_cobblestone"),
+                mossB = bd("minecraft:moss_block"), stone = bd("minecraft:mossy_stone_bricks");
+        // the island's real east rim (skyIsland's wobble at angle 0) and its surface along the channel: top + 2(1 - d^2)
+        long ih = hash(t.seed, isle[0], isle[1], 0x5F0);
+        double rimR = isle[3] * (1 + 0.18 * Math.sin(ih & 7) + 0.08 * Math.sin(ih >>> 3 & 7));
+        int lipX = cx + (int) Math.floor(rimR) - 1;
+        java.util.function.IntUnaryOperator surf = x -> top + (int) Math.round(2 * (1 - Math.pow((x - cx) / rimR, 2)));
+        // the basin (round, 3 deep) with a mossy rim
+        int bxC = lipX - 18;
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            double d = Math.hypot(dx, dz);
+            if (d > 5.4) continue;
+            int x = bxC + dx, z = FALL_Z + dz, sy = surf.applyAsInt(x);
+            if (d > 4.2) { cv.set(x, sy, z, mossB); if (((x + z) & 3) == 0) cv.set(x, sy + 1, z, moss); continue; }
+            for (int y = sy - 2; y <= sy; y++) cv.set(x, y, z, water);
+            cv.set(x, sy - 3, z, stone);
+            for (int y = sy + 1; y <= sy + 3; y++) cv.set(x, y, z, WorldGen.Blocks.AIR);
+        }
+        // the channel to the rim, 2 wide
+        for (int x = bxC + 4; x <= lipX; x++) for (int dz = -1; dz <= 2; dz++) {
+            int sy = surf.applyAsInt(x), z = FALL_Z + dz;
+            cv.set(x, sy, z, water); cv.set(x, sy - 1, z, stone);
+            if (dz == -1 || dz == 2) cv.set(x, sy, z + (dz == -1 ? -1 : 1), ((x + dz) & 1) == 0 ? moss : stone);
+            for (int y = sy + 1; y <= sy + 3; y++) cv.set(x, y, z, WorldGen.Blocks.AIR);
+        }
+        int lip = surf.applyAsInt(lipX);
+        // the curtain: falling water from the lip down to the ground / the sea, 2 wide (plus a thin outer sheet)
+        int gx = lipX + 1;
+        int ground = Math.max(Layout.SEA, TerraHook.height(t.seed, gx, FALL_Z));
+        for (int dz = -1; dz <= 2; dz++) for (int y = lip; y > ground; y--) cv.set(gx, y, FALL_Z + dz, fall);
+        // the plunge pool
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 5; dz++) {
+            double d = Math.hypot(dx, dz - 0.5);
+            if (d > 5.2) continue;
+            int x = gx + dx, z = FALL_Z + dz;
+            if (!cv.inXZ(x, z)) continue;
+            int g = cv.top(x, z);
+            if (g < Layout.SEA) continue;                                       // it falls into the sea there
+            if (d > 3.8) { cv.set(x, g, z, mossB); if ((hash(t.seed, x, z, 0xFA1) & 3) == 0) cv.set(x, g + 1, z, moss); else cv.set(x, g + 1, z, bd("minecraft:fern")); continue; }
+            for (int y = g - 2; y <= ground; y++) cv.set(x, y, z, water);
+            for (int y = Math.max(g, ground) + 1; y <= ground + 4; y++) if (!(dx == 0 && dz >= -1 && dz <= 2)) cv.set(x, y, z, WorldGen.Blocks.AIR);
+            cv.set(x, g - 3, z, stone);
+        }
     }
 
     /** The way up from the sea: a stone pillar standing in the water beside the castle island, a ladder up its east face,

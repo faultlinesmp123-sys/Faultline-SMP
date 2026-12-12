@@ -27,7 +27,7 @@ final class OceanFaction {
     static final int R = 480, EASE = 120;               // the faction's area and where its floor eases back to Terraform's
     static final int SEABED = Layout.SEA - 64;          // the faction's sea floor (136)
     static final int PIT_X = -1450, PIT_Z = 2450, PIT_R = 330, PIT_E = 70, PIT_Y = -20;   // the Drowned Pit
-    static final int BASE_X = -1450, BASE_Z = 1970;     // the Ocean Base (Layout's site)
+    static final int BASE_X = -1450, BASE_Z = 1935;     // the Ocean Base (Layout's site)
 
     static boolean near(int x, int z, int pad) { return Math.hypot(x - Layout.OCEAN_X, z - Layout.OCEAN_Z) < R + pad; }
     static double pitD(double x, double z) { return Math.hypot(x - PIT_X, z - PIT_Z); }
@@ -102,37 +102,117 @@ final class OceanFaction {
                 {BASE_X, BASE_Z, BASE_X, PIT_Z},                                          // the base down into the pit to Pirate City
                 {BASE_X, PIT_Z, BASE_X, 2735},                                            // Pirate City to the death statue
                 {BASE_X, BASE_Z, shrine[0] + 30, shrine[1], shrine[0], shrine[1]},       // to the shrine
-                {BASE_X, BASE_Z, -1260, 2040, -1150, 2050}};                             // to the feet (hidden: only a short way)
+                {BASE_X, BASE_Z, -1260, 2040, -1150, 2050}};                             // to the feet
+    }
+
+    /**
+     * Owner: "make a better path than this" (it followed every terrace of the pit wall in little steps) and "kelp floating on
+     * the path". Now each path has its own smooth height (the floor along it, eased, never steeper than 0.6 a block): a
+     * causeway of prismarine with half-slab steps, railings, lamp posts, a raised spine; where it runs over the floor it sits
+     * on it, where the floor drops away (down the pit) it is a viaduct on piers with a beam under it, where the floor rises it
+     * cuts through. Nothing grows on it or hangs over it.
+     */
+    record Run(double x0, double z0, double ux, double uz, double len, double[] h) {}
+
+    private static final java.util.Map<Long, java.util.List<Run>> RUNS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static java.util.List<Run> runs(Terrain t) {
+        return RUNS.computeIfAbsent(t.seed, k -> {
+            java.util.List<Run> out = new java.util.ArrayList<>();
+            for (int[] line : PATHS()) for (int i = 0; i + 3 < line.length; i += 2) {
+                double x0 = line[i], z0 = line[i + 1], x1 = line[i + 2], z1 = line[i + 3], len = Math.hypot(x1 - x0, z1 - z0);
+                if (len < 2) continue;
+                double ux = (x1 - x0) / len, uz = (z1 - z0) / len;
+                int n = (int) Math.ceil(len) + 1;
+                double[] h = new double[n];
+                for (int s = 0; s < n; s++) {
+                    int x = (int) Math.round(x0 + ux * s), z = (int) Math.round(z0 + uz * s);
+                    h[s] = floorSmooth(t, x, z) + 1;
+                }
+                // ease (moving average), then no steeper than 0.6 a block either way
+                double[] e = new double[n];
+                for (int s = 0; s < n; s++) { double sum = 0; int c = 0; for (int d = -8; d <= 8; d++) if (s + d >= 0 && s + d < n) { sum += h[s + d]; c++; } e[s] = sum / c; }
+                for (int s = 1; s < n; s++) e[s] = Math.max(e[s - 1] - 0.8, Math.min(e[s - 1] + 0.8, e[s]));
+                for (int s = n - 2; s >= 0; s--) e[s] = Math.max(e[s + 1] - 0.8, Math.min(e[s + 1] + 0.8, e[s]));
+                out.add(new Run(x0, z0, ux, uz, len, e));
+            }
+            return out;
+        });
+    }
+
+    /** The floor without the pit's terraces (what a path follows). */
+    static int floorSmooth(Terrain t, int x, int z) {
+        double p = pitD(x, z);
+        if (p >= PIT_R + PIT_E) return floor(t, x, z, TerraHook.height(t.seed, x, z));
+        double f = Math.max(0, (p - PIT_R) / PIT_E);
+        f = f * f * (3 - 2 * f);
+        return (int) Math.round(PIT_Y + (SEABED - PIT_Y) * f);
+    }
+
+    /** True within d blocks of a path's middle line. */
+    static boolean nearPath(Terrain t, int x, int z, double d) {
+        for (Run r : runs(t)) {
+            double s = (x - r.x0) * r.ux + (z - r.z0) * r.uz;
+            if (s < -d || s > r.len + d) continue;
+            double off = Math.abs(-(x - r.x0) * r.uz + (z - r.z0) * r.ux);
+            if (off <= d) return true;
+        }
+        return false;
+    }
+
+    static boolean plant(Material m) {
+        return m == Material.KELP || m == Material.KELP_PLANT || m == Material.SEAGRASS || m == Material.TALL_SEAGRASS || m == Material.SEA_PICKLE
+                || m.name().endsWith("_CORAL") || m.name().endsWith("_CORAL_FAN") || m.name().endsWith("_CORAL_WALL_FAN");
     }
 
     static void paths(Canvas cv, Terrain t) {
-        BlockData bricks = bd("minecraft:prismarine_bricks"), dark = bd("minecraft:dark_prismarine"), lamp = bd("minecraft:sea_lantern"),
+        BlockData bricks = bd("minecraft:prismarine_bricks"), dark = bd("minecraft:dark_prismarine"), prism = bd("minecraft:prismarine"),
+                lamp = bd("minecraft:sea_lantern"), slab = bd("minecraft:prismarine_brick_slab[type=bottom,waterlogged=true]"),
+                darkSlab = bd("minecraft:dark_prismarine_slab[type=bottom,waterlogged=true]"),
                 wall = bd("minecraft:prismarine_wall[waterlogged=true]"), water = WorldGen.Blocks.WATER;
-        for (int[] line : PATHS()) for (int k = 0; k + 3 < line.length; k += 2) {
-            int x0 = line[k], z0 = line[k + 1], x1 = line[k + 2], z1 = line[k + 3];
-            if (!cv.touches(Math.min(x0, x1) - 6, Math.min(z0, z1) - 6, Math.max(x0, x1) + 6, Math.max(z0, z1) + 6)) continue;
-            double len = Math.hypot(x1 - x0, z1 - z0);
-            if (len < 1) continue;
-            double ux = (x1 - x0) / len, uz = (z1 - z0) / len, px = -uz, pz = ux;
-            for (double s = 0; s <= len; s += 0.5) {
-                double wob = Math.sin(s / 23.0 + x0) * 2.2;                                // a gentle wander
-                double cx = x0 + ux * s + px * wob, cz = z0 + uz * s + pz * wob;
-                for (int w = -2; w <= 2; w++) {
-                    int x = (int) Math.round(cx + px * w), z = (int) Math.round(cz + pz * w);
-                    if (!cv.inXZ(x, z) || Sites.near(x, z, 1) || Shrines.near(x, z, 0)) continue;
-                    int g = floor(t, x, z, TerraHook.height(t.seed, x, z));
-                    boolean edge = Math.abs(w) == 2;
-                    cv.set(x, g, z, edge ? dark : ((int) s) % 6 == 0 && w == 0 ? lamp : bricks);
-                    for (int y = g + 1; y <= g + 3; y++) cv.set(x, y, z, water);       // kelp / seagrass off the path
+        for (Run r : runs(t)) {
+            double px = -r.uz, pz = r.ux;
+            double x1 = r.x0 + r.ux * r.len, z1 = r.z0 + r.uz * r.len;
+            if (!cv.touches((int) Math.min(r.x0, x1) - 8, (int) Math.min(r.z0, z1) - 8, (int) Math.max(r.x0, x1) + 8, (int) Math.max(r.z0, z1) + 8)) continue;
+            for (int x = cv.bx; x < cv.bx + 16; x++) for (int z = cv.bz; z < cv.bz + 16; z++) {
+                double s = (x - r.x0) * r.ux + (z - r.z0) * r.uz;
+                if (s < 0 || s > r.len) continue;
+                double w = -(x - r.x0) * r.uz + (z - r.z0) * r.ux;
+                double aw = Math.abs(w);
+                if (aw > 3.5 || Sites.near(x, z, 1) || Shrines.near(x, z, 0)) continue;
+                int si = (int) Math.round(s);
+                double hh = r.h[Math.min(si, r.h.length - 1)];
+                int y = (int) Math.floor(hh);
+                boolean half = hh - y >= 0.5;
+                int ground = cv.top(x, z);
+                // over it: open water (cut through a rise, and no kelp / coral / seagrass hanging over the path)
+                for (int yy = y + 1; yy <= Math.min(Layout.SEA, y + 6); yy++) cv.set(x, yy, z, water);
+                for (int yy = y + 7; yy <= Layout.SEA && plant(cv.type(x, yy, z)); yy++) cv.set(x, yy, z, water);
+                boolean edge = aw > 2.5;
+                long q = hash(t.seed, x, z, 0x0D2);
+                BlockData top = edge ? dark : Math.abs(w) < 0.5 && si % 8 == 0 ? lamp : aw < 1.5 ? ((q & 7) == 0 ? prism : bricks) : bricks;
+                cv.set(x, y, z, top);
+                if (half && !(top == lamp)) cv.set(x, y + 1, z, edge ? darkSlab : slab);
+                else if (edge) cv.set(x, y + 1, z, wall);                                   // the railing
+                if (edge && half) cv.set(x, y + 2, z, wall);
+                // under it: on the floor = filled; over a drop = a viaduct (a beam, and a pier every 14 blocks)
+                int gap = y - 1 - ground;
+                if (gap <= 4) for (int yy = y - 1; yy > ground; yy--) cv.set(x, yy, z, yy == y - 1 ? dark : prism);
+                else {
+                    cv.set(x, y - 1, z, dark);
+                    if (aw <= 2.5 && si % 14 < 3) for (int yy = y - 2; yy > ground - 1; yy--) cv.set(x, yy, z, (yy & 3) == 0 ? dark : bricks);
+                    else if (aw <= 2.5 && si % 14 == 3 || aw <= 2.5 && si % 14 == 13) cv.set(x, y - 2, z, bd("minecraft:prismarine_brick_slab[type=top,waterlogged=true]"));
                 }
-                // lamp posts both sides every 12 blocks
-                if (((int) (s * 2)) % 24 == 0) for (int side = -1; side <= 1; side += 2) {
-                    int x = (int) Math.round(cx + px * 4 * side), z = (int) Math.round(cz + pz * 4 * side);
-                    if (!cv.inXZ(x, z) || Sites.near(x, z, 1)) continue;
-                    int g = floor(t, x, z, TerraHook.height(t.seed, x, z));
-                    for (int y = g + 1; y <= g + 3; y++) cv.set(x, y, z, wall);
-                    cv.set(x, g + 4, z, lamp);
-                }
+            }
+            // lamp posts on both rails every 12 blocks
+            for (int si = 6; si < r.len; si += 12) for (int side = -1; side <= 1; side += 2) {
+                int x = (int) Math.round(r.x0 + r.ux * si + px * 3 * side), z = (int) Math.round(r.z0 + r.uz * si + pz * 3 * side);
+                if (!cv.inXZ(x, z) || Sites.near(x, z, 1) || Shrines.near(x, z, 0)) continue;
+                double hh = r.h[Math.min(si, r.h.length - 1)];
+                int y = (int) Math.floor(hh) + 1;
+                for (int yy = y; yy <= y + 3; yy++) cv.set(x, yy, z, wall);
+                cv.set(x, y + 4, z, lamp);
+                cv.set(x, y + 5, z, bd("minecraft:prismarine_brick_slab[type=bottom,waterlogged=true]"));
             }
         }
     }
@@ -143,7 +223,7 @@ final class OceanFaction {
         String[] corals = {"tube", "brain", "bubble", "fire", "horn"};
         for (int x = cv.bx; x < cv.bx + 16; x++) for (int z = cv.bz; z < cv.bz + 16; z++) {
             if (!inFaction(x, z)) continue;
-            if (Sites.near(x, z, 4) || Shrines.near(x, z, 10)) continue;              // the builds, the shrine
+            if (Sites.near(x, z, 4) || Shrines.near(x, z, 10) || nearPath(t, x, z, 6)) continue;   // the builds, the shrine, the paths
             int y = cv.top(x, z);
             if (y >= Layout.SEA - 3 || cv.type(x, y + 1, z) != Material.WATER) continue;
             long h = hash(t.seed, x, z, 0x0C7);
@@ -179,7 +259,7 @@ final class OceanFaction {
                 long h = hash(t.seed, ci, cj, 0x0CB);
                 if ((h & 3) == 0) continue;
                 int x = ci * cell + (int) ((h >>> 4) % cell), z = cj * cell + (int) ((h >>> 12) % cell);
-                if (!inFaction(x, z) || Sites.near(x, z, 12) || Shrines.near(x, z, 16)) continue;
+                if (!inFaction(x, z) || Sites.near(x, z, 12) || Shrines.near(x, z, 16) || nearPath(t, x, z, 12)) continue;
                 int g = floor(t, x, z, SEABED);
                 int kind = (int) ((h >>> 20) % 5);
                 if (kind == 4 || pitD(x, z) < PIT_R) lampPillar(cv, x, g, z, h, pitD(x, z) < PIT_R ? 14 : 5);   // lights everywhere, tall ones in the pit
@@ -223,13 +303,60 @@ final class OceanFaction {
         for (int dx = 0; dx <= 7; dx++) cv.set(x + dx, g + 1, z + 3, slab);
     }
 
+    /**
+     * Owner: "Detail the anchor" (it was a stone post with loose bars round it). A great iron anchor half sunk in the sand:
+     * curved arms with flukes, a shank with rust and barnacles, a stock across the top, a ring, and its chain lying out
+     * over the floor; coral and sea pickles growing on it.
+     */
     static void anchor(Canvas cv, int x, int g, int z, long h) {
-        BlockData iron = bd("minecraft:iron_block"), chain = bd("minecraft:iron_chain[axis=y,waterlogged=true]"), bars = bd("minecraft:iron_bars[waterlogged=true]");
-        if (chain.getMaterial() == Material.STONE) chain = bd("minecraft:chain[axis=y,waterlogged=true]");
-        for (int y = g + 1; y <= g + 7; y++) cv.set(x, y, z, iron);
-        for (int d = -3; d <= 3; d++) cv.set(x + d, g + 1, z, iron);
-        cv.set(x - 3, g + 2, z, iron); cv.set(x + 3, g + 2, z, iron);
-        for (int d = -2; d <= 2; d++) cv.set(x + d, g + 6, z, bars);
-        for (int y = g + 8; y < Math.min(Layout.SEA - 4, g + 22); y++) cv.set(x, y, z, chain);
+        boolean alongX = (h >>> 33 & 1) == 0;
+        BlockData iron = bd("minecraft:iron_block"), rust = bd("minecraft:oxidized_cut_copper"), rust2 = bd("minecraft:weathered_cut_copper"),
+                dark = bd("minecraft:polished_deepslate"), water = WorldGen.Blocks.WATER;
+        String chainName = bd("minecraft:iron_chain[axis=x]").getMaterial() == Material.STONE ? "minecraft:chain" : "minecraft:iron_chain";
+        int sink = 1;                                                // the crown is buried a block
+        java.util.function.IntBinaryOperator ax = (a, b) -> 0;
+        // place(a along the arms, dy, b across): the arms lie in one plane (along x or z)
+        java.util.function.BiConsumer<int[], BlockData> put = (c, b) -> cv.set(x + (alongX ? c[0] : c[2]), g + c[1], z + (alongX ? c[2] : c[0]), b);
+        java.util.function.IntFunction<BlockData> metal = i -> {
+            long q = (h >>> (i % 40)) ^ (i * 0x9E37L);
+            return (q & 7) == 0 ? rust : (q & 7) == 1 ? rust2 : iron;
+        };
+        // the crown and arms: a U, rising at the ends
+        int[][] arm = {{0, 1 - sink}, {1, 1 - sink}, {2, 1 - sink}, {3, 2 - sink}, {4, 3 - sink}, {4, 4 - sink}, {5, 5 - sink}};
+        int i = 0;
+        for (int[] a2 : arm) for (int sd = -1; sd <= 1; sd += 2) put.accept(new int[]{a2[0] * sd, a2[1], 0}, metal.apply(i++));
+        // flukes: broad plates at the arm tips, pointing out and up
+        for (int sd = -1; sd <= 1; sd += 2) {
+            put.accept(new int[]{4 * sd, 2 - sink + 3, 1}, dark); put.accept(new int[]{4 * sd, 2 - sink + 3, -1}, dark);
+            put.accept(new int[]{5 * sd, 2 - sink + 3, 0}, dark);
+            String out = alongX ? (sd > 0 ? "east" : "west") : (sd > 0 ? "south" : "north");
+            put.accept(new int[]{6 * sd, 5 - sink, 0}, bd("minecraft:polished_deepslate_stairs[facing=" + out + ",half=top,waterlogged=true]"));
+        }
+        // the shank
+        int ht = 11;
+        for (int dy = 1 - sink; dy <= ht; dy++) put.accept(new int[]{0, dy, 0}, metal.apply(100 + dy));
+        put.accept(new int[]{0, 1, 1}, dark); put.accept(new int[]{0, 1, -1}, dark);        // a collar where the arms meet
+        // the stock: a bar across the top, at right angles to the arms, with round ends
+        for (int d = -3; d <= 3; d++) put.accept(new int[]{0, ht - 1, d}, d == 0 ? metal.apply(7) : dark);
+        put.accept(new int[]{0, ht - 1, 4}, bd("minecraft:polished_deepslate_wall[waterlogged=true]"));
+        put.accept(new int[]{0, ht - 1, -4}, bd("minecraft:polished_deepslate_wall[waterlogged=true]"));
+        // the ring on top (hollow middle)
+        for (int[] c : new int[][]{{-1, ht + 1}, {1, ht + 1}, {-1, ht + 2}, {1, ht + 2}, {0, ht + 3}}) put.accept(new int[]{c[0], c[1], 0}, iron);
+        put.accept(new int[]{0, ht + 1, 0}, water); put.accept(new int[]{0, ht + 2, 0}, water);
+        // the chain: from the ring down the far side and out along the floor
+        int cd = (h >>> 34 & 1) == 0 ? 1 : -1;
+        for (int dy = ht; dy >= 1; dy--) put.accept(new int[]{0, dy, cd}, bd(chainName + "[axis=y,waterlogged=true]"));
+        int len = 9 + (int) (h >>> 36 & 7);
+        for (int k = 1; k <= len; k++) {
+            int wx = x + (alongX ? 0 : cd * k), wz = z + (alongX ? cd * k : 0);
+            int gy = cv.inXZ(wx, wz) ? cv.top(wx, wz) : g;
+            cv.set(wx, gy + 1, wz, bd(chainName + "[axis=" + (alongX ? "z" : "x") + ",waterlogged=true]"));
+        }
+        // growth: coral, pickles, barnacles
+        String[] corals = {"tube", "brain", "bubble", "fire", "horn"};
+        put.accept(new int[]{5, 6 - sink, 0}, bd("minecraft:" + corals[(int) (h >>> 40 & 3)] + "_coral_fan"));
+        put.accept(new int[]{-5, 6 - sink, 0}, bd("minecraft:sea_pickle[pickles=3,waterlogged=true]"));
+        put.accept(new int[]{0, ht + 4, 0}, bd("minecraft:" + corals[(int) (h >>> 44 & 3)] + "_coral"));
+        put.accept(new int[]{2, 2 - sink, 0}, bd("minecraft:sea_pickle[pickles=2,waterlogged=true]"));
     }
 }

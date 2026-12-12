@@ -267,7 +267,7 @@ entries:
      does: "An outlaw ability: Strength II, Swiftness II, Resistance I and Fire Resistance, forever."}
   - {chapter: weapons, id: ability_all, name: "Ability: Sovereign", icon: shrieking_phantom, detect: "faultlineitems:ability_all",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
-     does: "The last outlaw ability: every one of the others at once (each a little weaker): Bedrock Combat, the old Leaping jump, Engineer, Swiftwind, Warlord and a lighter Juggernaut (1.25x your size, take 1.2x less damage, Strength II)."}
+     does: "The last outlaw ability: every one of the others at once (each a little weaker): Bedrock Combat, the old Leaping jump, Engineer, Swiftwind, Warlord and a lighter Juggernaut (1.21x your size, take 1.17x less damage, Strength II)."}
   - {chapter: weapons, id: outlaw_turret, name: "Turret", icon: ship_cannon, detect: "faultlineitems:outlaw_turret",
      how: "Only an Engineer can see and craft it: a bow over 2 iron ingots and a dispenser, on 3 cobblestone.",
      does: "Place it like a block. Every second it turns and fires an arrow at the nearest monster or enemy player within 16 blocks it can see (never its owner, their faction, allies or guests). 3 hits from another player break it; its owner breaks it to pick it back up. Up to 4 each."}

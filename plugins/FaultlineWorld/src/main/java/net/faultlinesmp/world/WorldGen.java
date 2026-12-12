@@ -242,9 +242,15 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
      * (pyramids' carved rooms under the desert's sand, a ruin's hole under a build's gravel). The last thing a chunk does:
      * they become their solid cousins.
      */
-    static final java.util.Set<Material> FALLS = java.util.EnumSet.noneOf(Material.class);
-    static {
-        for (Material m : Material.values()) if (!m.isLegacy() && m.isBlock() && (m.hasGravity() || m.name().endsWith("ANVIL"))) FALLS.add(m);
+    private static volatile java.util.Set<Material> FALLS;
+    static java.util.Set<Material> falls() {
+        java.util.Set<Material> f = FALLS;
+        if (f == null) {
+            f = java.util.EnumSet.noneOf(Material.class);
+            for (Material m : Material.values()) if (!m.isLegacy() && (m.name().endsWith("ANVIL") || m.isBlock() && m.hasGravity())) f.add(m);
+            FALLS = f;
+        }
+        return f;
     }
 
     /** LAG FIX: only the heights the painters wrote (Touched), a block under them and a few over them. */
@@ -258,7 +264,7 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
             Material below = data.getType(lx, y0, lz);
             for (int y = y0 + 1; y <= y1; y++) {
                 Material m = data.getType(lx, y, lz);
-                if (FALLS.contains(m) && (below.isAir() || below == Material.WATER || below == Material.LAVA)) {
+                if (falls().contains(m) && (below.isAir() || below == Material.WATER || below == Material.LAVA)) {
                     String n = m.name();
                     String to = n.equals("SAND") || n.equals("SUSPICIOUS_SAND") ? "minecraft:sandstone" : n.equals("RED_SAND") ? "minecraft:red_sandstone"
                             : n.endsWith("CONCRETE_POWDER") ? "minecraft:" + n.toLowerCase().replace("_powder", "") : n.endsWith("ANVIL") ? "minecraft:barrel"

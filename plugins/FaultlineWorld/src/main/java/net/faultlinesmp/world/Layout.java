@@ -87,15 +87,15 @@ final class Layout {
             // together with paths, lit up): the base on the sea floor (~y 136), Pirate City and the death statue at the
             // bottom of THE DROWNED PIT (OceanFaction.PIT, floor y PIT_Y) since they're 211 / 124 tall, a pair of pink feet
             // hidden on the floor. SEABED y here = the offset from the faction's floor (OceanFaction.SEABED, 136).
-            new Site("ocean", "ocean/ocean_base", -1450, -3, 1970, 0, Shape.SEABED, true),
-            new Site("ocean", "ocean/pirate_city", -1450, -156, 2450, 0, Shape.SEABED, true),
+            new Site("ocean", "ocean/ocean_base", -1450, -3, 1935, 0, Shape.SEABED, false),
+            new Site("ocean", "ocean/pirate_city", -1450, -156, 2450, 0, Shape.SEABED, false),
             new Site("ocean", "ocean/death_statue", -1450, -156, 2735, 0, Shape.SEABED, false),
             new Site("ocean", "ocean/kirby_feet", -1150, -6, 2050, 0, Shape.SEABED, false),
             // SKY (over the open Great Sea: the statue stands in the water, the islands ring it high above)
             new Site("sky", "sky/greek_statue", 2100, 280, -1000, 0, Shape.SKY, false),     // on its own floating island (top y 300; its model starts 20 layers up)
-            new Site("sky", "sky/factory_castle", 2320, 383, -1110, 0, Shape.SKY, true),
-            new Site("sky", "sky/ship", 2150, 398, -790, 0, Shape.SKY, true),
-            new Site("sky", "sky/yellow_ballroom", 1940, 426, -1160, 0, Shape.SKY, true));
+            new Site("sky", "sky/factory_castle", 2320, 423, -1110, 0, Shape.SKY, true),
+            new Site("sky", "sky/ship", 2150, 428, -790, 0, Shape.SKY, true),
+            new Site("sky", "sky/yellow_ballroom", 1940, 451, -1160, 0, Shape.SKY, true));
 
     /** Each faction's admin-block hall (bedrock + command/structure/jigsaw blocks, lit by light blocks). */
     /** A faction road: a straight path between two of its places (x0, z0) -> (x1, z1). */

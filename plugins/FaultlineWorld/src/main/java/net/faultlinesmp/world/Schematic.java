@@ -44,7 +44,7 @@ final class Schematic {
     short[] solLo, solHi, solYs;
     int[] solStart;
     /** A dry room is at most this tall: a gap between a floor and a ceiling higher than this is open water, not a room. */
-    static final int ROOM = 14;
+    static final int ROOM = 24;
 
     void solidRange(int crop) {
         int cols = sx * sz;

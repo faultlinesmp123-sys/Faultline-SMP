@@ -5171,6 +5171,33 @@ Notes:
   stairs, lanterns, windows, chiseled bands, a mossy plinth skirt, vines, a door with steps on the west into the first landing, a
   top room with 4 arches, corbels and a deepslate-tile roof. The floor is raised 0-2 so a landing meets the top; the top floor is
   open over the last flight + landing (head room). `tools/world_preview/StairCheck.java` walks it from the door to the top.
+- **Owner's second test batch (World; same 2.0.0)**: OCEAN: no glass round the dry builds any more (their insides are air,
+  the sea stands still at the openings; `Schematic.ROOM` 24), ocean builds aren't ruined (`ruin` false: no holes, no cobwebs), the
+  Ocean Base moved north to z 1935 (it hung over the pit wall) and has a foundation down to the floor (Sites: SEABED ocean builds
+  get the FLAT foundation), the PATHS are graded runs (`OceanFaction.runs`: one smooth height per path from `floorSmooth`, eased,
+  max 0.8 a block) drawn as a prismarine causeway with half-slab steps, railings, lamp posts, a viaduct on piers down the pit
+  wall; nothing grows on or hangs over them (`nearPath` keeps the dressing off, `plant` clears kelp up the column). The ANCHOR is a
+  real anchor (`anchor`: half-sunk crown, curved arms with flukes, rusty shank, stock, ring, chain out over the floor, coral). SKY:
+  the ladder pillar is gone; `Structures.waterfall` = a spring basin on the castle island, a 4-wide channel to its east rim (the
+  rim found with skyIsland's own wobble) and a curtain of falling water (`water[level=8]`) to a plunge pool on the land below.
+  Islands higher: castle 420, ballroom 448, mooring 430, core 465, random isles 390-479, airships 482/490 (the statue's island
+  stays: the statue reaches 511). JUNGLE SHRINE: the serpent heads stand on corner buttresses (down into the moat for tier 0), the
+  sanctum sits on the top tier (was a block over it). TREE HOUSE: its own 40-tall cliff is STRIPPED (`Sites.STRIP_GROUND`,
+  `NATURAL`: those palette entries = `Sites.STRIPPED` structure_void, never placed; above its floor the real ground there is
+  cleared, below it stays) plus its little jungle trees / vines under layer 45; turned so its door faces west (TURNS 2). The angel
+  statue is turned half round (TURNS 2) to face the castle. FLAT builds clear their CELLARS: empty cells under the floor with build
+  blocks above and below (`Schematic.room`, solidRange now made for FLAT builds) are air. `Sites.unhang` removes thin overhangs /
+  floating slabs (<= 12 thick, natural blocks, air under, ground further down) round FLAT builds, and `level` fills streams
+  standing over a column instead of leaving water holes under the grass. ROADS: `FactionRoads` (first chunk load, from
+  JungleDetail.paint) joins every land faction's places: jungle (shrine, tree house door, Himeji, ghost statue), mountain (shrine,
+  castle, angel statue, the giant tower out at sea), ice (shrine, cathedral, sightless angel), sky (stair tower to the waterfall
+  pool). Each is GRADED from Terraform's ground (eased, max 0.5 a block, pinned to the builds' floors), on a bank or a viaduct where
+  the ground is lower, cut through rises, a bridge >= SEA+2 on piers to the bed over water, half slabs, posts + lanterns, trees over
+  it cleared; a per-faction `Look`. Mountain builds get alpine surroundings (`JungleDetail.surroundings(..., mountain)`).
+  `tools/world_preview/RoadsCheck.java` prints every road. Roads and surroundings only run on a real server (World blocks).
+- **Sovereign nerfed 15% (Items, Index; same 2.0.0)**: every Sovereign bonus x0.85 through `Abilities.BUFF` (older defaults read as the
+  new): speed x1.153, jump +46.75%, air crits x1.2125, its Juggernaut x1.2125 size and damage taken / 1.17, its mace slam share 0.5525
+  (`sovereign.slam-share`, was the Leaping key's 0.65). The Strength level stays.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

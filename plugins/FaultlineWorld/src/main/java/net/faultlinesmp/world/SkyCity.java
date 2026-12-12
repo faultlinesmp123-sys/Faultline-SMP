@@ -92,8 +92,8 @@ final class SkyCity {
         }
         int[] m = Structures.SKY_FIXED[2];
         mast(cv, t, m[0] + 6, m[1] - 6, m[2] + 2);
-        airship(cv, t, 2300, -1230, 470, 0x41A);
-        airship(cv, t, 1880, -900, 455, 0x41B);
+        airship(cv, t, 2300, -1230, 490, 0x41A);
+        airship(cv, t, 1880, -900, 482, 0x41B);
     }
 
     /** A building that fits the island: the bigger the island, the bigger the ruin. */

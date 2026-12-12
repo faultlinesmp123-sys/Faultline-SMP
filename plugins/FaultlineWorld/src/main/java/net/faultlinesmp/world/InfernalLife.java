@@ -60,7 +60,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
 
     InfernalLife(FaultlineWorld plugin) {
         this.plugin = plugin;
-        this.done = new NamespacedKey(plugin, "infernal"); this.lowDone = new NamespacedKey(plugin, "infernal_low");
+        this.done = new NamespacedKey(plugin, "infernal"); this.lowDone = new NamespacedKey(plugin, "infernal_low"); this.dried = new NamespacedKey(plugin, "infernal_dried");
         this.file = new File(plugin.getDataFolder(), "prison.yml");
         Infernal.load(plugin.getLogger());
         for (Ctl c : CTLS) controls.put(key(c.x, c.y, c.z), c);
@@ -68,7 +68,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
         World w = world();
         if (w != null) {
             border(w);
-            for (Chunk ch : w.getLoadedChunks()) consider(ch);
+            for (Chunk ch : w.getLoadedChunks()) { consider(ch); dryFalls(ch, false); }
         }
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 2L, 1L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::second, 40L, 20L);
@@ -95,7 +95,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
     // ------------------------------------------------------------------ painting
 
     @EventHandler
-    public void onChunk(ChunkLoadEvent e) { if (ours(e.getWorld())) consider(e.getChunk()); }
+    public void onChunk(ChunkLoadEvent e) { if (ours(e.getWorld())) { consider(e.getChunk()); dryFalls(e.getChunk(), false); } }
 
     @EventHandler
     public void onWorld(org.bukkit.event.world.WorldLoadEvent e) { if (e.getWorld().getEnvironment() == World.Environment.NETHER && e.getWorld().equals(world())) border(e.getWorld()); }
@@ -200,6 +200,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
 
     private void finish(Job j) {
         Chunk ch = j.ch; World w = ch.getWorld();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (w.isChunkLoaded(ch.getX(), ch.getZ())) dryFalls(ch, true); }, 2L);
         int bx = (ch.getX() << 4) - CX, bz = (ch.getZ() << 4) - CZ, minY = w.getMinHeight(), maxY = w.getMaxHeight();
         org.bukkit.block.Biome inf = biome("faultline:infernal", "minecraft:basalt_deltas");
         for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) {
@@ -323,8 +324,60 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
     @EventHandler(ignoreCancelled = true)
     public void onFlow(BlockFromToEvent e) {
         Block b = e.getBlock();
-        if (b.getType() == Material.LAVA && ours(b.getWorld()) && Infernal.castleBox(b.getX() - CX, b.getY(), b.getZ() - CZ)) e.setCancelled(true);
+        if (b.getType() == Material.LAVA && ours(b.getWorld()) && Infernal.castleBox(b.getX() - CX, b.getY(), b.getZ() - CZ)) { e.setCancelled(true); return; }
+        // no lava falls in the Infernal: lava above the lakes never runs down or off a ledge (it only sits where it is)
+        if (b.getType() == Material.LAVA && noFalls() && ours(b.getWorld()) && b.getY() > Infernal.LAVA + 1
+                && InfernalApi.inInfernal(b.getWorld(), b.getX(), b.getY(), b.getZ())) e.setCancelled(true);
     }
+    private boolean noFalls() { return plugin.getConfig().getBoolean("infernal.no-lava-falls", true); }
+
+    /** Takes out the lava falls already standing in a chunk (the Nether's own springs that the Infernal's cavern opened up, and
+     *  older paints' pouring pillar): flowing lava above the lakes goes, a source with air under it or beside it turns to rock.
+     *  Read from a snapshot off the main thread, put in on the main thread. */
+    void dryFalls(Chunk ch, boolean force) {
+        if (!noFalls()) return;
+        int cbx = (ch.getX() << 4) - CX, cbz = (ch.getZ() << 4) - CZ;
+        if (!Infernal.ready || Infernal.out(cbx + 8, cbz + 8) > Infernal.BLEND + 0.3) return;
+        if (!force && ch.getPersistentDataContainer().has(dried, PersistentDataType.BYTE)) return;
+        org.bukkit.ChunkSnapshot snap = ch.getChunkSnapshot(false, false, false);
+        World w = ch.getWorld(); int cx = ch.getX(), cz = ch.getZ();
+        int y0 = Infernal.LAVA + 2, y1 = Math.min(w.getMaxHeight() - 2, 250);
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            java.util.List<int[]> out = new ArrayList<>();
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                int wx = (cx << 4) + x, wz = (cz << 4) + z;
+                if (InfernalPrison.footprint(wx - CX, wz - CZ)) continue;
+                for (int y = y0; y <= y1; y++) {
+                    if (snap.getBlockType(x, y, z) != Material.LAVA) continue;
+                    if (Infernal.castleBox(wx - CX, y, wz - CZ)) continue;
+                    BlockData d = snap.getBlockData(x, y, z);
+                    int lvl = d instanceof org.bukkit.block.data.Levelled l ? l.getLevel() : 0;
+                    if (lvl != 0) { out.add(new int[]{wx, y, wz, 0}); continue; }
+                    boolean open = snap.getBlockType(x, y - 1, z).isAir();
+                    if (!open) for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        int nx = x + o[0], nz = z + o[1];
+                        if (nx < 0 || nx > 15 || nz < 0 || nz > 15) continue;
+                        Material m = snap.getBlockType(nx, y, nz);
+                        if (m.isAir() || m == Material.LAVA && snap.getBlockData(nx, y, nz) instanceof org.bukkit.block.data.Levelled l2 && l2.getLevel() != 0) { open = true; break; }
+                    }
+                    if (open) out.add(new int[]{wx, y, wz, 1});
+                }
+            }
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!w.isChunkLoaded(cx, cz)) return;
+                for (int[] a : out) {
+                    Block b = w.getBlockAt(a[0], a[1], a[2]);
+                    if (b.getType() != Material.LAVA) continue;
+                    b.setBlockData(a[3] == 0 ? Bukkit.createBlockData(Material.AIR) : Infernal.rock(a[0] - CX, a[1], a[2] - CZ), false);
+                }
+                w.getChunkAt(cx, cz).getPersistentDataContainer().set(dried, PersistentDataType.BYTE, (byte) 1);
+                if (!out.isEmpty()) driedCount += out.size();
+            });
+        });
+    }
+    private final NamespacedKey dried;
+    int driedCount;
+
     @EventHandler(ignoreCancelled = true)
     public void onLevel(FluidLevelChangeEvent e) {
         Block b = e.getBlock();
@@ -798,6 +851,20 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
                 if (shallow(w)) s.sendMessage(SHALLOW.replace("{y}", String.valueOf(w.getMinHeight())));
                 s.sendMessage(ChatColor.GOLD + "[Infernal] building " + wantedTotal + " chunks round " + CX + ", " + CZ + " in " + w.getName() + " (a few minutes; chunks already built are skipped).");
             }
+            case "nolava", "dry" -> {
+                int r = 160;
+                if (a.length > 2) try { r = Math.max(16, Math.min(512, Integer.parseInt(a[2]))); } catch (NumberFormatException ignored) { }
+                Location c = s instanceof Player p ? p.getLocation() : new Location(w, CX, Infernal.FLOOR, CZ);
+                if (!w.equals(c.getWorld())) c = new Location(w, CX, Infernal.FLOOR, CZ);
+                int n = 0, before = driedCount;
+                for (Chunk ch : w.getLoadedChunks()) {
+                    double dx = (ch.getX() << 4) + 8 - c.getX(), dz = (ch.getZ() << 4) + 8 - c.getZ();
+                    if (dx * dx + dz * dz <= (double) r * r) { dryFalls(ch, true); n++; }
+                }
+                int cnt = n, b0 = before;
+                s.sendMessage(ChatColor.GOLD + "[Infernal] taking the lava falls out of " + n + " loaded chunks within " + r + " blocks...");
+                Bukkit.getScheduler().runTaskLater(plugin, () -> s.sendMessage(ChatColor.GOLD + "[Infernal] done: " + (driedCount - b0) + " lava blocks removed in " + cnt + " chunks."), 60L);
+            }
             case "navy" -> { navySpawn(w, true); s.sendMessage(ChatColor.GOLD + "[Infernal] the navy's six ghasts are at their booms (" + (Infernal.HARBOR_X + CX) + ", " + (Infernal.HARBOR_Z + CZ) + ")."); }
             case "harbor" -> {
                 if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
@@ -811,7 +878,7 @@ final class InfernalLife implements Listener, CommandExecutor, TabCompleter {
                 s.sendMessage(ChatColor.GOLD + "[Infernal] this chunk is being painted again.");
             }
             default -> { if (shallow(w)) s.sendMessage(SHALLOW.replace("{y}", String.valueOf(w.getMinHeight()))); s.sendMessage(ChatColor.GOLD + "[Infernal] " + (Infernal.ready ? "ready" : "NOT loaded (see the console)") + " in " + w.getName() + " at " + CX + ", " + CZ + " (floor y " + Infernal.FLOOR + "). "
-                    + queue.size() + " chunks waiting to be painted. /fworld infernal <tp|statue|castle|harbor|prison|build|rebuild|navy>. Biome: "
+                    + queue.size() + " chunks waiting to be painted. /fworld infernal <tp|statue|castle|harbor|prison|build|rebuild|nolava [radius]|navy>. Biome: "
                     + (lookup("faultline:infernal") != null ? "faultline:infernal" : "the datapack's biome isn't loaded yet (restart once more)")); }
         }
         return true;

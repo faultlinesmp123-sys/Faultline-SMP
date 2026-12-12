@@ -650,9 +650,9 @@ final class Infernal {
                 if (d <= r && d > r - (k == 1 ? 2.6 : 1.8)) f.set(x + dx, y, z + dz, k == 1 ? (((dx + dz) & 3) == 0 ? GILDED : PBB) : NBRICK);
             }
             f.set(x + 6, y, z, PBASALT); f.set(x - 6, y, z, PBASALT); f.set(x, y, z + 6, PBASALT); f.set(x, y, z - 6, PBASALT);
-            f.set(x, y, z, b("lava[level=8]"));
+            f.set(x, y, z, ((y - g) & 1) == 0 ? SHROOM : MAGMA);   // a glowing core, no pouring lava
         }
-        f.set(x, top + 1, z, LAVA_B);
+        f.set(x, top + 1, z, MAGMA);
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) f.set(x + dx, top + 2, z + dz, dx == 0 && dz == 0 ? MAGMA : NBRICK);
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx != 0 || dz != 0) f.set(x + dx, top + 1, z + dz, NBRICK);
         for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) {

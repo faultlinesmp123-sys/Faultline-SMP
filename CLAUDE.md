@@ -5269,6 +5269,12 @@ Notes:
   (none of our code in the screenshot). The automatic per-tick budgets were stacking (FarRebuild 20 ms + Modern Portal 25 ms + the
   Life / Infernal queues 8 ms each could fill a whole tick): FarRebuild `farlands.rebuild.ms-per-tick` 8 (an old 20 reads as 8,
   capped at 15), the Modern Portal's surroundings 8 ms. Admin-run rebuilds (`/fworld rim build`, `regen`, `restorebase`) keep 25.
+- **No lava falls in the Infernal (World; same 2.0.0)**: lava poured from the cavern's ceiling (the Nether's own springs that the
+  cavern opened up) and down the rings pillar. `infernal.no-lava-falls` true: `InfernalLife.onFlow` cancels any lava flow above
+  y LAVA + 1 in the Infernal (not the prison, the castle's lava is frozen as before); `dryFalls(chunk)` (once per chunk on load,
+  chunk PDC `faultlineworld:infernal_dried`, again after every repaint; snapshot read async) turns flowing lava above the lakes to
+  air and a source with air under or beside it to rock; the rings pillar has a shroomlight / magma core now. Admin `/fworld infernal
+  nolava [radius 160]` re-cleans the loaded chunks round you.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

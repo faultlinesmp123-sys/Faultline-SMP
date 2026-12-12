@@ -95,6 +95,55 @@ final class Life implements Listener {
 
     boolean exempt(Player p) { return p.getGameMode() == GameMode.CREATIVE && p.hasPermission("faultlineworld.build"); }
 
+    // ---------------------------------------------------------------- no explorer maps
+    /** The live server froze: an explorer / treasure map (shipwreck, ocean ruin, abandoned camp chests) made TerraformGenerator
+     *  search the whole world for its structure on the main thread. The datapack drops those maps from the vanilla tables; until it
+     *  is loaded (and for chests already in old chunks) their loot table is swapped for one with no map, before anything opens them. */
+    private static final Map<String, LootTables> MAP_TABLES = Map.of(
+            "chests/shipwreck_map", LootTables.SHIPWRECK_SUPPLY,
+            "chests/underwater_ruin_big", LootTables.SHIPWRECK_SUPPLY,
+            "chests/underwater_ruin_small", LootTables.SHIPWRECK_SUPPLY,
+            "chests/abandoned_camp_common_chest", LootTables.SHIPWRECK_SUPPLY,
+            "chests/abandoned_camp_secret_chest", LootTables.SHIPWRECK_TREASURE);
+
+    private static boolean noMap(BlockState st) {
+        if (!(st instanceof org.bukkit.loot.Lootable l)) return false;
+        LootTable t = l.getLootTable();
+        if (t == null || !"minecraft".equals(t.getKey().getNamespace())) return false;
+        LootTables to = MAP_TABLES.get(t.getKey().getKey());
+        if (to == null) return false;
+        long seed = l.getSeed();
+        l.setLootTable(to.getLootTable(), seed);
+        st.update(true, false);
+        return true;
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onMapChunk(ChunkLoadEvent e) {
+        try {
+            for (BlockState st : e.getChunk().getTileEntities(b -> {
+                Material m = b.getType();
+                return m == Material.CHEST || m == Material.TRAPPED_CHEST || m == Material.BARREL;
+            }, true)) noMap(st);
+        } catch (RuntimeException | LinkageError ignored) { }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onMapOpen(org.bukkit.event.player.PlayerInteractEvent e) {
+        Block b = e.getClickedBlock();
+        if (b == null || e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+        Material m = b.getType();
+        if (m != Material.CHEST && m != Material.TRAPPED_CHEST && m != Material.BARREL) return;
+        try { noMap(b.getState()); } catch (RuntimeException | LinkageError ignored) { }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onMapBreak(BlockBreakEvent e) {
+        Material m = e.getBlock().getType();
+        if (m != Material.CHEST && m != Material.TRAPPED_CHEST && m != Material.BARREL) return;
+        try { noMap(e.getBlock().getState()); } catch (RuntimeException | LinkageError ignored) { }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
         if (exempt(e.getPlayer()) || !protectedAt(e.getBlock())) return;

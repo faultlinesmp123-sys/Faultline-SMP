@@ -5246,6 +5246,16 @@ Notes:
   the cliff (the mossy stone head, ~200 little oak trees) hung in the air (owner's screenshot). `Schematic.dropFloating(kept, 2)`
   marks every 26-connected piece that isn't the biggest and doesn't come down to the bottom 2 layers (`floating`, `floatingAt`;
   8,611 cells) and `finalBlock` leaves them out. New chunks only: the head already generated must be broken by hand.
+- **Explorer maps froze the server (World, Items; same 2.0.0)**: a thread dump showed `ExplorationMapFunction` (a chest's
+  explorer / treasure map) -> TerraformGenerator's `StructureLocator.locateMultiMegaChunkStructure` searching the world on the
+  main thread for 30+ s. The datapack (`tools/world_datapack.py no_explorer_maps`, vanilla 26.3 files vendored in
+  `tools/world_datapack/vanilla_26.3/loot_table|villager_trade`) overrides the 5 loot tables (shipwreck_map, underwater_ruin_big /
+  small, abandoned_camp_common / secret) and the 10 cartographer map trades: a plain empty map instead. Until the new datapack is
+  loaded (restart, then restart again), `Life.noMap` swaps those 5 loot tables (SHIPWRECK_SUPPLY / _TREASURE) on chunk load, on a
+  right-click and on a break. Items: `Structs.near` (loaded chunks' `World#getStructures` only) replaces every
+  `locateNearestStructure` (Haunted Villages, Treasure Sense, the mimic hunt's stronghold). RULE: never call
+  `locateNearestStructure` / `locateNearestBiome` on the Terraform world; cartographer villagers still hold old map trades
+  made before the datapack loaded.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

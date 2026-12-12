@@ -386,9 +386,8 @@ final class TrinketGear implements Listener {
         World w = at.getWorld();
         if (w == null || w.getEnvironment() != World.Environment.NORMAL) return null;
         try {
-            var res = w.locateNearestStructure(at, org.bukkit.generator.structure.Structure.BURIED_TREASURE, 1, false);
-            if (res == null) return null;
-            Location l = res.getLocation();
+            Location l = Structs.near(at, 2, st -> st.equals(org.bukkit.generator.structure.Structure.BURIED_TREASURE));
+            if (l == null) return null;
             int x = l.getBlockX(), z = l.getBlockZ();
             if (Math.hypot(x - at.getX(), z - at.getZ()) > range + 2) return null;
             int top = w.getHighestBlockYAt(x, z, org.bukkit.HeightMap.OCEAN_FLOOR); // 1.2.34: under the sea, not from the water's surface

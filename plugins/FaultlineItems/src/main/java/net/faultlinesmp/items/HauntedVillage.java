@@ -85,19 +85,7 @@ final class HauntedVillage implements Listener {
 
     /** The nearest village to a spot within ~10 chunks, or null. */
     static Location village(Location at) {
-        try {
-            var r = at.getWorld().locateNearestStructure(at, org.bukkit.generator.structure.StructureType.JIGSAW, 10, false);
-            if (r != null && r.getStructure().key().value().startsWith("village")) return r.getLocation();
-        } catch (RuntimeException | LinkageError ignored) { }
-        try {
-            for (var s : new org.bukkit.generator.structure.Structure[]{org.bukkit.generator.structure.Structure.VILLAGE_PLAINS,
-                    org.bukkit.generator.structure.Structure.VILLAGE_DESERT, org.bukkit.generator.structure.Structure.VILLAGE_SAVANNA,
-                    org.bukkit.generator.structure.Structure.VILLAGE_SNOWY, org.bukkit.generator.structure.Structure.VILLAGE_TAIGA}) {
-                var r = at.getWorld().locateNearestStructure(at, s, 6, false);
-                if (r != null) return r.getLocation();
-            }
-        } catch (RuntimeException | LinkageError ignored) { }
-        return null;
+        return Structs.near(at, 10, Structs::village); // 2.0: never locateNearestStructure (froze the server on Terraform)
     }
 
     private void tick() {

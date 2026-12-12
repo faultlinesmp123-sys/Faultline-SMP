@@ -152,8 +152,7 @@ final class MimicHunt implements Listener {
         if (cached != null) { done.accept(cached); return; }
         Location c;
         try {
-            var r = w.locateNearestStructure(near, org.bukkit.generator.structure.StructureType.STRONGHOLD, 100, false);
-            c = r == null ? null : r.getLocation();
+            c = Structs.near(near, 8, st -> st.getStructureType() == org.bukkit.generator.structure.StructureType.STRONGHOLD);
         } catch (RuntimeException | LinkageError ex) { c = null; }
         if (c == null) { done.accept(null); return; }
         centers.put(w.getName(), c);

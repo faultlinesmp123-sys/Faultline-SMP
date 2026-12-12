@@ -204,6 +204,36 @@ def loot_tables():
     }
 
 
+def no_explorer_maps():
+    """Live server froze (thread dump: ExplorationMapFunction -> TerraformGenerator's StructureLocator on the main thread):
+    an explorer / treasure map searches the whole Terraform world for its structure. Every vanilla loot table and cartographer
+    trade that makes one hands out a plain empty map instead (the maps' own modifiers are dropped)."""
+    out = {}
+    base = VAN
+    for kind in ("loot_table", "villager_trade"):
+        root = os.path.join(base, kind)
+        for d, _, fs in os.walk(root):
+            for f in fs:
+                rel = os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/")
+                data = json.load(open(os.path.join(d, f)))
+                def fix(o):
+                    if isinstance(o, dict):
+                        mods = o.get("modifier") if "modifier" in o else o.get("given_item_modifier")
+                        key = "modifier" if "modifier" in o else "given_item_modifier"
+                        ml = mods if isinstance(mods, list) else [mods] if isinstance(mods, dict) else []
+                        if any(isinstance(m, dict) and m.get("type") == "minecraft:exploration_map" for m in ml):
+                            del o[key]
+                            if kind == "loot_table": o["name"] = "minecraft:map"
+                            else: o["gives"] = {"id": "minecraft:map"}
+                        for v in list(o.values()): fix(v)
+                    elif isinstance(o, list):
+                        for v in o: fix(v)
+                fix(data)
+                assert "exploration_map" not in json.dumps(data), rel
+                out[f"data/minecraft/{kind}/{rel}"] = data
+    return out
+
+
 def diamonds():
     out = {}
     for name in ("ore_diamond", "ore_diamond_buried", "ore_diamond_large", "ore_diamond_medium"):
@@ -243,6 +273,7 @@ def build():
     # (the Nether keeps its vanilla height: the prison is in the Nether's own rock again, not under the bedrock)
     for k, v in loot_tables().items():
         files[f"data/faultline/loot_table/{k}.json"] = v
+    files.update(no_explorer_maps())
     for k, v in diamonds().items():
         files[f"data/minecraft/worldgen/placed_feature/{k}.json"] = v
     land = ["faultline:" + b for b in ("wasteland", "deep_desert", "deep_forest", "inferno_forest", "dark_forest", "wartsfield_valley",

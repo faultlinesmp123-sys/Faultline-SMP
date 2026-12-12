@@ -5198,6 +5198,22 @@ Notes:
 - **Sovereign nerfed 15% (Items, Index; same 2.0.0)**: every Sovereign bonus x0.85 through `Abilities.BUFF` (older defaults read as the
   new): speed x1.153, jump +46.75%, air crits x1.2125, its Juggernaut x1.2125 size and damage taken / 1.17, its mace slam share 0.5525
   (`sovereign.slam-share`, was the Leaping key's 0.65). The Strength level stays.
+- **"Joining world..." forever: the Map Board starved chunk generation (World, Items; same 2.0.0)**: a thread dump of the live
+  server showed every chunk-generation thread waiting on `Sites.placed`'s lock, while the thread inside it waited on
+  TerraformGenerator's shared height cache (`ConcurrentLRUCache` read lock), which FaultlineItems' Map Board kept
+  rewriting: it drew the overworld at full speed, one full Terraform height per pixel (262,144 for a 4x4 board; 291 s of
+  CPU) and flooded our `TerraHook.HEIGHTS` cache (wiped at 200k = the builds' cached heights gone). Harness: placement 3.5 s
+  alone, 28 s beside the map. Now: `TerraHook.warm(w)` (called after the hook in `onInit`) works out sites, shrines, faction
+  roads and ocean paths on a thread of its own the moment the world is hooked ("[World] builds, shrines and roads placed
+  in N ms"), `TerraHook.READY` / public `MapApi.ready(seed)`; the Map Board's overworld waits for it (up to 10 min), samples
+  every `map-board.overworld.sample-every-pixels` 4 pixels, sleeps 5 ms every 64 samples, runs at MIN priority, uses
+  `TerraHook.rawHeight` (no cache), and is saved as `mapboard_overworld<size>_<seed hex>.png` = drawn once per seed
+  (`/mapboard redraw overworld` deletes it). RULE: nothing outside chunk generation may hammer Terraform's height maths.
+- **Maces: no limit, 30 s per hit, three enchants (Items, Index guide; same 2.0.0)**: the mace limit is OFF (`MaceLimit.on()` reads
+  a NEW key `mace-limit.limited`, default false; the old `enabled: true` is ignored; mimic deaths drop maces again). Hit
+  cooldown `mace.hit-cooldown-seconds` 30 (an old 20 reads as 30). Only Wind Burst I, Unbreaking I-III and Mending
+  (`MaceEnchants.allowed`; 2.0's five-key list reads as the new one): Density and Fire Aspect are stripped, Wind Burst II/III
+  capped to I. Inventory-only rules unchanged.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

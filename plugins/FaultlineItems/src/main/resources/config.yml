@@ -565,7 +565,7 @@ mace:
   enabled: true
   mode: "restrict"             # maces are BACK, 3 at most (mace-limit); maces-removed: true deletes them all again
   maces-removed: false
-  hit-cooldown-seconds: 20     # every mace hit that lands OR is blocked by a shield = no more mace hits for this long
+  hit-cooldown-seconds: 30     # every mace hit that lands OR is blocked by a shield = no more mace hits for this long
   block-crafting: false        # crafting is allowed; mace-limit caps how many exist
   inventory-only: true         # no chests, ender chests, shulkers, bundles, hoppers, frames, stands, allays...
   drop-locked: false           # true = maces can't be thrown out with Q (the old no-dropping key is ignored)
@@ -575,7 +575,7 @@ mace:
 # despawning) frees its place. Each mace has a number (#1-#5) on it. /maces = a menu of all of them (anyone);
 # staff: /macelimit list | give | take <player> | remove <n> | free <n|all> | max <n>.
 mace-limit:
-  enabled: true
+  limited: false               # the limit is off (owner); true = only `max` maces can exist (the old "enabled" key is ignored)
   max: 3
   expire-days: 14              # a mace nobody holds (its holder offline) for this long crumbles and frees its number; 0 = never
   public-holders: true         # /maces and the "changed hands" line show who holds each mace (staff always see it)
@@ -590,7 +590,7 @@ mace-limit:
 # and maces players already have (checked in inventories every 2 s). Enchanted books of Wind Burst are capped too.
 mace-enchants:
   enabled: true
-  allowed: {unbreaking: 3, wind_burst: 3, mending: 1, density: 3, fire_aspect: 2}
+  allowed: {unbreaking: 3, wind_burst: 1, mending: 1}
 
 # ---------------- Spawn protection (1.2.17) ----------------
 # After respawning, players can't hurt you for this long. Attacking a player ends it early.

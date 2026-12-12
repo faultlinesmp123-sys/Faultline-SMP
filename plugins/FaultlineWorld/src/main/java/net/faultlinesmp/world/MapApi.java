@@ -21,6 +21,9 @@ public final class MapApi {
         c(0x5A505A, "SPIDER"); c(0x785A3C, "FARLANDS"); c(0xFAFAFF, "SKY_ISLES");
     }
 
+    /** True once the world's builds are placed (FaultlineItems' Map Board waits for it before drawing the overworld). */
+    public static boolean ready(long seed) { return TerraHook.bySeed(seed) == null || TerraHook.READY.contains(seed); }
+
     private static Terrain terrain;
     private static long terrainSeed;
 
@@ -41,7 +44,7 @@ public final class MapApi {
 
     /** 2.0 rework: the islands and the Great Sea are TerraformGenerator's: its biome and height there. */
     static int terraform(long seed, int x, int z) {
-        int h = TerraHook.height(seed, x, z);
+        int h = TerraHook.rawHeight(seed, x, z);
         String n;
         try { n = TerraHook.bySeed(seed).getBiomeBank(x, h, z).name(); } catch (Throwable e) { n = h < Layout.SEA ? "OCEAN" : "PLAINS"; }
         int rgb;

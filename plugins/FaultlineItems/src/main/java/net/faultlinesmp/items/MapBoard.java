@@ -200,10 +200,12 @@ final class MapBoard implements Listener, CommandExecutor, TabCompleter {
         World w = world(kind);
         long seed = w == null ? 0 : w.getSeed();
         double span = span(kind), cx = cx(kind), cz = cz(kind);
-        File cache = new File(plugin.getDataFolder(), "mapboard_" + key + ".png");
+        File cache = new File(plugin.getDataFolder(), "mapboard_" + key + (kind.equals("overworld") ? "_" + Long.toHexString(seed) : "") + ".png");
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            try { paint(n, seed, span, cx, cz, cache); }
+            Thread me = Thread.currentThread(); int pri = me.getPriority();
+            try { me.setPriority(Thread.MIN_PRIORITY); paint(n, seed, span, cx, cz, cache); }
             catch (Throwable t) { plugin.getLogger().warning("[MapBoard] couldn't draw the " + kind + ": " + t); }
+            finally { me.setPriority(pri); }
             n.ready = true; n.version++;
         });
         return n;
@@ -225,6 +227,37 @@ final class MapBoard implements Listener, CommandExecutor, TabCompleter {
         Method inf = l.kind.equals("nether") ? api("FaultlineWorld", "net.faultlinesmp.world.MapApi", "nether", int.class, int.class) : null;
         int[] old = null;
         int resume = 0;
+        if (over != null) {
+            // The overworld is TerraformGenerator's terrain: every pixel is its full height maths, and its height cache is the
+            // one chunk generation uses. Drawn once per seed (kept as a picture), only after the world's builds are placed,
+            // on a coarse grid, slowly: 1.x drew 262,144 pixels at full speed and stopped chunk generation (players stuck on
+            // "Joining world").
+            if (cache.exists()) {
+                try {
+                    BufferedImage img = javax.imageio.ImageIO.read(cache);
+                    if (img != null && img.getWidth() == w) { int[] px = img.getRGB(0, 0, w, w, null, 0, w); for (int i = 0; i < px.length; i++) l.rgb[i] = px[i] & 0xFFFFFF; finishPaint(l); return; }
+                } catch (Exception ignored) { }
+            }
+            Method ready = api("FaultlineWorld", "net.faultlinesmp.world.MapApi", "ready", long.class);
+            for (int i = 0; i < 600 && ready != null && !Boolean.TRUE.equals(ready.invoke(null, seed)); i++) Thread.sleep(1000);
+            int step = Math.max(1, plugin.getConfig().getInt("map-board.overworld.sample-every-pixels", 4));
+            int[] grid = new int[w * w];
+            int done = 0;
+            for (int py = 0; py < w; py += step) for (int px = 0; px < w; px += step) {
+                int x = (int) Math.floor(cx - span / 2 + (px + step / 2.0) * bpp), z = (int) Math.floor(cz - span / 2 + (py + step / 2.0) * bpp);
+                int c = (int) over.invoke(null, seed, x, z);
+                for (int dy = 0; dy < step && py + dy < w; dy++) for (int dx = 0; dx < step && px + dx < w; dx++) grid[(py + dy) * w + px + dx] = c;
+                if (++done % 64 == 0) Thread.sleep(5);
+            }
+            System.arraycopy(grid, 0, l.rgb, 0, grid.length);
+            try {
+                BufferedImage img = new BufferedImage(w, w, BufferedImage.TYPE_INT_RGB);
+                img.setRGB(0, 0, w, w, grid, 0, w);
+                javax.imageio.ImageIO.write(img, "png", cache);
+            } catch (Exception e) { plugin.getLogger().warning("[MapBoard] couldn't save the overworld picture: " + e); }
+            finishPaint(l);
+            return;
+        }
         if (l.kind.equals("nether") && cache.exists()) {
             try { BufferedImage img = javax.imageio.ImageIO.read(cache); if (img != null && img.getWidth() == w) old = img.getRGB(0, 0, w, w, null, 0, w); } catch (Exception ignored) { }
             // how far the scan had got (kept beside the picture), so a restart carries on instead of starting over
@@ -245,6 +278,10 @@ final class MapBoard implements Listener, CommandExecutor, TabCompleter {
             l.rgb[py * w + px] = c;
         }
         if (l.kind.equals("nether") && old != null) l.scanAt = resume;
+        finishPaint(l);
+    }
+
+    private void finishPaint(Layer l) {
         frameIt(l);
         for (int i = 0; i < l.rgb.length; i++) l.base[i] = pal(l.rgb[i]);
         System.arraycopy(l.base, 0, l.frame, 0, l.base.length);
@@ -605,6 +642,7 @@ final class MapBoard implements Listener, CommandExecutor, TabCompleter {
             case "redraw" -> {
                 for (Layer l : new ArrayList<>(layers.values())) if (a.length < 2 || l.kind.equalsIgnoreCase(a[1])) {
                     layers.remove(l.kind + (l.w / 128));
+                    if (l.kind.equals("overworld")) { World ow = world("overworld"); if (ow != null) new File(plugin.getDataFolder(), "mapboard_overworld" + (l.w / 128) + "_" + Long.toHexString(ow.getSeed()) + ".png").delete(); }
                     if (l.kind.equals("nether")) { new File(plugin.getDataFolder(), "mapboard_" + l.kind + (l.w / 128) + ".png").delete(); new File(plugin.getDataFolder(), "mapboard_" + l.kind + (l.w / 128) + ".png.at").delete(); }
                 }
                 for (Board b : boards.values()) attach(b);

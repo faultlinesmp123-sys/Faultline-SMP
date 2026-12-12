@@ -81,7 +81,7 @@ final class MaceLimit implements Listener, TabExecutor {
         Bukkit.getScheduler().runTaskTimer(plugin, this::sweep, 60L, 20L); // every second: an extra mace never lasts
     }
 
-    boolean on() { return !MaceRules.gone(plugin) && plugin.getConfig().getBoolean("mace-limit.enabled", true); }
+    boolean on() { return !MaceRules.gone(plugin) && plugin.getConfig().getBoolean("mace-limit.limited", false); }  // the owner removed the limit: the old "enabled" key is ignored
     int max() { int m = plugin.getConfig().getInt("mace-limit.max", 3); return Math.max(0, m == 5 ? 3 : m); } // 3 maces; an old config's 5 reads as 3
     boolean full() { return on() && maces.size() >= max(); }
 
@@ -516,7 +516,7 @@ final class MaceLimit implements Listener, TabExecutor {
 
     private final Map<UUID, Long> maceHitAt = new HashMap<>();
 
-    long hitCooldownTicks() { return Math.max(0, plugin.getConfig().getInt("mace.hit-cooldown-seconds", 20)) * 20L; }
+    long hitCooldownTicks() { return Math.max(0, (int) Balance.num(plugin, "mace.hit-cooldown-seconds", 20, 30)) * 20L; }
 
     static boolean maceMelee(org.bukkit.event.entity.EntityDamageByEntityEvent e, Player p) {
         org.bukkit.event.entity.EntityDamageEvent.DamageCause c = e.getCause();

@@ -67,6 +67,35 @@ final class TerraHook implements Listener {
         return h;
     }
 
+    /** Terraform's ground height at (x, z) WITHOUT our cache (the Map Board: it would wipe the builds' cached heights). */
+    static int rawHeight(long seed, int x, int z) {
+        TerraSteer s = bySeed(seed);
+        try { return s == null ? Layout.SEA : org.terraform.coregen.HeightMap.getBlockHeight(s, x, z); }
+        catch (Throwable e) { return Layout.SEA; }
+    }
+
+    /** Seeds whose builds, shrines, roads and ocean paths are worked out (see warm). */
+    static final java.util.Set<Long> READY = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Works out where every build, shrine, road and ocean path goes for this world's seed, on its own thread, the moment the
+     * world is hooked: chunk generation needs it for its first chunk, and done there it held every generation thread up.
+     */
+    void warm(World w) {
+        long seed = w.getSeed();
+        Terrain t = FaultlineWorld.INSTANCE != null ? FaultlineWorld.INSTANCE.gen.terrain(w) : new Terrain(seed);
+        Thread th = new Thread(() -> {
+            long t0 = System.currentTimeMillis();
+            try {
+                Sites.placed(t); Shrines.placed(t); FactionRoads.roads(t); OceanFaction.runs(t); JungleDetail.roads(t);
+                plugin.getLogger().info("[World] builds, shrines and roads placed in " + (System.currentTimeMillis() - t0) + " ms");
+            } catch (Throwable e) { plugin.getLogger().warning("[World] working out the builds failed (they'll be worked out on the first chunk): " + e); }
+            READY.add(seed);
+        }, "FaultlineWorld-placement");
+        th.setDaemon(true);
+        th.start();
+    }
+
     @SuppressWarnings("unchecked")
     static Map<String, TerraformWorld> worlds() {
         try {
@@ -91,6 +120,7 @@ final class TerraHook implements Listener {
             int n = repoint(gen, s);
             status = "hooked into " + gen.getClass().getSimpleName() + " (" + n + " fields)";
             plugin.getLogger().info("[Terraform] " + w.getName() + ": our island layout " + status);
+            warm(w);
         } catch (Throwable t) {
             status = "FAILED: " + t;
             plugin.getLogger().severe("[Terraform] couldn't steer " + w.getName() + "'s terrain (it will be Terraform's own world, not our islands): " + t);

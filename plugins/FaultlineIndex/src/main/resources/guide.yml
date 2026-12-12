@@ -175,7 +175,7 @@ chapters:
     icon: golden_ring
     text: |
       # PvP rules
-      Maces: only 3 can exist on the server (/maces shows who has them). Wind Burst I-III and Density up to III only. After every mace hit (a shield block counts) that mace can't hit again for 20 seconds.
+      Maces: no limit on how many exist. Only Wind Burst I, Unbreaking I-III and Mending go on a mace. After every mace hit (a shield block counts) that mace can't hit again for 30 seconds.
       TNT minecarts: allowed, but they deal a lot less damage and can never kill you in one blast. You can carry at most 5 TNT minecarts, 5 shulker boxes and 5 bundles.
       Crystal PvP and respawn anchor PvP are banned (server rule).
 

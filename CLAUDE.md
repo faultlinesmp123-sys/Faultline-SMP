@@ -5122,6 +5122,23 @@ Notes:
   PvP (Items): maces back, 3 max (`mace-limit.max` 3), Wind Burst I-III, Density up to III, `mace.hit-cooldown-seconds` 20
   after every mace hit (a shield block counts), a bigger forge announcement; TNT minecarts x0.55 damage and never a one-shot;
   at most 5 TNT carts, 5 shulker boxes, 5 bundles in an inventory. Crystal / anchor PvP stay banned (rule only). Guide: "PvP rules".
+- **World audit after the Terraform rework (World; same 2.0.0)**: `tools/world_preview/Audit.java` now checks the new world
+  (placed builds + shrines, the Ocean faction's dome / tube / tower / rim, the spawn, each isle's middle and shore, 6 sea landmarks
+  via `SeaDetail.feature`, 8 spots on the Farlands seam, the Farlands / Rim / Broken Lands spots) and counts a build's own floating
+  details apart from real terrain faults. Fixed: (1) TERRAFORM'S SEA IS WATER UP TO y 200 ITSELF (`Layout.SEA`), ours stopped at
+  199: a step of water against air along every Farlands seam and builds' sea cells; our fills (WorldGen, OceanFaction, Sites SEA /
+  SEABED shapes) now reach SEA inclusive. RULE: the sea surface block is y SEA. (2) The Farlands' inner edge (0 < farlands <= 0.5,
+  drawn by us) blends from Terraform's ground (`TerraHook.height`) to the walls (it used our old terrain: 40-block cliffs and
+  Terraform's caves open into our sea); Farlands caves keep 3 under any sea floor within 2 blocks. (3) Levelling round FLAT builds
+  closes a Terraform cave it cuts into (floating grass round the tree house / angel statue). (4) Shrine pads remove cliff overhangs
+  left hanging in a 6-block band past the ease ring. (5) SEA builds (Pirate City: 447 x 266 x 397, its lower town hangs 60 blocks
+  under the water) get rock down to the sea floor under each column's lowest solid block, ruins under the water keep their blocks
+  (holes left lone blocks floating), and no cactus / cane / fire / farmland under the sea. (6) The glass tube now ends 8 short of
+  Pirate City in a round shaft with a ladder up to a door and a landing on the surface (`OceanFaction.shaft`; it ran open into the
+  sea under the city). (7) Sea landmarks follow the floor under each column (`SeaDetail.g`; whale falls / wrecks hung on slopes),
+  whale-fall ribs are face-connected, none within 80 of the Farlands. (8) Farlands vines / glow lichen only on real rock. (9) Vanilla
+  structures can't spawn on Farlands columns (`Life.onStructure`). (10) The mountain forge's firebox has iron bars over the lava.
+  Accepted: FarGen's floating chunks and the Missing Chunks' floating chunks float on purpose; builds' own lanterns / chains.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

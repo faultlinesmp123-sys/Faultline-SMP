@@ -143,6 +143,16 @@ final class Terrain {
             c.sea = true;
             c.surface = seaFloor(x, z, co);
         }
+        // AUDIT (2.0 rework): the Farlands' inner edge (0 < farlands <= 0.5) is drawn by us next to Terraform's columns. It
+        // used the old terrain's height, a cliff of up to 40 blocks against Terraform's sea floor, with Terraform's caves
+        // open into our sea (water standing next to air all along the seam). It starts from Terraform's ground now.
+        if (c.farlands > 0) {
+            int tf = TerraHook.height(seed, x, z);
+            double w = smooth(0, 0.5, c.farlands);
+            c.surface = (int) Math.round(tf + (Broken.blend(x, z, farlandsHeight(x, z)) - tf) * w);
+            c.river = false; c.dry = false;
+            c.sea = c.surface < SEA;
+        }
         // sea next to the Wasteland stays the acid sea
         c.biome = biome(x, z, c, climate, blob);
         if (c.sea && !c.river) abyss(x, z, c);

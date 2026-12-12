@@ -173,6 +173,9 @@ final class Sites {
                 if (want < top) for (int y = top; y > want; y--) cv.set(x, y, z, air);
                 else for (int y = top + 1; y < want; y++) cv.set(x, y, z, y < want - 3 ? stone : dirt);
                 cv.set(x, want, z, grass);
+                // AUDIT: the cut can land in one of Terraform's caves: the new grass hung over its air (floating grass with
+                // plants on it round the tree house and the angel statue). Close the cave's roof under it.
+                for (int y = want - 1; y > want - 14 && y > cv.minY && !cv.type(x, y, z).isSolid(); y--) cv.set(x, y, z, y < want - 3 ? stone : dirt);
             }
     }
 
@@ -251,7 +254,7 @@ final class Sites {
                     // AUDIT: a build standing in the sea (the Giant Tower) is FLOODED below sea level: its rooms used to be
                     // cut out as air inside the water, a curtain of 260,000 water-next-to-air faces that all start flowing.
                     boolean sunk = s.shape() == Layout.Shape.SEABED || s.shape() == Layout.Shape.SEA;
-                    if (fillAir) for (int y = sc.colMin[c]; y <= sc.colMax[c]; y++) if (!sunk || oy + y >= Layout.SEA) cv.set(x, oy + y, z, WorldGen.Blocks.AIR);
+                    if (fillAir) for (int y = sc.colMin[c]; y <= sc.colMax[c]; y++) if (!sunk || oy + y > Layout.SEA) cv.set(x, oy + y, z, WorldGen.Blocks.AIR);
                     for (int i = sc.colStart[c]; i < sc.colStart[c + 1]; i++) {
                         int ly = sc.ys[i], y = oy + ly;
                         BlockData b = finalBlock(t, s, sc, x, y, z, lx, ly, lz, sc.palette[sc.idx[i]]);
@@ -264,6 +267,20 @@ final class Sites {
                         int base = oy + sc.colMin[c] - 1;
                         for (int y = base; y > base - 40 && cv.type(x, y, z).isAir(); y--) cv.set(x, y, z, bd("minecraft:stone"));
                     }
+                    // AUDIT: a build floating on the sea (Pirate City) reaches down 60 blocks under the water, and its lowest rock
+                    // hung 10-45 blocks over the sea floor. Under the column's lowest SOLID block, rock down to the sea floor.
+                    if (s.shape() == Layout.Shape.SEA) {
+                        int lowest = -1;
+                        for (int i = sc.colStart[c]; i < sc.colStart[c + 1]; i++) {
+                            BlockData r = sc.palette[sc.idx[i]];
+                            if (r != null && r.getMaterial().isSolid() && !r.getMaterial().isAir()) { lowest = sc.ys[i]; break; }
+                        }
+                        if (lowest >= 0 && oy + lowest < Layout.SEA) {
+                            BlockData deep = bd("minecraft:deepslate"), tuffB = bd("minecraft:tuff");
+                            for (int y = oy + lowest - 1, n = 0; y > cv.minY && n < 120 && !cv.type(x, y, z).isSolid() && !cv.type(x, y, z).isAir(); y--, n++)   // (air = the glass tube: kept)
+                                cv.set(x, y, z, (hash3(t.seed, x, y, z, 0x5EA) & 7) == 0 ? tuffB : deep);
+                        }
+                    }
                     // cobwebs in the abandoned rooms
                     if (s.ruin()) for (int y = sc.colMin[c] + 1; y < sc.colMax[c]; y++) {
                         int wy = oy + y;
@@ -273,7 +290,7 @@ final class Sites {
             // the entrance (under the sea it stays water)
             for (long k : door) {
                 int lx = (int) (k >> 40), ly = (int) ((k >> 20) & 0xFFFFF), lz = (int) (k & 0xFFFFF);
-                if ((s.shape() == Layout.Shape.SEABED || s.shape() == Layout.Shape.SEA) && oy + ly < Layout.SEA) cv.set(ox + lx, oy + ly, oz + lz, WorldGen.Blocks.WATER);
+                if ((s.shape() == Layout.Shape.SEABED || s.shape() == Layout.Shape.SEA) && oy + ly <= Layout.SEA) cv.set(ox + lx, oy + ly, oz + lz, WorldGen.Blocks.WATER);
                 else if (!sc.besideSource(lx, ly, lz)) cv.set(ox + lx, oy + ly, oz + lz, WorldGen.Blocks.AIR);
             }
             // AUDIT: the builds' own water (moats, ponds, fountains) ran out wherever the cell beside or under a source was
@@ -338,6 +355,9 @@ final class Sites {
         if (s.ruin()) {
             b = ruin(t, s, sc, x, y, z, ly, raw);
             if (b != raw && (b == null || b.getMaterial().isAir()) && sc.besideSource(lx, ly, lz)) b = raw;
+            // AUDIT: holes punched under the sea filled with water and left hundreds of lone blocks floating (Pirate City's
+            // lower town, the Giant Tower): below the water a ruin is cracked and mossy, but whole
+            if ((b == null || b.getMaterial().isAir()) && y <= Layout.SEA && (s.shape() == Layout.Shape.SEA || s.shape() == Layout.Shape.SEABED)) b = raw;
         }
         if (b == null) return null;
         if (needsGround(b.getMaterial()) && ly > 0) {
@@ -347,16 +367,19 @@ final class Sites {
             if (under == null || !under.getMaterial().isSolid() && under.getMaterial() != b.getMaterial()) return null;
         }
         if (s.shape() == Layout.Shape.DOME && ly <= sc.floorY && b.getMaterial() == Material.WATER) return bd("minecraft:sand");   // the base's sea = the dome's sandy floor
-        if ((s.shape() == Layout.Shape.SEABED || s.shape() == Layout.Shape.SEA) && y < Layout.SEA) {
+        if ((s.shape() == Layout.Shape.SEABED || s.shape() == Layout.Shape.SEA) && y <= Layout.SEA) {   // (the sea surface is y SEA itself)
             Material m = b.getMaterial();
             if (m.isAir() || m == Material.WATER) return null;
             if (b instanceof org.bukkit.block.data.Waterlogged) {
                 return WET.computeIfAbsent(b, k -> { try { org.bukkit.block.data.Waterlogged w = (org.bukkit.block.data.Waterlogged) k.clone(); w.setWaterlogged(true); return w; } catch (Throwable e) { return k; } });
             }
-            if (!m.isSolid()) return null;
+            if (!m.isSolid() || DRY_ONLY.contains(m)) return null;   // audit: cactus / cane / bamboo stood under the sea (pirate city)
         }
         return b;
     }
+
+    static final Set<Material> DRY_ONLY = EnumSet.of(Material.CACTUS, Material.SUGAR_CANE, Material.BAMBOO, Material.BAMBOO_SAPLING,
+            Material.FIRE, Material.SOUL_FIRE, Material.CAMPFIRE, Material.SOUL_CAMPFIRE, Material.FARMLAND);
 
     static final Set<Material> LIGHTS = EnumSet.of(Material.TORCH, Material.WALL_TORCH, Material.LANTERN, Material.SOUL_LANTERN,
             Material.SOUL_TORCH, Material.SOUL_WALL_TORCH, Material.GLOWSTONE, Material.SEA_LANTERN, Material.SHROOMLIGHT, Material.REDSTONE_LAMP,

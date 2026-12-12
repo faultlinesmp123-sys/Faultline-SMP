@@ -79,7 +79,8 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
             // Terraform's ocean is under these columns: clear it, then our rock and water
             data.setRegion(lx, minY, lz, lx + 1, maxY, lz + 1, Blocks.AIR);
             data.setRegion(lx, minY, lz, lx + 1, top + 1, lz + 1, Blocks.STONE);
-            if ((c.sea || c.river) && !c.dry && top + 1 < SEA) data.setRegion(lx, top + 1, lz, lx + 1, SEA, lz + 1, Blocks.WATER);
+            // AUDIT: Terraform's sea is water up to y SEA itself; ours stopped one lower (a step of water against air on every seam)
+            if ((c.sea || c.river) && !c.dry && top + 1 <= SEA) data.setRegion(lx, top + 1, lz, lx + 1, SEA + 1, lz + 1, Blocks.WATER);
             // what vanilla's surface pass used to do here (Terraform turns it off): deepslate, bedrock, a skin of ground
             data.setRegion(lx, minY, lz, lx + 1, Math.min(top + 1, 0), lz + 1, Blocks.DEEPSLATE);
             long h = hash(t.seed, x, z, 0xBED);
@@ -194,10 +195,19 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
             double[][][] grid = new double[5][5][gyN];
             for (int gx = 0; gx < 5; gx++) for (int gz = 0; gz < 5; gz++)
                 for (int gy = 0; gy < gyN; gy++) grid[gx][gz][gy] = cv.density(bx + gx * 4, gy0 + gy * 8, bz + gz * 4, 0);
+            // AUDIT: caves near the Farlands' seam opened sideways into the sea next door (water standing against cave air).
+            // Within 2 blocks of a sea column a cave stays 3 under that sea's floor.
+            int[] wet = new int[20 * 20];
+            for (int ax = 0; ax < 20; ax++) for (int az = 0; az < 20; az++) {
+                int wx = bx + ax - 2, wz = bz + az - 2;
+                Terrain.Col n = ax >= 2 && ax < 18 && az >= 2 && az < 18 ? cols[(ax - 2) * 16 + az - 2] : t.column(wx, wz);
+                wet[ax * 20 + az] = (n.sea || n.river) && !n.dry ? n.surface : Integer.MAX_VALUE;
+            }
             for (int lx = 0; lx < 16; lx++) for (int lz = 0; lz < 16; lz++) {
                 Terrain.Col c = cols[lx * 16 + lz];
                 if (!mask[lx * 16 + lz] || c.sea || c.dry) continue;
                 int ceil = Math.min(c.surface, maxY - 1) - 14;
+                for (int ax = lx; ax <= lx + 4; ax++) for (int az = lz; az <= lz + 4; az++) if (wet[ax * 20 + az] != Integer.MAX_VALUE) ceil = Math.min(ceil, wet[ax * 20 + az] - 3);
                 for (int y = minY + 6; y <= ceil; y++)
                     if (interp(grid, lx, lz, (y - gy0) / 8.0, gyN) > 0) data.setBlock(lx, y, lz, y < -54 ? Blocks.LAVA : Blocks.CAVE_AIR);
             }

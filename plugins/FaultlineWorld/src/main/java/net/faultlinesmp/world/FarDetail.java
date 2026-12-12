@@ -46,7 +46,7 @@ final class FarDetail {
                 if ((q & 15) < 2) {
                     int len = 3 + (int) ((q >>> 3) % Math.min(18, drop));
                     BlockData v = bd("minecraft:vine[" + f + "=true]");
-                    for (int y = h; y > h - len && y > nh; y--) if (cv.type(ax, y, az).isAir()) cv.set(ax, y, az, v); else break;
+                    for (int y = h; y > h - len && y > nh; y--) if (cv.type(ax, y, az).isAir() && cv.type(x, y, z).isSolid()) cv.set(ax, y, az, v); else break;   // AUDIT: only on real rock
                 } else if ((q & 15) == 2) {
                     for (int y = h; y > h - 3; y--) cv.set(x, y, z, moss);
                 }
@@ -54,7 +54,7 @@ final class FarDetail {
                 for (int y = nh + 1; y < h; y++) {
                     long r = hash3(t.seed, x, y, z, 0xFD2 + d[2]);
                     if (!cv.type(ax, y, az).isAir()) continue;
-                    if (y < nh + 12 && (r & 63) == 0) cv.set(ax, y, az, bd("minecraft:glow_lichen[" + f + "=true]"));
+                    if (y < nh + 12 && (r & 63) == 0 && cv.type(x, y, z).isSolid()) cv.set(ax, y, az, bd("minecraft:glow_lichen[" + f + "=true]"));   // AUDIT: lichen hung on a cave's air
                     int ore = (int) ((r >>> 8) & 1023);
                     if (cv.type(x, y, z) == Material.STONE) {
                         if (ore < 9) cv.set(x, y, z, coal);

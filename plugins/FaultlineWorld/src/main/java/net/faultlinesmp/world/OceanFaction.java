@@ -72,9 +72,9 @@ final class OceanFaction {
             int top = cv.top(x, z);
             int want = floor(t, x, z, top);
             // cut / fill to the faction's floor; water above it up to the sea
-            for (int y = Math.max(want + 1, cv.minY); y < Layout.SEA; y++) cv.set(x, y, z, water);
+            for (int y = Math.max(want + 1, cv.minY); y <= Layout.SEA; y++) cv.set(x, y, z, water);   // (Terraform's sea reaches SEA)
             for (int y = top + 1; y <= want; y++) cv.set(x, y, z, y < want - 2 ? stone : sandstone);
-            if (top > Layout.SEA - 1) for (int y = Layout.SEA; y <= top; y++) cv.set(x, y, z, air);   // land poking up: gone
+            if (top > Layout.SEA) for (int y = Layout.SEA + 1; y <= top; y++) cv.set(x, y, z, air);   // land poking up: gone
             long h = hash(t.seed, x, z, 0x0C1);
             double patch = Math.sin(x / 31.0) * Math.cos(z / 27.0) + 0.6 * Math.sin((x + z) / 19.0);
             BlockData skin = patch > 0.9 ? gravel : patch < -1.1 ? clay : sand;
@@ -128,7 +128,10 @@ final class OceanFaction {
     static void tube(Canvas cv, Terrain t) {
         int[] c = city();
         Schematic sc = Sites.LOADED.get("ocean/pirate_city");
-        int x0 = DX + (int) DR - 6, x1 = c[0] - (sc != null ? sc.sx / 2 : 220) + 30, z = DZ + 20;
+        // AUDIT: the tube used to run 30 blocks in under Pirate City and stop open in the sea (a leak, and nowhere to go).
+        // It ends 8 short of the city in a shaft up to a landing on the surface.
+        int x0 = DX + (int) DR - 6, x1 = c[0] - (sc != null ? sc.sx / 2 : 220) - 8, z = DZ + 20;
+        shaft(cv, x1, z);
         if (!cv.touches(x0, z - 4, x1, z + 4)) return;
         BlockData glass = bd("minecraft:light_blue_stained_glass"), frame = bd("minecraft:dark_prismarine"), floorB = bd("minecraft:prismarine_bricks"),
                 lamp = bd("minecraft:sea_lantern"), air = WorldGen.Blocks.AIR;
@@ -149,6 +152,35 @@ final class OceanFaction {
                 // supports down into the sea floor
                 if (ringX && Math.abs(dz) == 3) for (int y = y0 - 2; y > y0 - 18 && !cv.type(x, y, zz).isSolid(); y--) cv.set(x, y, zz, frame);
             }
+    }
+
+    /** The tube's end: a round shaft (r 4) from the tube up through the sea, a ladder, a door out onto a landing. */
+    static void shaft(Canvas cv, int x1, int z) {
+        int x = x1 + 4;
+        if (!cv.touches(x - 9, z - 9, x + 9, z + 9)) return;
+        BlockData wall = bd("minecraft:prismarine_bricks"), dark = bd("minecraft:dark_prismarine"), glass = bd("minecraft:light_blue_stained_glass"),
+                lamp = bd("minecraft:sea_lantern"), air = WorldGen.Blocks.AIR, ladder = bd("minecraft:ladder[facing=west]"),
+                floorB = bd("minecraft:prismarine_bricks"), door = bd("minecraft:dark_oak_door[facing=east,half=lower]"),
+                doorTop = bd("minecraft:dark_oak_door[facing=east,half=upper]");
+        int top = Layout.SEA + 4;
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+            double rr = Math.hypot(dx, dz);
+            if (rr > 4.4 || !cv.inXZ(x + dx, z + dz)) continue;
+            for (int y = FLOOR; y <= top + 1; y++) {
+                boolean shell = rr > 3.4 || y == FLOOR || y == top + 1;
+                boolean tubeIn = dx < 0 && Math.abs(dz) <= 2 && y > FLOOR && y <= FLOOR + 5;      // where the tube comes in
+                BlockData b = !shell || tubeIn ? air : y == top + 1 ? dark : (y - FLOOR) % 10 == 0 ? dark
+                        : y > Layout.SEA && (dx == 0 || dz == 0) ? glass : y == FLOOR + 6 && (dx == 0 || dz == 0) ? lamp : wall;
+                if (y == FLOOR && rr <= 3.4) b = floorB;
+                cv.set(x + dx, y, z + dz, b);
+            }
+        }
+        for (int y = FLOOR + 1; y <= top; y++) cv.set(x + 3, y, z, ladder);
+        // the door out (east wall, above the sea) and a landing
+        cv.set(x + 4, Layout.SEA + 1, z + 2, door); cv.set(x + 4, Layout.SEA + 2, z + 2, doorTop);
+        for (int dx = 5; dx <= 8; dx++) for (int dz = 0; dz <= 4; dz++) { cv.set(x + dx, Layout.SEA, z + dz, dark); cv.set(x + dx, Layout.SEA - 1, z + dz, wall); }
+        for (int y = Layout.SEA + 1; y <= top; y++) cv.set(x + 3, y, z + 2, air);
+        for (int dx = 1; dx <= 3; dx++) for (int dz = 1; dz <= 3; dz++) cv.set(x + dx, Layout.SEA, z + dz, floorB);   // a ledge off the ladder
     }
 
     // ------------------------------------------------------------------ the Diving Tower
@@ -221,7 +253,7 @@ final class OceanFaction {
             else if (r < 270) { cv.set(x, y + 1, z, tall); cv.set(x, y + 2, z, tallTop); }
             else if (r == 999 || r == 998) {                                            // bubble vents
                 cv.set(x, y, z, bd("minecraft:magma_block"));
-                for (int yy = y + 1; yy < Layout.SEA; yy++) cv.set(x, yy, z, bd("minecraft:bubble_column[drag=true]"));
+                for (int yy = y + 1; yy <= Layout.SEA; yy++) cv.set(x, yy, z, bd("minecraft:bubble_column[drag=true]"));
             }
         }
         // bigger things on a grid: rock stacks with lanterns, sunken columns, anchors

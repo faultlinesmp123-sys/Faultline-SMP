@@ -139,8 +139,25 @@ final class Shrines {
                 for (int k = g; k > want; k--) cv.set(x + dx, k, z + dz, WorldGen.Blocks.AIR);
                 for (int k = Math.min(g + 1, want); k < want; k++) cv.set(x + dx, k, z + dz, fill);
                 for (int k = want - 1; k > want - 10 && !cv.type(x + dx, k, z + dz).isSolid(); k--) cv.set(x + dx, k, z + dz, fill);
+                // AUDIT: under the eased ground Terraform's overhangs / caves left rock hanging (the mountain forge's ring):
+                // any air pocket in the 48 blocks under the new ground is filled
+                if (d > 0) for (int k = want - 10; k > want - 48 && k > cv.minY; k--) if (!cv.type(x + dx, k, z + dz).isSolid()) cv.set(x + dx, k, z + dz, fill);
                 cv.set(x + dx, want, z + dz, d == 0 ? fill : top);
                 for (int k = want + 1; k <= y + TALL; k++) if (!cv.type(x + dx, k, z + dz).isAir() && d == 0) cv.set(x + dx, k, z + dz, WorldGen.Blocks.AIR);
+            }
+            // AUDIT: cutting the ring took the footing from cliff overhangs just past it (stone hung in mid-air beside the
+            // mountain forge). In a band of 6 beyond the ring, rock with air under it (an overhang) above the floor goes.
+            for (int dx = -half - ease - 6; dx <= half + ease + 6; dx++) for (int dz = -half - ease - 6; dz <= half + ease + 6; dz++) {
+                if (!inXZ(dx, dz)) continue;
+                double d = Math.max(0, Math.max(Math.abs(dx), Math.abs(dz)) - half);
+                if (d <= ease || d > ease + 6) continue;
+                int g = cv.top(x + dx, z + dz), ground = -1;
+                for (int k = y - 1; k <= g; k++) if (cv.type(x + dx, k, z + dz).isSolid()) ground = k; else break;
+                for (int k = Math.max(ground + 1, y); k <= g; k++) {
+                    if (!cv.type(x + dx, k, z + dz).isSolid()) continue;
+                    int k0 = k; while (k <= g && cv.type(x + dx, k, z + dz).isSolid()) k++;
+                    if (!cv.type(x + dx, k0 - 1, z + dz).isSolid()) for (int q = k0; q < k; q++) cv.set(x + dx, q, z + dz, WorldGen.Blocks.AIR);
+                }
             }
         }
     }
@@ -198,6 +215,7 @@ final class Shrines {
             int dz = -D + 2;
             BlockData b = dy == 8 ? basalt : Math.abs(dx) <= 1 && dy <= 4 ? (dy == 2 ? lava : air) : dy % 3 == 0 ? bd("minecraft:blast_furnace[facing=south]") : brick;
             g.set(dx, dy, dz, b);
+            if (Math.abs(dx) <= 1 && dy == 2) g.set(dx, dy, dz + 1, "minecraft:iron_bars");   // audit: the firebox's lava poured into the hall
         }
         g.set(-3, 2, -D + 5, "minecraft:anvil[facing=east]"); g.set(3, 2, -D + 5, "minecraft:chipped_anvil[facing=west]");
         g.set(-2, 2, -D + 5, "minecraft:smithing_table"); g.set(2, 2, -D + 5, "minecraft:grindstone[face=floor,facing=north]");

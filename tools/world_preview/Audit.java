@@ -64,26 +64,42 @@ public class Audit {
         WorldInfo wi = (WorldInfo) Proxy.newProxyInstance(Audit.class.getClassLoader(), new Class<?>[]{WorldInfo.class}, (o, m, a) -> switch (m.getName()) {
             case "getSeed" -> seed; case "getMinHeight" -> MINY; case "getMaxHeight" -> MAXY; case "getName" -> "world"; case "hashCode" -> 1; default -> null; });
         initPlants();
+        TfInit.init(new java.io.File(System.getProperty("java.io.tmpdir"), "tfaudit"));
+        TfInit.world("world", seed);
         Sites.load(java.util.logging.Logger.getLogger("audit"));
         WorldGen g = new WorldGen();
         Terrain t = g.terrain(wi);
         List<Object[]> spots = new ArrayList<>();
-        for (Layout.Site s : Layout.SITES) spots.add(new Object[]{s.file(), s.x(), s.z(), 4});
-        for (Layout.Core c : Layout.CORES) spots.add(new Object[]{"core:" + c.faction(), c.x(), c.z(), 2});
-        for (int i = 0; i < Layout.PYRAMIDS.length; i++) spots.add(new Object[]{"pyramid" + i, Layout.PYRAMIDS[i][0], Layout.PYRAMIDS[i][1], 4});
+        // 2.0 rework: builds and shrines move with the seed
+        for (Layout.Site s : Sites.placed(t)) spots.add(new Object[]{s.file(), s.x(), s.z(), 4});
+        for (Shrines.Placed p : Shrines.placed(t)) spots.add(new Object[]{"shrine:" + p.faction(), p.x(), p.z(), 2});
+        spots.add(new Object[]{"ocean:dome", OceanFaction.DX, OceanFaction.DZ, 5});
+        spots.add(new Object[]{"ocean:dome-edge", OceanFaction.DX + OceanFaction.DR, OceanFaction.DZ, 3});
+        spots.add(new Object[]{"ocean:tower", OceanFaction.TOWER_X, OceanFaction.TOWER_Z, 2});
+        spots.add(new Object[]{"ocean:tube", (OceanFaction.DX + Layout.OCEAN_X + 200) / 2, OceanFaction.DZ + 20, 3});
+        spots.add(new Object[]{"ocean:rim", Layout.OCEAN_X + OceanFaction.R, Layout.OCEAN_Z, 3});
         spots.add(new Object[]{"sky:ladder", Structures.LADDER_X, Structures.LADDER_Z, 3});
         spots.add(new Object[]{"sky:north", 2100, -1300, 4});
-        spots.add(new Object[]{"sky:west", 1800, -1000, 4});
         spots.add(new Object[]{"sky:south", 2100, -700, 4});
-        spots.add(new Object[]{"sky:east", 2420, -980, 4});
-        spots.add(new Object[]{"canyon:stairs", Layout.CANYON_X - Layout.CANYON_HX + 20, Layout.CANYON_Z - Layout.CANYON_HZ + 17, 3});
-        spots.add(new Object[]{"canyon:mid", Layout.CANYON_X + 80, Layout.CANYON_Z, 3});
         spots.add(new Object[]{"spawn", Layout.SPAWN_X, Layout.SPAWN_Z, 3});
-        for (int[] c : Structures.cities()) spots.add(new Object[]{"city", c[0], c[1], 5});
-        for (Layout.Blob b : Layout.SURFACE) spots.add(new Object[]{"surf:" + b.biome(), (int) b.x() + 60, (int) b.z() - 40, 3});
-        for (Layout.Blob b : Layout.UNDERGROUND) spots.add(new Object[]{"under:" + b.biome(), (int) b.x(), (int) b.z(), 3});
-        for (Layout.Cavern c : Layout.CAVERNS) spots.add(new Object[]{"cavern", c.x(), c.z(), 4});
-        for (Layout.Road r : Layout.ROADS) spots.add(new Object[]{"road:" + r.faction(), (r.x0() + r.x1()) / 2, (r.z0() + r.z1()) / 2, 2});
+        for (int i = 0; i < Layout.ISLES.size(); i++) {           // each island's middle and its shore
+            Layout.Isle is = Layout.ISLES.get(i);
+            spots.add(new Object[]{"isle" + i + ":mid", (int) is.x(), (int) is.z(), 3});
+            spots.add(new Object[]{"isle" + i + ":shore", (int) (is.x() + is.r() * 0.95), (int) is.z(), 3});
+        }
+        int sd = 0;                                                // sea landmarks
+        for (int ci = -20; ci <= 20 && sd < 6; ci++) for (int cj = -20; cj <= 20 && sd < 6; cj++) {
+            int[] f = SeaDetail.feature(t, ci, cj);
+            if (f != null) { spots.add(new Object[]{"sea:" + f[0], f[1], f[2], 2}); sd++; }
+        }
+        // the seam where Terraform's world meets our Farlands
+        for (int a = 0; a < 8; a++) {
+            double an = a * Math.PI / 4 + 0.3;
+            for (int r = 2800; r < 4200; r += 8) {
+                int x = (int) (Math.cos(an) * r), z = (int) (Math.sin(an) * r);
+                if (t.farlands(x, z) > 0) { spots.add(new Object[]{"seam" + a, x, z, 3}); break; }
+            }
+        }
         // round 10: the Farlands' vaults and camps (floating chunks are SUPPOSED to float)
         int nv = 0, nc = 0;
         for (int ci = -95; ci <= 95 && (nv < 3 || nc < 3); ci++) for (int cj = -95; cj <= 95; cj++) {
@@ -115,7 +131,7 @@ public class Audit {
         for (Object[] sp : spots) {
             String name = (String) sp[0];
             if (args.length > 1 && !name.contains(args[1])) continue;
-            int cx = (int) sp[1] >> 4, cz = (int) sp[2] >> 4, R = (int) sp[3];
+            int cx = ((Number) sp[1]).intValue() >> 4, cz = ((Number) sp[2]).intValue() >> 4, R = ((Number) sp[3]).intValue();
             int W = (2 * R + 1) * 16, X0 = (cx - R) * 16, Z0 = (cz - R) * 16;
             Material[] vol = new Material[W * W * H];
             for (int i = -R; i <= R; i++) for (int j = -R; j <= R; j++) {
@@ -133,7 +149,7 @@ public class Audit {
             flood(vol, seen, q, W);
             Map<String, Integer> floatMat = new TreeMap<>();
             List<String> floats = new ArrayList<>();
-            int floatBlocks = 0, skyBlocks = 0, clusters = 0;
+            int floatBlocks = 0, skyBlocks = 0, clusters = 0, buildBlocks = 0;
             for (int i = 0; i < vol.length; i++) {
                 if (seen[i] || empty(vol[i])) continue;
                 seen[i] = true; q.add(i);
@@ -145,6 +161,9 @@ public class Audit {
                 Material top = mats.entrySet().stream().max(Map.Entry.comparingByValue()).get().getKey();
                 boolean sky = wy > Layout.SEA + 10 && t.surfaceWeight(B.SKY_ISLES, wx, wz) > 0.15;
                 if (sky && comp.size() > 40) { skyBlocks += comp.size(); continue; }
+                // 2.0 rework: a build's own details (lanterns, banners, chains, floating lights) are the owner's design;
+                // only TERRAIN floating in or round a build is ours to fix
+                if (!NATURAL.contains(top) && inBuild(t, wx, wy, wz)) { buildBlocks += comp.size(); continue; }
                 clusters++; floatBlocks += comp.size();
                 for (var e : mats.entrySet()) floatMat.merge(e.getKey().name(), e.getValue(), Integer::sum);
                 if (floats.size() < 6) floats.add(comp.size() + "x" + top + "@" + wx + "," + wy + "," + wz);
@@ -152,12 +171,16 @@ public class Audit {
             // ---- local checks
             int fall = 0, plant = 0, ladder = 0, water = 0, lava = 0;
             String eFall = "", ePlant = "", eLadder = "", eWater = "", eLava = "";
+            int inB = 0;
             for (int y = 1; y < H - 1; y++) for (int z = 1; z < W - 1; z++) for (int x = 1; x < W - 1; x++) {
                 int i = (y * W + z) * W + x;
                 Material m = vol[i];
                 if (m == null || m.isAir()) continue;
                 Material below = vol[i - W * W];
                 String n = m.name();
+                boolean quiet = (NEEDS_GROUND.contains(m) || m == Material.LADDER || m == Material.WATER || m == Material.LAVA) && !NATURAL.contains(below)
+                        && inBuild(t, X0 + x, y + MINY, Z0 + z);
+                if (quiet) { inB++; continue; }
                 if ((m == Material.SAND || m == Material.GRAVEL || m == Material.RED_SAND || m == Material.SUSPICIOUS_SAND || m == Material.SUSPICIOUS_GRAVEL || n.endsWith("CONCRETE_POWDER") || n.endsWith("ANVIL"))
                         && (below.isAir() || below == Material.WATER || below == Material.LAVA)) { if (fall++ == 0) eFall = n + "@" + (X0 + x) + "," + (y + MINY) + "," + (Z0 + z); }
                 else if (NEEDS_GROUND.contains(m) && !holds(below, m)) { if (plant++ < 1) ePlant = n + " on " + below + "@" + (X0 + x) + "," + (y + MINY) + "," + (Z0 + z); }
@@ -173,17 +196,35 @@ public class Audit {
             if (bad) problems++;
             StringBuilder sb = new StringBuilder(String.format("%-30s", name));
             if (clusters > 0) sb.append(" FLOAT ").append(clusters).append(" clusters/").append(floatBlocks).append(" blocks ").append(top(floatMat)).append(" e.g. ").append(floats);
+            if (buildBlocks > 0) sb.append(" (build details ").append(buildBlocks).append(")");
             if (skyBlocks > 0) sb.append(" (sky islands ").append(skyBlocks).append(")");
             if (fall > 0) sb.append(" FALL ").append(fall).append(" ").append(eFall);
             if (plant > 0) sb.append(" PLANT ").append(plant).append(" ").append(ePlant);
             if (ladder > 0) sb.append(" LADDER ").append(ladder).append(" ").append(eLadder);
             if (water > 0) sb.append(" WATER ").append(water).append(" ").append(eWater);
             if (lava > 0) sb.append(" LAVA ").append(lava).append(" ").append(eLava);
+            if (inB > 0) sb.append(" (in builds: ").append(inB).append(" plant/fluid/ladder cells)");
             if (!bad) sb.append(" ok");
             System.out.println(sb);
         }
         System.out.println("AREAS WITH PROBLEMS: " + problems);
         Runtime.getRuntime().halt(0);
+    }
+
+    static final Set<Material> NATURAL = EnumSet.noneOf(Material.class);
+    static {
+        for (String n : new String[]{"GRASS_BLOCK", "DIRT", "COARSE_DIRT", "PODZOL", "MYCELIUM", "STONE", "DEEPSLATE", "TUFF", "ANDESITE", "DIORITE", "GRANITE",
+                "SAND", "RED_SAND", "SANDSTONE", "RED_SANDSTONE", "GRAVEL", "CLAY", "MUD", "SNOW_BLOCK", "CALCITE", "TERRACOTTA", "MOSS_BLOCK", "ROOTED_DIRT"})
+            NATURAL.add(Material.valueOf(n));
+    }
+
+    static boolean inBuild(Terrain t, int x, int y, int z) {
+        for (Layout.Site s : Sites.placed(t)) {
+            int[] b = Sites.box(t, s);
+            if (b != null && x >= b[0] - 2 && x <= b[3] + 2 && z >= b[2] - 2 && z <= b[5] + 2 && y >= b[1] - 2 && y <= b[4] + 2) return true;
+        }
+        for (Shrines.Placed p : Shrines.placed(t)) if (Math.abs(x - p.x()) <= Shrines.HALF + 2 && Math.abs(z - p.z()) <= Shrines.HALF + 2) return true;
+        return OceanFaction.near(x, z, 0) && y < Layout.SEA;
     }
 
     static String top(Map<String, Integer> m) {

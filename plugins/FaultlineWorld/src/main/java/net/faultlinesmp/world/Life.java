@@ -167,6 +167,11 @@ final class Life implements Listener {
             for (Shrines.Placed c : Shrines.placed(t))
                 if (bb.getMaxX() >= c.x() - 34 && bb.getMinX() <= c.x() + 34 && bb.getMaxZ() >= c.z() - 34 && bb.getMinZ() <= c.z() + 34) { e.setCancelled(true); return; }
             if (OceanFaction.near((int) bb.getCenterX(), (int) bb.getCenterZ(), (int) Math.max(bb.getWidthX(), bb.getWidthZ()) / 2 + 20)) { e.setCancelled(true); return; }
+            // 2.0 rework audit: vanilla structures are placed at TERRAFORM's height, which in the Farlands (our columns) is
+            // the sea floor Terraform would have drawn: shipwrecks / ruins / monuments came out buried inside our walls
+            for (double fx : new double[]{bb.getMinX() - pad, bb.getCenterX(), bb.getMaxX() + pad})
+                for (double fz : new double[]{bb.getMinZ() - pad, bb.getCenterZ(), bb.getMaxZ() + pad})
+                    if (t.farlands(fx, fz) > 0) { e.setCancelled(true); return; }
             for (int[] c : Structures.cities())
                 if (bb.getMaxX() >= c[0] - Structures.CITY_R - pad && bb.getMinX() <= c[0] + Structures.CITY_R + pad && bb.getMaxZ() >= c[1] - Structures.CITY_R - pad && bb.getMinZ() <= c[1] + Structures.CITY_R + pad) { e.setCancelled(true); return; }
             for (Layout.Cavern c : Layout.CAVERNS)

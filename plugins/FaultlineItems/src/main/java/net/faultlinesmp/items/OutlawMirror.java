@@ -157,13 +157,19 @@ final class OutlawMirror implements Listener {
         } else {
             w = overworld();
             minX = lc("min-x", -500); maxX = lc("max-x", 500); minZ = lc("min-z", -500); maxZ = lc("max-z", 500);
+            // 2.0 world rework: round 0,0 is the open Great Sea now (the islands moved out), so a box still on its old default
+            // (-500..500) is moved onto the world spawn, which stands on dry land
+            if (minX == -500 && maxX == 500 && minZ == -500 && maxZ == 500 && w != null) {
+                Location sp = w.getSpawnLocation();
+                minX += sp.getBlockX(); maxX += sp.getBlockX(); minZ += sp.getBlockZ(); maxZ += sp.getBlockZ();
+            }
         }
         if (minX > maxX || minZ > maxZ) { p.sendMessage(ChatColor.RED + "The mirror's landing area is set up wrong (tell staff)."); return false; }
         int midX = (minX + maxX) / 2, midZ = (minZ + maxZ) / 2;
         if (quad == 1 || quad == 3) maxX = midX; else if (quad == 2 || quad == 4) minX = midX;
         if (quad == 1 || quad == 2) maxZ = midZ; else if (quad == 3 || quad == 4) minZ = midZ;
         p.sendMessage(ChatColor.LIGHT_PURPLE + "The mirror searches for solid ground in " + QUAD_NAMES[Math.max(0, Math.min(5, quad))] + "...");
-        attempt(p, w, minX, maxX, minZ, maxZ, Math.max(1, lc("tries", 24)));
+        attempt(p, w, minX, maxX, minZ, maxZ, Math.max(48, lc("tries", 48)));
         return true;
     }
 
@@ -215,7 +221,7 @@ final class OutlawMirror implements Listener {
 
     private void attempt(Player p, World w, int minX, int maxX, int minZ, int maxZ, int left) {
         if (!p.isOnline()) return;
-        if (left <= 0) { p.sendMessage(ChatColor.RED + "The mirror couldn't find dry land this time. Try again."); return; }
+        if (left <= 0) { toSpawn(p, w); return; }
         java.util.concurrent.ThreadLocalRandom r = java.util.concurrent.ThreadLocalRandom.current();
         int x = r.nextInt(minX, maxX + 1), z = r.nextInt(minZ, maxZ + 1);
         if (!w.getWorldBorder().isInside(new Location(w, x + 0.5, 0, z + 0.5))) { attempt(p, w, minX, maxX, minZ, maxZ, left - 1); return; }
@@ -230,6 +236,25 @@ final class OutlawMirror implements Listener {
                 p.sendMessage(ChatColor.AQUA + "The mirror sets you down at " + ChatColor.WHITE + to.getBlockX() + ", " + to.getBlockZ() + ChatColor.AQUA + ".");
             }
         }).exceptionally(t -> { Bukkit.getScheduler().runTask(plugin, () -> attempt(p, w, minX, maxX, minZ, maxZ, left - 1)); return null; });
+    }
+
+    /** Nothing dry in the box: the world's spawn (on dry land), on the first 2 free blocks over solid ground. */
+    private void toSpawn(Player p, World w) {
+        if (w == null) { p.sendMessage(ChatColor.RED + "The mirror couldn't find dry land this time. Try again."); return; }
+        Location sp = w.getSpawnLocation();
+        w.getChunkAtAsync(sp.getBlockX() >> 4, sp.getBlockZ() >> 4, true).thenAccept(c -> {
+            if (!p.isOnline()) return;
+            Location to = land(w, sp.getBlockX(), sp.getBlockZ());
+            if (to == null) {
+                Block top = w.getHighestBlockAt(sp.getBlockX(), sp.getBlockZ(), org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES);
+                to = new Location(w, sp.getBlockX() + 0.5, top.getY() + 1, sp.getBlockZ() + 0.5);
+            }
+            to.setYaw(p.getLocation().getYaw());
+            if (p.teleport(to)) {
+                p.getWorld().playSound(to, org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.8f);
+                p.sendMessage(ChatColor.AQUA + "The mirror found no dry land out there and sets you down at spawn.");
+            }
+        });
     }
 
     /** The top of this column if it's dry, safe ground with 2 free blocks above, else null. */

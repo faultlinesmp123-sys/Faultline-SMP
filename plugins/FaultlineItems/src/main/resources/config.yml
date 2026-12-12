@@ -1373,8 +1373,9 @@ outlaw-radar:
 outlaw-mirror:
   enabled: true
   overworld: ""
-  # The mirror's ONLY trip: a random dry land spot in the Overworld inside this box (tries = spots checked before giving up)
-  land: {min-x: -500, max-x: 500, min-z: -500, max-z: 500, tries: 24}
+  # The mirror's Overworld trip: a random dry land spot in this box (the default -500..500 is moved onto the world spawn,
+  # since 0,0 is open sea since the world rework); nothing dry after the tries = the world spawn
+  land: {min-x: -500, max-x: 500, min-z: -500, max-z: 500, tries: 48}
   # ...or a safe spot of solid ground in the Nether inside this box (nether-world empty = the first Nether). Never their bed.
   nether-world: ""
   nether: {min-x: -500, max-x: 500, min-z: -500, max-z: 500}

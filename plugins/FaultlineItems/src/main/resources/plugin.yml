@@ -12,7 +12,7 @@ commands:
     usage: "/track <player|off>"
   mobspawns:
     description: Show or set how many natural hostile mob spawns are cut
-    usage: /mobspawns [percent]
+    usage: /mobspawns [percent|check]
   adminmenu:
     description: Owner menu (outlaw ability items, who has them)
   shroud:

@@ -437,6 +437,8 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(dimensionLock, this);
         MobThrottle mobThrottle = new MobThrottle(this); // 2.0: fewer hostile mobs (/mobspawns)
         getServer().getPluginManager().registerEvents(mobThrottle, this);
+        mobThrottle.check = new SpawnCheck(this); // 2.0: /mobspawns check = why nothing spawns
+        getServer().getPluginManager().registerEvents(mobThrottle.check, this);
         if (getCommand("mobspawns") != null) getCommand("mobspawns").setExecutor(mobThrottle);
         if (getCommand("dimlock") != null) { getCommand("dimlock").setExecutor(dimensionLock); getCommand("dimlock").setTabCompleter(dimensionLock); }
         totemLimit = new TotemLimit(this); // 1.2.69: totems popped by players count, 4 max (per life)

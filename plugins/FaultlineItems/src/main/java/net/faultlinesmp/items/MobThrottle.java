@@ -25,6 +25,7 @@ final class MobThrottle implements Listener, CommandExecutor {
     static final Set<SpawnReason> CUT = EnumSet.of(SpawnReason.NATURAL, SpawnReason.PATROL, SpawnReason.REINFORCEMENTS);
     private final FaultlineItems plugin;
 
+    SpawnCheck check;
     MobThrottle(FaultlineItems plugin) { this.plugin = plugin; }
 
     double reduce() {
@@ -80,6 +81,7 @@ final class MobThrottle implements Listener, CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
+        if (a.length > 0 && a[0].equalsIgnoreCase("check") && s.hasPermission("items.mobspawns") && check != null) { check.report(s); return true; }
         if (a.length == 0 || !s.hasPermission("items.mobspawns")) {
             s.sendMessage(ChatColor.GOLD + "Hostile mob spawns are cut by " + ChatColor.WHITE + Math.round(reduce() * 100) + "%"
                     + ChatColor.GRAY + " (natural spawns only; spawners, eggs and raids untouched).");

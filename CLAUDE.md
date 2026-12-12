@@ -5275,6 +5275,13 @@ Notes:
   chunk PDC `faultlineworld:infernal_dried`, again after every repaint; snapshot read async) turns flowing lava above the lakes to
   air and a source with air under or beside it to rock; the rings pillar has a shroomlight / magma core now. Admin `/fworld infernal
   nolava [radius 160]` re-cleans the loaded chunks round you.
+- **Outlaw mirror finds land + /mobspawns check (Items; same 2.0.0)**: after the world rework 0,0 is open Great Sea, so the
+  mirror's Overworld box (-500..500) never held dry land and the trip failed. The DEFAULT box is now moved onto the world spawn
+  (island A), `tries` 48, and no dry land found = the world spawn ("sets you down at spawn"). Admin `/mobspawns check`
+  (`Items/SpawnCheck.java`): difficulty, the mob-spawning game rule, allow flags, spawn limits, mobs counting toward the cap,
+  natural spawn attempts since start and which listener priority cancelled them, and a conclusion; with players in the main
+  world and 0 attempts in 5 min it logs a warning with the likely cause (vanilla never fires a spawn event when difficulty,
+  the game rule, a 0 limit or a full mob cap stops it).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

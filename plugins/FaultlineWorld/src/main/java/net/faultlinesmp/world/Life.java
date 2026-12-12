@@ -210,6 +210,7 @@ final class Life implements Listener {
         if (!ours(e.getWorld())) return;
         Chunk ch = e.getChunk();
         try { fixFarlandsBiome(ch); } catch (Throwable err) { if (!biomeWarned) { biomeWarned = true; plugin.getLogger().warning("[World] couldn't fix a Farlands chunk's biome: " + err); } }
+        if (MapApi.ready(ch.getWorld().getSeed())) dryFix(ch);
         if (ch.getPersistentDataContainer().has(filledKey, PersistentDataType.BYTE)) return;
         // 2.0: the builds / roads aren't worked out yet (TerraHook.warm, a minute or two on a fresh world): doing it here froze
         // the main thread (the watchdog caught Sites.heal -> Terraform heights, then FactionRoads waiting on the placement
@@ -240,7 +241,28 @@ final class Life implements Listener {
         }, 20L, 1L);
     }
 
+    private final NamespacedKey dryKey = new NamespacedKey("faultlineworld", "dry_fix");
+
+    /** Once per chunk: water left inside the dry ocean builds' rooms goes (Sites.dryFix). */
+    private void dryFix(Chunk ch) {
+        if (ch.getPersistentDataContainer().has(dryKey, PersistentDataType.BYTE)) return;
+        try { int n = Sites.dryFix(terrain(ch.getWorld()), ch); if (n > 0) plugin.getLogger().info("[World] dried " + n + " blocks in an ocean build (chunk " + ch.getX() + "," + ch.getZ() + ")"); }
+        catch (Throwable err) { plugin.getLogger().warning("[World] drying chunk " + ch.getX() + "," + ch.getZ() + ": " + err); }
+        ch.getPersistentDataContainer().set(dryKey, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    /** The sea never flows into the dry ocean builds' rooms (through doorways, windows, broken walls). */
+    @EventHandler(ignoreCancelled = true)
+    public void onDryFlow(org.bukkit.event.block.BlockFromToEvent e) {
+        Block to = e.getToBlock();
+        if (to.getY() > Layout.SEA + 1 || !ours(to.getWorld()) || !MapApi.ready(to.getWorld().getSeed())) return;
+        Terrain t = terrain(to.getWorld());
+        Block from = e.getBlock();   // water a player pours inside still flows inside
+        if (Sites.dryAt(t, to.getX(), to.getY(), to.getZ()) && !Sites.dryAt(t, from.getX(), from.getY(), from.getZ())) e.setCancelled(true);
+    }
+
     private void finishChunk(Chunk ch) {
+        dryFix(ch);
         try { Sites.heal(terrain(ch.getWorld()), ch); } catch (Throwable err) { plugin.getLogger().warning("[World] healing builds in chunk " + ch.getX() + "," + ch.getZ() + ": " + err); }
         try { JungleDetail.paint(terrain(ch.getWorld()), ch); } catch (Throwable err) { plugin.getLogger().warning("[World] jungle paths in chunk " + ch.getX() + "," + ch.getZ() + ": " + err); }
         try { fillChunk(ch); } catch (Throwable err) { plugin.getLogger().warning("[World] filling chunk " + ch.getX() + "," + ch.getZ() + ": " + err); }

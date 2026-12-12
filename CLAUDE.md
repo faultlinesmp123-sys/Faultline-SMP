@@ -5224,6 +5224,13 @@ Notes:
   is done (an unloaded one is done on its next load), and `TerraHook.warm` also works out every build's floor height (`Sites.oy`).
   The 21:36 freeze in the same log was the console: the server thread blocked on log4j's full async queue (cmd QuickEdit "Select"
   mode pauses console output; ItemTag spams a line per inventory click, Chunky a line a second).
+- **Water in the ocean bases (World; same 2.0.0)**: the dry ocean builds (`Sites.DRY`) only counted a cell as inside when a build
+  block was within 24 above AND below in its column (`Schematic.room`), and nothing stopped the sea flowing in through doorways,
+  so rooms had standing / flowing water. `Schematic.enclose` (DRY builds) = per layer, the empty cells the outside can't reach
+  sideways; `Schematic.inside` = room() OR walled in with build above and below. `Life.onDryFlow` cancels water flowing from
+  outside into those cells; `Life.dryFix` (once per chunk, chunk PDC `faultlineworld:dry_fix`, also on already-made chunks)
+  clears water / kelp / seagrass there and dries waterlogged blocks ("[World] dried N blocks" in the log). Rooms with a
+  doorway straight onto open water AND a ceiling more than 24 up still count as outside.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

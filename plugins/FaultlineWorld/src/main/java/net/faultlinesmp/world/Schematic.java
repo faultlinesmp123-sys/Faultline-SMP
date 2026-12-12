@@ -67,6 +67,49 @@ final class Schematic {
         solLo = lo; solHi = hi;
     }
 
+    /** DRY builds: per layer, the empty cells the outside can't reach sideways (walls all round). Index (y*sx + x)*sz + z. */
+    java.util.BitSet enclosed;
+
+    void enclose(int crop) {
+        int top = Math.min(sy - 1, crop), layer = sx * sz;
+        java.util.BitSet solid = new java.util.BitSet((top + 1) * layer);
+        for (int x = 0; x < sx; x++) for (int z = 0; z < sz; z++) {
+            int c = x * sz + z;
+            for (int i = colStart[c]; i < colStart[c + 1]; i++) {
+                int y = ys[i];
+                if (y > top || palette[idx[i]] == null || !palette[idx[i]].getMaterial().isSolid()) continue;
+                solid.set(y * layer + c);
+            }
+        }
+        java.util.BitSet out = new java.util.BitSet((top + 1) * layer);
+        int[] q = new int[layer];
+        for (int y = 0; y <= top; y++) {
+            int base = y * layer, n = 0;
+            for (int x = 0; x < sx; x++) for (int z = 0; z < sz; z++) {
+                if (x != 0 && z != 0 && x != sx - 1 && z != sz - 1) continue;
+                int c = x * sz + z;
+                if (!solid.get(base + c) && !out.get(base + c)) { out.set(base + c); q[n++] = c; }
+            }
+            while (n > 0) {
+                int c = q[--n], x = c / sz, z = c % sz;
+                int[] nb = {x > 0 ? c - sz : -1, x < sx - 1 ? c + sz : -1, z > 0 ? c - 1 : -1, z < sz - 1 ? c + 1 : -1};
+                for (int d : nb) if (d >= 0 && !solid.get(base + d) && !out.get(base + d)) { out.set(base + d); q[n++] = d; }
+            }
+        }
+        java.util.BitSet enc = new java.util.BitSet((top + 1) * layer);
+        for (int y = 0; y <= top; y++) for (int c = 0; c < layer; c++) { int k = y * layer + c; if (!solid.get(k) && !out.get(k)) enc.set(k); }
+        enclosed = enc;
+    }
+
+    /** A dry build's inside: room() (floor + ceiling close together), or walled in on its layer with build above and below. */
+    boolean inside(int x, int y, int z) {
+        if (room(x, y, z)) return true;
+        if (enclosed == null || x < 0 || z < 0 || y < 0 || x >= sx || z >= sz || solLo == null) return false;
+        int c = x * sz + z;
+        if (solLo[c] < 0 || y <= solLo[c] || y >= solHi[c]) return false;
+        return enclosed.get((y * sx + x) * sz + z);
+    }
+
     /** True when (x, y, z) is empty-or-not and has a solid block within ROOM below AND above it, with the gap <= ROOM. */
     boolean room(int x, int y, int z) {
         if (x < 0 || z < 0 || x >= sx || z >= sz || solStart == null) return false;

@@ -35,7 +35,7 @@ final class Sites {
 
     /** A dry build's inside: below its highest and above its lowest SOLID block in the column. */
     static boolean interior(Schematic sc, int lx, int ly, int lz) {
-        return sc.room(lx, ly, lz);
+        return sc.inside(lx, ly, lz);
     }
 
     /** Owner: "Remove the biome": the tree house came with its own 40-tall cliff of jungle ground. Its natural blocks are
@@ -68,6 +68,7 @@ final class Sites {
                 sc.findPlugs();
                 // DRY builds: their rooms; FLAT builds: the air under their floor (cellars, tunnels) is cleared of real ground
                 if (DRY.contains(s.file()) || s.shape() == Layout.Shape.FLAT) sc.solidRange(CROP.getOrDefault(s.file(), Integer.MAX_VALUE));
+                if (DRY.contains(s.file())) sc.enclose(CROP.getOrDefault(s.file(), Integer.MAX_VALUE));
                 LOADED.put(s.file(), sc);
                 if (s.ruin()) ENTRANCES.put(s.file(), entrance(sc));
             } catch (Throwable e) {
@@ -153,6 +154,48 @@ final class Sites {
     static Layout.Site site(Terrain t, String file) {
         for (Layout.Site s : placed(t)) if (s.file().equals(file)) return s;
         return null;
+    }
+
+    /** True when (x, y, z) is inside a DRY ocean build's rooms (the sea must never flow in there). */
+    static boolean dryAt(Terrain t, int x, int y, int z) {
+        if (y > Layout.SEA + 1) return false;
+        for (Layout.Site s : placed(t)) {
+            if (!DRY.contains(s.file())) continue;
+            Schematic sc = LOADED.get(s.file());
+            if (sc == null) continue;
+            int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2;
+            if (x < ox || z < oz || x >= ox + sc.sx || z >= oz + sc.sz) continue;
+            if (interior(sc, x - ox, y - oy(t, s, sc), z - oz)) return true;
+        }
+        return false;
+    }
+
+    /** 2.0 fix (owner: "water in the base"): water / kelp / seagrass left inside a DRY build's rooms goes, waterlogged blocks
+     *  there dry out. Once per chunk. Returns the number of blocks changed. */
+    static int dryFix(Terrain t, org.bukkit.Chunk ch) {
+        int bx = ch.getX() << 4, bz = ch.getZ() << 4, n = 0;
+        for (Layout.Site s : placed(t)) {
+            if (!DRY.contains(s.file())) continue;
+            Schematic sc = LOADED.get(s.file());
+            if (sc == null || sc.solLo == null) continue;
+            int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2;
+            if (bx + 15 < ox || bz + 15 < oz || bx > ox + sc.sx - 1 || bz > oz + sc.sz - 1) continue;
+            int oy = oy(t, s, sc);
+            for (int x = Math.max(bx, ox); x <= Math.min(bx + 15, ox + sc.sx - 1); x++)
+                for (int z = Math.max(bz, oz); z <= Math.min(bz + 15, oz + sc.sz - 1); z++) {
+                    int lx = x - ox, lz = z - oz, c = lx * sc.sz + lz;
+                    if (sc.solLo[c] < 0) continue;
+                    for (int ly = sc.solLo[c] + 1; ly < sc.solHi[c]; ly++) {
+                        if (!sc.inside(lx, ly, lz)) continue;
+                        org.bukkit.block.Block b = ch.getBlock(x & 15, oy + ly, z & 15);
+                        Material m = b.getType();
+                        if (m == Material.WATER || m == Material.KELP || m == Material.KELP_PLANT || m == Material.SEAGRASS
+                                || m == Material.TALL_SEAGRASS || m == Material.BUBBLE_COLUMN) { b.setType(Material.AIR, false); n++; }
+                        else if (b.getBlockData() instanceof org.bukkit.block.data.Waterlogged w && w.isWaterlogged()) { w.setWaterlogged(false); b.setBlockData(w, false); n++; }
+                    }
+                }
+        }
+        return n;
     }
 
     private static final Map<String, Integer> OY = new java.util.concurrent.ConcurrentHashMap<>();
@@ -354,7 +397,7 @@ final class Sites {
                     boolean sunk = s.shape() == Layout.Shape.SEABED || s.shape() == Layout.Shape.SEA;
                     if (fillAir) for (int y = sc.colMin[c]; y <= sc.colMax[c]; y++) if (!sunk || oy + y > Layout.SEA) cv.set(x, oy + y, z, WorldGen.Blocks.AIR);
                     // a dry build under the sea: its inside is air (abandoned, not flooded)
-                    if (dry && sc.solLo[c] >= 0) for (int ly = sc.solLo[c] + 1; ly < sc.solHi[c]; ly++) if (sc.find(lx, ly, lz) < 0 && sc.room(lx, ly, lz)) cv.set(x, oy + ly, z, WorldGen.Blocks.AIR);
+                    if (dry && sc.solLo[c] >= 0) for (int ly = sc.solLo[c] + 1; ly < sc.solHi[c]; ly++) if (sc.find(lx, ly, lz) < 0 && sc.inside(lx, ly, lz)) cv.set(x, oy + ly, z, WorldGen.Blocks.AIR);
                     // owner: "the world generation colliding with the buildings": Terraform's hills, rocks and trees inside a
                     // standing build's span (a statue's wings, an arch) go; only cells the build leaves empty, above its floor
                     if (!fillAir && s.shape() == Layout.Shape.FLAT)

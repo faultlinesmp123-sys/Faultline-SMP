@@ -5218,6 +5218,12 @@ Notes:
   known player (data.yml members + anyone online; Special Guests left alone) in that faction or none, pinned (`manual`). Java: a
   confirm chest menu (slot 11 CONFIRM, 15 CANCEL, drag guard, permission re-checked on click); Bedrock: a Yes/No form; console:
   add `confirm`. Logged "[Factions] X set everyone (n) to ...".
+- **Main thread froze on a fresh world (World; same 2.0.0)**: the watchdog caught `Life.onChunk` -> `Sites.heal` -> `Sites.oy` ->
+  Terraform heights on the main thread, then `FactionRoads.roads` waiting on the placement thread (145 s). Chunks that load before
+  `MapApi.ready(seed)` now wait in a list (`Life.deferred`) and get their heal / roads / loot a few a tick (8 ms) once placement
+  is done (an unloaded one is done on its next load), and `TerraHook.warm` also works out every build's floor height (`Sites.oy`).
+  The 21:36 freeze in the same log was the console: the server thread blocked on log4j's full async queue (cmd QuickEdit "Select"
+  mode pauses console output; ItemTag spams a line per inventory click, Chunky a line a second).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

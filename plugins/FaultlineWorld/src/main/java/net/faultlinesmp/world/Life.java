@@ -211,6 +211,36 @@ final class Life implements Listener {
         Chunk ch = e.getChunk();
         try { fixFarlandsBiome(ch); } catch (Throwable err) { if (!biomeWarned) { biomeWarned = true; plugin.getLogger().warning("[World] couldn't fix a Farlands chunk's biome: " + err); } }
         if (ch.getPersistentDataContainer().has(filledKey, PersistentDataType.BYTE)) return;
+        // 2.0: the builds / roads aren't worked out yet (TerraHook.warm, a minute or two on a fresh world): doing it here froze
+        // the main thread (the watchdog caught Sites.heal -> Terraform heights, then FactionRoads waiting on the placement
+        // thread). Such chunks wait in a list and are done a few a tick once it's ready.
+        if (!MapApi.ready(ch.getWorld().getSeed())) { deferred.add(new Object[]{ch.getWorld(), ch.getX(), ch.getZ()}); startDeferred(); return; }
+        finishChunk(ch);
+    }
+
+    private final java.util.ArrayDeque<Object[]> deferred = new java.util.ArrayDeque<>();
+    private org.bukkit.scheduler.BukkitTask deferredTask;
+
+    private void startDeferred() {
+        if (deferredTask != null) return;
+        deferredTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            long end = System.nanoTime() + 8_000_000L;
+            while (!deferred.isEmpty() && System.nanoTime() < end) {
+                Object[] d = deferred.peek();
+                World w = (World) d[0];
+                if (!MapApi.ready(w.getSeed())) return;
+                deferred.poll();
+                int cx = (Integer) d[1], cz = (Integer) d[2];
+                if (!w.isChunkLoaded(cx, cz)) continue;          // done on its next load (no PDC mark yet)
+                Chunk c = w.getChunkAt(cx, cz);
+                if (c.getPersistentDataContainer().has(filledKey, PersistentDataType.BYTE)) continue;
+                finishChunk(c);
+            }
+            if (deferred.isEmpty()) { deferredTask.cancel(); deferredTask = null; }
+        }, 20L, 1L);
+    }
+
+    private void finishChunk(Chunk ch) {
         try { Sites.heal(terrain(ch.getWorld()), ch); } catch (Throwable err) { plugin.getLogger().warning("[World] healing builds in chunk " + ch.getX() + "," + ch.getZ() + ": " + err); }
         try { JungleDetail.paint(terrain(ch.getWorld()), ch); } catch (Throwable err) { plugin.getLogger().warning("[World] jungle paths in chunk " + ch.getX() + "," + ch.getZ() + ": " + err); }
         try { fillChunk(ch); } catch (Throwable err) { plugin.getLogger().warning("[World] filling chunk " + ch.getX() + "," + ch.getZ() + ": " + err); }

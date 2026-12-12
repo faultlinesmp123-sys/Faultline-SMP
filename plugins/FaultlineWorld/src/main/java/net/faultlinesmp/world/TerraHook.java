@@ -88,6 +88,8 @@ final class TerraHook implements Listener {
             long t0 = System.currentTimeMillis();
             try {
                 Sites.placed(t); Shrines.placed(t); FactionRoads.roads(t); OceanFaction.runs(t); JungleDetail.roads(t);
+                // every build's floor height too: Sites.heal asks for it on the main thread (a cold Terraform height froze it)
+                for (Layout.Site s : Sites.placed(t)) { Schematic sc = Sites.LOADED.get(s.file()); if (sc != null) Sites.oy(t, s, sc); }
                 plugin.getLogger().info("[World] builds, shrines and roads placed in " + (System.currentTimeMillis() - t0) + " ms");
             } catch (Throwable e) { plugin.getLogger().warning("[World] working out the builds failed (they'll be worked out on the first chunk): " + e); }
             READY.add(seed);

@@ -227,10 +227,16 @@ final class Life implements Listener {
         int bx = ch.getX() << 4, bz = ch.getZ() << 4;
         Terrain t = terrain(w);
         Terrain.Col c = t.column(bx + 8, bz + 8);
-        if (c.farlands < 0.5 && !force) return;
+        // 2.0 rework: TerraformGenerator gives every chunk its own (ocean) biome; ours go back in the Farlands and round the
+        // sky kingdom's floating islands (once per chunk there: chunk PDC faultlineworld:sky_biome)
+        boolean sky = Math.hypot(bx + 8 - 2100, bz + 8 + 1000) < 520;
+        org.bukkit.NamespacedKey skyKey = new org.bukkit.NamespacedKey(plugin, "sky_biome");
+        if (sky && !force && ch.getPersistentDataContainer().has(skyKey, org.bukkit.persistence.PersistentDataType.BYTE)) return;
+        if (c.farlands < 0.5 && !force && !sky) return;
         int y = Math.max(w.getMinHeight(), Math.min(w.getMaxHeight() - 1, c.surface + 2));
         String key = w.getBiome(bx + 8, y, bz + 8).getKey().toString();
-        if (key.startsWith("faultline:") && !force) return;
+        if (key.startsWith("faultline:") && !force && !sky) return;
+        if (sky) ch.getPersistentDataContainer().set(skyKey, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
         WorldGen.Biomes prov = new WorldGen.Biomes(plugin.gen);
         int changed = 0;
         for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) for (int yy = w.getMinHeight(); yy < w.getMaxHeight(); yy += 4) {
@@ -587,27 +593,24 @@ final class Life implements Listener {
         }
     }
 
-    /** Every minute: the Fibers' rare guests (the wild Queen Spider 5% per 10 minutes, servants, the Zombie Giant 1%). */
+    /**
+     * Every minute: the Zombie Giant's rare visit (2.0 rework: the Fibers are gone; it walks the deep caves under the
+     * islands now): a survival player at least 20 blocks under the ground there, with no sky light, rolls `giant.chance`
+     * (1%) every 10 minutes.
+     */
     int minute;
 
     void rare() {
         World w = main();
         if (!ours(w) || w.getDifficulty() == Difficulty.PEACEFUL) return;
         minute++;
-        ConsoleCommandSender con = Bukkit.getConsoleSender();
+        if (minute % 10 != 0) return;
+        Terrain t = terrain(w);
         for (Player p : w.getPlayers()) {
-            if (!survival(p) || where(p.getLocation()) != B.FIBERS) continue;
-            if (minute % 10 == 0 && random.nextDouble() < plugin.getConfig().getDouble("fibers.queen-chance", 0.05) && Bukkit.getPluginCommand("queenspider") != null) {
-                Location at = spot(p.getLocation(), B.FIBERS);
-                // 2.0: never under the open sky (the spiral shaft down is open to it): sky light 0 and 10+ blocks of rock overhead
-                if (at != null && (at.getBlock().getLightFromSky() > 0 || w.getHighestBlockYAt(at.getBlockX(), at.getBlockZ()) - at.getBlockY() < 10)) at = null;
-                if (at != null) Bukkit.dispatchCommand(con, "queenspider spawn " + w.getName() + " " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ());
-            }
-            if (random.nextDouble() < plugin.getConfig().getDouble("fibers.servant-chance", 0.12) && Bukkit.getPluginCommand("queenspider") != null) {
-                Location at = spot(p.getLocation(), B.FIBERS);
-                if (at != null) Bukkit.dispatchCommand(con, "queenspider brood servant 1 " + w.getName() + " " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ());
-            }
-            if (minute % 10 == 0 && random.nextDouble() < plugin.getConfig().getDouble("fibers.giant-chance", 0.01)) giants.spawnNear(p);
+            Location l = p.getLocation();
+            if (!survival(p) || t.farlands(l.getX(), l.getZ()) > 0 || l.getBlock().getLightFromSky() > 0) continue;
+            if (w.getHighestBlockYAt(l.getBlockX(), l.getBlockZ()) - l.getBlockY() < 20) continue;
+            if (random.nextDouble() < plugin.getConfig().getDouble("giant.chance", plugin.getConfig().getDouble("fibers.giant-chance", 0.01))) giants.spawnNear(p);
         }
     }
 

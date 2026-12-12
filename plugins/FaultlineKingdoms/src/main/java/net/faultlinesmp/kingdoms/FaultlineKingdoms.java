@@ -49,7 +49,7 @@ import java.util.regex.Pattern;
  */
 public final class FaultlineKingdoms extends JavaPlugin implements Listener {
 
-    /** 2.0.0: five factions (was 3): 1 the Mountain, 2 the Jungle, 3 the Ice, 4 the Fibers, 5 the Sky. */
+    /** 2.0.0: five factions (was 3): 1 the Mountain, 2 the Jungle, 3 the Ice, 4 the Ocean (was the Fibers), 5 the Sky. */
     public static final int MAX = 5;
 
     static FaultlineKingdoms instance;
@@ -203,14 +203,15 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
 
     // 2.0: the five factions' names and colours. A server config still holding 1.x's "Kingdom N" / RED BLUE GREEN
     // (or no entry for 4 and 5) reads as these; a name or colour the owner picked is kept.
-    static final String[] NAMES = {null, "The Mountain", "The Jungle", "The Ice", "The Fibers", "The Sky"};
-    static final String[] COLORS = {null, "RED", "GREEN", "AQUA", "DARK_PURPLE", "YELLOW"};
+    static final String[] NAMES = {null, "The Mountain", "The Jungle", "The Ice", "The Ocean", "The Sky"};
+    static final String[] COLORS = {null, "RED", "GREEN", "AQUA", "BLUE", "YELLOW"};
     static final String[] OLD_COLORS = {null, "RED", "BLUE", "GREEN"};
 
     String name(int k) {
         if (k < 1 || k > MAX) return "No faction";
         String n = getConfig().getString("kingdoms." + k + ".name");
-        return n == null || n.isBlank() || n.equalsIgnoreCase("Kingdom " + k) ? NAMES[k] : n;
+        // the Fibers became the Ocean (same number: its members are the Ocean's now)
+        return n == null || n.isBlank() || n.equalsIgnoreCase("Kingdom " + k) || n.equalsIgnoreCase("The Fibers") ? NAMES[k] : n;
     }
 
     ChatColor color(int k) {
@@ -219,6 +220,7 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
         String n = getConfig().getString("kingdoms." + k + ".name");
         boolean oldDefaults = n == null || n.equalsIgnoreCase("Kingdom " + k);
         if (c == null || (oldDefaults && k < OLD_COLORS.length && c.equalsIgnoreCase(OLD_COLORS[k]))) c = COLORS[k];
+        if (k == 4 && (n == null || n.equalsIgnoreCase("The Fibers")) && c.equalsIgnoreCase("DARK_PURPLE")) c = COLORS[4];
         try { return ChatColor.valueOf(c.toUpperCase(Locale.ROOT)); }
         catch (IllegalArgumentException e) { return ChatColor.WHITE; }
     }

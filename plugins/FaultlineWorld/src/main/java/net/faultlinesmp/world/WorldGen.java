@@ -102,6 +102,51 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
         }
     }
 
+    /**
+     * Terraform's populators skip the chunks round the builds and shrines (so its trees don't grow through them), which left
+     * that ground bare. Here: grass, flowers, ferns and now and then a small tree, only on open grass away from the builds.
+     */
+    static void greenery(Terrain t, Canvas cv) {
+        BlockData shortGrass = Blocks.bd("minecraft:short_grass"), fern = Blocks.bd("minecraft:fern"), log = Blocks.bd("minecraft:oak_log"),
+                leaves = Blocks.bd("minecraft:oak_leaves[persistent=true]");
+        String[] flowers = {"minecraft:dandelion", "minecraft:poppy", "minecraft:oxeye_daisy", "minecraft:cornflower", "minecraft:azure_bluet", "minecraft:allium"};
+        for (int x = cv.bx; x < cv.bx + 16; x++) for (int z = cv.bz; z < cv.bz + 16; z++) {
+            if (Sites.near(x, z, 3) && Sites.onBuild(t, x >> 4, z >> 4, 0) && onBuildColumn(t, x, z)) continue;
+            if (Shrines.near(x, z, 2)) continue;
+            int y = cv.top(x, z);
+            if (cv.type(x, y, z) != Material.GRASS_BLOCK || !cv.air(x, y + 1, z)) continue;
+            long h = hash(t.seed, x, z, 0x6E1);
+            int r = (int) (h & 1023);
+            if (r < 330) cv.set(x, y + 1, z, shortGrass);
+            else if (r < 370) cv.set(x, y + 1, z, fern);
+            else if (r < 405) cv.set(x, y + 1, z, Blocks.bd(flowers[(int) ((h >>> 10) % flowers.length)]));
+            else if (r < 409 && x - cv.bx > 2 && x - cv.bx < 13 && z - cv.bz > 2 && z - cv.bz < 13) {      // a small oak, inside the chunk
+                int ht = 4 + (int) ((h >>> 14) % 3);
+                for (int k = 1; k <= ht; k++) cv.set(x, y + k, z, log);
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = ht - 2; dy <= ht + 1; dy++) {
+                    int rr = dy > ht - 1 ? 1 : 2;
+                    if (Math.abs(dx) > rr || Math.abs(dz) > rr || (Math.abs(dx) == 2 && Math.abs(dz) == 2)) continue;
+                    cv.air(x + dx, y + dy, z + dz, leaves);
+                }
+            }
+        }
+    }
+
+    /** True on a build's own column or right next to it (nothing grows there). */
+    static boolean onBuildColumn(Terrain t, int x, int z) {
+        for (Layout.Site s : Sites.placed(t)) {
+            Schematic sc = Sites.LOADED.get(s.file());
+            if (sc == null) continue;
+            int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2;
+            int ix = x - ox + Sites.LEVEL, iz = z - oz + Sites.LEVEL, D = sc.sz + 2 * Sites.LEVEL;
+            if (ix < 0 || iz < 0 || ix >= sc.sx + 2 * Sites.LEVEL || iz >= D) continue;
+            int lx = x - ox, lz = z - oz;
+            if (lx >= 0 && lz >= 0 && lx < sc.sx && lz < sc.sz && sc.colMin[lx * sc.sz + lz] >= 0) return true;
+            if (Sites.groundDist(sc)[ix * D + iz] <= 2) return true;
+        }
+        return false;
+    }
+
     private static volatile boolean failedOnce;
     static void terraformFailed(Throwable e) {
         if (failedOnce) return;
@@ -160,12 +205,15 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
             FarGen.paint(t, bx, bz, far);                       // floating chunks, glitch pillars, vaults, camps
             RimGen.paint(t, bx, bz, far);                       // the Outer Rim: the Citadel, glitched patches, lost villages, lighthouses
             Broken.paint(t, bx, bz, cols, far);                 // the Broken Lands
+            FarDetail.paint(t, bx, bz, cols, far);              // vines, moss, lichen, ore streaks, springs, scaffolds on the walls
         }
 
         // ---- on Terraform's land and sea: the faction builds, shrines, the sky kingdom, the Ocean faction
         OceanFaction.paint(t, bx, bz, data);            // (first: it digs the sea floor and the dome the base stands in)
+        if (!any) SeaDetail.paint(t, bx, bz, data);     // the Great Sea's landmarks
         Sites.paint(t, bx, bz, data);
         Structures.paint(t, bx, bz, cols, data);
+        if (!any && (Sites.onBuild(t, chunkX, chunkZ, 4) || Shrines.near(bx + 8, bz + 8, 30))) greenery(t, new Canvas(data, bx, bz));
         settle(data, minY, maxY);
     }
 
@@ -344,7 +392,7 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
 
     @Override
     public org.bukkit.Location getFixedSpawnLocation(org.bukkit.World world, Random random) {
-        return new org.bukkit.Location(world, Layout.SPAWN_X + 0.5, spawnY(world) + 1, Layout.SPAWN_Z + 0.5);
+        try { return FaultlineWorld.spawnSpot(world); } catch (Throwable e) { return new org.bukkit.Location(world, Layout.SPAWN_X + 0.5, spawnY(world) + 1, Layout.SPAWN_Z + 0.5); }
     }
 
     /** The ground at the spawn point (Terraform's height). */

@@ -33,7 +33,7 @@ final class Welcome implements Listener, CommandExecutor {
 
     static final Topic[] TOPICS = {
             new Topic(Material.WHITE_BANNER, "Join a faction", "faction",
-                    "Five factions share the world: the Mountain, the Jungle,", "the Ice, the Fibers and the Sky. Staff put you in one.",
+                    "Five factions share the world: the Mountain, the Jungle,", "the Ice, the Ocean and the Sky. Staff put you in one.",
                     "No faction = you're an Outlaw. /fc is faction chat.", "Each faction has an abandoned home to find and rebuild."),
             new Topic(Material.BOOK, "Fill the Faultline Index", "index",
                     "Your Index is a codex of every item, creature and boss.", "Find or fight something new and its page unlocks.",

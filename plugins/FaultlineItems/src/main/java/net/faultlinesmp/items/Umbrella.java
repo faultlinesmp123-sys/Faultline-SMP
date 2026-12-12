@@ -50,7 +50,7 @@ final class Umbrella implements Listener {
     ItemStack item() {
         ItemStack it = FaultlineItems.NewAccessoryItems.make(plugin, Material.STICK, ChatColor.DARK_GREEN + "" + ChatColor.BOLD + "Umbrella", key,
                 ChatColor.GREEN + "Keeps the acid rain off you",
-                ChatColor.GREEN + "(the Wasteland and the Dark Ocean).",
+                ChatColor.GREEN + "(the Dark Ocean's Acid Rain).",
                 ChatColor.GRAY + "Opens over your head when it rains.");
         ItemMeta m = it.getItemMeta();
         m.setItemModel(new NamespacedKey("faultline", "umbrella"));

@@ -156,7 +156,7 @@ piglin-raid:
 # Elite mobs + mutations (1.2.0). Natural hostile spawns only (never spawners / eggs / other plugins' mobs), and raid waves.
 elites:
   enabled: true
-  # 2.0.0: Elites ONLY spawn naturally in the Farlands (a lot) and rarely in the Fibers. chance = everywhere else (0 = never).
+  # 2.0.0: Elites ONLY spawn naturally in the Farlands (a lot). chance = everywhere else (0 = never).
   # An Elite: 2x health, +50% damage, +15% speed, double drops, 3x XP, bonus loot
   chance: 0.0
   farlands-chance: 0.6          # round 10: in the Farlands EVERY hostile mob is an Elite or a Mutant (or both); this is the

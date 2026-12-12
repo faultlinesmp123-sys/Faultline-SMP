@@ -274,7 +274,7 @@ public class QuestRegistry {
                 12, false);
 
         q("tomb-raider", "Tomb Raider", Material.CHISELED_SANDSTONE, Difficulty.HARD,
-                List.of(Step.killMobs(60, "Kill 60 Husks (the pyramids' halls)", EntityType.HUSK),
+                List.of(Step.killMobs(60, "Kill 60 Husks (deserts)", EntityType.HUSK),
                         Step.killMobs(20, "Kill 20 Skeletons or Bogged", EntityType.SKELETON, EntityType.BOGGED, EntityType.STRAY),
                         Step.killMobs(6, "Kill 6 Breezes (the trial rooms below)", EntityType.BREEZE)),
                 "1 Heavy Core + 1 Mythic Goodie Bag",
@@ -323,13 +323,13 @@ public class QuestRegistry {
 
         q("queen-slayer", "Queen Slayer", Material.SPIDER_EYE, Difficulty.EXTREME,
                 List.of(Step.killCustomMob(20, "Kill 20 of the Queen's brood", NEST_BROOD_TAG, EntityType.SPIDER, EntityType.CAVE_SPIDER),
-                        Step.killCustomMob(1, "Kill a Queen Spider (the Fibers, or a nest)", QUEEN_TAG, EntityType.SPIDER, EntityType.CAVE_SPIDER)),
+                        Step.killCustomMob(1, "Kill a Queen Spider (deep caves, or a nest)", QUEEN_TAG, EntityType.SPIDER, EntityType.CAVE_SPIDER)),
                 "3 Mythic Goodie Bags + 1 Netherite Ingot",
                 p -> { giveMythicBags(p, 3); give(p, new ItemStack(Material.NETHERITE_INGOT, 1)); },
                 96, false);
 
         q("giant-killer", "Giant Killer", Material.ZOMBIE_HEAD, Difficulty.EXTREME,
-                List.of(Step.killCustomMob(1, "Kill a Zombie Giant (deep in the Fibers)", GIANT_TAG, EntityType.GIANT)),
+                List.of(Step.killCustomMob(1, "Kill a Zombie Giant (in the deep caves)", GIANT_TAG, EntityType.GIANT)),
                 "4 Mythic Goodie Bags + 1 Enchanted Golden Apple",
                 p -> { giveMythicBags(p, 4); give(p, new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, 1)); },
                 0, true);

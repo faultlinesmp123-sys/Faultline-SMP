@@ -20,11 +20,11 @@ final class KingdomCompass {
     final FaultlineItems plugin;
     final NamespacedKey key;
 
-    static final String[] NAMES = {"The Mountain", "The Jungle", "The Ice", "The Fibers", "The Sky"};
-    static final ChatColor[] COLORS = {ChatColor.RED, ChatColor.GREEN, ChatColor.AQUA, ChatColor.DARK_PURPLE, ChatColor.YELLOW};
-    static final String[] PLACE = {"the mountain castle", "Himeji castle", "the frozen cathedral", "the way down to the Fibers", "the ladder up to the sky city"};
-    /** FaultlineWorld's Layout: the mountain castle, Himeji, the cathedral on its mountain, the Fibers' way down, the sky ladder's dock. */
-    static final int[][] DEFAULTS = {{-800, 222, -1650}, {-1500, 190, 1360}, {1385, 202, 1450}, {449, 210, -690}, {2404, 201, -1110}};
+    static final String[] NAMES = {"The Mountain", "The Jungle", "The Ice", "The Ocean", "The Sky"};
+    static final ChatColor[] COLORS = {ChatColor.RED, ChatColor.GREEN, ChatColor.AQUA, ChatColor.BLUE, ChatColor.YELLOW};
+    static final String[] PLACE = {"the mountain castle", "Himeji castle", "the frozen cathedral", "the Ocean's Diving Tower", "the ladder up to the sky city"};
+    /** Only if FaultlineWorld can't say (2.0 rework: the builds move with the seed, FaultlineWorld's MapApi.home knows where). */
+    static final int[][] DEFAULTS = {{-800, 260, -1800}, {-1650, 210, 1410}, {1700, 210, 1500}, {-1800, 201, 1931}, {2404, 201, -1110}};
 
     KingdomCompass(FaultlineItems plugin) {
         this.plugin = plugin;
@@ -38,6 +38,11 @@ final class KingdomCompass {
             String[] p = s.split(",");
             if (p.length == 3) return new int[]{Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()), Integer.parseInt(p[2].trim())};
         } catch (NumberFormatException ignored) { }
+        try {
+            Class<?> api = Class.forName("net.faultlinesmp.world.MapApi", true, Bukkit.getPluginManager().getPlugin("FaultlineWorld").getClass().getClassLoader());
+            int[] h = (int[]) api.getMethod("home", int.class).invoke(null, k);
+            if (h != null) return h;
+        } catch (Throwable ignored) { }
         return DEFAULTS[k - 1];
     }
 

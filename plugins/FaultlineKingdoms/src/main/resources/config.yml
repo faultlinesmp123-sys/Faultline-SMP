@@ -5,7 +5,7 @@ kingdoms:
   1: {name: "The Mountain", color: "RED"}
   2: {name: "The Jungle", color: "GREEN"}
   3: {name: "The Ice", color: "AQUA"}
-  4: {name: "The Fibers", color: "DARK_PURPLE"}
+  4: {name: "The Ocean", color: "BLUE"}
   5: {name: "The Sky", color: "YELLOW"}
 
 # Grace periods: /kingdoms grace <all|1-5> <on|off> [time]  (time: 30m, 2h, 1d, 1h30m; nothing = until turned off)

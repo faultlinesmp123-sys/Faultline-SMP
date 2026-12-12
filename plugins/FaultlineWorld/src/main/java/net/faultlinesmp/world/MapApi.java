@@ -27,6 +27,7 @@ public final class MapApi {
     /** The overworld at x, z as 0xRRGGBB (biome colour, shaded by height / depth). Call from ONE thread at a time. */
     public static synchronized int overworld(long seed, int x, int z) {
         if (terrain == null || terrainSeed != seed) { terrain = new Terrain(seed); terrainSeed = seed; }
+        if (terrain.farlands(x, z) <= 0 && TerraHook.bySeed(seed) != null) return terraform(seed, x, z);
         Terrain.Col c = terrain.column(x, z);
         String n = c.biome == null ? "" : c.biome.name();
         Integer rgb = C.get(n);
@@ -36,6 +37,52 @@ public final class MapApi {
         double shade = c.sea ? 0.55 + 0.45 * Math.max(0, Math.min(1, (c.surface + 60) / 260.0)) : 0.72 + 0.28 * Math.max(0, Math.min(1, (c.surface - 200) / 110.0));
         int r = (int) Math.min(255, (rgb >> 16 & 255) * shade), g = (int) Math.min(255, (rgb >> 8 & 255) * shade), b = (int) Math.min(255, (rgb & 255) * shade);
         return r << 16 | g << 8 | b;
+    }
+
+    /** 2.0 rework: the islands and the Great Sea are TerraformGenerator's: its biome and height there. */
+    static int terraform(long seed, int x, int z) {
+        int h = TerraHook.height(seed, x, z);
+        String n;
+        try { n = TerraHook.bySeed(seed).getBiomeBank(x, h, z).name(); } catch (Throwable e) { n = h < Layout.SEA ? "OCEAN" : "PLAINS"; }
+        int rgb;
+        if (h < Layout.SEA && !n.contains("RIVER")) rgb = n.contains("DEEP") ? 0x14306E : n.contains("CORAL") || n.contains("WARM") ? 0x2AA6C2 : n.contains("FROZEN") || n.contains("COLD") ? 0x3A6AA8 : 0x2A58B0;
+        else if (n.contains("RIVER")) rgb = 0x3C6EDC;
+        else if (n.contains("BEACH") || n.contains("MUDFLATS")) rgb = 0xE6DCA0;
+        else if (n.contains("ICE") || n.contains("SNOW") || n.contains("FROZEN") || n.contains("GLACIER")) rgb = 0xEBF0F5;
+        else if (n.contains("JAGGED") || n.contains("ROCKY") || n.contains("PEAK")) rgb = 0x969696;
+        else if (n.contains("BADLANDS") || n.contains("PAINTED")) rgb = 0xC86432;
+        else if (n.contains("DESERT")) rgb = 0xDCC878;
+        else if (n.contains("SAVANNA")) rgb = 0xB4AA50;
+        else if (n.contains("JUNGLE") || n.contains("BAMBOO")) rgb = 0x1E961E;
+        else if (n.contains("TAIGA")) rgb = 0x3C6446;
+        else if (n.contains("DARK") || n.contains("PALE")) rgb = 0x2A4A22;
+        else if (n.contains("SWAMP") || n.contains("BOG") || n.contains("MANGROVE")) rgb = 0x465A32;
+        else if (n.contains("CHERRY")) rgb = 0xF0AAC8;
+        else if (n.contains("FOREST") || n.contains("BIRCH") || n.contains("DAPPLED") || n.contains("SCARLET")) rgb = 0x327828;
+        else rgb = 0x82B450;
+        double shade = h < Layout.SEA ? 0.55 + 0.45 * Math.max(0, Math.min(1, (h - 60) / 140.0)) : 0.72 + 0.28 * Math.max(0, Math.min(1, (h - 200) / 120.0));
+        int r = (int) Math.min(255, (rgb >> 16 & 255) * shade), g = (int) Math.min(255, (rgb >> 8 & 255) * shade), b = (int) Math.min(255, (rgb & 255) * shade);
+        return r << 16 | g << 8 | b;
+    }
+
+    /**
+     * 2.0 rework: each faction's home in the main world for FaultlineItems' Faction Compasses (asked by reflection), as
+     * {x, y, z}: the builds move with the seed (TerraformGenerator), so the compass asks here. 1 the Mountain's castle,
+     * 2 the Jungle's Himeji, 3 the Ice's cathedral, 4 the Ocean's Diving Tower, 5 the sky ladder's dock. null = unknown.
+     */
+    public static int[] home(int faction) {
+        FaultlineWorld pl = FaultlineWorld.INSTANCE;
+        if (pl == null || org.bukkit.Bukkit.getWorlds().isEmpty()) return null;
+        Terrain t = pl.gen.terrain(org.bukkit.Bukkit.getWorlds().get(0));
+        String file = switch (faction) { case 1 -> "mountain/fantasy_castle"; case 2 -> "jungle/himeji_castle"; case 3 -> "ice/cathedral"; default -> null; };
+        if (file != null) {
+            Layout.Site s = Sites.site(t, file);
+            if (s == null) return null;
+            return new int[]{s.x(), Math.max(Layout.SEA, TerraHook.height(t.seed, s.x(), s.z())) + 2, s.z()};
+        }
+        if (faction == 4) return new int[]{OceanFaction.TOWER_X, Layout.SEA + 1, OceanFaction.TOWER_Z - 7};
+        if (faction == 5) return new int[]{Structures.LADDER_X + 3, Layout.SEA + 1, Structures.LADDER_Z};
+        return null;
     }
 
     /** The Infernal (and its prison) in the Nether at x, z as 0xRRGGBB, or -1 where the plain Nether is. */

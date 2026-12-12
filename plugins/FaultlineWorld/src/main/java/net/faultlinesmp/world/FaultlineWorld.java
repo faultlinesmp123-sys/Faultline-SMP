@@ -177,7 +177,21 @@ public final class FaultlineWorld extends JavaPlugin {
         return false;
     }
 
-    /** The main world: spawn at y 250 on island A and the 20000 x 20000 border. */
+    /**
+     * 2.0 rework: the spawn on island A on TerraformGenerator's ground (it moves with the seed): Layout's spot, or the
+     * nearest dry land round it (rings out to 300 blocks).
+     */
+    static Location spawnSpot(World w) {
+        Terrain t = INSTANCE.gen.terrain(w);
+        for (int r = 0; r <= 300; r += 12) for (int a = 0; a < (r == 0 ? 1 : 16); a++) {
+            int x = Layout.SPAWN_X + (int) Math.round(Math.cos(a * Math.PI / 8) * r), z = Layout.SPAWN_Z + (int) Math.round(Math.sin(a * Math.PI / 8) * r);
+            int h = TerraHook.height(t.seed, x, z);
+            if (h > Layout.SEA + 1 && h < Layout.SEA + 90) return new Location(w, x + 0.5, h + 1, z + 0.5);
+        }
+        return new Location(w, Layout.SPAWN_X + 0.5, WorldGen.spawnY(w) + 1, Layout.SPAWN_Z + 0.5);
+    }
+
+    /** The main world: spawn on island A and the 20000 x 20000 border. */
     private void afterWorlds() {
         World w = Bukkit.getWorlds().get(0);
         if (!(w.getGenerator() instanceof WorldGen)) {
@@ -188,7 +202,7 @@ public final class FaultlineWorld extends JavaPlugin {
         // which undid /setworldspawn after each restart.
         org.bukkit.NamespacedKey setKey = new org.bukkit.NamespacedKey(this, "spawn_set");
         if (getConfig().getBoolean("set-spawn", true) && !w.getPersistentDataContainer().has(setKey, org.bukkit.persistence.PersistentDataType.BYTE)) {
-            Location s = new Location(w, Layout.SPAWN_X + 0.5, Layout.SPAWN_Y + 1, Layout.SPAWN_Z + 0.5);
+            Location s = spawnSpot(w);
             // only a brand-new world is moved: on a running world the spawn may have been set by staff on purpose
             if (w.getFullTime() < 1200 && w.getSpawnLocation().distanceSquared(s) > 4) w.setSpawnLocation(s);
             w.getPersistentDataContainer().set(setKey, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
@@ -197,7 +211,7 @@ public final class FaultlineWorld extends JavaPlugin {
         int size = getConfig().getInt("border-size", Layout.BORDER * 2);
         if (size == Layout.OLD_BORDER * 2 || size == 10000) size = Layout.BORDER * 2;   // the Outer Rim: an old config's 7500 / 10000 reads as 20000
         if (b.getSize() != size || b.getCenter().getX() != 0 || b.getCenter().getZ() != 0) { b.setCenter(0, 0); b.setSize(size); }
-        getLogger().info("[World] Faultline overworld ready: spawn " + Layout.SPAWN_X + " " + (Layout.SPAWN_Y + 1) + " " + Layout.SPAWN_Z + ", border " + size + " x " + size);
+        getLogger().info("[World] Faultline overworld ready: spawn " + w.getSpawnLocation().getBlockX() + " " + w.getSpawnLocation().getBlockY() + " " + w.getSpawnLocation().getBlockZ() + ", border " + size + " x " + size);
     }
 
     // ================================================================== resetting the Farlands' chunks

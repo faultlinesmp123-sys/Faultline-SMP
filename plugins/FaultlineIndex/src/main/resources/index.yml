@@ -279,7 +279,7 @@ entries:
      does: "Right-click a block: a 9 wide, 6 tall wall of planks and log posts goes up across where you look, row by row. It only fills air and plants."}
   - {chapter: weapons, name: "Faction Compass", icon: umbral_sonar, detect: "faultlineitems:kingdom_compass",
      how: "Staff give one to each faction's leader (/adminmenu).",
-     does: "Points the way to your faction's abandoned home: the Mountain's castle, the Jungle's Himeji castle, the Ice's frozen cathedral, the way down to the Fibers, or the ladder up to the Sky's floating city. Hold it to see the distance and which way to go."}
+     does: "Points the way to your faction's abandoned home: the Mountain's castle, the Jungle's Himeji castle, the Ice's frozen cathedral, the Ocean's Diving Tower (down to its glass dome), or the ladder up to the Sky's floating city. Hold it to see the distance and which way to go."}
   - {chapter: weapons, name: "Whirlpool Radar", icon: umbral_sonar, detect: "faultlinedeep:whirlpool_radar",
      how: "Craft it: Copper Ingot, Amethyst Shard, Copper Ingot / Redstone, Compass, Redstone / Copper Ingot, Amethyst Shard, Copper Ingot.",
      does: "Hold it to find whirlpools out in the ocean: an arrow, the distance and a ping that speeds up as you get close. Whirlpools open quietly all the time. Regular ones (white beam) hurt you and spit you back out. Only THE DEPTHS (purple beam) takes you down to the Dark Ocean. Within 120 blocks the radar tells you which one it is."}
@@ -984,7 +984,7 @@ entries:
      where: "A mutant: 2% of zombies, spiders, wither skeletons, hoglins, piglins, piglin brutes and vindicators that spawn naturally (5% in raid waves) mutate, each into one of the mutations its kind can have. /zraid mutant lists them all.",
      does: "Heals half of every bit of damage it deals you. Mutants drop only their normal loot."}
   - {chapter: enemies, name: "Elite Mob", icon: elite_mob, detect-tag: faultline_elite,
-     where: "In the Farlands (every hostile mob out there is an Elite or a Mutant), rarely in the Fibers, and some mobs in raids. Look for the gold ★ Elite name.",
+     where: "In the Farlands (every hostile mob out there is an Elite or a Mutant) and some mobs in raids. Look for the gold ★ Elite name.",
      does: "Double health, 50% more damage, faster and a little bigger. Kill it for double drops, triple XP and bonus loot.",
      drops: ["Its normal drops twice|100%", "2-5 Bottles o' Enchanting|40%", "2-6 Iron Ingots|35%", "1-3 Emeralds|25%", "Golden Apple|15%", "1-2 Diamonds|10%", "Goodie Bag|4%", "In the Farlands: 2-4 Diamonds|20%", "In the Farlands: Netherite Scrap|5%", "In the Farlands: Goodie Bag|8%"]}
   - {chapter: friends, id: halcyon_citizen, name: "Citizen of Halcyon", icon: caravan_merchant, detect-tag: faultline_citizen,
@@ -1466,7 +1466,7 @@ entries:
   - {chapter: enemies, name: "Cinder Wraith", icon: snow_owl, detect-name: "Cinder Wraith",
      where: "Called in by the Magmaw.", does: "Circles overhead and dives at you.", drops: ["Nothing|-"]}
   - {chapter: bosses, weakness: "If it Devours you, keep hitting: 4% of its health in hits frees you. Stay off the quicksand and spread out against Sandblast.", id: sandworm_king, name: "The Sandworm King", icon: sandworm_king, detect-tag: faultline_sandworm_king,
-     where: "A mini boss of the deserts and badlands (the Deep Desert too). Beat a Sandworm Drum on the sand, or it wakes by itself under someone crossing the sand by day (rare). 900 health (+25% per extra fighter).",
+     where: "A mini boss of the deserts and badlands. Beat a Sandworm Drum on the sand, or it wakes by itself under someone crossing the sand by day (rare). 900 health (+25% per extra fighter).",
      does: "A colossal worm that swims through the sand and never leaves it. Eruption (a ring under you, then it bursts up there and arcs back down), Slither (it rides the surface at you), Sandstone Boulders, Quicksand (slows you and drags you in), Sandblast (it rears up and sweeps a blinding cone of sand). From 60%: Sandworm Larvae and Devour (a red ring shrinks under you: still in it, you're swallowed; hit it hard to make it spit you out). From 30%: Tremor.",
      drops: ["2 Mythic Goodie Bags|100%", "2 Goodie Bags|100%", "4-8 Diamonds|100%", "2-4 Gold Blocks|100%", "Sandworm Fang|25%", "800 XP|100%"]}
   - {chapter: bosses, weakness: "Slow and heavy: JUMP its shockwaves (Ground Pound, Core Pulse, the Tremor Stomps), side-step the Rampage so it rams the wall (it's stunned and takes 35% more), and hit it hard while it holds a friend or kneels in the moss.", id: stone_golem, name: "The Stone Golem", icon: stone_golem, detect-tag: faultline_stone_golem,
@@ -1654,9 +1654,9 @@ entries:
      does: "Wear it in /accessories and the Farlands can't get into your head: your Insanity never rises (and drains fast), so no whispers, no hallucinated players, no fake blocks, nothing running at you, and no going insane."}
   - {chapter: accessories, name: "Umbrella", icon: backpack, detect: "faultlineitems:umbrella",
      how: "Craft it: three Wool (any colour) along the top, a Stick in the middle, a Stick and an Iron Nugget along the bottom (the nugget on the right).",
-     does: "Wear it in /accessories and the acid rain can't touch you: the Wasteland's rain and the Dark Ocean's Acid Rain. It opens over your head whenever it rains or you're in the Wasteland, so everyone can see it. The Wasteland's burning sun still gets you."}
+     does: "Wear it in /accessories and the acid rain can't touch you: the Dark Ocean's Acid Rain. It opens over your head whenever it rains or you're in the Wasteland, so everyone can see it. The Wasteland's burning sun still gets you."}
   - {chapter: bosses, weakness: "It's huge and slow: keep moving round it, never stand still when it lifts a foot (the stomp throws you), and dodge the zombies it throws.", name: "Zombie Giant", icon: elite_mob, detect-tag: faultline_zombie_giant,
-     where: "Only in the Fibers (the giant root caverns under the islands): about a 1% chance every 10 minutes while you're down there, and only where a 12-block giant fits.",
+     where: "Only in the deep caves under the islands (20+ blocks under the ground, no daylight): about a 1% chance every 10 minutes while you're down there, and only where a 12-block giant fits.",
      does: "600 health. It walks after you and punches (huge knockback), stomps (a shockwave that throws everyone near), roars (Slowness and Nausea) and throws zombies at you.",
      drops: ["4-8 Diamonds|100%", "8-16 Emeralds|100%", "32 Rotten Flesh|100%", "Totem of Undying|35%", "500 XP|100%"]}
   - {chapter: weapons, name: "Krampus' Bell", icon: krampus_bell, detect: "faultlineitems:krampus_bell",

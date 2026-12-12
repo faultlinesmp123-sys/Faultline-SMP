@@ -18,7 +18,7 @@ import org.bukkit.util.Vector;
 import java.util.*;
 
 /**
- * The Zombie Giant (the Fibers' rarest guest): vanilla's Giant (the huge zombie, on Java and Bedrock alike) with a
+ * The Zombie Giant (the deep caves' rarest guest): vanilla's Giant (the huge zombie, on Java and Bedrock alike) with a
  * brain of our own, since the vanilla one does nothing. It walks after the nearest player, punches (knockback),
  * stomps (a shockwave), roars (slowness) and throws zombies. Only spawns in a cavern with room for its 12-block body.
  */
@@ -35,13 +35,13 @@ final class Giants implements Listener {
         Brain(Giant g, BossBar bar) { this.g = g; this.bar = bar; }
     }
 
-    /** Spawns one near a player in the Fibers when there's a spot tall enough; true if it came. */
+    /** Spawns one near a player in the deep caves when there's a spot tall enough; true if it came. */
     boolean spawnNear(Player p) {
         Location at = roomFor(p.getLocation());
         if (at == null) return false;
         spawn(at);
         for (Player o : p.getWorld().getPlayers()) if (o.getLocation().distanceSquared(at) < 120 * 120) {
-            o.sendTitle("§2The Zombie Giant", "§7something huge woke up in the Fibers", 10, 60, 20);
+            o.sendTitle("§2The Zombie Giant", "§7something huge woke up in the deep caves", 10, 60, 20);
             o.playSound(o, Sound.ENTITY_RAVAGER_ROAR, 1.5f, 0.5f);
         }
         return true;
@@ -205,7 +205,7 @@ final class Giants implements Listener {
         if (k != null) {
             if (Bukkit.getPluginCommand("index") != null) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index stat " + k.getName() + " zombie_giants 1");
             if (Bukkit.getPluginCommand("index") != null) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index discover " + k.getName() + " zombie_giant");
-            Bukkit.broadcastMessage("§2" + Anon.name(k) + " brought down a Zombie Giant in the Fibers!");
+            Bukkit.broadcastMessage("§2" + Anon.name(k) + " brought down a Zombie Giant in the deep caves!");
         }
     }
 

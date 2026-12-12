@@ -42,6 +42,16 @@ final class Canvas {
         if (in(x, y, z) && d.getType(x - bx, y, z - bz).isAir()) d.setBlock(x - bx, y, z - bz, b);
     }
 
+    /** The top solid (non-liquid, non-plant) block of a column in this chunk, scanning down from a bit over the sea's highest land. */
+    int top(int x, int z) {
+        if (!inXZ(x, z)) return Layout.SEA;
+        for (int y = Math.min(maxY - 1, Layout.SEA + 260); y > minY; y--) {
+            Material m = d.getType(x - bx, y, z - bz);
+            if (m.isSolid() && !m.name().endsWith("_LEAVES") && !m.name().endsWith("_LOG")) return y;
+        }
+        return minY;
+    }
+
     /** Fill a vertical run (inclusive). */
     void column(int x, int z, int y0, int y1, BlockData b) {
         if (!inXZ(x, z)) return;

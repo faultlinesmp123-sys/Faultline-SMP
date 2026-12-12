@@ -178,7 +178,7 @@ final class Shapes {
     static void canyonDetail(Canvas cv, Terrain t) {
         int F = Layout.CANYON_FLOOR;
         int x0 = Layout.CANYON_X - Layout.CANYON_HX, zr = Layout.CANYON_Z - Layout.CANYON_HZ + 17;
-        int[] box = Sites.box(Layout.SITES.stream().filter(s -> s.file().equals("ice/cathedral")).findFirst().orElse(null));
+        int[] box = Sites.box(t, Layout.SITES.stream().filter(s -> s.file().equals("ice/cathedral")).findFirst().orElse(null));
         // ---- the way: from the foot of the stairs south to the middle line, then west to the cathedral
         int rim = t.column(x0 - 1, zr + 1).surface, foot = 0;
         while (Terrain.rampY(rim, foot) > F && x0 + foot <= Layout.CANYON_X + Layout.CANYON_HX - 16) foot++;

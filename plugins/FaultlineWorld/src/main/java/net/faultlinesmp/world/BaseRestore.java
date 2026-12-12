@@ -35,11 +35,11 @@ final class BaseRestore {
     private List<Target> targets(World w, String what) {
         Terrain t = plugin.gen.terrain(w);
         List<Target> out = new ArrayList<>();
-        for (Layout.Site s : Layout.SITES) {
+        for (Layout.Site s : Sites.placed(t)) {
             if (!(what.equals("all") || what.equals(s.faction()) || what.equals(shortName(s)))) continue;
             Schematic sc = Sites.LOADED.get(s.file());
             if (sc == null) continue;
-            int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2, oy = s.y();
+            int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2, oy = Sites.oy(t, s, sc);
             Set<Long> door = Sites.ENTRANCES.getOrDefault(s.file(), Set.of());
             out.add(new Target(s.faction() + "/" + shortName(s), ox, oz, ox + sc.sx - 1, oz + sc.sz - 1, (x, y, z) -> {
                 int lx = x - ox, lz = z - oz, ly = y - oy;
@@ -52,11 +52,11 @@ final class BaseRestore {
                 return !door.isEmpty() && door.contains(Sites.pack(lx, ly, lz));
             }));
         }
-        for (Layout.Core c : Layout.CORES) {
+        for (Shrines.Placed c : Shrines.placed(t)) {
             if (!(what.equals("all") || what.equals(c.faction()) || what.equals(c.faction() + "core"))) continue;
-            int b = Structures.coreBase(t, c);
-            out.add(new Target(c.faction() + "/shrine", c.x() - 15, c.z() - 15, c.x() + 15, c.z() + 15,
-                    (x, y, z) -> Math.abs(x - c.x()) <= 15 && Math.abs(z - c.z()) <= 15 && y >= b - 2 && y <= b + 26));
+            int b = c.y(), H = Shrines.HALF + 2;
+            out.add(new Target(c.faction() + "/shrine", c.x() - H, c.z() - H, c.x() + H, c.z() + H,
+                    (x, y, z) -> Math.abs(x - c.x()) <= H && Math.abs(z - c.z()) <= H && y >= b - 4 && y <= b + Shrines.TALL));
         }
         return out;
     }

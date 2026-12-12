@@ -21,12 +21,9 @@ final class Structures {
 
     static void paint(Terrain t, int bx, int bz, Terrain.Col[] cols, ChunkData data) {
         Canvas cv = new Canvas(data, bx, bz);
-        for (int i = 0; i < Layout.PYRAMIDS.length; i++) pyramid(cv, t, i);
-        dungeons(cv, t);
-        for (Layout.Core c : Layout.CORES) core(cv, t, c);
+        // 2.0 rework: the pyramids, dungeons, illager cities and abandoned villages are gone (Terraform's own structures)
         skyIsles(cv, t);
-        illagerCities(cv, t);
-        abandonedVillages(cv, t);
+        Shrines.paint(cv, t);                    // 2.0 rework: five unique shrines (Shrines.java)
     }
 
     // ================================================================== PYRAMIDS
@@ -292,7 +289,7 @@ final class Structures {
 
     // ================================================================== ADMIN CORES
 
-    static int coreBase(Terrain t, Layout.Core c) { return c.y() != 0 ? c.y() : t.column(c.x(), c.z()).surface + 1; }
+    static int coreBase(Terrain t, Layout.Core c) { Shrines.Placed p = Shrines.of(t, c.faction()); return p != null ? p.y() : c.y(); }
 
     /**
      * A faction's SHRINE: an open temple of the faction's own stone on a stepped plinth, a colonnade, four corner towers,
@@ -394,14 +391,9 @@ final class Structures {
         for (int[] n : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) cv.set(c.x() + n[0], F + 8, c.z() + n[1], glass);
     }
 
-    static boolean inCore(Terrain t, int x, int y, int z) {
-        for (Layout.Core c : Layout.CORES) {
-            if (Math.abs(x - c.x()) > 15 || Math.abs(z - c.z()) > 15) continue;
-            int b = coreBase(t, c);
-            if (y >= b - 9 && y <= b + 26) return true;
-        }
-        return false;
-    }
+    static boolean inCore(Terrain t, int x, int y, int z) { return Shrines.in(t, x, y, z); }
+
+    static boolean nearCore(int x, int z, int pad) { return Shrines.near(x, z, pad); }
 
     /** Per faction: wall, trim, roof, stair, lamp, the glass of its colour. */
     static String[] theme(String faction) {
@@ -484,7 +476,7 @@ final class Structures {
         }
         // the gangway from the mooring island to the ship's deck
         for (Layout.Site s : Layout.SITES) if (s.file().equals("sky/ship")) {
-            int[] box = Sites.box(s); Schematic sc = Sites.LOADED.get(s.file());
+            int[] box = Sites.box(t, s); Schematic sc = Sites.LOADED.get(s.file());
             if (box == null || sc == null) continue;
             int[] m = SKY_FIXED[2];
             bridge(cv, t, m[0] - 14, m[1] + 4, m[2] + 2, box[3] + 1, s.z(), s.y() + sc.floorY + 1);

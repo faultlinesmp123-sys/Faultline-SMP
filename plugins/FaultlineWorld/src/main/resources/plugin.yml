@@ -4,7 +4,8 @@ main: net.faultlinesmp.world.FaultlineWorld
 api-version: '1.21'
 load: STARTUP
 author: Faultline SMP
-description: The Faultline SMP 2.0 overworld (3 islands, the Great Sea and the abyss, the new biomes, faction builds, pyramids, dungeons).
+description: The Faultline SMP 2.0 overworld (TerraformGenerator steered to 3 islands and the Great Sea, faction builds and shrines, the Ocean faction, the sky kingdom, the Farlands).
+depend: [TerraformGenerator]
 softdepend: [FaultlineItems, FaultlineRaids, FaultlineBosses, FaultlineDeep, FaultlineIndex]
 commands:
   fworld:

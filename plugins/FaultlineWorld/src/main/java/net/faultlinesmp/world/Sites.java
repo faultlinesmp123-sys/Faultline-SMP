@@ -46,25 +46,203 @@ final class Sites {
 
     /** True when a column is within reach of a faction build (keeps trees / caves / dungeons off them). */
     static boolean near(int x, int z, int pad) {
-        for (Layout.Site s : Layout.SITES) {
+        for (Layout.Site s : CURRENT) {
             Schematic sc = LOADED.get(s.file());
             int hx = sc != null ? sc.sx / 2 : Math.max(20, s.r()), hz = sc != null ? sc.sz / 2 : Math.max(20, s.r());
             if (Math.abs(x - s.x()) <= hx + pad && Math.abs(z - s.z()) <= hz + pad) return true;
         }
-        for (Layout.Core c : Layout.CORES) if (Math.abs(x - c.x()) <= 12 + pad && Math.abs(z - c.z()) <= 12 + pad) return true;
+        if (Shrines.near(x, z, pad)) return true;
+        return false;
+    }
+
+    private static final Map<Long, List<Layout.Site>> PLACED = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The sites as placed for the main world's seed (before the first chunk: Layout's nominal spots). */
+    static volatile List<Layout.Site> CURRENT = Layout.SITES;
+
+    /**
+     * 2.0 rework: the seed is random, and TerraformGenerator's hills, lakes and rivers move with it, so a fixed spot could
+     * put a castle in a lake. Every build on land (FLAT) looks round its spot in Layout (within SEARCH blocks) for the
+     * flattest dry ground and goes there; the others (sea, sea floor, dome, sky) stay where Layout says. Builds never
+     * overlap. Decided once per seed (TerraformGenerator heights, cached).
+     */
+    static List<Layout.Site> placed(Terrain t) {
+        List<Layout.Site> got = PLACED.get(t.seed);
+        if (got != null) return got;
+        synchronized (PLACED) {
+            got = PLACED.get(t.seed);
+            if (got != null) return got;
+            got = resolve(t);
+            PLACED.put(t.seed, got);
+            CURRENT = got;
+            return got;
+        }
+    }
+
+    static final int SEARCH = 260, STEP = 20;
+
+    static List<Layout.Site> resolve(Terrain t) {
+        List<Layout.Site> out = new ArrayList<>();
+        List<int[]> taken = new ArrayList<>();          // x0, z0, x1, z1 of the builds placed so far
+        for (Layout.Site s : Layout.SITES) {
+            Schematic sc = LOADED.get(s.file());
+            if (s.shape() != Layout.Shape.FLAT || sc == null || TerraHook.bySeed(t.seed) == null) {
+                out.add(s);
+                if (sc != null) taken.add(new int[]{s.x() - sc.sx / 2, s.z() - sc.sz / 2, s.x() + sc.sx / 2, s.z() + sc.sz / 2});
+                continue;
+            }
+            double best = Double.MAX_VALUE; int bx = s.x(), bz = s.z();
+            for (int dx = -SEARCH; dx <= SEARCH; dx += STEP) for (int dz = -SEARCH; dz <= SEARCH; dz += STEP) {
+                if (dx * dx + dz * dz > SEARCH * SEARCH) continue;
+                int cx = s.x() + dx, cz = s.z() + dz;
+                int x0 = cx - sc.sx / 2, z0 = cz - sc.sz / 2, x1 = x0 + sc.sx, z1 = z0 + sc.sz;
+                boolean clash = false;
+                for (int[] k : taken) if (x1 + 24 > k[0] && x0 - 24 < k[2] && z1 + 24 > k[1] && z0 - 24 < k[3]) { clash = true; break; }
+                if (clash) continue;
+                double sum = 0, sq = 0; int wet = 0, n = 0;
+                for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) {
+                    int h = TerraHook.height(t.seed, x0 + i * (sc.sx - 1) / 4, z0 + j * (sc.sz - 1) / 4);
+                    if (h < Layout.SEA + 1) wet++;
+                    sum += h; sq += (double) h * h; n++;
+                }
+                double mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
+                double score = wet * 60 + sd * 2 + Math.hypot(dx, dz) * 0.03 + Math.max(0, mean + sc.sy - Layout.MAX_Y) * 5;
+                if (score < best) { best = score; bx = cx; bz = cz; }
+            }
+            Layout.Site r = new Layout.Site(s.faction(), s.file(), bx, s.y(), bz, s.r(), s.shape(), s.ruin());
+            out.add(r);
+            taken.add(new int[]{bx - sc.sx / 2, bz - sc.sz / 2, bx + sc.sx / 2, bz + sc.sz / 2});
+        }
+        return List.copyOf(out);
+    }
+
+    /** A placed site by file (e.g. "ice/cathedral"), or null. */
+    static Layout.Site site(Terrain t, String file) {
+        for (Layout.Site s : placed(t)) if (s.file().equals(file)) return s;
+        return null;
+    }
+
+    private static final Map<String, Integer> OY = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * 2.0 rework: where a build's layer 0 goes (see Layout.Shape). The ground under a FLAT build is the median of
+     * TerraformGenerator's heights over its footprint, never below sea level, and the whole build stays under the world top.
+     */
+    static int oy(Terrain t, Layout.Site s, Schematic sc) {
+        return OY.computeIfAbsent(t.seed + "|" + s.file(), k -> switch (s.shape()) {
+            case SKY -> s.y();
+            case SEA -> Layout.SEA - 1 - s.y();
+            case DOME -> OceanFaction.FLOOR - sc.floorY + s.y();
+            case SEABED -> (s.faction().equals("ocean") ? OceanFaction.SEABED : median(t, s, sc)) - sc.floorY + s.y();
+            default -> {
+                int g = Math.max(Layout.SEA + 2, median(t, s, sc));
+                yield Math.min(g - sc.floorY + s.y(), Layout.MAX_Y - sc.sy);
+            }
+        });
+    }
+
+    /** The median of Terraform's ground over a build's footprint (7 x 7 samples). */
+    static int median(Terrain t, Layout.Site s, Schematic sc) {
+        int[] h = new int[49];
+        int n = 0;
+        for (int i = 0; i < 7; i++) for (int j = 0; j < 7; j++)
+            h[n++] = TerraHook.height(t.seed, s.x() - sc.sx / 2 + i * (sc.sx - 1) / 6, s.z() - sc.sz / 2 + j * (sc.sz - 1) / 6);
+        Arrays.sort(h);
+        return h[24];
+    }
+
+    static final int LEVEL = 16;   // how far round a FLAT build the ground is eased to its floor
+
+    /**
+     * 2.0 rework: TerraformGenerator's land isn't flat. Under a FLAT build the ground is cut or filled to its floor, and
+     * eased back to Terraform's over LEVEL blocks round it (smooth, no cliff walls), in this chunk's columns.
+     */
+    static void level(Canvas cv, Layout.Site s, Schematic sc, int ox, int oy, int oz) {
+        int floor = oy + sc.floorY;
+        BlockData grass = bd("minecraft:grass_block"), dirt = bd("minecraft:dirt"), air = WorldGen.Blocks.AIR, stone = WorldGen.Blocks.STONE;
+        int[] dist = groundDist(sc);
+        int W = sc.sx + 2 * LEVEL, D = sc.sz + 2 * LEVEL;
+        for (int x = Math.max(cv.bx, ox - LEVEL); x <= Math.min(cv.bx + 15, ox + sc.sx - 1 + LEVEL); x++)
+            for (int z = Math.max(cv.bz, oz - LEVEL); z <= Math.min(cv.bz + 15, oz + sc.sz - 1 + LEVEL); z++) {
+                double d = dist[(x - ox + LEVEL) * D + (z - oz + LEVEL)];
+                if (d > LEVEL) continue;
+                int top = cv.top(x, z);
+                if (top < Layout.SEA - 1 && d > 0) continue;                            // the shore / a lake beside it: leave the water
+                double f = d / LEVEL; f = f * f * (3 - 2 * f);
+                int want = (int) Math.round(floor + (top - floor) * f);
+                if (want == top) continue;
+                if (want < top) for (int y = top; y > want; y--) cv.set(x, y, z, air);
+                else for (int y = top + 1; y < want; y++) cv.set(x, y, z, y < want - 3 ? stone : dirt);
+                cv.set(x, want, z, grass);
+            }
+    }
+
+    private static final Map<String, int[]> DIST = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * How far each column round a build (its box + LEVEL) is from the build's own ground floor (a column with a block at or
+     * just over its floor layer), in blocks; 0 under it. The ground is only levelled near the build's real shape, not its box.
+     */
+    static int[] groundDist(Schematic sc) {
+        return DIST.computeIfAbsent(sc.name, k -> {
+            int W = sc.sx + 2 * LEVEL, D = sc.sz + 2 * LEVEL;
+            int[] d = new int[W * D];
+            Arrays.fill(d, 9999);
+            ArrayDeque<Integer> q = new ArrayDeque<>();
+            for (int x = 0; x < sc.sx; x++) for (int z = 0; z < sc.sz; z++) {
+                int c = x * sc.sz + z;
+                if (sc.colMin[c] >= 0 && sc.colMin[c] <= sc.floorY + 1) { int i = (x + LEVEL) * D + z + LEVEL; d[i] = 0; q.add(i); }
+            }
+            while (!q.isEmpty()) {                                       // a chamfer BFS (8 ways, 10 straight / 14 diagonal), in tenths
+                int i = q.poll(), x = i / D, z = i % D;
+                for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) {
+                    if (ax == 0 && az == 0) continue;
+                    int nx = x + ax, nz = z + az;
+                    if (nx < 0 || nz < 0 || nx >= W || nz >= D) continue;
+                    int nd = d[i] + (ax != 0 && az != 0 ? 14 : 10), j = nx * D + nz;
+                    if (nd < d[j] && nd <= LEVEL * 10 + 14) { d[j] = nd; q.add(j); }
+                }
+            }
+            for (int i = 0; i < d.length; i++) d[i] = d[i] >= 9999 ? 9999 : d[i] / 10;
+            return d;
+        });
+    }
+
+    /** True when a chunk has a column on a build or within `pad` of its ground (Terraform's trees and structures stay out). */
+    static boolean onBuild(Terrain t, int cx, int cz, int pad) {
+        if (!ready) return false;
+        int bx = cx << 4, bz = cz << 4;
+        for (Layout.Site s : placed(t)) {
+            Schematic sc = LOADED.get(s.file());
+            if (sc == null) continue;
+            int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2;
+            if (bx + 15 < ox - pad || bx > ox + sc.sx + pad || bz + 15 < oz - pad || bz > oz + sc.sz + pad) continue;
+            if (s.shape() != Layout.Shape.FLAT) return true;
+            int[] dist = groundDist(sc);
+            int D = sc.sz + 2 * LEVEL;
+            for (int x = bx; x < bx + 16; x++) for (int z = bz; z < bz + 16; z++) {
+                int ix = x - ox + LEVEL, iz = z - oz + LEVEL;
+                if (ix < 0 || iz < 0 || ix >= sc.sx + 2 * LEVEL || iz >= D) continue;
+                if (dist[ix * D + iz] <= pad) return true;
+                int lx = x - ox, lz = z - oz;
+                if (lx >= 0 && lz >= 0 && lx < sc.sx && lz < sc.sz && sc.colMin[lx * sc.sz + lz] >= 0) return true;
+            }
+        }
         return false;
     }
 
     static void paint(Terrain t, int bx, int bz, ChunkData data) {
         if (!ready) return;
         Canvas cv = new Canvas(data, bx, bz);
-        for (Layout.Site s : Layout.SITES) {
+        for (Layout.Site s : placed(t)) {
             Schematic sc = LOADED.get(s.file());
             if (sc == null) continue;
-            int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2, oy = s.y();
+            int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2;
+            if (!cv.touches(ox - LEVEL, oz - LEVEL, ox + sc.sx - 1 + LEVEL, oz + sc.sz - 1 + LEVEL)) continue;
+            int oy = oy(t, s, sc);
+            if (s.shape() == Layout.Shape.FLAT) level(cv, s, sc, ox, oy, oz);
             if (!cv.touches(ox, oz, ox + sc.sx - 1, oz + sc.sz - 1)) continue;
             Set<Long> door = ENTRANCES.getOrDefault(s.file(), Set.of());
-            boolean fillAir = s.ruin() || s.shape() == Layout.Shape.SEABED;
+            boolean fillAir = s.ruin() || s.shape() == Layout.Shape.SEABED || s.shape() == Layout.Shape.SEA || s.shape() == Layout.Shape.DOME;
             for (int x = Math.max(cv.bx, ox); x <= Math.min(cv.bx + 15, ox + sc.sx - 1); x++)
                 for (int z = Math.max(cv.bz, oz); z <= Math.min(cv.bz + 15, oz + sc.sz - 1); z++) {
                     int lx = x - ox, lz = z - oz, c = lx * sc.sz + lz;
@@ -72,7 +250,7 @@ final class Sites {
                     // inside the build's span the ground / sea goes (rooms are air, not rock or water)
                     // AUDIT: a build standing in the sea (the Giant Tower) is FLOODED below sea level: its rooms used to be
                     // cut out as air inside the water, a curtain of 260,000 water-next-to-air faces that all start flowing.
-                    boolean sunk = s.shape() == Layout.Shape.SEABED;
+                    boolean sunk = s.shape() == Layout.Shape.SEABED || s.shape() == Layout.Shape.SEA;
                     if (fillAir) for (int y = sc.colMin[c]; y <= sc.colMax[c]; y++) if (!sunk || oy + y >= Layout.SEA) cv.set(x, oy + y, z, WorldGen.Blocks.AIR);
                     for (int i = sc.colStart[c]; i < sc.colStart[c + 1]; i++) {
                         int ly = sc.ys[i], y = oy + ly;
@@ -95,12 +273,12 @@ final class Sites {
             // the entrance (under the sea it stays water)
             for (long k : door) {
                 int lx = (int) (k >> 40), ly = (int) ((k >> 20) & 0xFFFFF), lz = (int) (k & 0xFFFFF);
-                if (s.shape() == Layout.Shape.SEABED && oy + ly < Layout.SEA) cv.set(ox + lx, oy + ly, oz + lz, WorldGen.Blocks.WATER);
+                if ((s.shape() == Layout.Shape.SEABED || s.shape() == Layout.Shape.SEA) && oy + ly < Layout.SEA) cv.set(ox + lx, oy + ly, oz + lz, WorldGen.Blocks.WATER);
                 else if (!sc.besideSource(lx, ly, lz)) cv.set(ox + lx, oy + ly, oz + lz, WorldGen.Blocks.AIR);
             }
             // AUDIT: the builds' own water (moats, ponds, fountains) ran out wherever the cell beside or under a source was
             // open: at the edge of the schematic, or where the builder left a gap. Those cells get a block.
-            if (!sc.plugs.isEmpty() && s.shape() != Layout.Shape.SEABED) {
+            if (!sc.plugs.isEmpty() && s.shape() != Layout.Shape.SEABED && s.shape() != Layout.Shape.SEA) {
                 BlockData plug = bd(s.ruin() ? "minecraft:mossy_cobblestone" : "minecraft:stone_bricks");
                 for (long k : sc.plugs) {
                     int x = ox + (int) (k >> 40) - 1, y = oy + (int) ((k >> 20) & 0xFFFFF) - 1, z = oz + (int) (k & 0xFFFFF) - 1;
@@ -120,10 +298,10 @@ final class Sites {
         if (!ready) return 0;
         int bx = ch.getX() << 4, bz = ch.getZ() << 4, fixed = 0;
         int minY = ch.getWorld().getMinHeight(), maxY = ch.getWorld().getMaxHeight();
-        for (Layout.Site s : Layout.SITES) {
+        for (Layout.Site s : placed(t)) {
             Schematic sc = LOADED.get(s.file());
             if (sc == null) continue;
-            int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2, oy = s.y();
+            int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2, oy = oy(t, s, sc);
             if (ox > bx + 15 || ox + sc.sx - 1 < bx || oz > bz + 15 || oz + sc.sz - 1 < bz) continue;
             Set<Long> door = ENTRANCES.getOrDefault(s.file(), Set.of());
             for (int x = Math.max(bx, ox); x <= Math.min(bx + 15, ox + sc.sx - 1); x++)
@@ -168,7 +346,8 @@ final class Sites {
             BlockData under = bi < 0 ? null : (s.ruin() ? ruin(t, s, sc, x, y - 1, z, ly - 1, sc.palette[bi]) : sc.palette[bi]);
             if (under == null || !under.getMaterial().isSolid() && under.getMaterial() != b.getMaterial()) return null;
         }
-        if (s.shape() == Layout.Shape.SEABED && y < Layout.SEA) {
+        if (s.shape() == Layout.Shape.DOME && ly <= sc.floorY && b.getMaterial() == Material.WATER) return bd("minecraft:sand");   // the base's sea = the dome's sandy floor
+        if ((s.shape() == Layout.Shape.SEABED || s.shape() == Layout.Shape.SEA) && y < Layout.SEA) {
             Material m = b.getMaterial();
             if (m.isAir() || m == Material.WATER) return null;
             if (b instanceof org.bukkit.block.data.Waterlogged) {
@@ -260,10 +439,10 @@ final class Sites {
     }
 
     /** The world box of a site (for protection of statues / loot), or null when its schematic didn't load. */
-    static int[] box(Layout.Site s) {
+    static int[] box(Terrain t, Layout.Site s) {
         Schematic sc = LOADED.get(s.file());
         if (sc == null) return null;
-        int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2;
-        return new int[]{ox, s.y(), oz, ox + sc.sx - 1, s.y() + sc.sy - 1, oz + sc.sz - 1};
+        int ox = s.x() - sc.sx / 2, oz = s.z() - sc.sz / 2, oy = oy(t, s, sc);
+        return new int[]{ox, oy, oz, ox + sc.sx - 1, oy + sc.sy - 1, oz + sc.sz - 1};
     }
 }

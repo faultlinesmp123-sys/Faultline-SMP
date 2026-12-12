@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * dirt, sand, deepslate, bedrock), vanilla caves, ores and decorations, structures (villages, mansions...) and mobs.
  * Everything here is a pure function of (seed, x, y, z): any chunk can be generated on its own, in any order.
  */
-public final class WorldGen extends ChunkGenerator {
+public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenerator {
 
     static final int SEA = Layout.SEA;
     private final Map<Long, Terrain> terrains = new ConcurrentHashMap<>();
@@ -51,34 +51,62 @@ public final class WorldGen extends ChunkGenerator {
 
     // ------------------------------------------------------------------ main
 
+    /**
+     * 2.0 world rework: does WE own this column (the Farlands ring and the Broken Lands / Outer Rim past it)? Everything
+     * else (the islands and the Great Sea round them) is TerraformGenerator's, steered by TerraSteer.
+     */
+    static boolean ours(Terrain.Col c) { return c.farlands > 0.0; }
+
     @Override
     public void generateNoise(WorldInfo info, Random random, int chunkX, int chunkZ, ChunkData data) {
         Blocks.init();
         Terrain t = terrain(info);
-        Caves cv = caves(info);
         int bx = chunkX << 4, bz = chunkZ << 4;
         int minY = data.getMinHeight(), maxY = data.getMaxHeight();
         Terrain.Col[] cols = cols(t, chunkX, chunkZ);
+        boolean any = false, all = true;
+        for (Terrain.Col c : cols) { boolean o = ours(c); any |= o; all &= o; }
+        if (!all) {
+            try { super.generateNoise(info, random, chunkX, chunkZ, data); }
+            catch (Throwable e) { terraformFailed(e); all = true; any = true; }
+        }
+        if (!any) return;
         for (int lx = 0; lx < 16; lx++) for (int lz = 0; lz < 16; lz++) {
             Terrain.Col c = cols[lx * 16 + lz];
+            if (!all && !ours(c)) continue;
             int x = bx + lx, z = bz + lz;
             int top = Math.min(c.surface, maxY - 1);
-            // rock
+            // Terraform's ocean is under these columns: clear it, then our rock and water
+            data.setRegion(lx, minY, lz, lx + 1, maxY, lz + 1, Blocks.AIR);
             data.setRegion(lx, minY, lz, lx + 1, top + 1, lz + 1, Blocks.STONE);
-            // sea / rivers
-            if ((c.sea || c.river) && !c.dry) data.setRegion(lx, top + 1, lz, lx + 1, SEA, lz + 1, Blocks.WATER);
-            // the abyss (+ holes up to the sea floor)
-            if (c.abyssTop != Integer.MIN_VALUE) {
-                int to = c.hole ? top : c.abyssTop;
-                data.setRegion(lx, c.abyssBottom, lz, lx + 1, to + 1, lz + 1, Blocks.WATER);
-                // diamonds round the abyss (in its ceiling and floor rock)
-                long h = hash(t.seed, x, z, 0xD1A);
-                if ((h & 31) == 0) data.setBlock(lx, c.abyssTop + 1 + (int) ((h >>> 5) & 3), lz, Blocks.DIAMOND);
-                if (((h >>> 9) & 31) == 0) data.setBlock(lx, c.abyssBottom - 1 - (int) ((h >>> 14) & 2), lz, Blocks.DIAMOND);
-                if (((h >>> 17) & 63) == 0) data.setBlock(lx, c.abyssBottom - 1, lz, Blocks.MAGMA);
-                if (((h >>> 23) & 127) == 0) data.setBlock(lx, c.abyssBottom - 1, lz, Blocks.SEA_LANTERN);
+            if ((c.sea || c.river) && !c.dry && top + 1 < SEA) data.setRegion(lx, top + 1, lz, lx + 1, SEA, lz + 1, Blocks.WATER);
+            // what vanilla's surface pass used to do here (Terraform turns it off): deepslate, bedrock, a skin of ground
+            data.setRegion(lx, minY, lz, lx + 1, Math.min(top + 1, 0), lz + 1, Blocks.DEEPSLATE);
+            long h = hash(t.seed, x, z, 0xBED);
+            for (int y = minY; y < minY + 5; y++) if (y == minY || (h >>> (y - minY) & 1) == 0) data.setBlock(lx, y, lz, Blocks.BEDROCK);
+            boolean wet = (c.sea || c.river) && !c.dry && top < SEA;
+            if (top > minY + 8) {
+                BlockData skin = wet ? Blocks.GRAVEL : Blocks.GRASS, under = wet ? Blocks.GRAVEL : Blocks.DIRT;
+                data.setBlock(lx, top, lz, skin);
+                for (int y = top - 1; y >= top - 3; y--) data.setBlock(lx, y, lz, under);
+            }
+            // ores (Terraform's ore pass skips the Farlands)
+            for (int k = 0; k < 6; k++) {
+                long o = hash(t.seed ^ k, x, z, 0x0E5);
+                if ((o & 63) != 0) continue;
+                int y = minY + 6 + (int) ((o >>> 6) % Math.max(1, top - minY - 10));
+                BlockData ore = y < 0 ? ((o >>> 20) % 9 == 0 ? Blocks.DIAMOND : (o >>> 20) % 3 == 0 ? Blocks.DEEP_REDSTONE : Blocks.DEEP_IRON)
+                        : (o >>> 20) % 4 == 0 ? Blocks.COAL : (o >>> 20) % 4 == 1 ? Blocks.IRON : (o >>> 20) % 4 == 2 ? Blocks.COPPER : (o >>> 20) % 11 == 3 ? Blocks.GOLD : Blocks.COAL;
+                data.setBlock(lx, y, lz, ore);
             }
         }
+    }
+
+    private static volatile boolean failedOnce;
+    static void terraformFailed(Throwable e) {
+        if (failedOnce) return;
+        failedOnce = true;
+        java.util.logging.Logger.getLogger("FaultlineWorld").severe("[World] TerraformGenerator failed to make a chunk (the islands use our fallback rock): " + e);
     }
 
     /** A chunk's columns, kept between generateNoise and generateSurface (the terrain maths is the costly part). */
@@ -110,47 +138,34 @@ public final class WorldGen extends ChunkGenerator {
         int minY = data.getMinHeight(), maxY = data.getMaxHeight();
         Terrain.Col[] cols = cols(t, chunkX, chunkZ);
         colCache.remove(((long) chunkX << 32) ^ (chunkZ & 0xffffffffL) ^ (t.seed * 31));
+        boolean[] mask = new boolean[256];
+        boolean any = false;
+        for (int i = 0; i < 256; i++) { mask[i] = ours(cols[i]) || failedOnce; any |= mask[i]; }
 
-        // cave densities on a coarse grid (x, z every 4; y every 8)
-        int gy0 = minY, gyN = (maxY - minY) / 8 + 1;
-        double[][][] grid = new double[5][5][gyN];
-        double[][] bias = new double[5][5];
-        for (int gx = 0; gx < 5; gx++) for (int gz = 0; gz < 5; gz++) {
-            int x = bx + gx * 4, z = bz + gz * 4;
-            bias[gx][gz] = caveBias(t, x, z);
-            for (int gy = 0; gy < gyN; gy++) grid[gx][gz][gy] = cv.density(x, gy0 + gy * 8, z, 0);
-        }
-
-        for (int lx = 0; lx < 16; lx++) for (int lz = 0; lz < 16; lz++) {
-            Terrain.Col c = cols[lx * 16 + lz];
-            int x = bx + lx, z = bz + lz;
-            int top = Math.min(c.surface, maxY - 1);
-            // noise caves under land (not under the sea, the Farlands or anything near the surface)
-            if (!c.sea && !c.dry && c.farlands < 0.5 && !Sites.near(x, z, 6)) {
-                double fb = interp2(bias, lx, lz);
-                int ceil = top - 12 - (fb > 0.2 ? 14 : 0);
-                // AUDIT: a cave under the shore or a river bank opened sideways into the water column next door (a wall of
-                // water into the cave). Next to water, caves stay below that neighbour's bed.
-                if (c.wetNear) for (int[] o : NEIGHBOURS) {
-                    int nx = lx + o[0], nz = lz + o[1];
-                    Terrain.Col n = nx >= 0 && nx < 16 && nz >= 0 && nz < 16 ? cols[nx * 16 + nz] : t.column(x + o[0], z + o[1]);
-                    if ((n.sea || n.river) && !n.dry) ceil = Math.min(ceil, n.surface - 3);
-                }
-                ceil = Math.min(ceil, cavernCap(x, z));
-                for (int y = minY + 6; y <= ceil; y++) {
-                    double d = interp(grid, lx, lz, (y - gy0) / 8.0, gyN) + fb * bandWeight(t, x, y, z, c);
-                    if (d > 0) data.setBlock(lx, y, lz, y < -54 ? Blocks.LAVA : Blocks.CAVE_AIR);
-                }
+        // ---- the Farlands ring (ours): caves, ground, FarGen, the Outer Rim, the Broken Lands
+        if (any) {
+            ChunkData far = Masked.of(data, mask);
+            int gy0 = minY, gyN = (maxY - minY) / 8 + 1;
+            double[][][] grid = new double[5][5][gyN];
+            for (int gx = 0; gx < 5; gx++) for (int gz = 0; gz < 5; gz++)
+                for (int gy = 0; gy < gyN; gy++) grid[gx][gz][gy] = cv.density(bx + gx * 4, gy0 + gy * 8, bz + gz * 4, 0);
+            for (int lx = 0; lx < 16; lx++) for (int lz = 0; lz < 16; lz++) {
+                Terrain.Col c = cols[lx * 16 + lz];
+                if (!mask[lx * 16 + lz] || c.sea || c.dry) continue;
+                int ceil = Math.min(c.surface, maxY - 1) - 14;
+                for (int y = minY + 6; y <= ceil; y++)
+                    if (interp(grid, lx, lz, (y - gy0) / 8.0, gyN) > 0) data.setBlock(lx, y, lz, y < -54 ? Blocks.LAVA : Blocks.CAVE_AIR);
             }
+            Decor.paint(t, bx, bz, cols, far);                  // the Farlands' own ground
+            FarGen.paint(t, bx, bz, far);                       // floating chunks, glitch pillars, vaults, camps
+            RimGen.paint(t, bx, bz, far);                       // the Outer Rim: the Citadel, glitched patches, lost villages, lighthouses
+            Broken.paint(t, bx, bz, cols, far);                 // the Broken Lands
         }
 
-        Shapes.carve(t, info, bx, bz, cols, data);          // caverns, canyon stairs, holes' rims
-        Decor.paint(t, bx, bz, cols, data);                 // custom biomes' ground, trees, rocks...
-        Structures.paint(t, bx, bz, cols, data);            // pyramids, dungeons, admin cores, sky isles
-        Sites.paint(t, bx, bz, data);                       // the faction builds
-        FarGen.paint(t, bx, bz, data);                      // the Farlands: floating chunks, glitch pillars, vaults, camps
-        RimGen.paint(t, bx, bz, data);                      // the Outer Rim: the Citadel, glitched patches, lost villages, lighthouses
-        Broken.paint(t, bx, bz, cols, data);                // the Broken Lands: five flat broken biomes 5000+ out
+        // ---- on Terraform's land and sea: the faction builds, shrines, the sky kingdom, the Ocean faction
+        OceanFaction.paint(t, bx, bz, data);            // (first: it digs the sea floor and the dome the base stands in)
+        Sites.paint(t, bx, bz, data);
+        Structures.paint(t, bx, bz, cols, data);
         settle(data, minY, maxY);
     }
 
@@ -282,26 +297,46 @@ public final class WorldGen extends ChunkGenerator {
 
     static long hash3(long seed, int x, int y, int z, int salt) { return hash(seed ^ (y * 0x2545F4914F6CDD1DL), x, z, salt); }
 
-    // vanilla does the rest on top of our rock
-    @Override public boolean shouldGenerateNoise() { return false; }
-    @Override public boolean shouldGenerateSurface() { return true; }
-    // AUDIT: vanilla's carvers fill what they dig below "sea level" (200 here) with water: flooded tunnels all through the
-    // islands. Our own noise caves are the caves.
-    @Override public boolean shouldGenerateCaves() { return false; }
-    @Override public boolean shouldGenerateDecorations() { return true; }
-    @Override public boolean shouldGenerateMobs() { return true; }
-    @Override public boolean shouldGenerateStructures() { return true; }
+    // 2.0: TerraformGenerator's own flags (vanilla noise / surface / caves / decorations off: Terraform does them itself;
+    // vanilla structures on). Terraform also answers the ground height (getBaseHeight) at the NMS level.
 
     /**
-     * AUDIT: without this, vanilla asks ITS OWN terrain for the ground height when it places villages, outposts, mansions,
-     * temples, shipwrecks... (about y 64-100), so they'd all have been buried inside the islands (ground is y 200+).
+     * The server asks for the populators while it makes the world, before WorldInitEvent: our steered TerraformWorld goes
+     * into Terraform's map now, so every populator works on our islands. Terraform's populators are skipped in the
+     * chunks we own (the Farlands) and under the faction builds.
      */
     @Override
-    public int getBaseHeight(WorldInfo info, Random random, int x, int z, org.bukkit.HeightMap heightMap) {
-        Terrain.Col c = terrain(info).column(x, z);
-        int solid = Math.min(c.surface, info.getMaxHeight() - 1) + 1;
-        if (heightMap == org.bukkit.HeightMap.OCEAN_FLOOR || heightMap == org.bukkit.HeightMap.OCEAN_FLOOR_WG) return solid;
-        return (c.sea || c.river) && !c.dry ? Math.max(solid, SEA) : solid;
+    public List<org.bukkit.generator.BlockPopulator> getDefaultPopulators(org.bukkit.World world) {
+        TerraSteer s = TerraHook.steer(world.getName(), world.getSeed());
+        List<org.bukkit.generator.BlockPopulator> tf = new ArrayList<>();
+        try {
+            tf.add(new org.terraform.coregen.TerraformPopulator());
+            tf.add(new org.terraform.coregen.bukkit.TerraformBukkitBlockPopulator(s));
+        } catch (Throwable e) { terraformFailed(e); }
+        return List.of(new Gate(this, tf));
+    }
+
+    /** Runs Terraform's populators, except in the chunks we own. */
+    static final class Gate extends org.bukkit.generator.BlockPopulator {
+        final WorldGen g;
+        final List<org.bukkit.generator.BlockPopulator> inner;
+        Gate(WorldGen g, List<org.bukkit.generator.BlockPopulator> inner) { this.g = g; this.inner = inner; }
+
+        boolean skip(WorldInfo info, int cx, int cz) {
+            Terrain t = g.terrain(info);
+            int x = (cx << 4) + 8, z = (cz << 4) + 8;
+            if (t.farlands(x, z) > 0 || t.farlands(x - 8, z - 8) > 0 || t.farlands(x + 7, z + 7) > 0
+                    || t.farlands(x - 8, z + 7) > 0 || t.farlands(x + 7, z - 8) > 0) return true;
+            return Sites.onBuild(t, cx, cz, 4) || OceanFaction.near(x, z, 24) || Structures.nearCore(x, z, 30);
+        }
+
+        @Override
+        public void populate(WorldInfo info, Random random, int cx, int cz, org.bukkit.generator.LimitedRegion region) {
+            if (skip(info, cx, cz)) return;
+            for (org.bukkit.generator.BlockPopulator p : inner) {
+                try { p.populate(info, random, cx, cz, region); } catch (Throwable e) { terraformFailed(e); }
+            }
+        }
     }
 
     @Override
@@ -309,7 +344,13 @@ public final class WorldGen extends ChunkGenerator {
 
     @Override
     public org.bukkit.Location getFixedSpawnLocation(org.bukkit.World world, Random random) {
-        return new org.bukkit.Location(world, Layout.SPAWN_X + 0.5, Layout.SPAWN_Y + 1, Layout.SPAWN_Z + 0.5);
+        return new org.bukkit.Location(world, Layout.SPAWN_X + 0.5, spawnY(world) + 1, Layout.SPAWN_Z + 0.5);
+    }
+
+    /** The ground at the spawn point (Terraform's height). */
+    static int spawnY(org.bukkit.World world) {
+        try { return Math.max(Layout.SEA + 1, org.terraform.coregen.HeightMap.getBlockHeight(TerraHook.steer(world.getName(), world.getSeed()), Layout.SPAWN_X, Layout.SPAWN_Z)); }
+        catch (Throwable e) { return Layout.SPAWN_Y; }
     }
 
     // ------------------------------------------------------------------ biomes
@@ -369,7 +410,7 @@ public final class WorldGen extends ChunkGenerator {
     /** Block states, made once on the first chunk (several generator threads may arrive at once). */
     static final class Blocks {
         static volatile boolean done;
-        static BlockData STONE, WATER, CAVE_AIR, AIR, LAVA, DIAMOND, MAGMA, SEA_LANTERN;
+        static BlockData STONE, WATER, CAVE_AIR, AIR, LAVA, DIAMOND, MAGMA, SEA_LANTERN, DEEPSLATE, BEDROCK, GRASS, DIRT, GRAVEL, COAL, IRON, COPPER, GOLD, DEEP_IRON, DEEP_REDSTONE;
 
         static void init() {
             if (done) return;
@@ -379,6 +420,11 @@ public final class WorldGen extends ChunkGenerator {
                 CAVE_AIR = Material.CAVE_AIR.createBlockData(); AIR = Material.AIR.createBlockData();
                 LAVA = Material.LAVA.createBlockData(); DIAMOND = Material.DEEPSLATE_DIAMOND_ORE.createBlockData();
                 MAGMA = Material.MAGMA_BLOCK.createBlockData(); SEA_LANTERN = Material.SEA_LANTERN.createBlockData();
+                DEEPSLATE = Material.DEEPSLATE.createBlockData(); BEDROCK = Material.BEDROCK.createBlockData();
+                GRASS = Material.GRASS_BLOCK.createBlockData(); DIRT = Material.DIRT.createBlockData(); GRAVEL = Material.GRAVEL.createBlockData();
+                COAL = Material.COAL_ORE.createBlockData(); IRON = Material.IRON_ORE.createBlockData(); COPPER = Material.COPPER_ORE.createBlockData();
+                GOLD = Material.GOLD_ORE.createBlockData(); DEEP_IRON = Material.DEEPSLATE_IRON_ORE.createBlockData();
+                DEEP_REDSTONE = Material.DEEPSLATE_REDSTONE_ORE.createBlockData();
                 done = true;
             }
         }

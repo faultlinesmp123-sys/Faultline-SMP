@@ -158,14 +158,15 @@ final class Life implements Listener {
             // by FOOTPRINT, at any height (a jungle temple had landed on a shrine's roof: vanilla sets a structure down on
             // whatever is there), with a wide margin
             int pad = 12;
-            for (Layout.Site s : Layout.SITES) {
-                int[] b = Sites.box(s);
+            for (Layout.Site s : Sites.placed(t)) {
+                int[] b = Sites.box(t, s);
                 if (b != null && bb.getMaxX() >= b[0] - pad && bb.getMinX() <= b[3] + pad && bb.getMaxZ() >= b[2] - pad && bb.getMinZ() <= b[5] + pad) { e.setCancelled(true); return; }
             }
             for (int[] p : Layout.PYRAMIDS)
                 if (bb.getMaxX() >= p[0] - Structures.PH - pad && bb.getMinX() <= p[0] + Structures.PH + pad && bb.getMaxZ() >= p[1] - Structures.PH - pad && bb.getMinZ() <= p[1] + Structures.PH + pad) { e.setCancelled(true); return; }
-            for (Layout.Core c : Layout.CORES)
-                if (bb.getMaxX() >= c.x() - 30 && bb.getMinX() <= c.x() + 30 && bb.getMaxZ() >= c.z() - 30 && bb.getMinZ() <= c.z() + 30) { e.setCancelled(true); return; }
+            for (Shrines.Placed c : Shrines.placed(t))
+                if (bb.getMaxX() >= c.x() - 34 && bb.getMinX() <= c.x() + 34 && bb.getMaxZ() >= c.z() - 34 && bb.getMinZ() <= c.z() + 34) { e.setCancelled(true); return; }
+            if (OceanFaction.near((int) bb.getCenterX(), (int) bb.getCenterZ(), (int) Math.max(bb.getWidthX(), bb.getWidthZ()) / 2 + 20)) { e.setCancelled(true); return; }
             for (int[] c : Structures.cities())
                 if (bb.getMaxX() >= c[0] - Structures.CITY_R - pad && bb.getMinX() <= c[0] + Structures.CITY_R + pad && bb.getMaxZ() >= c[1] - Structures.CITY_R - pad && bb.getMinZ() <= c[1] + Structures.CITY_R + pad) { e.setCancelled(true); return; }
             for (Layout.Cavern c : Layout.CAVERNS)
@@ -298,8 +299,8 @@ final class Life implements Listener {
         if (Structures.inPyramid(t, x, y, z)) {
                 return new Context(LootTables.DESERT_PYRAMID.getLootTable(), EntityType.HUSK, EntityType.SKELETON, EntityType.BOGGED, EntityType.CAVE_SPIDER);
         }
-        for (Layout.Site s : Layout.SITES) {
-            int[] bx = Sites.box(s);
+        for (Layout.Site s : Sites.placed(t)) {
+            int[] bx = Sites.box(t, s);
             if (bx != null && x >= bx[0] && x <= bx[3] && z >= bx[2] && z <= bx[5] && y >= bx[1] && y <= bx[4])
                 return new Context(LootTables.STRONGHOLD_CORRIDOR.getLootTable(), EntityType.ZOMBIE, EntityType.SKELETON);
         }

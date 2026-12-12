@@ -69,6 +69,8 @@ EOF
 fi
 
 CP="$CACHE/papi:$(ls "$CACHE"/deps/lib/*.jar | tr '\n' ':')"
+# compile-time only libraries (TerraformGenerator for FaultlineWorld): never bundled
+CP="$CP:$(ls "$ROOT"/tools/lib/*.jar 2>/dev/null | tr '\n' ':')"
 cd "$ROOT/plugins"
 PLUGINS=("$@"); [ ${#PLUGINS[@]} -eq 0 ] && PLUGINS=(*/)
 status=0

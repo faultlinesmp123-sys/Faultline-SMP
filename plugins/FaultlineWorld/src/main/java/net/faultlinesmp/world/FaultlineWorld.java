@@ -35,6 +35,7 @@ public final class FaultlineWorld extends JavaPlugin {
         INSTANCE = this;
         saveDefaultConfig();
         Sites.load(getLogger());
+        terraform();                // 2.0: TerraformGenerator makes the land; set it up for our world before the worlds load
         resetFarlandsIfAsked();     // (before setup: the world isn't open yet at STARTUP)
         if (setup()) return;
         Bukkit.getScheduler().runTask(this, this::afterWorlds);
@@ -58,6 +59,36 @@ public final class FaultlineWorld extends JavaPlugin {
             catch (Throwable t) { getLogger().warning("[Flat] not started: " + t); }
         });
     }
+    /**
+     * 2.0 world rework: TerraformGenerator (a separate plugin, plugin.yml depend) makes the islands' land, biomes, trees and
+     * structures. Its settings for our world: sea level 200 (every height of ours is built on that), no mushroom islands (they
+     * dotted the Great Sea), no flat circle round 0,0 (Terraform's spawn; ours is on island A). Written to Terraform's live
+     * config each start (and to its config.yml, so its own reloads keep them), then our TerraformWorld hook.
+     */
+    void terraform() {
+        try {
+            org.terraform.main.config.TConfig c = org.terraform.main.config.TConfig.c;
+            c.HEIGHT_MAP_SEA_LEVEL = Layout.SEA;
+            c.BIOME_MUSHROOM_ISLAND_WEIGHT = 0;
+            c.HEIGHT_MAP_SPAWN_FLAT_RADIUS = 0;
+            org.terraform.coregen.bukkit.TerraformGenerator.updateSeaLevelFromConfig();
+            org.terraform.coregen.HeightMap.spawnFlatRadiusSquared = -1;
+            java.io.File f = new java.io.File(getDataFolder().getParentFile(), "TerraformGenerator/config.yml");
+            if (f.isFile()) {
+                org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
+                if (y.getKeys(false).size() > 0 && y.getInt("heightmap.sea-level", -1) != Layout.SEA) {
+                    y.set("heightmap.sea-level", Layout.SEA);
+                    y.set("biome.mushroom-islands.weight", 0);
+                    y.save(f);
+                }
+            }
+            Bukkit.getPluginManager().registerEvents(new TerraHook(this), this);
+            getLogger().info("[World] TerraformGenerator set up: sea level " + Layout.SEA + ", our island layout (TerraSteer)");
+        } catch (Throwable t) {
+            getLogger().severe("[World] TerraformGenerator isn't working (" + t + "): install TerraformGenerator 28.1.2 in plugins/.");
+        }
+    }
+
     InfernalLife infernal;
     ModernPortal portal;
     FlatWorld flat;
@@ -387,16 +418,15 @@ public final class FaultlineWorld extends JavaPlugin {
         }
         if (args.length >= 1 && args[0].equalsIgnoreCase("tp") && sender instanceof Player p) {
             String what = args.length > 1 ? args[1].toLowerCase() : "";
-            for (Layout.Site s : Layout.SITES) if (s.file().toLowerCase().contains(what) && !what.isEmpty()) {
-                int[] b = Sites.box(s);
+            for (Layout.Site s : Sites.placed(gen.terrain(p.getWorld()))) if (s.file().toLowerCase().contains(what) && !what.isEmpty()) {
+                int[] b = Sites.box(gen.terrain(p.getWorld()), s);
                 int y = b != null ? b[4] + 3 : s.y() + 60;
                 p.teleport(new Location(p.getWorld(), s.x() + 0.5, Math.min(Layout.MAX_Y - 1, y), s.z() + 0.5));
                 sender.sendMessage("§3[World] §7" + s.file());
                 return true;
             }
-            for (Layout.Core k : Layout.CORES) if (what.equals(k.faction() + "core") || what.equals("core" + k.faction())) {
-                int y = Structures.coreBase(gen.terrain(p.getWorld()), k);
-                p.teleport(new Location(p.getWorld(), k.x() + 0.5, y + 1, k.z() + 18.5, 180, 0));
+            for (Shrines.Placed k : Shrines.placed(gen.terrain(p.getWorld()))) if (what.equals(k.faction() + "core") || what.equals("core" + k.faction()) || what.equals(k.faction() + "shrine")) {
+                p.teleport(new Location(p.getWorld(), k.x() + 0.5, k.y() + 1, k.z() + Shrines.HALF + 6.5, 180, 0));
                 sender.sendMessage("§3[World] §7the " + k.faction() + " shrine");
                 return true;
             }

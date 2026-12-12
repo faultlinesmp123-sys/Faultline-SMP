@@ -70,6 +70,18 @@ public class WorldPreview {
             }
         }
         if (m == Material.LAVA) return new Color(230, 100, 20);
+        if (n.contains("QUARTZ") || n.contains("DIORITE") || n.contains("CALCITE") || n.contains("END_STONE")) return new Color(232, 228, 220);
+        if (n.contains("PRISMARINE")) return n.contains("DARK") ? new Color(40, 100, 90) : new Color(90, 170, 150);
+        if (n.contains("SEA_LANTERN") || n.contains("CONDUIT")) return new Color(200, 240, 230);
+        if (n.contains("OXIDIZED") || n.contains("WEATHERED")) return new Color(80, 160, 130);
+        if (n.contains("COPPER")) return new Color(200, 110, 70);
+        if (n.contains("GOLD")) return new Color(240, 200, 60);
+        if (n.contains("GRANITE")) return new Color(160, 105, 90);
+        if (n.contains("CORAL")) return n.contains("TUBE") ? new Color(50, 80, 210) : n.contains("BRAIN") ? new Color(210, 90, 160) : n.contains("BUBBLE") ? new Color(160, 40, 170) : n.contains("FIRE") ? new Color(200, 40, 40) : new Color(220, 200, 60);
+        if (n.contains("KELP") || n.contains("SEAGRASS")) return new Color(50, 120, 50);
+        if (n.equals("GLASS") || n.contains("GLASS_PANE")) return new Color(200, 230, 240);
+        if (n.contains("BLUE_ICE")) return new Color(110, 160, 240);
+        if (n.contains("PACKED_ICE")) return new Color(160, 190, 240);
         if (n.contains("PLANKS")) return new Color(170, 130, 80);
         if (n.contains("LEAVES")) return n.contains("PALE") ? new Color(190, 195, 180) : n.contains("AZALEA") ? new Color(110, 140, 90) : n.contains("MANGROVE") ? new Color(70, 120, 40) : new Color(40, 90, 40);
         if (n.contains("NYLIUM") || n.contains("CRIMSON_ROOTS")) return new Color(170, 20, 40);
@@ -98,6 +110,8 @@ public class WorldPreview {
                 catch (Throwable e) { Material m = Material.matchMaterial(data.contains("[") ? data.substring(0, data.indexOf('[')) : data); return super.createBlockData(m == null ? Material.STONE : m); }
             }
         });
+        TfInit.init(new File(System.getProperty("java.io.tmpdir"), "tfprev"));
+        TfInit.world("world", 12345L);
         Sites.load(java.util.logging.Logger.getLogger("prev"));
         WorldGen g = new WorldGen();
         WorldInfo wi = (WorldInfo) Proxy.newProxyInstance(WorldPreview.class.getClassLoader(), new Class<?>[]{WorldInfo.class}, (o, m, args) -> switch (m.getName()) {
@@ -117,7 +131,7 @@ public class WorldPreview {
             for (Material m : ch) counts.merge(m, 1, Integer::sum);
             for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
                 int px = (cx - c0) * 16 + x, pz = (cz - d0) * 16 + z;
-                for (int y = MAXY - 1; y >= MINY; y--) {
+                for (int y = Integer.getInteger("topY", MAXY - 1); y >= MINY; y--) {
                     Color c = col(ch[((y - MINY) * 16 + z) * 16 + x]);
                     if (c == null) continue;
                     double s = 0.55 + 0.45 * Math.max(0, Math.min(1, (y + 64) / 384.0 * 1.6 - 0.3));

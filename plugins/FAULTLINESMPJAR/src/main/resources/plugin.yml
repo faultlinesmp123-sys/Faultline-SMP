@@ -5,7 +5,7 @@ api-version: '1.21'
 load: STARTUP
 author: Faultline SMP
 description: Every Faultline SMP plugin in one jar. Loads the 12 plugins inside it (their data stays in plugins/<Name>/).
-softdepend: [floodgate, Geyser-Spigot, DonutCombat]
+softdepend: [TerraformGenerator, floodgate, Geyser-Spigot, DonutCombat]
 commands:
   faultlinesmpjar:
     description: Shows which bundled Faultline plugins are running.

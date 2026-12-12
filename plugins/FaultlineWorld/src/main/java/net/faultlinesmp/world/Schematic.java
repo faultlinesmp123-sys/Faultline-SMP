@@ -39,6 +39,68 @@ final class Schematic {
         return -1;
     }
 
+    /** Cells taken out because they'd float once the build's own ground is stripped (Sites.STRIP_GROUND): one bit per
+     *  entry of ys/idx. Null = nothing. */
+    java.util.BitSet floating;
+
+    boolean floatingAt(int x, int y, int z) {
+        if (floating == null || x < 0 || z < 0 || y < 0 || x >= sx || z >= sz || y >= sy) return false;
+        int c = x * sz + z, lo = colStart[c], hi = colStart[c + 1] - 1;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1, v = ys[mid];
+            if (v == y) return floating.get(mid);
+            if (v < y) lo = mid + 1; else hi = mid - 1;
+        }
+        return false;
+    }
+
+    /** Owner's screenshot: with the tree house's cliff stripped, bits of the build that sat on the cliff (a stone head,
+     *  a little jungle tree) hung in the air. Every 26-connected piece of what's still placed (`kept`) that isn't the biggest
+     *  piece and doesn't come down to within `touch` layers of the bottom is marked floating. Returns how many cells. */
+    int dropFloating(java.util.function.IntPredicate kept, int touch) {
+        int n = ys.length;
+        int[] comp = new int[n];
+        java.util.Arrays.fill(comp, -1);
+        java.util.List<int[]> info = new java.util.ArrayList<>(); // {size, minY}
+        int[] stack = new int[n];
+        int[] colOf = new int[n];
+        for (int c = 0; c < sx * sz; c++) for (int i = colStart[c]; i < colStart[c + 1]; i++) colOf[i] = c;
+        for (int i0 = 0; i0 < n; i0++) {
+            if (comp[i0] >= 0 || !kept.test(i0)) continue;
+            int id = info.size(), size = 0, minY = Integer.MAX_VALUE, sp = 0;
+            stack[sp++] = i0; comp[i0] = id;
+            while (sp > 0) {
+                int i = stack[--sp]; size++;
+                int c = colOf[i], x = c / sz, z = c % sz, y = ys[i];
+                minY = Math.min(minY, y);
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                    int nx = x + dx, nz = z + dz;
+                    if (nx < 0 || nz < 0 || nx >= sx || nz >= sz) continue;
+                    int cc = nx * sz + nz;
+                    for (int j = colStart[cc]; j < colStart[cc + 1]; j++) {
+                        int yy = ys[j];
+                        if (yy < y - 1) continue;
+                        if (yy > y + 1) break;
+                        if (comp[j] < 0 && kept.test(j)) { comp[j] = id; stack[sp++] = j; }
+                    }
+                }
+            }
+            info.add(new int[]{size, minY});
+        }
+        int big = -1;
+        for (int k = 0; k < info.size(); k++) if (big < 0 || info.get(k)[0] > info.get(big)[0]) big = k;
+        int low = Integer.MAX_VALUE;
+        for (int i = 0; i < n; i++) if (comp[i] >= 0) low = Math.min(low, ys[i]);
+        floating = new java.util.BitSet(n);
+        int out = 0;
+        for (int i = 0; i < n; i++) {
+            int k = comp[i];
+            if (k < 0 || k == big || info.get(k)[1] <= low + touch) continue;
+            floating.set(i); out++;
+        }
+        return out;
+    }
+
     /** Per column: the lowest / highest layer holding a SOLID block (-1 = none), and every solid layer (rising) in solYs from
      *  solStart[c]; only made for Sites.DRY builds. */
     short[] solLo, solHi, solYs;

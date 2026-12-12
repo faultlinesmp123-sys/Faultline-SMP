@@ -104,8 +104,8 @@ final class Engineer implements Listener {
     private double cfg(String path, double def) {
         double v = plugin.getConfig().getDouble("abilities.engineer." + path, def);
         double[] b = Abilities.BUFF.get("engineer." + path);
-        if (b != null) for (int i = 1; i < b.length; i++) if (Math.abs(v - b[i]) < 1e-9) return b[0];
-        return v;
+        if (b != null) for (int i = 1; i < b.length; i++) if (Math.abs(v - b[i]) < 1e-9) { v = b[0]; break; }
+        return Abilities.nerf("engineer." + path, v);
     }
 
     boolean engineer(Player p) { return Abilities.is(abilities.of(p), Abilities.Kind.AIM); }

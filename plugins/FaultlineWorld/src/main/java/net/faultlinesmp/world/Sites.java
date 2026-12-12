@@ -64,6 +64,15 @@ final class Sites {
                         String n = sc.paletteNames[i].replace("minecraft:", "").replaceAll("\\[.*", "");
                         if (NATURAL.contains(n)) sc.palette[i] = STRIPPED;
                     }
+                    // owner's screenshot: what sat on the stripped cliff (a stone head, little trees) hung in the air
+                    final Schematic f = sc;
+                    boolean[] lowTree = new boolean[sc.paletteNames.length];
+                    for (int i = 0; i < lowTree.length; i++) {
+                        String n = sc.paletteNames[i].replace("minecraft:", "").replaceAll("\\[.*", "");
+                        lowTree[i] = n.equals("jungle_log") || n.equals("jungle_leaves") || n.equals("jungle_wood") || n.equals("vine");
+                    }
+                    int gone = sc.dropFloating(i -> f.palette[f.idx[i]] != STRIPPED && !(f.ys[i] < 45 && lowTree[f.idx[i]]), 2);
+                    log.info("[World] " + s.file() + ": " + gone + " floating blocks left out");
                 }
                 sc.findPlugs();
                 // DRY builds: their rooms; FLAT builds: the air under their floor (cellars, tunnels) is cleared of real ground
@@ -529,6 +538,7 @@ final class Sites {
     static BlockData finalBlock(Terrain t, Layout.Site s, Schematic sc, int x, int y, int z, int lx, int ly, int lz, BlockData raw) {
         BlockData b = raw;
         if (raw == STRIPPED && STRIPPED != null) return null;
+        if (sc.floatingAt(lx, ly, lz)) return null;
         if (STRIP_GROUND.contains(s.file()) && ly < 45) {                  // the cliff's own little jungle trees and vines
             Material m0 = raw.getMaterial();
             if (m0 == Material.JUNGLE_LOG || m0 == Material.JUNGLE_LEAVES || m0 == Material.JUNGLE_WOOD || m0 == Material.VINE) return null;

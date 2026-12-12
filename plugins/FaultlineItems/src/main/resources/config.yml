@@ -711,7 +711,8 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
   outlaws:                         # every ability holder is an outlaw:
     kinds: [frost, leap, aim, speed, hops, all]
     invisible: true                #   invisible until ANOTHER PLAYER pops their totem (a fall / mob pop keeps them hidden)
-    visible-after-pop-seconds: 300 #   then visible this long (or until they respawn)
+    visible-after-pop-seconds: 600 #   then visible this long (or until they respawn; nerfed from 300)
+    fight-reveal-seconds: 20       #   NERF: hitting a player or being hit by one shows you for this long (0 = off)
     head-on-death: true          # killed by a player (or combat logging) with no totem = their real head drops, 100% (a dupe kick never)
     anonymous: true                #   "Outlaw ???" (bold) in the tab list, the mask skin, "??? has died" / "??? was slain by X"
     mask-skin:                     #   the "?" skin outlaws wear. MUST be SIGNED (the game shows unsigned skins as Steve/Alex).

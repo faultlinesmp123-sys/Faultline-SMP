@@ -5235,6 +5235,17 @@ Notes:
   max 96; aliases dry, drainwater) removes water, kelp, seagrass and bubble columns and dries waterlogged blocks in a sphere round
   the admin (15 ms a tick, loaded chunks only), and remembers the sphere: water flowing INTO it from outside is cancelled for good
   (`onFlow`, BlockFromToEvent HIGH; water poured inside still flows inside). `/drain list | undo | clear`.
+- **Outlaw nerf + the tree house's floating bits (Items, Index, World; same 2.0.0)**: owner: "nerf all of it". `Abilities.NERF`
+  (path -> {new, every older default}; applied after BUFF in `Abilities.cfg` / `tuned` and `Engineer.cfg` through `Abilities.nerf`,
+  so a server config on any old default reads the new one): Bedrock Combat attack speed +4 (was +10), air crits x1.25, free sprint
+  knockback every 2nd hit; Juggernaut Strength II, damage taken / 1.2; Warlord Swiftness I, no Resistance; Swiftwind x1.2, arrows
+  cone 12 / range 56 / turn 0.3 / 1 bounce; Engineer build x2, mine x1.5, turrets 2 damage every 16 ticks, range 20, 4 hits, max 4,
+  healer 1 within 8, one each, wall 9 x 6; Sovereign speed x1.1, jump +35%, crits x1.15, damage taken / 1.1, Strength I, slam 0.4.
+  INVISIBILITY: hitting a player or being hit by one shows an outlaw for `abilities.outlaws.fight-reveal-seconds` 20
+  (`fightReveal`, `onFightReveal`), a player popping their totem 600 s (was 300). TREE HOUSE: with its cliff stripped, what sat on
+  the cliff (the mossy stone head, ~200 little oak trees) hung in the air (owner's screenshot). `Schematic.dropFloating(kept, 2)`
+  marks every 26-connected piece that isn't the biggest and doesn't come down to the bottom 2 layers (`floating`, `floatingAt`;
+  8,611 cells) and `finalBlock` leaves them out. New chunks only: the head already generated must be broken by hand.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

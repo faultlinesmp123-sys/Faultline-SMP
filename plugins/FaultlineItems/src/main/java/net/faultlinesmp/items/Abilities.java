@@ -73,15 +73,15 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     enum Kind {
         FROST("frost", "Bedrock Combat", "Star", Material.PAPER, "blue_ice", ChatColor.AQUA,
-                "Bedrock combat: a much shorter attack cooldown, sprint hits,", "air crits (x1.25). /ability pvp (or sneak + F) switches."),
+                "Bedrock combat: a shorter attack cooldown, sprint hits,", "air crits (x1.25). /ability pvp (or sneak + F) switches."),
         LEAP("leap", "Juggernaut", "", Material.PAPER, "netherite_sword", ChatColor.DARK_RED, // 2.0: replaced Leaping (id kept, holders keep it)
-                "Strength III forever, and you take 1.25x less damage.", "But you're 1.5x bigger and a bit slower."),
+                "Strength II forever, and you take 1.2x less damage.", "But you're 1.5x bigger and a bit slower."),
         AIM("aim", "Engineer", "Lucian", Material.PAPER, "dispenser", ChatColor.GOLD,
                 "Secret recipes: Turrets, Wooden Walls, a Healing Station.", "Build 2x faster, mine 1.5x faster."),
         SPEED("speed", "Swiftwind", "Voise", Material.PAPER, "feather", ChatColor.WHITE,
                 "You move 20% faster.", "Your arrows lock on, curve and bounce off walls."),
         HOPS("hops", "Warlord", "Zombie", Material.PAPER, "blaze_powder", ChatColor.RED,
-                "Strength II, Swiftness II and Fire Resistance,", "forever."),
+                "Strength II, Swiftness I and Fire Resistance,", "forever."),
         ALL("all", "Sovereign", "", Material.PAPER, "nether_star", ChatColor.LIGHT_PURPLE,
                 "EVERY outlaw ability in one (each a little weaker):", "Bedrock Combat, Leaping, Engineer, Swiftwind, Warlord, Juggernaut.");
 
@@ -115,6 +115,8 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     private final Map<UUID, Long> frostReady = new HashMap<>();
     /** Sin: invisibility gone (popped) until this time (ms); absent = invisible. */
     private final Map<UUID, Long> invisBackAt = new HashMap<>();
+    /** NERF: outlaws are shown while they fight players (hit or hurt by one), until this time (ms). */
+    private final Map<UUID, Long> fightReveal = new HashMap<>();
     /** Lucian's arrows in flight -> target. */
     private final Map<UUID, Homing> homing = new HashMap<>();
     private long tick;
@@ -235,7 +237,47 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     private double cfg(String path, double def) {
         double v = plugin.getConfig().getDouble("abilities." + path, def);
         double[] b = BUFF.get(path);
-        if (b != null) for (int i = 1; i < b.length; i++) if (Math.abs(v - b[i]) < 1e-9) return b[0];
+        if (b != null) for (int i = 1; i < b.length; i++) if (Math.abs(v - b[i]) < 1e-9) { v = b[0]; break; }
+        return nerf(path, v);
+    }
+
+    /** The owner's "nerf all of it" (2.0): path -> {new value, every older default}; an owner-picked number is kept. */
+    static final java.util.Map<String, double[]> NERF = java.util.Map.ofEntries(
+            java.util.Map.entry("frost.bedrock-attack-speed", new double[]{4, 10, 8, 100}),
+            java.util.Map.entry("frost.crit-multiplier", new double[]{1.25, 1.5, 1.4}),
+            java.util.Map.entry("frost.sprint-hit-every", new double[]{2, 1}),
+            java.util.Map.entry("juggernaut.strength-level", new double[]{2, 3}),
+            java.util.Map.entry("juggernaut.resistance", new double[]{1.2, 1.4, 1.25}),
+            java.util.Map.entry("warlord.swiftness-level", new double[]{1, 2}),
+            java.util.Map.entry("warlord.resistance-level", new double[]{0, 1}),
+            java.util.Map.entry("speed.multiplier", new double[]{1.2, 1.3, 2.0}),
+            java.util.Map.entry("aim.cone-degrees", new double[]{12, 18, 14}),
+            java.util.Map.entry("aim.range", new double[]{56, 80, 64}),
+            java.util.Map.entry("aim.turn", new double[]{0.3, 0.45, 0.35}),
+            java.util.Map.entry("aim.bounces", new double[]{1, 3, 2}),
+            java.util.Map.entry("engineer.build-speed", new double[]{2.0, 3.0}),
+            java.util.Map.entry("engineer.mine-speed", new double[]{1.5, 2.25, 1.25, 1.75}),
+            java.util.Map.entry("engineer.arrow-damage", new double[]{2.0, 3.0, 1.4, 2.2}),
+            java.util.Map.entry("engineer.fire-ticks", new double[]{16, 10, 20, 14}),
+            java.util.Map.entry("engineer.range", new double[]{20, 26, 16, 22}),
+            java.util.Map.entry("engineer.turret-hp", new double[]{4, 7, 3, 5}),
+            java.util.Map.entry("engineer.max-turrets", new double[]{4, 8, 6}),
+            java.util.Map.entry("engineer.heal-amount", new double[]{1.0, 2.0, 1.5}),
+            java.util.Map.entry("engineer.heal-radius", new double[]{8, 12, 10}),
+            java.util.Map.entry("engineer.max-healers", new double[]{1, 2}),
+            java.util.Map.entry("engineer.wall-width", new double[]{9, 11}),
+            java.util.Map.entry("engineer.wall-height", new double[]{6, 7}),
+            java.util.Map.entry("sovereign.speed-multiplier", new double[]{1.1, 1.153, 1.18, 1.12}),
+            java.util.Map.entry("sovereign.jump", new double[]{0.35, 0.4675, 0.55, 0.45}),
+            java.util.Map.entry("sovereign.crit-multiplier", new double[]{1.15, 1.2125, 1.25}),
+            java.util.Map.entry("sovereign.juggernaut-resistance", new double[]{1.1, 1.17, 1.2}),
+            java.util.Map.entry("sovereign.juggernaut-strength", new double[]{1, 2}),
+            java.util.Map.entry("sovereign.slam-share", new double[]{0.4, 0.5525, 0.65}),
+            java.util.Map.entry("outlaws.visible-after-pop-seconds", new double[]{600, 300}));
+
+    static double nerf(String path, double v) {
+        double[] n = NERF.get(path);
+        if (n != null) for (int i = 1; i < n.length; i++) if (Math.abs(v - n[i]) < 1e-9) return n[0];
         return v;
     }
 
@@ -271,8 +313,8 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     /** A server config still holding one of the OLD defaults reads as the new value (an owner-picked number is kept). */
     private double tuned(String path, double now, double... olds) {
         double v = plugin.getConfig().getDouble("abilities." + path, now);
-        for (double o : olds) if (Math.abs(v - o) < 1e-9) return now;
-        return v;
+        for (double o : olds) if (Math.abs(v - o) < 1e-9) { v = now; break; }
+        return nerf(path, v);
     }
 
     Kind of(Player p) { return on() ? owned.get(p.getUniqueId()) : null; }
@@ -452,7 +494,9 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             if (outlaw(p) && plugin.getConfig().getBoolean("abilities.outlaws.invisible", true)) {
                 Long back = invisBackAt.get(p.getUniqueId());
                 if (back != null && back > 0 && System.currentTimeMillis() >= back) { invisBackAt.remove(p.getUniqueId()); back = null; p.sendMessage(ChatColor.DARK_PURPLE + "You fade back into the shadows."); }
-                if (back == null) { effect(p, PotionEffectType.INVISIBILITY, 0); want.add(PotionEffectType.INVISIBILITY); }
+                Long fight = fightReveal.get(p.getUniqueId());
+                if (fight != null && System.currentTimeMillis() >= fight) { fightReveal.remove(p.getUniqueId()); fight = null; p.sendMessage(ChatColor.DARK_PURPLE + "The fight is over: you fade back into the shadows."); }
+                if (back == null && fight == null) { effect(p, PotionEffectType.INVISIBILITY, 0); want.add(PotionEffectType.INVISIBILITY); }
             }
         }
         for (PotionEffectType t : OURS) if (!want.contains(t)) {
@@ -724,6 +768,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
         Player p = e.getPlayer();
+        fightReveal.remove(p.getUniqueId());
         invisBackAt.remove(p.getUniqueId()); // Sin's invisibility is back after a death
         Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) apply(p); }, 2L);
     }
@@ -740,6 +785,24 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         double secs = plugin.getConfig().isSet("abilities.outlaws.visible-after-pop-seconds") ? cfg("outlaws.visible-after-pop-seconds", 300) : cfg("shade.invis-return-seconds", 300);
         invisBackAt.put(p.getUniqueId(), secs <= 0 ? -1L : System.currentTimeMillis() + (long) (secs * 1000));
         p.sendMessage(ChatColor.DARK_PURPLE + "Your totem broke the shadows: you're visible" + (secs > 0 ? " for " + (int) Math.round(secs / 60) + " min." : " until you respawn."));
+    }
+
+    /** NERF: hitting a player, or being hit by one, shows an outlaw for `outlaws.fight-reveal-seconds` 20. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFightReveal(EntityDamageByEntityEvent e) {
+        double secs = plugin.getConfig().getDouble("abilities.outlaws.fight-reveal-seconds", 20);
+        if (secs <= 0 || !(e.getEntity() instanceof Player victim)) return;
+        Player by = TotemLimit.playerBehind(e.getDamager());
+        if (by == null || by.equals(victim)) return;
+        long until = System.currentTimeMillis() + (long) (secs * 1000);
+        for (Player p : new Player[]{victim, by}) {
+            if (!outlaw(p)) continue;
+            Long was = fightReveal.put(p.getUniqueId(), until);
+            if (was == null) {
+                p.removePotionEffect(PotionEffectType.INVISIBILITY);
+                p.sendActionBar(net.kyori.adventure.text.Component.text("Fighting reveals you.", net.kyori.adventure.text.format.NamedTextColor.DARK_PURPLE));
+            }
+        }
     }
 
     private static boolean poppedByPlayer(Player p) {

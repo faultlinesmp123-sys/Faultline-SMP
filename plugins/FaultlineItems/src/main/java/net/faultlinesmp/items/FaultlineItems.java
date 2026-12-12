@@ -3099,17 +3099,21 @@ public final class FaultlineItems extends JavaPlugin {
             for (Combo c : Combo.values()) {
                 key(plugin, c);
                 NamespacedKey rk = new NamespacedKey(plugin, c.id + "_recipe");
-                ShapedRecipe r = new ShapedRecipe(rk, combo(plugin, c));
-                r.shape("A A", " A ", "A A"); // an X: the four corners and the middle
-                r.setIngredient('A', new RecipeChoice.ExactChoice(members(plugin, c)));
+                // Shapeless, one ingredient per charm: the recipe book shows all 5 DIFFERENT charms (with one
+                // ExactChoice of "any member" in every spot it showed 5 copies of the same charm) and any order works.
+                org.bukkit.inventory.ShapelessRecipe r = new org.bukkit.inventory.ShapelessRecipe(rk, combo(plugin, c));
+                for (ItemStack mem : members(plugin, c)) r.addIngredient(new RecipeChoice.ExactChoice(mem));
                 FaultlineItems.addRecipeSafely(r);
                 COMBO_RECIPES.put(rk, c);
             }
             ankhRecipeKey = new NamespacedKey(plugin, "ankh_shield_recipe");
             ShapedRecipe ankh = new ShapedRecipe(ankhRecipeKey, NewAccessoryItems.ankhShield(plugin));
-            ankh.shape("NCN", "CXC", "NAN");
+            // each combination charm has its own spot, so the recipe book shows all three (not 3 of one)
+            ankh.shape("NBN", "CXD", "NAN");
             ankh.setIngredient('N', Material.NETHERITE_BLOCK);
-            ankh.setIngredient('C', new RecipeChoice.ExactChoice(List.of(combo(plugin, Combo.NIGHTWATCH), combo(plugin, Combo.WAYFARER), combo(plugin, Combo.FORTUNE))));
+            ankh.setIngredient('B', new RecipeChoice.ExactChoice(combo(plugin, Combo.NIGHTWATCH)));
+            ankh.setIngredient('C', new RecipeChoice.ExactChoice(combo(plugin, Combo.WAYFARER)));
+            ankh.setIngredient('D', new RecipeChoice.ExactChoice(combo(plugin, Combo.FORTUNE)));
             ankh.setIngredient('X', new RecipeChoice.ExactChoice(cross(plugin)));
             ankh.setIngredient('A', new RecipeChoice.ExactChoice(ankhPiece(plugin)));
             FaultlineItems.addRecipeSafely(ankh);
@@ -3136,8 +3140,8 @@ public final class FaultlineItems extends JavaPlugin {
             if (combo != null) {
                 List<ItemStack> need = members(plugin, combo);
                 Set<Integer> found = new HashSet<>();
-                for (int slot : new int[]{0, 2, 4, 6, 8}) {
-                    for (int i = 0; i < need.size(); i++) if (need.get(i).isSimilar(m[slot])) found.add(i);
+                for (ItemStack slot : m) {
+                    for (int i = 0; i < need.size(); i++) if (need.get(i).isSimilar(slot)) found.add(i);
                 }
                 if (found.size() != 5) {
                     event.getInventory().setResult(null);

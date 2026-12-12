@@ -140,7 +140,7 @@ entries:
      how: "Craft it: Gold Ingots in the corners, Diamonds on the edges, a Netherite Block in the middle.",
      does: "+5% movement speed, and your Elytra lasts 30% longer."}
   - {chapter: accessories, name: "Ankh Shield", icon: ankh_shield, detect: "faultlineitems:ankh_shield",
-     how: "Craft it: Netherite Blocks in the corners, the Cross in the middle, the Ankh below it, and the three combination charms (Nightwatch, Wayfarer's, Fortune's) on the left, right, and top. Also 0.1% while fishing, and a rare Zombie Raid reward.",
+     how: "Craft it: Netherite Blocks in the corners, the Cross in the middle, the Ankh below it, and the three combination charms (Nightwatch on top, Wayfarer's on the left, Fortune's on the right). Also 0.1% while fishing, and a rare Zombie Raid reward.",
      does: "Does nothing on its own: put a Shield and the Ankh Shield in an anvil (15 levels). While you hold that shield, you are immune to every debuff (Poison, Wither, Slowness, Blindness...). You still take knockback."}
   - {chapter: accessories, name: "Cleft Horn", icon: cleft_horn, detect: "faultlineitems:cleft_horn",
      how: "2% from Goats.",
@@ -189,13 +189,13 @@ entries:
      how: "4% from Silverfish and Endermites.",
      does: "Immune to Infested. Also clears it if you already have it when you put this on."}
   - {chapter: accessories, name: "Nightwatch Charm", icon: nightwatch_charm, detect: "faultlineitems:nightwatch_charm",
-     how: "Craft it: a Blindfold, Salt Ration, Vitamins, Soul Ward, and Night Lens in an X (four corners + middle).",
+     how: "Craft it: a Blindfold, Salt Ration, Vitamins, Soul Ward, and Night Lens, anywhere in the grid (one of each).",
      does: "Immune to Blindness, Hunger, Weakness, Wither, and Darkness. One of the three charms in the Ankh Shield recipe."}
   - {chapter: accessories, name: "Wayfarer's Charm", icon: wayfarer_charm, detect: "faultlineitems:wayfarer_charm",
-     how: "Craft it: A Weird Clock, Bezoar, Guardian Scale, Ginger Root, and Gravity Stone in an X (four corners + middle).",
+     how: "Craft it: A Weird Clock, Bezoar, Guardian Scale, Ginger Root, and Gravity Stone, anywhere in the grid (one of each).",
      does: "Immune to Slowness, Poison, Mining Fatigue, Nausea, and Levitation. One of the three charms in the Ankh Shield recipe."}
   - {chapter: accessories, name: "Fortune's Charm", icon: fortune_charm, detect: "faultlineitems:fortune_charm",
-     how: "Craft it: a Four-Leaf Clover, Wind Ward, Silk Ward, Slime Ward, and Pest Charm in an X (four corners + middle).",
+     how: "Craft it: a Four-Leaf Clover, Wind Ward, Silk Ward, Slime Ward, and Pest Charm, anywhere in the grid (one of each).",
      does: "Immune to Bad Luck, Wind Charged, Weaving, Oozing, and Infested. One of the three charms in the Ankh Shield recipe."}
 
   # ---------------------------------------------------------------- WEAPONS & TOOLS

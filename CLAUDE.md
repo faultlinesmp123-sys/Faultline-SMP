@@ -5086,6 +5086,10 @@ Notes:
   (`ImmunityCharms.onPrepareOurs` clears the result on repeats, e.g. 5 Soul Wards); the grid used to just show nothing, so players
   called it a bug. Now the viewer gets an action bar "<charm> needs 5 DIFFERENT charms. Missing: ..." (`hint`, every 2 s at most);
   the Ankh Shield says it needs one of each combination charm.
+- **Combination charm recipes show right (Items, Index; same 2.0.0)**: the recipe book drew each X recipe with 5 copies of ONE
+  charm (one "any member" ExactChoice in every spot), so players copied that and got nothing. The three combo recipes are
+  SHAPELESS now, one ExactChoice per charm (any order, the book shows all 5 different), and the Ankh Shield has a fixed spot per
+  combination charm (top Nightwatch, left Wayfarer's, right Fortune's).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

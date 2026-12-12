@@ -5159,6 +5159,18 @@ Notes:
   sea lanterns and lamp posts join base, pit, city, statue, shrine and feet; lamp pillars, glowing pit walls, more sea pickles.
   SKY: a land island "S" (`Layout.ISLES`, climate 3: low plains, no mountains) under the sky kingdom, the statue's island is
   shallower so it clears the land, and `Structures.stairTower` (2212, -1000) is a spiral stair from the land up to it.
+- **Faster world generation + the stair tower (World; same 2.0.0)**: owner: "joining world and taking a while to load". TerraformGenerator
+  asks its 3D cave noise for EVERY block from the ground down to the bottom (2 cache lookups each), and with sea level 200 that's
+  80-100k noise calls a chunk. `FastTerra.noise` = Terraform's generateNoise, same steps and order, but cheese caves sampled on a
+  grid (4 across / 4 up) and ravines (2 across / 8 up) and blended, the yBarrier / suppression / sea filters worked out once per
+  column, "still solid" read from our own array (`-Dfaultline.fastterra=false` = Terraform's; any error = Terraform's from then
+  on). `Touched` wraps the chunk in generateSurface and records the heights the painters wrote, so `settle` only reads those
+  (it read all 150k blocks, with a String test per block). Island chunks 22.6 -> 5.5 ms in the harness
+  (`tools/world_preview/GenTime.java <x> <z> <radius chunks>`), cave volume within 6%. THE STAIR TOWER (`Structures.stairTower`,
+  `stairCell`): 9 wide, chamfered, a 2-wide stair round a 3x3 core in flights of 3 with 2x2 corner landings (12 a turn), underside
+  stairs, lanterns, windows, chiseled bands, a mossy plinth skirt, vines, a door with steps on the west into the first landing, a
+  top room with 4 arches, corbels and a deepslate-tile roof. The floor is raised 0-2 so a landing meets the top; the top floor is
+  open over the last flight + landing (head room). `tools/world_preview/StairCheck.java` walks it from the door to the top.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

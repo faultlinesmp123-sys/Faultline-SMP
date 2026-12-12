@@ -67,7 +67,12 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
         boolean any = false, all = true;
         for (Terrain.Col c : cols) { boolean o = ours(c); any |= o; all &= o; }
         if (!all) {
-            try { super.generateNoise(info, random, chunkX, chunkZ, data); }
+            boolean done = false;
+            if (FAST && !fastFailed) {
+                try { FastTerra.noise(info, random, chunkX, chunkZ, data); done = true; }
+                catch (Throwable e) { fastFailed = true; java.util.logging.Logger.getLogger("FaultlineWorld").warning("[World] the fast terrain step failed, using TerraformGenerator's own from now on: " + e); }
+            }
+            if (!done) try { super.generateNoise(info, random, chunkX, chunkZ, data); }
             catch (Throwable e) { terraformFailed(e); all = true; any = true; }
         }
         if (!any) return;
@@ -148,6 +153,9 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
         return false;
     }
 
+    /** LAG FIX: FastTerra instead of Terraform's own generateNoise (-Dfaultline.fastterra=false = Terraform's). */
+    static final boolean FAST = !"false".equals(System.getProperty("faultline.fastterra"));
+    private static volatile boolean fastFailed;
     private static volatile boolean failedOnce;
     static void terraformFailed(Throwable e) {
         if (failedOnce) return;
@@ -177,6 +185,8 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
      */
     @Override
     public void generateSurface(WorldInfo info, Random random, int chunkX, int chunkZ, ChunkData data) {
+        Touched td = new Touched(data);
+        data = td;
         Blocks.init();
         Terrain t = terrain(info);
         Caves cv = caves(info);
@@ -224,7 +234,7 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
         Sites.paint(t, bx, bz, data);
         Structures.paint(t, bx, bz, cols, data);
         if (!any && (Sites.onBuild(t, chunkX, chunkZ, 4) || Shrines.near(bx + 8, bz + 8, 30))) greenery(t, new Canvas(data, bx, bz));
-        settle(data, minY, maxY);
+        settle(td, minY, maxY);
     }
 
     /**
@@ -232,12 +242,23 @@ public final class WorldGen extends org.terraform.coregen.bukkit.TerraformGenera
      * (pyramids' carved rooms under the desert's sand, a ruin's hole under a build's gravel). The last thing a chunk does:
      * they become their solid cousins.
      */
-    static void settle(ChunkData data, int minY, int maxY) {
+    static final java.util.Set<Material> FALLS = java.util.EnumSet.noneOf(Material.class);
+    static {
+        for (Material m : Material.values()) if (!m.isLegacy() && m.isBlock() && (m.hasGravity() || m.name().endsWith("ANVIL"))) FALLS.add(m);
+    }
+
+    /** LAG FIX: only the heights the painters wrote (Touched), a block under them and a few over them. */
+    static void settle(Touched td, int minY, int maxY) {
+        if (!td.any) return;
+        ChunkData data = td.d;
         for (int lx = 0; lx < 16; lx++) for (int lz = 0; lz < 16; lz++) {
-            Material below = data.getType(lx, minY, lz);
-            for (int y = minY + 1; y < maxY; y++) {
+            int i = lx * 16 + lz;
+            if (td.lo[i] > td.hi[i]) continue;
+            int y0 = Math.max(minY, td.lo[i] - 1), y1 = Math.min(maxY - 1, td.hi[i] + 4);
+            Material below = data.getType(lx, y0, lz);
+            for (int y = y0 + 1; y <= y1; y++) {
                 Material m = data.getType(lx, y, lz);
-                if ((m.hasGravity() || m.name().endsWith("ANVIL")) && (below.isAir() || below == Material.WATER || below == Material.LAVA)) {
+                if (FALLS.contains(m) && (below.isAir() || below == Material.WATER || below == Material.LAVA)) {
                     String n = m.name();
                     String to = n.equals("SAND") || n.equals("SUSPICIOUS_SAND") ? "minecraft:sandstone" : n.equals("RED_SAND") ? "minecraft:red_sandstone"
                             : n.endsWith("CONCRETE_POWDER") ? "minecraft:" + n.toLowerCase().replace("_powder", "") : n.endsWith("ANVIL") ? "minecraft:barrel"

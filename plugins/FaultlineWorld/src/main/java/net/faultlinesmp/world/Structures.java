@@ -520,44 +520,142 @@ final class Structures {
         bridge(cv, t, x - 3, z, top, isle[0] + (int) (isle[3] * 0.62), isle[1], isle[2] + 2);
     }
 
-    /** Owner: "make it more accessible so the sky people can go on land as well". A square stone tower with a spiral stair
-     *  (8 steps a turn round a centre pillar) from the land under the sky kingdom up to the statue's island: an arched door at
-     *  the bottom, slit windows, a lantern every turn, a landing and a short bridge onto the island at the top. */
+    /** Owner: "make it more accessible so the sky people can go on land as well", then "Detail the staircase". A 9-wide stone
+     *  tower from the land under the sky kingdom up to the statue's island. Inside: a 2-wide stair round a 3x3 core, in
+     *  flights of 3 steps with a 2x2 landing at every corner (12 blocks a turn: walked without jumping, 10 of head room), the
+     *  undersides of the flights finished with upside-down stairs, a lantern on every other landing, a chiseled band at every
+     *  turn, windows beside every flight. Outside: chamfered corners with quoins, a mossy plinth with a stepped skirt, vines,
+     *  a door with steps, a gravel path. On top: a room with 4 arches (the west one onto the bridge), corbelled eaves and a
+     *  deepslate-tile pyramid roof with a lightning rod, a lantern hanging inside. */
     static final int STAIR_X = 2212, STAIR_Z = -1000;
+
+    /** A ring cell's height in its turn (1..12) and which flight it belongs to: {rel, j, corner 1/0}; null = not on the ring. */
+    static int[] stairCell(int dx, int dz) {
+        int ax = Math.abs(dx), az = Math.abs(dz);
+        if (ax > 3 || az > 3 || (ax <= 1 && az <= 1)) return null;
+        if (dx <= -2 && dz >= -1 && dz <= 1) return new int[]{1 + (dz + 1), 0, 0};       // west flight, climbing south
+        if (dx <= -2 && dz >= 2) return new int[]{3, 0, 1};                              // SW landing
+        if (dz >= 2 && dx >= -1 && dx <= 1) return new int[]{4 + (dx + 1), 1, 0};        // south flight, climbing east
+        if (dx >= 2 && dz >= 2) return new int[]{6, 1, 1};                               // SE landing
+        if (dx >= 2 && dz >= -1 && dz <= 1) return new int[]{7 + (1 - dz), 2, 0};        // east flight, climbing north
+        if (dx >= 2 && dz <= -2) return new int[]{9, 2, 1};                              // NE landing
+        if (dz <= -2 && dx >= -1 && dx <= 1) return new int[]{10 + (1 - dx), 3, 0};      // north flight, climbing west
+        return new int[]{12, 3, 1};                                                       // NW landing (the turn's start)
+    }
+
+    static final String[] FLIGHT = {"south", "east", "north", "west"};
 
     static void stairTower(Canvas cv, Terrain t) {
         int x = STAIR_X, z = STAIR_Z, top = SKY_FIXED[3][2] + 2;
-        if (!cv.touches(x - 40, z - 6, x + 6, z + 6)) return;
+        if (!cv.touches(x - 60, z - 8, x + 8, z + 8)) return;
         int bed = Math.max(Layout.SEA, TerraHook.height(t.seed, x, z));
-        BlockData brick = bd("minecraft:stone_bricks"), mossy = bd("minecraft:mossy_stone_bricks"), chis = bd("minecraft:chiseled_stone_bricks"),
-                air = WorldGen.Blocks.AIR, pillar = bd("minecraft:polished_andesite"), glass = bd("minecraft:glass_pane");
-        int[][] ring = {{-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}};   // clockwise; each step one lower
-        for (int y = bed - 3; y <= top + 4; y++) {
-            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-                boolean wall = Math.abs(dx) == 2 || Math.abs(dz) == 2;
-                long h = hash3(t.seed, x + dx, y, z + dz, 0x5A7);
-                if (wall) {
-                    boolean window = y > bed + 3 && y < top && y % 8 == 4 && (dx == 0 || dz == 0);
-                    cv.set(x + dx, y, z + dz, y <= bed ? brick : window ? glass : y % 16 == 0 ? chis : (h & 7) == 0 ? mossy : brick);
-                } else if (dx == 0 && dz == 0) cv.set(x, y, z, y > top ? air : pillar);
-                else cv.set(x + dx, y, z + dz, y <= bed ? brick : air);
+        int floor = bed + Math.floorMod(top - bed, 3);           // a landing lines up with the top
+        BlockData brick = bd("minecraft:stone_bricks"), mossy = bd("minecraft:mossy_stone_bricks"), cracked = bd("minecraft:cracked_stone_bricks"),
+                chis = bd("minecraft:chiseled_stone_bricks"), cobble = bd("minecraft:cobblestone"), mcobble = bd("minecraft:mossy_cobblestone"),
+                andesite = bd("minecraft:polished_andesite"), air = WorldGen.Blocks.AIR, glass = bd("minecraft:light_gray_stained_glass"),
+                tiles = bd("minecraft:deepslate_tiles");
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            int ax = Math.abs(dx), az = Math.abs(dz), wx = x + dx, wz = z + dz;
+            if (!cv.inXZ(wx, wz)) continue;
+            boolean inside = ax <= 3 && az <= 3, wall = !inside && ax <= 4 && az <= 4 && !(ax == 4 && az == 4);
+            boolean core = ax <= 1 && az <= 1, quoin = wall && (ax == 4 && az == 3 || ax == 3 && az == 4);
+            // the plinth's skirt and foundation round the foot (radius 5)
+            if (!inside && !wall) {
+                if (ax == 5 && az == 5) continue;
+                for (int y = bed - 5; y <= bed; y++) cv.set(wx, y, wz, ((hash3(t.seed, wx, y, wz, 0x5A1) & 3) == 0 ? mcobble : cobble));
+                if (dz == -2 && dx < 0) continue;            // the door's steps
+                String in = ax >= az ? (dx > 0 ? "west" : "east") : (dz > 0 ? "north" : "south");
+                cv.set(wx, bed + 1, wz, bd("minecraft:mossy_stone_brick_stairs[facing=" + in + "]"));
+                // vines hanging down the faces
+                long hv = hash(t.seed, wx, wz, 0x7E1);
+                if ((ax == 5) != (az == 5) && (hv & 3) == 0) {
+                    String face = ax == 5 ? (dx > 0 ? "west" : "east") : (dz > 0 ? "north" : "south");
+                    int y1 = bed + 8 + (int) (hv >>> 4) % 22, y0 = Math.max(bed + 3, y1 - 3 - (int) (hv >>> 12) % 9);
+                    for (int y = y0; y <= y1; y++) cv.air(wx, y, wz, bd("minecraft:vine[" + face + "=true]"));
+                }
+                continue;
             }
-            if (y <= bed || y > top) continue;
-            int k = top - y, i = Math.floorMod(k, 8);
-            int[] c = ring[i], prev = ring[Math.floorMod(i - 1, 8)];
-            int fx = prev[0] - c[0], fz = prev[1] - c[1];       // you walk UP toward the previous step
-            String f = fx > 0 ? "east" : fx < 0 ? "west" : fz > 0 ? "south" : "north";
-            cv.set(x + c[0], y, z + c[1], bd("minecraft:stone_brick_stairs[facing=" + f + "]"));
-            if (i == 0) cv.set(x, y + 2, z, bd("minecraft:lantern[hanging=true]"));
+            int[] st = inside && !core ? stairCell(dx, dz) : null;
+            for (int y = bed - 5; y <= top + 4; y++) {
+                long h = hash3(t.seed, wx, y, wz, 0x5A7);
+                if (wall) {
+                    BlockData b = y <= floor + 2 ? ((h & 1) == 0 ? mossy : (h & 2) == 0 ? mcobble : brick)
+                            : (y - floor) % 12 == 0 || y == top + 4 ? chis : quoin ? andesite
+                            : y < bed + 14 && (h & 3) == 0 ? mossy : (h & 15) == 0 ? cracked : (h & 15) == 1 ? mossy : brick;
+                    cv.set(wx, y, wz, b);
+                    continue;
+                }
+                if (y < floor) { cv.set(wx, y, wz, brick); continue; }
+                if (y == floor) { cv.set(wx, y, wz, ((dx + dz) & 1) == 0 ? andesite : brick); continue; }
+                if (y > top) { cv.set(wx, y, wz, air); continue; }
+                if (core) { cv.set(wx, y, wz, (y - floor) % 12 == 0 ? chis : y == top ? brick : andesite); continue; }
+                int k = Math.floorMod(y - floor - 1, 12) + 1, kUp = Math.floorMod(y - floor, 12) + 1;
+                BlockData b = air;
+                if (st[0] == k) b = st[2] == 1 ? brick : bd("minecraft:stone_brick_stairs[facing=" + FLIGHT[st[1]] + "]");
+                else if (st[0] == kUp && st[2] == 0 && y + 1 <= top) {                       // under the next step: its underside
+                    String back = FLIGHT[(st[1] + 2) % 4];
+                    b = bd("minecraft:stone_brick_stairs[facing=" + back + ",half=top]");
+                } else if (y == top) {
+                    // the top floor, open over the last flight and the landing before it (head room going up)
+                    int last = top - floor;                                                    // a multiple of 3: a landing
+                    boolean opening = false;
+                    for (int d = 1; d <= 3; d++) opening |= st[0] == Math.floorMod(last - d - 1, 12) + 1;
+                    b = opening ? air : ((dx + dz) & 1) == 0 ? andesite : brick;
+                }
+                cv.set(wx, y, wz, b);
+            }
+            // lanterns on every other landing (in the outer corner, out of the way)
+            if (st != null && st[2] == 1 && ax == 3 && az == 3 && (st[1] & 1) == 0)
+                for (int y = floor + st[0]; y < top; y += 12) cv.set(wx, y + 1, wz, bd("minecraft:lantern"));
         }
-        // the door at the bottom (west), the landing and bridge at the top
-        for (int dy = 1; dy <= 3; dy++) cv.set(x - 2, bed + dy, z, air);
-        cv.set(x - 2, bed + 4, z, chis);
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) cv.set(x + dx, top, z + dz, bd("minecraft:stone_brick_slab[type=top]"));
-        cv.set(x - 2, top + 1, z, air); cv.set(x - 2, top + 2, z, air); cv.set(x - 2, top + 3, z, air);
-        bridge(cv, t, x - 3, z, top, SKY_FIXED[3][0] + 70, z, SKY_FIXED[3][2] + 2);
+        // windows beside the middle step of every flight
+        int[][] win = {{-4, 0}, {0, 4}, {4, 0}, {0, -4}};
+        for (int j = 0; j < 4; j++) for (int y = floor + 2 + 3 * j; y + 3 < top; y += 12) {
+            cv.set(x + win[j][0], y + 2, z + win[j][1], glass);
+            cv.set(x + win[j][0], y + 3, z + win[j][1], glass);
+        }
+        // the door at the bottom (west, into the first landing) and its steps
+        cv.set(x - 4, floor + 1, z - 2, air); cv.set(x - 4, floor + 2, z - 2, air); cv.set(x - 4, floor + 3, z - 2, chis);
+        cv.set(x - 4, floor, z - 2, andesite);
+        for (int k2 = 1; k2 <= floor - bed; k2++) {
+            int sy = floor - k2 + 1;
+            cv.set(x - 4 - k2, sy, z - 2, bd("minecraft:stone_brick_stairs[facing=east]"));
+            for (int y = bed - 2; y < sy; y++) cv.set(x - 4 - k2, y, z - 2, brick);
+        }
+        cv.set(x - 5, floor + 3, z - 1, bd("minecraft:lantern")); cv.set(x - 5, floor + 2, z - 1, brick); cv.set(x - 5, floor + 1, z - 1, brick);
+        cv.set(x - 5, floor + 3, z - 3, bd("minecraft:lantern")); cv.set(x - 5, floor + 2, z - 3, brick); cv.set(x - 5, floor + 1, z - 3, brick);
+        // a barrel and a lantern under the stairs on the ground floor
+        cv.set(x + 3, floor + 1, z + 3, bd("minecraft:barrel[facing=up]"));
+        cv.set(x + 2, floor + 1, z + 3, bd("minecraft:lantern"));
+        // the room at the top: arches on all four sides (the west one is the way onto the bridge)
+        for (int j = 0; j < 4; j++) for (int w = -1; w <= 1; w++) {
+            int ox = j == 0 ? -4 : j == 2 ? 4 : w, oz = j == 1 ? 4 : j == 3 ? -4 : w;
+            int from = j == 0 ? top + 1 : top + 2;
+            for (int y = from; y <= top + 2; y++) cv.set(x + ox, y, z + oz, air);
+            if (w == 0) cv.set(x + ox, top + 3, z + oz, air);
+            else cv.set(x + ox, top + 3, z + oz, bd("minecraft:stone_brick_stairs[facing=" + (j == 0 || j == 2 ? (w < 0 ? "north" : "south") : (w < 0 ? "west" : "east")) + ",half=top]"));
+        }
+        cv.set(x, top + 4, z, bd("minecraft:lantern[hanging=true]"));
+        // corbels under the eaves, then the roof
+        for (int L = -1; L <= 5; L++) {
+            int R = L < 0 ? 5 : 5 - L, y = top + 5 + L;
+            for (int dx = -R; dx <= R; dx++) for (int dz = -R; dz <= R; dz++) {
+                int ax = Math.abs(dx), az = Math.abs(dz);
+                if (R > 0 && ax + az > 2 * R - 1) continue;
+                String in = ax >= az ? (dx > 0 ? "west" : "east") : (dz > 0 ? "north" : "south");
+                if (L < 0) {                                              // corbels: only outside the wall
+                    if (ax <= 4 && az <= 4 && !(ax == 4 && az == 4)) continue;
+                    cv.set(x + dx, top + 4, z + dz, bd("minecraft:stone_brick_stairs[facing=" + in + ",half=top]"));
+                    continue;
+                }
+                boolean rim = R > 0 && (ax == R || az == R || ax + az == 2 * R - 1);
+                cv.set(x + dx, y, z + dz, rim ? bd("minecraft:deepslate_tile_stairs[facing=" + in + "]") : tiles);
+            }
+        }
+        cv.set(x, top + 11, z, bd("minecraft:lightning_rod"));
+        bridge(cv, t, x - 5, z, top, SKY_FIXED[3][0] + 70, z, SKY_FIXED[3][2] + 2);
         // a path of gravel out from the door
-        for (int dx = 3; dx <= 10; dx++) for (int dz = -1; dz <= 1; dz++) if (cv.inXZ(x - dx, z + dz)) {
+        for (int dx = 6; dx <= 14; dx++) for (int dz = -3; dz <= -1; dz++) if (cv.inXZ(x - dx, z + dz)) {
             int g = cv.top(x - dx, z + dz);
             if (g >= Layout.SEA) cv.set(x - dx, g, z + dz, bd(((dx + dz) & 3) == 0 ? "minecraft:cobblestone" : "minecraft:gravel"));
         }

@@ -5265,6 +5265,10 @@ Notes:
   end portal frame still works), `/locate structure|biome` (players, console, `execute ... run locate`), and trading with
   cartographers while `FaultlineWorld.DATAPACK_PENDING` (this start wrote a new datapack; the old one with map trades is live
   until the next restart). RULE: no main-thread code may take `Sites` / `Shrines` / `SkyCity` locks or call Terraform's locators.
+- **Background chunk work lighter (World; same 2.0.0)**: a spark profile showed a healthy 16 ms median tick but one 8 s freeze
+  (none of our code in the screenshot). The automatic per-tick budgets were stacking (FarRebuild 20 ms + Modern Portal 25 ms + the
+  Life / Infernal queues 8 ms each could fill a whole tick): FarRebuild `farlands.rebuild.ms-per-tick` 8 (an old 20 reads as 8,
+  capped at 15), the Modern Portal's surroundings 8 ms. Admin-run rebuilds (`/fworld rim build`, `regen`, `restorebase`) keep 25.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

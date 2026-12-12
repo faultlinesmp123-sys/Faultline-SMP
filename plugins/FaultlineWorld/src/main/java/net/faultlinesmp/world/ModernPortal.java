@@ -322,7 +322,7 @@ final class ModernPortal implements Listener {
         World w = over();
         if (w == null || todo.isEmpty()) return;
         long t0 = System.nanoTime();
-        while (!todo.isEmpty() && System.nanoTime() - t0 < 25_000_000L) {
+        while (!todo.isEmpty() && System.nanoTime() - t0 < 8_000_000L) {
             long k = todo.poll(); queued.remove(k);
             int cx = (int) (k >> 32), cz = (int) k;
             if (!w.isChunkLoaded(cx, cz)) continue;                 // it comes back when it loads

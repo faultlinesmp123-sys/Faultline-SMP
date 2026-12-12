@@ -74,7 +74,9 @@ final class FarRebuild implements Listener {
         if (todo.isEmpty()) return;
         World w = main();
         if (w == null) return;
-        long t0 = System.nanoTime(), budget = Math.max(2, plugin.getConfig().getInt("farlands.rebuild.ms-per-tick", 20)) * 1_000_000L;
+        long t0 = System.nanoTime(); int cfgMs = plugin.getConfig().getInt("farlands.rebuild.ms-per-tick", 8);
+        if (cfgMs == 20) cfgMs = 8; // the old default: 20 ms a tick on top of everything else made slow ticks
+        long budget = Math.max(2, Math.min(cfgMs, 15)) * 1_000_000L;
         while (!todo.isEmpty() && System.nanoTime() - t0 < budget) {
             long k = todo.poll(); queued.remove(k);
             int cx = (int) (k >> 32), cz = (int) k;

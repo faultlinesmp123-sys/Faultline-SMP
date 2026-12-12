@@ -70,4 +70,4 @@ farlands:
   rebuild:                # old Farlands chunks (made before the Broken Lands / Outer Rim / datapack biomes) are generated again when they load
     enabled: true
     skip-inhabited-minutes: 240  # a chunk players spent this long in (4 h) is a base: never touched
-    ms-per-tick: 20
+    ms-per-tick: 8

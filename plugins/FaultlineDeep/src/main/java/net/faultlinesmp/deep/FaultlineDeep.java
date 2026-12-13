@@ -38,6 +38,7 @@ public final class FaultlineDeep extends JavaPlugin implements Listener {
     DeepMobs mobs;
     Journey journey;
     Radar radar;
+    Ascent ascent;
     Ocean ocean;
     AcidRain acidRain;
     Den den;
@@ -65,6 +66,7 @@ public final class FaultlineDeep extends JavaPlugin implements Listener {
         mobs = new DeepMobs(this);
         journey = new Journey(this);
         radar = new Radar(this); // 1.19.0: finds whirlpools
+        ascent = new Ascent(this); // the rising currents: a way back up
         ocean = new Ocean(this);
         acidRain = new AcidRain(this);
         den = new Den(this);

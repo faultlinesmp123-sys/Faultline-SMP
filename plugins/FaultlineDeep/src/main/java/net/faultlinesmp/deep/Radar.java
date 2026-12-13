@@ -54,7 +54,9 @@ final class Radar {
         m.setLore(List.of(ChatColor.GRAY + "Hold it to find open whirlpools.",
                 ChatColor.GRAY + "Most only tear you up. One, " + ChatColor.LIGHT_PURPLE + "the Depths" + ChatColor.GRAY + ",",
                 ChatColor.GRAY + "leads down to the Dark Ocean.",
-                ChatColor.DARK_GRAY + "It tells them apart within " + (int) cfg("identify-distance", 120) + " blocks."));
+ ChatColor.GRAY + "In the Dark Ocean it points to the nearest",
+                ChatColor.AQUA + "Rising Current" + ChatColor.GRAY + ": the way back up.",
+                ChatColor.DARK_GRAY + "It tells them apart within " + (int) (pl.journey == null ? 200 : pl.journey.num("radar.identify-distance", 120, 200)) + " blocks."));
         try { m.setEnchantmentGlintOverride(true); } catch (RuntimeException | LinkageError ignored) { }
         m.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
         it.setItemMeta(m);
@@ -65,18 +67,35 @@ final class Radar {
         return it != null && it.getType() == Material.COMPASS && it.hasItemMeta() && it.getPersistentDataContainer().has(key, PersistentDataType.BYTE);
     }
 
+    /** In the Dark Ocean: the nearest RISING CURRENT (Ascent), the way back up. */
+    private void current(Player p) {
+        int[] s = pl.ascent == null ? null : pl.ascent.nearest(p.getLocation());
+        if (s == null) { p.sendActionBar(Component.text("Whirlpool Radar  ·  no current", NamedTextColor.GRAY)); return; }
+        Location c = new Location(p.getWorld(), s[0] + 0.5, p.getLocation().getY(), s[1] + 0.5);
+        double d = Math.hypot(c.getX() - p.getLocation().getX(), c.getZ() - p.getLocation().getZ());
+        p.sendActionBar(Component.text("Rising Current  " + Journey.arrow(p, c) + "  " + (int) d + " blocks", NamedTextColor.AQUA)
+                .append(Component.text("   (the way up)", NamedTextColor.GRAY)));
+        int left = pingIn.getOrDefault(p.getUniqueId(), 0) - 1;
+        if (left <= 0) {
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, SoundCategory.PLAYERS, 0.6f, (float) Math.max(0.6, Math.min(2.0, 2.0 - d / 500)));
+            left = (int) Math.max(1, Math.min(8, d / 60));
+        }
+        pingIn.put(p.getUniqueId(), left);
+    }
+
     private void tick() {
         if (pl.journey == null) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!is(p.getInventory().getItemInMainHand()) && !is(p.getInventory().getItemInOffHand())) { pingIn.remove(p.getUniqueId()); continue; }
+            if (pl.world != null && p.getWorld().equals(pl.world)) { current(p); continue; } // down here: the way back up
             Journey.Pool best = null;
-            double bestD = cfg("range", 2000);
+            double bestD = pl.journey.num("radar.range", 2000, 3000);
             int signals = 0;
             for (Journey.Pool o : pl.journey.open()) {
                 Location c = o.v.center;
                 if (!c.getWorld().equals(p.getWorld())) continue;
                 double d = Math.hypot(c.getX() - p.getLocation().getX(), c.getZ() - p.getLocation().getZ());
-                if (d > cfg("range", 2000)) continue;
+                if (d > pl.journey.num("radar.range", 2000, 3000)) continue;
                 signals++;
                 if (d < bestD) { bestD = d; best = o; }
             }
@@ -85,7 +104,7 @@ final class Radar {
                 continue;
             }
             Location c = best.v.center;
-            boolean known = bestD <= cfg("identify-distance", 120);
+            boolean known = bestD <= (pl.journey == null ? 200 : pl.journey.num("radar.identify-distance", 120, 200));
             Component what = !known ? Component.text("  unknown", NamedTextColor.DARK_GRAY)
                     : best.depths ? Component.text("  THE DEPTHS", NamedTextColor.LIGHT_PURPLE) : Component.text("  a whirlpool", NamedTextColor.WHITE);
             p.sendActionBar(Component.text("Whirlpool Radar  " + Journey.arrow(p, c) + "  " + (int) bestD + " blocks", NamedTextColor.AQUA)

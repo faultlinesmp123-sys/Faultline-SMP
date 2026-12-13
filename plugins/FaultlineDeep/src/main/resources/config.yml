@@ -205,8 +205,8 @@ acid-rain:
 whirlpool:
   enabled: true
   depths:                   # the way down (one at a time)
-    min-minutes: 10
-    max-minutes: 20
+    min-minutes: 6
+    max-minutes: 12
   regular:                  # the decoys: they hurt
     min-minutes: 15
     max-minutes: 45
@@ -217,13 +217,17 @@ whirlpool:
     damage: 2               # every second inside one
     spit-damage: 4          # its eye throws you back out
   radar:
-    range: 2000
-    identify-distance: 120  # closer than this, the radar says which kind it is
-  open-minutes: 10          # the Depths
+    range: 3000
+    identify-distance: 200  # closer than this, the radar says which kind it is
+  hints:                    # when the Depths opens: a far-off roar + "about 300 blocks to the north-east" (no coordinates)
+    enabled: true
+    radius: 800
+    command-range: 1500     # /whirlpool tells players the same while the Depths is open within this
+  open-minutes: 15          # the Depths
   retry-minutes: 5          # nobody in the Overworld / no open ocean found: try again this soon
   world: ""                 # empty = the first Overworld
-  min-distance: 150         # from a random survival player
-  max-distance: 450
+  min-distance: 100         # the Depths: from a random survival player
+  max-distance: 300
   min-depth: 10             # blocks of water under the middle
   search-tries: 16
   radius: 11                # the Depths
@@ -231,6 +235,17 @@ whirlpool:
   debris: 14                # planks, barrels, kelp... spinning down the walls
   beam-height: 160
   needs-jacob: false        # true = only players who beat Diamond Jacob can go down
+
+# RISING CURRENTS (Ascent.java): fixed columns that run from the Dark Ocean's floor to its surface (cyan beam, bubbles).
+# Swim in = carried up to the surface world (journey.kingdom, else your bed, else spawn). The Whirlpool Radar points to the
+# nearest one while you're down there. The 3 ways up: a current, a Blue Obsidian portal lit down there, the Magic Mirror.
+ascent:
+  enabled: true
+  radius: 2.4
+  ride-ticks: 40
+  lift: 0.9
+  notice-distance: 220
+  currents: ["60,60", "681,-830", "-1800,2040", "1200,950", "-200,750", "1500,-1200", "2350,-300", "1700,2350", "-2350,900", "0,1500", "-900,-900", "2400,1000", "-700,1600", "-2200,-1500", "800,-2000", "400,-600"]
 
 journey:
   return-seconds: 5         # the Mirror in the Dark Ocean: this long to go back up (to journey.kingdom, else your bed / spawn)

@@ -39,6 +39,9 @@ final class NewbieGrace implements Listener, TabExecutor {
     private final Map<UUID, Long> until = new HashMap<>();
     private final Map<UUID, String> names = new HashMap<>();
     private final Set<UUID> endAsked = new HashSet<>();
+    /** salted SHA-256 of an IP -> the account that took a shield from it (anti-abuse: one shield per connection). */
+    private final Map<String, UUID> ipUsed = new HashMap<>();
+    private String salt;
 
     NewbieGrace(FaultlineKingdoms plugin) {
         this.plugin = plugin;
@@ -51,6 +54,12 @@ final class NewbieGrace implements Listener, TabExecutor {
                 until.put(id, ps.getLong(k + ".until", 0));
                 names.put(id, ps.getString(k + ".name", k));
             } catch (IllegalArgumentException ignored) { }
+        }
+        salt = y.getString("salt", null);
+        if (salt == null) salt = UUID.randomUUID().toString();
+        ConfigurationSection ips = y.getConfigurationSection("ips");
+        if (ips != null) for (String k : ips.getKeys(false)) {
+            try { ipUsed.put(k, UUID.fromString(ips.getString(k, ""))); } catch (IllegalArgumentException ignored) { }
         }
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1200L, 1200L);
     }
@@ -67,8 +76,27 @@ final class NewbieGrace implements Listener, TabExecutor {
 
     long left(UUID id) { Long u = until.get(id); return u == null ? 0 : Math.max(0, u - System.currentTimeMillis()); }
 
+    /** Hash of the player's address, or null for loopback / LAN (Geyser players come from the same box). */
+    private String ipHash(Player p) {
+        try {
+            java.net.InetAddress a = p.getAddress() == null ? null : p.getAddress().getAddress();
+            if (a == null || a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress()) return null;
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest((salt + a.getHostAddress()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(h, 0, 12);
+        } catch (Exception e) { return null; }
+    }
+
+    /** Another account on this connection already had a shield (newbie-grace.anti-abuse.one-per-ip). */
+    private boolean ipTaken(Player p) {
+        if (!plugin.getConfig().getBoolean("newbie-grace.anti-abuse.one-per-ip", true)) return false;
+        String h = ipHash(p);
+        UUID o = h == null ? null : ipUsed.get(h);
+        return o != null && !o.equals(p.getUniqueId());
+    }
+
     private boolean eligible(Player p) {
         if (!on() || until.containsKey(p.getUniqueId())) return false;
+        if (ipTaken(p)) return false;
         if (!p.hasPlayedBefore()) return true;
         long minutes = 0;
         try { minutes = p.getStatistic(Statistic.PLAY_ONE_MINUTE) / 1200L; } catch (RuntimeException ignored) { }
@@ -82,6 +110,8 @@ final class NewbieGrace implements Listener, TabExecutor {
             y.set(b + "until", e.getValue());
             y.set(b + "name", names.getOrDefault(e.getKey(), e.getKey().toString()));
         }
+        y.set("salt", salt);
+        for (Map.Entry<String, UUID> e : ipUsed.entrySet()) y.set("ips." + e.getKey(), e.getValue().toString());
         try { SafeYaml.save(plugin, y, file); } catch (IOException ex) { plugin.getLogger().warning("Couldn't save newbie_grace.yml: " + ex.getMessage()); }
     }
 
@@ -168,6 +198,9 @@ final class NewbieGrace implements Listener, TabExecutor {
 
     private void choose(Player p, int days) {
         if (until.containsKey(p.getUniqueId())) { p.sendMessage(ChatColor.RED + "You already made your grace choice."); return; }
+        if (ipTaken(p)) { p.sendMessage(ChatColor.RED + "Another account on your connection already had a PvP Shield."); return; }
+        String h = ipHash(p);
+        if (h != null) ipUsed.put(h, p.getUniqueId());
         long end = System.currentTimeMillis() + days * 86_400_000L;
         until.put(p.getUniqueId(), end);
         names.put(p.getUniqueId(), p.getName());
@@ -185,6 +218,8 @@ final class NewbieGrace implements Listener, TabExecutor {
         save();
         p.sendMessage(ChatColor.YELLOW + "No grace then: PvP is on for you. Good luck out there.");
     }
+
+    void endNow(UUID id, String why) { end(id, why); }
 
     private void end(UUID id, String why) {
         if (!protectedNow(id)) return;

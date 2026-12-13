@@ -1724,7 +1724,7 @@ public final class FaultlineItems extends JavaPlugin {
         // ---------- Public entry points, called from the GUI click handler ----------
 
         public void startBedTeleport(Player player, int heldSlot) {
-            if (BedMirror.bed(player, true) == null) return; // only a real bed in the Overworld, never the Nether
+            if (BedMirror.destination(player, true) == null) return; // only a real bed in the Overworld, never the Nether (Dark Ocean: spawn if no bed)
             beginChannel(player, Target.BED, heldSlot);
         }
 
@@ -1831,10 +1831,13 @@ public final class FaultlineItems extends JavaPlugin {
         // ---------- Destination execution — each returns true only on an actual successful teleport ----------
 
         private boolean executeBedTeleport(Player player) {
-            Location bedSpawn = BedMirror.bed(player, true);
+            boolean fromDeep = BedMirror.inDeep(player);
+            Location bedSpawn = BedMirror.destination(player, true);
             if (bedSpawn == null) return false;
+            boolean isBed = BedMirror.bed(player, false) != null;
             player.teleport(bedSpawn);
-            player.sendMessage(ChatColor.LIGHT_PURPLE + "Teleported to your bed.");
+            player.setFallDistance(0);
+            player.sendMessage(ChatColor.LIGHT_PURPLE + (fromDeep ? "The mirror pulls you up out of the Dark Ocean " : "Teleported ") + (isBed ? "to your bed." : "to spawn."));
             return true;
         }
 

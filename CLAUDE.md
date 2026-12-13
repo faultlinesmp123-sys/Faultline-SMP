@@ -5343,6 +5343,29 @@ Notes:
   Index, get into a faction (ticked when FaultlineKingdoms.kingdomOf > 0, by reflection), an Easy quest, sleep in a bed + the Magic
   Mirror, /grace) + "More to do" (`openAll` = the old 15 topics, with a Back arrow at slot 40) + "Full guide". Accessories topic
   says five slots.
+- **Easier whirlpools + three ways up (Deep, Items, Index; same 2.0.0)**: the Depths opens every 6-12 min (was 10-20), stays 15
+  min, 100-300 blocks from a player (old defaults read as new through `Journey.num`); when it opens, survival players within
+  `whirlpool.hints.radius` 800 hear a roar + "about 300 blocks to the north-east" (no coordinates, `Journey.hint` / `vague`);
+  `/whirlpool` tells players the same while it's open within 1500, else minutes until the next. Radar range 3000, identifies
+  at 200. THREE WAYS UP from the Dark Ocean: (1) RISING CURRENTS (`Deep/Ascent.java`, `ascent:`): fixed columns at
+  `ascent.currents` ("x,z", 16 defaults): a fake cyan beacon beam on the floor (per player, chunk sent), bubbles + long-distance
+  dust; swim within 2.4 = lifted, after 40 ticks `Journey.upTop` (kingdom / bed / spawn); the Whirlpool Radar points to the
+  nearest one while you're in the Dark Ocean. (2) BLUE OBSIDIAN portals light in the End AND `blue-obsidian.deep-worlds`
+  [faultline_deep], underwater too (water cells become waterlogged LIGHT, water again on close); landing = dry land within
+  `max-xz` 500 (End) / `deep-max-xz` 300 (Dark Ocean) of the WORLD SPAWN (0,0 is sea now). (3) The MAGIC MIRROR from the Dark
+  Ocean: your bed, else the world spawn (`BedMirror.destination`, `magic-mirror.dark-ocean-spawn`). Untested in game.
+- **The PvP Shield guard (Kingdoms, Index text; same 2.0.0, `Kingdoms/GraceGuard.java`)**: a player on new-player grace who tries to
+  attack a player, open / break a container someone else placed (the Index's `faultlineindex:placer` block mark), pour lava / light
+  fire / place TNT, an end crystal or a bed / anchor (outside the Overworld) within `guard.grief-radius` 10 of another player, or
+  hurt someone's pet = cancelled + "Lose your PvP Shield?" (Java: a 27-slot menu, YES slot 11 / NO 15; Bedrock: a form): YES =
+  `NewbieGrace.endNow`, NO = nothing, asked again next try (1.5 s between). SHIELDED CHESTS (`protect-chests`): a container a
+  shielded player placed (either half of a double chest) can be opened by anyone, but nobody else can take or add items, break
+  it (creative admins may), blow it up, burn it or hopper it (only the owner's own hoppers). ANTI-ABUSE (`anti-abuse.*`): one
+  shield per connection (salted SHA-256 of the IP in newbie_grace.yml `ips`, loopback / LAN skipped), shielded players can't pick
+  up a PvP kill's drops (item PDC `faultlinekingdoms:pvp_drop`, marked the tick after the death) or items another non-shielded
+  player threw. HIGHLIGHT (`highlight.*`): shielded players glow green (main-scoreboard team `fl_grace`, only when they're in no
+  other team; the glow is cleared when the shield ends, offline included, and on disable) + "🛡 Shielded" after the head tag and
+  a green 🛡 in the tab name. Untested in game.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

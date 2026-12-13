@@ -65,8 +65,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * remembered in the chunk's PDC (faultlineitems:blue_obsidian) with a blue-obsidian ItemDisplay over it for Java players
  * (model faultline:blue_obsidian); breaking it drops Blue Obsidian, not crying obsidian.
  * A closed frame of Blue Obsidian, any shape (a ring works), lit with Flint and Steel or a Fire Charge, opens a portal, but
- * ONLY IN THE END. Stepping through takes you to the Overworld at a random spot within blue-obsidian.max-xz (500) of 0, 0
- * on the surface. Nothing is built or remembered on the Overworld side: no portal back.
+ * only in THE END and THE DARK OCEAN (any shape, underwater too: its water stays). Stepping through takes you to the
+ * Overworld at a random dry spot within blue-obsidian.max-xz (500, the Dark Ocean: deep-max-xz 300) of the world spawn. Nothing is built or remembered on the Overworld side: no portal back.
  */
 final class BlueObsidian implements Listener {
 
@@ -326,8 +326,8 @@ final class BlueObsidian implements Listener {
         Player p = e.getPlayer();
         e.setCancelled(true); // no fire on our frame
         if (!enabled()) return;
-        if (clicked.getWorld().getEnvironment() != World.Environment.THE_END) {
-            p.sendActionBar(Component.text("Blue Obsidian portals only open in the End.", NamedTextColor.BLUE));
+        if (!lightsHere(clicked.getWorld())) {
+            p.sendActionBar(Component.text("Blue Obsidian portals only open in the End and the Dark Ocean.", NamedTextColor.BLUE));
             return;
         }
         Block start = clicked.getRelative(e.getBlockFace());
@@ -379,7 +379,23 @@ final class BlueObsidian implements Listener {
 
     private static boolean fillable(Block b) {
         Material m = b.getType();
-        return m.isAir() || m == Material.FIRE || m == Material.SOUL_FIRE || m == Material.LIGHT || m == Material.NETHER_PORTAL;
+        return m.isAir() || m == Material.FIRE || m == Material.SOUL_FIRE || m == Material.LIGHT || m == Material.NETHER_PORTAL
+                || m == Material.WATER || m == Material.BUBBLE_COLUMN || m == Material.SEAGRASS || m == Material.TALL_SEAGRASS
+                || m == Material.KELP || m == Material.KELP_PLANT; // (underwater frames in the Dark Ocean)
+    }
+
+    /** Where a frame may be lit: the End, and the Dark Ocean (blue-obsidian.deep-worlds). */
+    boolean lightsHere(World w) {
+        if (w.getEnvironment() == World.Environment.THE_END) return true;
+        return deep(w);
+    }
+
+    boolean deep(World w) {
+        if (w == null) return false;
+        java.util.List<String> names = plugin.getConfig().getStringList("blue-obsidian.deep-worlds");
+        if (names.isEmpty()) names = java.util.List.of("faultline_deep");
+        for (String n : names) if (n.equalsIgnoreCase(w.getName())) return true;
+        return false;
     }
 
     Portal cellOwner(Block b) {
@@ -510,11 +526,15 @@ final class BlueObsidian implements Listener {
     /** An invisible light in the cell, so the portal lights its surroundings. */
     private void light(Block b) {
         if (!b.getWorld().isChunkLoaded(b.getX() >> 4, b.getZ() >> 4) || !fillable(b)) return;
+        boolean wet = b.getType() != Material.AIR && b.getType() != Material.CAVE_AIR && b.getType() != Material.VOID_AIR
+                && b.getType() != Material.FIRE && b.getType() != Material.SOUL_FIRE && b.getType() != Material.NETHER_PORTAL
+                && (b.getType() != Material.LIGHT || (b.getBlockData() instanceof org.bukkit.block.data.Waterlogged w0 && w0.isWaterlogged()));
         b.setType(Material.LIGHT, false);
-        if (b.getBlockData() instanceof org.bukkit.block.data.Levelled lv) {
+        org.bukkit.block.data.BlockData bd = b.getBlockData();
+        if (bd instanceof org.bukkit.block.data.Levelled lv)
             lv.setLevel(Math.min(lv.getMaximumLevel(), plugin.getConfig().getInt("blue-obsidian.portal-light", 11)));
-            b.setBlockData(lv, false);
-        }
+        if (bd instanceof org.bukkit.block.data.Waterlogged wl) wl.setWaterlogged(wet); // underwater: the water stays
+        b.setBlockData(bd, false);
     }
 
     /** The glowing blue sheet in one cell: grows from nothing when `grow`, else appears at full size (chunk loads). */
@@ -551,7 +571,10 @@ final class BlueObsidian implements Listener {
             if (m != null) m.remove(k);
             if (w == null || !w.isChunkLoaded(kx(k) >> 4, kz(k) >> 4)) continue;
             Block b = w.getBlockAt(kx(k), ky(k), kz(k));
-            if (b.getType() == Material.LIGHT || b.getType() == Material.NETHER_PORTAL) b.setType(Material.AIR, false);
+            if (b.getType() == Material.LIGHT || b.getType() == Material.NETHER_PORTAL) {
+                boolean wet = b.getBlockData() instanceof org.bukkit.block.data.Waterlogged wl && wl.isWaterlogged();
+                b.setType(wet ? Material.WATER : Material.AIR, false);
+            }
         }
         // the sheet shrinks away, the frame goes dark
         for (ItemDisplay d : p.sheets.values()) {
@@ -685,18 +708,26 @@ final class BlueObsidian implements Listener {
         return Bukkit.getWorlds().get(0);
     }
 
-    /** To a random surface spot within max-xz of 0, 0 in the Overworld. Nothing is built there: no way back. */
+    /**
+     * To a random dry surface spot within max-xz of the Overworld's WORLD SPAWN (since the world rework 0, 0 is open sea).
+     * Nothing is built there: no way back. From the Dark Ocean it's blue-obsidian.deep-max-xz (300) round the spawn.
+     */
     void send(Player p) {
         if (!travelling.add(p.getUniqueId())) return;
         World w = overworld();
-        int max = Math.max(1, plugin.getConfig().getInt("blue-obsidian.max-xz", 500));
-        p.sendActionBar(Component.text("The portal pulls you through...", NamedTextColor.BLUE));
+        boolean fromDeep = deep(p.getWorld());
+        fromDeepNow.put(p.getUniqueId(), fromDeep);
+        int max = Math.max(1, fromDeep ? plugin.getConfig().getInt("blue-obsidian.deep-max-xz", 300) : plugin.getConfig().getInt("blue-obsidian.max-xz", 500));
+        p.sendActionBar(Component.text(fromDeep ? "The portal pulls you up out of the dark..." : "The portal pulls you through...", NamedTextColor.BLUE));
         tryAt(p, w, max, 0);
     }
 
+    private final Map<UUID, Boolean> fromDeepNow = new HashMap<>();
+
     private void tryAt(Player p, World w, int max, int attempt) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        int x = r.nextInt(-max, max + 1), z = r.nextInt(-max, max + 1);
+        Location sp = w.getSpawnLocation();
+        int x = sp.getBlockX() + r.nextInt(-max, max + 1), z = sp.getBlockZ() + r.nextInt(-max, max + 1);
         java.util.concurrent.CompletableFuture<Chunk> f = null;
         try { f = w.getChunkAtAsync(x >> 4, z >> 4, true); } catch (RuntimeException ignored) { }
         if (f == null) { w.getChunkAt(x >> 4, z >> 4); landed(p, w, max, attempt, x, z); return; } // no async loading here
@@ -734,7 +765,8 @@ final class BlueObsidian implements Listener {
         p.teleport(spot, PlayerTeleportEvent.TeleportCause.PLUGIN);
         p.setFallDistance(0);
         p.playSound(spot, Sound.BLOCK_PORTAL_TRAVEL, SoundCategory.PLAYERS, 0.5f, 1.3f);
-        p.showTitle(Title.title(Component.empty(), Component.text("You fall out of the End...", NamedTextColor.BLUE),
+        boolean fromDeep = Boolean.TRUE.equals(fromDeepNow.remove(p.getUniqueId()));
+        p.showTitle(Title.title(Component.empty(), Component.text(fromDeep ? "You rise out of the Dark Ocean..." : "You fall out of the End...", NamedTextColor.BLUE),
                 Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(2000), java.time.Duration.ofMillis(600))));
         p.sendMessage(ChatColor.BLUE + "You came out at " + spot.getBlockX() + " " + spot.getBlockY() + " " + spot.getBlockZ() + ".");
     }

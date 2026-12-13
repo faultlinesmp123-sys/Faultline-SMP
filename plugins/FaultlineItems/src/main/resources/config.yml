@@ -989,7 +989,9 @@ blood-moon-sky:
 # Nothing is built on the Overworld side (no way back).
 blue-obsidian:
   enabled: true
-  max-xz: 500                 # x and z each between -500 and 500
+  max-xz: 500                 # from the End: up to 500 blocks (x and z) from the world spawn
+  deep-max-xz: 300            # from the Dark Ocean: up to 300 from the world spawn
+  deep-worlds: [faultline_deep]  # besides the End, frames can be lit here (underwater too)
   world: ""                   # the Overworld to send people to ("" = the server's main overworld)
   max-portal-cells: 441       # the biggest inside a frame may be (21 x 21)
   min-portal-cells: 2
@@ -1379,6 +1381,7 @@ outlaw-radar:
 # The craftable Magic Mirror (glass / gold ingot / eye of ender): back to your bed, only a bed in the Overworld.
 magic-mirror:
   enabled: true
+  dark-ocean-spawn: true      # used in the Dark Ocean with no bed: the world spawn instead
 
 outlaw-mirror:
   enabled: true

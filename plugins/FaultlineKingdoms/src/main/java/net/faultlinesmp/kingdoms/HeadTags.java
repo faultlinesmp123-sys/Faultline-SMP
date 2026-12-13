@@ -51,6 +51,13 @@ final class HeadTags implements Listener {
 
     /** What the tag says: the kingdom in its colour, else the outlaw line. */
     String line(UUID id) {
+        String base = base(id);
+        if (pl.graceGuard != null && pl.graceGuard.highlightOn() && pl.newbie != null && pl.newbie.protectedNow(id))
+            return base + ChatColor.GREEN + " 🛡 Shielded";
+        return base;
+    }
+
+    private String base(UUID id) {
         if (FaultlineKingdoms.isGuest(id)) {   // 2.0: Special Guests
             ChatColor g;
             try { g = ChatColor.valueOf(pl.getConfig().getString("display.guest-color", "LIGHT_PURPLE").toUpperCase(Locale.ROOT)); }

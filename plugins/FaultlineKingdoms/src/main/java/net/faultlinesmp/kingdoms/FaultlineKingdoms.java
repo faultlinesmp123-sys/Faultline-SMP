@@ -78,6 +78,7 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
     HeadTags headTags;
     KingdomChat chat;
     NewbieGrace newbie;
+    GraceGuard graceGuard;
     /** 1.4.0 treaties: "1-2" -> forced on/off by staff (else the vote). */
     final Map<String, Boolean> treatyForced = new LinkedHashMap<>();
     /** Treaties in force now ("1-2", "1-3", "2-3"), and when one was broken (PvP stays off a few minutes after). */
@@ -98,6 +99,8 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(chat, this);
         newbie = new NewbieGrace(this); // a 3-7 real-day grace period new players can choose
         getServer().getPluginManager().registerEvents(newbie, this);
+        graceGuard = new GraceGuard(this, newbie); // "are you sure?" before attacking / stealing, and the green glow
+        getServer().getPluginManager().registerEvents(graceGuard, this);
         massSet = new MassSet(this);
         getServer().getPluginManager().registerEvents(massSet, this);
         if (getCommand("grace") != null) { getCommand("grace").setExecutor(newbie); getCommand("grace").setTabCompleter(newbie); }
@@ -124,6 +127,7 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (headTags != null) try { headTags.removeAll(); } catch (RuntimeException ignored) { }
+        if (graceGuard != null) try { graceGuard.clear(); } catch (RuntimeException ignored) { }
         if (gateway != null) gateway.stop();
         if (chat != null) chat.stop();
         save();
@@ -261,6 +265,8 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
         String tab = isGuest(p.getUniqueId()) && headTags != null ? headTags.line(p.getUniqueId()) + " " + ChatColor.RESET + p.getName()
                 : k > 0 ? color(k) + "[" + name(k) + "] " + ChatColor.RESET + p.getName()
                 : getConfig().getBoolean("display.tab-outlaw", true) && headTags != null ? headTags.line(p.getUniqueId()) + " " + ChatColor.RESET + p.getName() : null;
+        if (graceGuard != null && graceGuard.highlightOn() && newbie.protectedNow(p.getUniqueId()) && (tab == null || !tab.contains("🛡")))
+            tab = (tab == null ? p.getName() : tab) + ChatColor.GREEN + " 🛡";
         try { p.setPlayerListName(tab); } catch (RuntimeException ignored) { }
     }
 
@@ -510,7 +516,10 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
         }
         if (newbie != null && newbie.on()) {
             if (newbie.protectedNow(victim.getUniqueId())) return victim.getName() + " is on new-player grace: they can't be hurt.";
-            if (newbie.protectedNow(attacker.getUniqueId())) return "You're on new-player grace: you can't hurt players (/grace end to stop it).";
+            if (newbie.protectedNow(attacker.getUniqueId())) {
+                if (graceGuard != null) graceGuard.attacked(attacker, victim);
+                return "You're on your PvP Shield: you can't hurt players.";
+            }
         }
         if (graceOn("all")) return "It's a grace period: no PvP.";
         int va = kingdomOf(victim.getUniqueId()), aa = kingdomOf(attacker.getUniqueId());

@@ -76,6 +76,23 @@ final class BedMirror implements Listener {
         plugin.getServer().addRecipe(r);
     }
 
+    /**
+     * Where this mirror takes the player: their bed; in the DARK OCEAN with no bed, the world spawn (one of the three ways
+     * up from the Depths; magic-mirror.dark-ocean-spawn). Null with the reason sent.
+     */
+    static Location destination(Player p, boolean tell) {
+        if (inDeep(p) && org.bukkit.plugin.java.JavaPlugin.getPlugin(FaultlineItems.class).getConfig().getBoolean("magic-mirror.dark-ocean-spawn", true)) {
+            Location b = bed(p, false);
+            if (b != null) return b;
+            for (World w : org.bukkit.Bukkit.getWorlds())
+                if (w.getEnvironment() == World.Environment.NORMAL && !w.equals(p.getWorld()) && !w.getName().equalsIgnoreCase("Faultline_flat"))
+                    return w.getSpawnLocation().add(0.5, 0, 0.5);
+        }
+        return bed(p, tell);
+    }
+
+    static boolean inDeep(Player p) { return p.getWorld().getName().equalsIgnoreCase("faultline_deep"); }
+
     /** The player's bed spot, or null with the reason sent. Only a real bed in a NORMAL world. */
     static Location bed(Player p, boolean tell) {
         Location l = p.getRespawnLocation();
@@ -114,7 +131,7 @@ final class BedMirror implements Listener {
             p.sendMessage(ChatColor.RED + "You can't use the Magic Mirror in combat!");
             return;
         }
-        if (bed(p, true) == null) return;
+        if (destination(p, true) == null) return;
         tm.startBedTeleport(p, p.getInventory().getHeldItemSlot());
     }
 }

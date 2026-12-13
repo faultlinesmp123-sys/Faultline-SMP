@@ -92,6 +92,12 @@ final class Journey implements Listener {
 
     double cfg(String k, double def) { return pl.getConfig().getDouble("whirlpool." + k, def); }
 
+    /** whirlpool.k, but a server config still holding the OLD default reads as the new one (easier to find, Deep 2.0). */
+    double num(String k, double old, double now) {
+        double v = cfg(k, now);
+        return Math.abs(v - old) < 1e-9 ? now : v;
+    }
+
     void save() {
         data.set("next-at", null);
         data.set("next-depths", nextDepths);
@@ -238,7 +244,7 @@ final class Journey implements Listener {
 
     long between(boolean depths) {
         String k = depths ? "depths." : "regular.";
-        double a = cfg(k + "min-minutes", depths ? 10 : 15), b = cfg(k + "max-minutes", depths ? 20 : 45);
+        double a = depths ? num(k + "min-minutes", 10, 6) : cfg(k + "min-minutes", 15), b = depths ? num(k + "max-minutes", 20, 12) : cfg(k + "max-minutes", 45);
         return (long) ((a + random.nextDouble() * Math.max(0, b - a)) * 60000);
     }
 
@@ -265,7 +271,8 @@ final class Journey implements Listener {
             if (by != null) by.sendMessage(ChatColor.RED + "Couldn't find open ocean there (" + tries + " tries). Try /whirlpool here in the sea.");
             return;
         }
-        double a = random.nextDouble() * Math.PI * 2, d = cfg("min-distance", 150) + random.nextDouble() * Math.max(0, cfg("max-distance", 450) - cfg("min-distance", 150));
+        double lo = depths ? num("min-distance", 150, 100) : cfg("min-distance", 150), hi = depths ? num("max-distance", 450, 300) : cfg("max-distance", 450);
+        double a = random.nextDouble() * Math.PI * 2, d = lo + random.nextDouble() * Math.max(0, hi - lo);
         int x = (int) (around.getX() + Math.cos(a) * d), z = (int) (around.getZ() + Math.sin(a) * d);
         int cx = x >> 4, cz = z >> 4;
         List<CompletableFuture<Chunk>> loads = new ArrayList<>();
@@ -316,7 +323,7 @@ final class Journey implements Listener {
         if (depths) { Pool old = depths(); if (old != null) close(old); }
         double radius = depths ? cfg("radius", 11) : cfg("regular.radius", 8), depth = depths ? cfg("depth", 18) : cfg("regular.depth", 12);
         Vortex v = new Vortex(spot, radius, depth, (int) cfg("debris", 14), cfg("beam-height", 160), depths);
-        double mins = depths ? cfg("open-minutes", 10) : cfg("regular.open-minutes", 10);
+        double mins = depths ? num("open-minutes", 10, 15) : cfg("regular.open-minutes", 10);
         Pool p = new Pool(v, System.currentTimeMillis() + (long) (mins * 60000), admin, depths);
         World w = spot.getWorld();
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
@@ -324,8 +331,35 @@ final class Journey implements Listener {
             try { if (c.addPluginChunkTicket(pl)) p.tickets.add(c); } catch (Throwable ignored) { } // keeps it loaded while it's open
         }
         pools.add(p);
+        if (depths) hint(spot);
         pl.getLogger().info("[Whirlpool] " + (depths ? "the Depths" : "a regular one") + " opened at " + w.getName() + " " + v.center.getBlockX() + " " + v.center.getBlockZ() + (admin ? " (admin)" : ""));
         return p;
+    }
+
+    /**
+     * The Depths opening: survival players in that world within whirlpool.hints.radius (800) hear a far-off roar and get a
+     * VAGUE line: the direction and the distance rounded to 50 (no coordinates). whirlpool.hints.enabled false = silent.
+     */
+    void hint(Location c) {
+        if (!pl.getConfig().getBoolean("whirlpool.hints.enabled", true)) return;
+        double r = cfg("hints.radius", 800);
+        for (Player o : c.getWorld().getPlayers()) {
+            if (o.getGameMode() != GameMode.SURVIVAL && o.getGameMode() != GameMode.ADVENTURE) continue;
+            double d = Math.hypot(c.getX() - o.getLocation().getX(), c.getZ() - o.getLocation().getZ());
+            if (d > r) continue;
+            o.sendMessage(ChatColor.LIGHT_PURPLE + "A deep roar rolls across the sea. " + ChatColor.GRAY + "The Depths has opened, " + vague(o, c) + ".");
+            Location from = o.getLocation().add(new org.bukkit.util.Vector(c.getX() - o.getLocation().getX(), 0, c.getZ() - o.getLocation().getZ()).normalize().multiply(12));
+            o.playSound(from, Sound.ENTITY_ELDER_GUARDIAN_AMBIENT, SoundCategory.AMBIENT, 1.2f, 0.5f);
+        }
+    }
+
+    /** "about 300 blocks to the north-east" (rounded to 50). */
+    static String vague(Player p, Location c) {
+        double dx = c.getX() - p.getLocation().getX(), dz = c.getZ() - p.getLocation().getZ();
+        int dist = (int) Math.max(50, Math.round(Math.hypot(dx, dz) / 50.0) * 50);
+        String[] names = {"south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"};
+        int i = (int) Math.floorMod(Math.round(Math.toDegrees(Math.atan2(-dx, dz)) / 45.0), 8);
+        return "about " + dist + " blocks to the " + names[i];
     }
 
     static final String[] ARROWS = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
@@ -357,6 +391,15 @@ final class Journey implements Listener {
             out.add(ChatColor.AQUA + "Whirlpools open and close out in the ocean all the time. " + ChatColor.GRAY + "Most just tear you up;");
             out.add(ChatColor.GRAY + "one of them, " + ChatColor.LIGHT_PURPLE + "the Depths" + ChatColor.GRAY + " (purple beam), leads down to the Dark Ocean. Craft a "
                     + ChatColor.WHITE + "Whirlpool Radar" + ChatColor.GRAY + " to find them.");
+            Pool d = depths();
+            if (p != null && pl.world != null && p.getWorld().equals(pl.world))
+                out.add(ChatColor.AQUA + "Down here, ride a " + ChatColor.WHITE + "Rising Current" + ChatColor.AQUA + " (cyan beam) up, light a "
+                        + ChatColor.WHITE + "Blue Obsidian" + ChatColor.AQUA + " portal, or use a " + ChatColor.WHITE + "Magic Mirror" + ChatColor.AQUA + ".");
+            else if (d != null && p != null && d.v.center.getWorld().equals(p.getWorld())
+                    && Math.hypot(d.v.center.getX() - p.getLocation().getX(), d.v.center.getZ() - p.getLocation().getZ()) <= cfg("hints.command-range", 1500))
+                out.add(ChatColor.LIGHT_PURPLE + "The Depths is open right now, " + vague(p, d.v.center) + ". " + ChatColor.GRAY + "Look for the purple beam.");
+            else if (d != null) out.add(ChatColor.GRAY + "The Depths is open, but far from you.");
+            else out.add(ChatColor.GRAY + "The Depths opens again in about " + Math.max(1, minutesTo(nextDepths)) + " min.");
             return out;
         }
         if (pools.isEmpty()) out.add(ChatColor.GRAY + "No whirlpool is open.");

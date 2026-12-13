@@ -116,7 +116,7 @@ final class Welcome implements Listener, CommandExecutor {
             new Step(Material.RED_BED, "4. Sleep in a bed", "",
                     "Your bed is where you respawn. Craft a Magic Mirror", "(glass, gold ingots, an eye of ender) to get back to it."),
             new Step(Material.SHIELD, "5. Your PvP shield", "grace",
-                    "New players can take a few days where", "no player can hurt them. /grace shows yours."),
+                    "New players can take a few days where", "no player can hurt them or take from their chests. /grace shows yours."),
     };
     static final int[] STEP_SLOTS = {11, 12, 13, 14, 15};
     static final int MORE_SLOT = 30, GUIDE_SLOT = 32;

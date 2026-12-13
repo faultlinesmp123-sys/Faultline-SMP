@@ -76,3 +76,22 @@ newbie-grace:
   ask-after-seconds: 30
   # true = one Yes / No (yes = max-days); false = pick min-days..max-days
   simple: true
+  # Trying to attack / steal / grief while shielded opens "Are you sure?" (Yes = the shield ends, No = asked again next time)
+  guard:
+    enabled: true
+    pvp: true            # hitting or shooting a player
+    steal: true          # opening or breaking a chest / barrel / furnace... someone else placed
+    grief: true          # lava, fire, TNT, end crystals, beds / anchors within grief-radius of another player
+    pets: true           # hurting someone else's tamed pet
+    grief-radius: 10
+  # Shielded players glow green, with a green shield after their head tag and tab name
+  highlight:
+    enabled: true
+    glow: true           # the green outline (also seen through walls)
+  # Chests (any container) a shielded player placed: anyone can open them, nobody else can take or add items, break,
+  # blow up or hopper them. Normal again when the shield ends.
+  protect-chests: true
+  anti-abuse:
+    one-per-ip: true     # one shield per connection (no shielded alts)
+    no-pvp-loot: true    # shielded players can't pick up what a player dropped when another player killed them
+    no-handoffs: true    # shielded players can't pick up items other players threw (no shielded pack mules)

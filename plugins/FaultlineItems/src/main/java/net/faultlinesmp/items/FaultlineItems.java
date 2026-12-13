@@ -350,6 +350,9 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(mapBoard, this);
         if (getCommand("mapboard") != null) { getCommand("mapboard").setExecutor(mapBoard); getCommand("mapboard").setTabCompleter(mapBoard); }
         outlawMirror = new OutlawMirror(this);
+        bedMirror = new BedMirror(this); // 2.0: the craftable Magic Mirror for everybody: back to your Overworld bed only
+        getServer().getPluginManager().registerEvents(bedMirror, this);
+        bedMirror.addRecipe();
         getServer().getPluginManager().registerEvents(outlawMirror, this);
         outlawRadar = new OutlawRadar(this); // 2.0: every outlaw carries a radar to find people
         getServer().getPluginManager().registerEvents(outlawRadar, this);
@@ -1137,6 +1140,7 @@ public final class FaultlineItems extends JavaPlugin {
     Abilities abilities;
     Hiding hiding;
     OutlawMirror outlawMirror;
+    BedMirror bedMirror;
     OutlawRadar outlawRadar;
     MapBoard mapBoard;
     Shroud shroud;
@@ -1463,7 +1467,7 @@ public final class FaultlineItems extends JavaPlugin {
             ItemStack item = new ItemStack(Material.CLOCK);
             ItemMeta meta = item.getItemMeta();
 
-            meta.setDisplayName(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Magic Mirror");
+            meta.setDisplayName(ChatColor.DARK_RED + "" + ChatColor.BOLD + "Outlaw Mirror");
 
             // Fake enchant glow without an actual enchant effect
             meta.addEnchant(Enchantment.LURE, 1, true);
@@ -1549,7 +1553,7 @@ public final class FaultlineItems extends JavaPlugin {
         private Inventory inventory;
 
         public Inventory build(String range) {
-            inventory = Bukkit.createInventory(this, 27, ChatColor.LIGHT_PURPLE + "Magic Mirror");
+            inventory = Bukkit.createInventory(this, 27, ChatColor.DARK_RED + "Outlaw Mirror");
             ItemStack pane = namedItem(Material.PURPLE_STAINED_GLASS_PANE, " ", List.of());
             for (int i = 0; i < 27; i++) inventory.setItem(i, pane);
             inventory.setItem(4, namedItem(Material.FILLED_MAP, ChatColor.LIGHT_PURPLE + "Where the mirror goes",
@@ -1628,7 +1632,7 @@ public final class FaultlineItems extends JavaPlugin {
 
             if (plugin.getCombatTracker().isInCombat(player.getUniqueId())) {
                 long combatRemaining = plugin.getCombatTracker().secondsRemaining(player.getUniqueId());
-                player.sendMessage(org.bukkit.ChatColor.RED + "You can't use the Magic Mirror in combat! ("
+                player.sendMessage(org.bukkit.ChatColor.RED + "You can't use the Outlaw Mirror in combat! ("
                         + combatRemaining + "s left)");
                 return;
             }
@@ -1667,7 +1671,7 @@ public final class FaultlineItems extends JavaPlugin {
             if (plugin.outlawMirror == null || !plugin.outlawMirror.may(player)) return;
             if (plugin.getTeleportManager().isChanneling(player.getUniqueId())) return;
             if (plugin.getCombatTracker().isInCombat(player.getUniqueId())) {
-                player.sendMessage(ChatColor.RED + "You can't use the Magic Mirror in combat! ("
+                player.sendMessage(ChatColor.RED + "You can't use the Outlaw Mirror in combat! ("
                         + plugin.getCombatTracker().secondsRemaining(player.getUniqueId()) + "s left)");
                 return;
             }
@@ -1720,10 +1724,7 @@ public final class FaultlineItems extends JavaPlugin {
         // ---------- Public entry points, called from the GUI click handler ----------
 
         public void startBedTeleport(Player player, int heldSlot) {
-            if (player.getRespawnLocation() == null) {
-                player.sendMessage(ChatColor.RED + "You don't have a bed spawn set! Sleep in a bed first.");
-                return;
-            }
+            if (BedMirror.bed(player, true) == null) return; // only a real bed in the Overworld, never the Nether
             beginChannel(player, Target.BED, heldSlot);
         }
 
@@ -1830,11 +1831,8 @@ public final class FaultlineItems extends JavaPlugin {
         // ---------- Destination execution — each returns true only on an actual successful teleport ----------
 
         private boolean executeBedTeleport(Player player) {
-            Location bedSpawn = player.getRespawnLocation();
-            if (bedSpawn == null) {
-                player.sendMessage(ChatColor.RED + "Your bed spawn is no longer set!");
-                return false;
-            }
+            Location bedSpawn = BedMirror.bed(player, true);
+            if (bedSpawn == null) return false;
             player.teleport(bedSpawn);
             player.sendMessage(ChatColor.LIGHT_PURPLE + "Teleported to your bed.");
             return true;
@@ -6906,6 +6904,7 @@ public final class FaultlineItems extends JavaPlugin {
                 pl -> pl.balloons.item(null, 0), // 1.2.24
                 pl -> pl.blueObsidian.item(16), // 1.2.75
                 pl -> UnholyArrows.item(16), // 1.3.8
+                pl -> pl.bedMirror.item(), // 2.0: the craftable Magic Mirror (bed only)
                 pl -> pl.mountainGear.item("helmet"), // 2.0: mountain gear
                 pl -> pl.mountainGear.item("chestplate"),
                 pl -> pl.mountainGear.item("leggings"),

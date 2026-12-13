@@ -213,8 +213,11 @@ entries:
      does: "Right-click to kick it: about 18 damage (3x an arrow) plus Frostbite (frozen, Slowness II, 1 damage a second for 4 seconds). It always comes back to you. 2-second cooldown."}
   - {chapter: weapons, name: "Tidebreaker", icon: tidebreaker, detect: "faultlinebosses:wild_item=tidebreaker",
      how: "25% from the Leviathan (each fighter rolls).", does: "A trident. Where it lands the sea bursts up: enemies nearby are thrown and slowed."}
-  - {chapter: weapons, name: "Magic Mirror", icon: magic_mirror, detect: "faultlineitems:magic_mirror",
-     how: "It can't be crafted any more. Only outlaws carry one: it appears in their pack by itself.",
+  - {chapter: weapons, name: "Magic Mirror", id: magic_mirror_bed, icon: magic_mirror, detect: "faultlineitems:bed_mirror",
+     how: "Crafted: glass in the corners, gold ingots on the sides, an eye of ender in the middle (G P G / P E P / G P G).",
+     does: "Right-click and hold still for 3 seconds: it takes you back to your bed. Only a bed in the Overworld counts: never the Nether, the End, a respawn anchor or a Spawn Pad. Not in combat. It never breaks."}
+  - {chapter: weapons, name: "Outlaw Mirror", id: magic_mirror, icon: magic_mirror, detect: "faultlineitems:magic_mirror",
+     how: "Can't be crafted. Only outlaws carry one: it appears in their pack by itself.",
      does: "Sets an outlaw down on a random spot of DRY LAND in the Overworld near the middle of the world (x and z between -500 and 500), anywhere or in a corner they pick, or on solid ground in the Nether away from lava, or straight back home to the outlaws' base. Never water, lava or leaves, and never their bed. It never breaks and crumbles in anyone else's hands. Drop it to put it away; /mirror brings it back."}
   - {chapter: weapons, name: "Outlaw Radar", icon: umbral_sonar, detect: "faultlineitems:outlaw_radar",
      how: "Only outlaws carry one: it appears in their pack by itself.",

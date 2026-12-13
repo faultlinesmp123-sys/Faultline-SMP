@@ -1376,6 +1376,10 @@ outlaw-radar:
 
 # 2.0: the Magic Mirror is for OUTLAWS only (it appears in their pack; nobody else can hold one).
 # base: where "The Outlaws' Base" goes (empty world = the first Nether, the Infernal castle's gate).
+# The craftable Magic Mirror (glass / gold ingot / eye of ender): back to your bed, only a bed in the Overworld.
+magic-mirror:
+  enabled: true
+
 outlaw-mirror:
   enabled: true
   overworld: ""

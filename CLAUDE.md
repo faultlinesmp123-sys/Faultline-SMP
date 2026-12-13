@@ -5326,6 +5326,14 @@ Notes:
   snapshot reads). Index `Watch.judgeXray` scales with `farRichness` (max stone per vein / (1 + 4r), min buried x (1 + r); debris
   out there counts stone, not netherrack), so honest Farlands miners aren't flagged. `/fworld regen` / `rim build` redraws erase
   the extra ores in what they redraw. Compiled on both APIs; not run in game.
+- **The craftable Magic Mirror + the Outlaw Mirror (Items, Index; same 2.0.0)**: the outlaws' mirror is now the OUTLAW
+  MIRROR (same PDC key `faultlineitems:magic_mirror`, red name, menu title "Outlaw Mirror"; `OutlawMirror.sweep` swaps an old
+  "Magic Mirror"-named copy for a fresh one). NEW `Items/BedMirror.java` (`magic-mirror.enabled`): THE MAGIC MIRROR for everyone
+  (CLOCK + model `faultline:magic_mirror`, PDC `faultlineitems:bed_mirror` = the outlaw sweep never touches it, stack 1, never
+  breaks), recipe `faultlineitems:bed_mirror` GPG/PEP/GPG (glass, gold ingot, eye of ender). Right-click = the shared 3 s channel
+  (`TeleportManager.startBedTeleport`, same cooldown, refused in combat) to YOUR BED ONLY: `BedMirror.bed(p)` = the respawn point
+  in a NORMAL world with a bed block within 2 (no Nether / End / anchors / /spawnpoint / Spawn Pads), checked again at the
+  teleport. Index: "Magic Mirror" (id `magic_mirror_bed`) + "Outlaw Mirror" (keeps id `magic_mirror`); /itemsmenu.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

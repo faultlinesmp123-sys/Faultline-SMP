@@ -59,7 +59,12 @@ final class OutlawMirror implements Listener {
         for (int i = 0; i < inv.getSize(); i++) {
             ItemStack it = inv.getItem(i);
             if (it == null || !mirror(it)) continue;
-            if (keep && have == 0) { have++; if (it.getAmount() > 1) it.setAmount(1); continue; }
+            if (keep && have == 0) {
+                have++;
+                if (it.getAmount() > 1) it.setAmount(1);
+                if (!it.getItemMeta().getDisplayName().contains("Outlaw Mirror")) inv.setItem(i, item()); // renamed: Magic -> Outlaw Mirror
+                continue;
+            }
             inv.setItem(i, null); removed++;
         }
         ItemStack cur = p.getItemOnCursor();
@@ -67,12 +72,12 @@ final class OutlawMirror implements Listener {
         Inventory ec = p.getEnderChest();
         for (int i = 0; i < ec.getSize(); i++) if (mirror(ec.getItem(i))) { ec.setItem(i, null); removed++; }
         if (!keep && removed > 0) {
-            p.sendMessage(ChatColor.GRAY + "Your Magic Mirror crumbled to dust: Magic Mirrors are gone.");
-            plugin.getLogger().info("[OutlawMirror] removed " + removed + " Magic Mirror(s) from " + p.getName());
+            p.sendMessage(ChatColor.GRAY + "Your Outlaw Mirror crumbled to dust: only outlaws carry one. " + ChatColor.WHITE + "Craft a Magic Mirror instead (glass, gold, eye of ender): it takes you to your bed.");
+            plugin.getLogger().info("[OutlawMirror] removed " + removed + " Outlaw Mirror(s) from " + p.getName());
         }
         if (may && have == 0 && !p.isDead() && inv.firstEmpty() >= 0 && !p.getPersistentDataContainer().has(awayKey)) {
             inv.addItem(FaultlineItems.MagicMirrorItem.create(plugin));
-            p.sendMessage(ChatColor.LIGHT_PURPLE + "A Magic Mirror settles into your pack. " + ChatColor.GRAY + "Right-click it: it sets you down on dry land near the middle of the world.");
+            p.sendMessage(ChatColor.LIGHT_PURPLE + "An Outlaw Mirror settles into your pack. " + ChatColor.GRAY + "Right-click it: it sets you down on dry land near the middle of the world.");
         }
     }
 
@@ -103,17 +108,17 @@ final class OutlawMirror implements Listener {
         e.getItemDrop().remove();
         p.getPersistentDataContainer().set(awayKey, PersistentDataType.BYTE, (byte) 1);
         p.getWorld().spawnParticle(org.bukkit.Particle.PORTAL, p.getLocation().add(0, 1, 0), 20, 0.3, 0.4, 0.3, 0.2);
-        p.sendMessage(ChatColor.LIGHT_PURPLE + "You put the Magic Mirror away. " + ChatColor.GRAY + "Type " + ChatColor.WHITE + "/mirror" + ChatColor.GRAY + " to get it back.");
+        p.sendMessage(ChatColor.LIGHT_PURPLE + "You put the Outlaw Mirror away. " + ChatColor.GRAY + "Type " + ChatColor.WHITE + "/mirror" + ChatColor.GRAY + " to get it back.");
     }
 
     /** /mirror: give it back after it was put away. */
     void command(Player p) {
-        if (!may(p)) { p.sendMessage(ChatColor.RED + "Only outlaws carry a Magic Mirror."); return; }
+        if (!may(p)) { p.sendMessage(ChatColor.RED + "Only outlaws carry an Outlaw Mirror. Craft a Magic Mirror instead."); return; }
         p.getPersistentDataContainer().remove(awayKey);
         for (ItemStack it : p.getInventory().getContents()) if (mirror(it)) { p.sendMessage(ChatColor.GRAY + "You already have it."); return; }
         if (p.getInventory().firstEmpty() < 0) { p.sendMessage(ChatColor.RED + "Make room in your inventory first."); return; }
         p.getInventory().addItem(FaultlineItems.MagicMirrorItem.create(plugin));
-        p.sendMessage(ChatColor.LIGHT_PURPLE + "The Magic Mirror is back in your pack.");
+        p.sendMessage(ChatColor.LIGHT_PURPLE + "The Outlaw Mirror is back in your pack.");
     }
 
     @EventHandler(priority = EventPriority.HIGH)

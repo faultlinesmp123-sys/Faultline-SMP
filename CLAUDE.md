@@ -5315,6 +5315,17 @@ Notes:
   5 min as "[Deep] put N loose model parts back"), and the kelp hide / leech latch / blink move the body through `moveBody`
   (`RETAIN_PASSENGERS`). Creatures with no player within 110 send no pose packets at all. Index `ClientWatch.espTick` does the
   cheap crosshair-angle test before its 3 ray traces (only targets within 3x the allowed angle are traced). Not seen in game.
+- **Richer ores the further out (World, Index; same 2.0.0, `World/FarOres.java`, `farlands.ores.*`)**: every Farlands chunk, new
+  AND already generated, gets one extra ore pass (chunk PDC `faultlineworld:far_ores`), called by FarRebuild once the chunk is final
+  (its redraw would erase ores). Richness r = 0 at Chebyshev 3300 to 1 at the border 10000: veins `veins-at-edge` 4 -> `veins-at-border`
+  26 a chunk, the mix moving from iron / gold / redstone / lapis to emerald + diamond (24% of veins at the border, bigger veins),
+  ancient debris from r 0.25 (~2 veins a chunk at the border), lone DIAMOND BLOCKS from r 0.45 (~1 per 12 chunks at the border),
+  SHULKER BOXES of `faultline:chests/farlands_vault_deep` loot standing on cave floors from r 0.55 (~1 per 20), a NETHERITE BLOCK
+  from r 0.8 (~1 per 50). Half the veins go in cave walls / floors (exposed), half buried; only natural rock is replaced (deepslate
+  ores in deepslate / tuff / below y 0); chunks inhabited over `skip-inhabited-minutes` 240 are skipped; `ms-per-tick` 4 (chunk
+  snapshot reads). Index `Watch.judgeXray` scales with `farRichness` (max stone per vein / (1 + 4r), min buried x (1 + r); debris
+  out there counts stone, not netherrack), so honest Farlands miners aren't flagged. `/fworld regen` / `rim build` redraws erase
+  the extra ores in what they redraw. Compiled on both APIs; not run in game.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -54,16 +54,19 @@ final class FarRebuild implements Listener {
     private void consider(Chunk ch, boolean fresh) {
         var pdc = ch.getPersistentDataContainer();
         Integer v = pdc.get(key, PersistentDataType.INTEGER);
-        if (v != null && v >= VERSION) return;
+        if (v != null && v >= VERSION) { ores(ch); return; }
         int bx = ch.getX() << 4, bz = ch.getZ() << 4;
         // only the Farlands (the ring starts ~3200 from 0,0; a quick test before any terrain maths)
         if (Math.hypot(Math.max(Math.abs(bx + 8) - 8, 0), Math.max(Math.abs(bz + 8) - 8, 0)) < 3100) return;
-        if (fresh) { pdc.set(key, PersistentDataType.INTEGER, VERSION); return; }       // made by today's generator already
-        if (!on()) return;
+        if (fresh) { pdc.set(key, PersistentDataType.INTEGER, VERSION); ores(ch); return; }       // made by today's generator already
+        if (!on()) { ores(ch); return; }
         if (nearPortal(bx, bz)) return;                                                   // ModernPortal rebuilds its own ground
         long k = ((long) ch.getX() << 32) ^ (ch.getZ() & 0xffffffffL);
         if (queued.add(k)) todo.add(k);
     }
+
+    /** The ore pass runs once the chunk is final (a redraw would erase it). */
+    private void ores(Chunk ch) { if (plugin.farOres != null) try { plugin.farOres.consider(ch); } catch (Throwable ignored) { } }
 
     private static boolean nearPortal(int bx, int bz) {
         double dx = Math.max(0, Math.max(bx - ModernPortal.CXM, ModernPortal.CXM - bx - 15)), dz = Math.max(0, Math.max(bz - ModernPortal.CZM, ModernPortal.CZM - bz - 15));
@@ -88,7 +91,7 @@ final class FarRebuild implements Listener {
     private void rebuild(World w, Chunk ch) {
         long lived = ch.getInhabitedTime(), limit = plugin.getConfig().getLong("farlands.rebuild.skip-inhabited-minutes", 240) * 60 * 20;
         var pdc = ch.getPersistentDataContainer();
-        if (limit > 0 && lived > limit) { pdc.set(key, PersistentDataType.INTEGER, VERSION); return; }      // someone's base: left as it is
+        if (limit > 0 && lived > limit) { pdc.set(key, PersistentDataType.INTEGER, VERSION); ores(ch); return; }      // someone's base: left as it is
         Terrain t = plugin.gen.terrain(w);
         Map<Long, Boolean> far = new HashMap<>();
         Redraw.Keep keep = (x, y, z) -> far.computeIfAbsent(((long) x << 32) | (z & 0xFFFFFFFFL), kk -> t.column(x, z).farlands >= 0.5);
@@ -97,6 +100,7 @@ final class FarRebuild implements Listener {
         settleContainers(ch);
         pdc.set(key, PersistentDataType.INTEGER, VERSION);
         if (plugin.rim != null) try { plugin.rim.villagers(ch); } catch (Throwable ignored) { }
+        ores(ch);
         done++;
         if (n > 0) for (Player p : w.getPlayers()) {                     // nobody left inside the new ground
             Location l = p.getLocation();

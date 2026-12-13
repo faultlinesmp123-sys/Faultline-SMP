@@ -473,17 +473,29 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
         return true;
     }
 
+    /** 0 inside the Farlands' edge, 1 at the border (FaultlineWorld's main world only). */
+    static double farRichness(Player p) {
+        var g = p.getWorld().getGenerator();
+        if (g == null || !g.getClass().getName().endsWith(".WorldGen")) return 0;
+        double c = Math.max(Math.abs(p.getLocation().getX()), Math.abs(p.getLocation().getZ()));
+        return Math.max(0, Math.min(1, (c - 3300) / 6700.0));
+    }
+
     void judgeXray(Player p, Miner mi, Family f, long now) {
         int window = cfg().getInt("xray.window-minutes", 20);
         String k = "xray." + f.name().toLowerCase(Locale.ROOT) + ".";
         int minBuried = cfg().getInt(k + "min-buried", f == Family.DEBRIS ? 3 : 4);
         double maxPer = cfg().getDouble(k + "max-blocks-per-vein", f == Family.DEBRIS ? 45 : 60);
         double share = cfg().getDouble("xray.buried-share", 0.6);
+        // 2.0: the Farlands get richer ores the further out (FaultlineWorld FarOres: up to ~5x the veins at the border), so honest
+        // mining finds far more veins per block of stone there: the thresholds scale with it
+        double rich = farRichness(p);
+        if (rich > 0) { maxPer /= 1 + 4 * rich; minBuried = (int) Math.ceil(minBuried * (1 + rich)); }
         int veins = 0, buried = 0;
         List<Vein> last = new ArrayList<>();
         for (Vein v : mi.veins) if (v.fam() == f && now - v.at() <= window * 60000L) { veins++; if (v.buried()) { buried++; last.add(v); } }
         if (buried < minBuried || buried < veins * share) return;
-        int dug = mi.dugIn(f.nether, window, now);
+        int dug = mi.dugIn(f.nether && rich == 0, window, now);   // (Farlands debris sits in stone)
         double per = dug / (double) buried;
         if (per >= maxPer) return;
         StringBuilder spots = new StringBuilder();

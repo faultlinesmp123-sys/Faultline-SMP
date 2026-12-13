@@ -43,6 +43,7 @@ public final class FaultlineWorld extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(life, this);
         rim = new Rim(this);   // the Outer Rim: lighthouses, Lost Villagers, the Citadel
         Bukkit.getPluginManager().registerEvents(rim, this);
+        farOres = new FarOres(this);         // richer ores the further out in the Farlands
         farRebuild = new FarRebuild(this);   // old Farlands chunks are generated again (the Broken Lands, no snow)
         Bukkit.getPluginManager().registerEvents(farRebuild, this);
         // the Infernal (the Nether): after the worlds are up
@@ -95,6 +96,7 @@ public final class FaultlineWorld extends JavaPlugin {
 
     Rim rim;
     FarRebuild farRebuild;
+    FarOres farOres;
     final BaseRestore restore = new BaseRestore(this);
     final Regen regen = new Regen(this);
 

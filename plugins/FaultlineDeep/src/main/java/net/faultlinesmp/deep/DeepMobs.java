@@ -465,6 +465,7 @@ final class DeepMobs implements Listener {
         // player: under 24 blocks every 2 ticks, under 48 every 4, under 80 every 10, else every 40 (the glide between
         // poses always lasts exactly the gap, so it still moves smoothly, just less finely far away)
         double nd = nearestViewer(l);
+        if (!force && nd > 110) return; // (2.0: nobody can see a display that far off: no pose packets at all)
         int every = nd < 24 ? 2 : nd < 48 ? 4 : nd < 80 ? 10 : 40;
         if (!force && m.t - m.lastPose < every) return;
         int gap = m.t - m.lastPose;
@@ -565,6 +566,7 @@ final class DeepMobs implements Listener {
         if (ticks % 30 == 0) spawner();
         if (ticks % 100 == 0) farAway();
         if (ticks % 40 == 0) bedrockUpkeep();
+        if (ticks % 6000 == 0 && reattached > 0) { pl.getLogger().info("[Deep] put " + reattached + " loose model parts back on their creatures"); reattached = 0; }
     }
 
     void cleanup(Beast m) {
@@ -577,9 +579,42 @@ final class DeepMobs implements Listener {
 
     void remove(Beast m) { cleanup(m); live.remove(m.body.getUniqueId()); if (m.body.isValid()) m.body.remove(); }
 
+    /**
+     * Moves a creature WITH its model (2.0: a plain teleport of an entity with passengers fails on Paper, or drops them:
+     * kelp hides, leech latches and blinks left the model behind).
+     */
+    static void moveBody(Beast m, Location to) {
+        try { m.body.teleport(to, io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS); }
+        catch (Throwable t) { m.body.teleport(to); }
+    }
+
+    /** How many loose model parts were put back on their creature since the last report. */
+    int reattached;
+
+    /**
+     * 2.0: a creature's model pieces must ride its body. Anything that knocks one off (a failed teleport, a chunk edge,
+     * another plugin ejecting passengers) left that piece floating where it was while the rest swam on: the "sharks fall
+     * apart when they swim" bug. Every second every piece that isn't riding its body is put back on it.
+     */
+    void keepMounted(Beast m) {
+        boolean fixed = false;
+        if (m.model != null && m.model.isValid() && m.model.getVehicle() != m.body) { remount(m, m.model); fixed = true; }
+        for (ItemDisplay d : m.parts) if (d != null && d.isValid() && d.getVehicle() != m.body) { remount(m, d); fixed = true; }
+        if (fixed) pose(m, true);
+    }
+
+    private void remount(Beast m, ItemDisplay d) {
+        if (d.getVehicle() != null) d.leaveVehicle();
+        Location l = m.body.getLocation(); l.setYaw(0); l.setPitch(0);
+        d.teleport(l);
+        m.body.addPassenger(d);
+        reattached++;
+    }
+
     private void tickOne(Beast m) {
         m.t += 2;
         if (m.cd > 0) m.cd -= 2;
+        if (m.t % 20 == 0) keepMounted(m);
         pose(m, false);
         if (m.stand != null && m.stand.isValid() && (bedrockHere && m.t % 2 == 0 || m.t % 40 == 0)) { // (only Bedrock players see it: with none here it barely moves)
             Location l = m.body.getLocation();
@@ -1028,7 +1063,7 @@ final class DeepMobs implements Listener {
             Location to = c.clone().add(random.nextGaussian() * 4, random.nextGaussian() * 2, random.nextGaussian() * 4);
             if (!w.isChunkLoaded(to.getBlockX() >> 4, to.getBlockZ() >> 4) || to.getBlock().getType() != Material.WATER) continue;
             if (!clearPath(c, to)) continue;
-            m.body.teleport(to);
+            moveBody(m, to);
             return;
         }
     }
@@ -1245,7 +1280,7 @@ final class DeepMobs implements Listener {
         m.latched -= 2;
         Player p = m.latchedTo == null ? null : Bukkit.getPlayer(m.latchedTo);
         if (p == null || !fair(p) || !p.getWorld().equals(m.body.getWorld()) || m.latched <= 0) { m.latched = 0; m.latchedTo = null; return; }
-        m.body.teleport(p.getLocation().add(p.getLocation().getDirection().setY(0).multiply(-0.4)).add(0, 0.6, 0));
+        moveBody(m, p.getLocation().add(p.getLocation().getDirection().setY(0).multiply(-0.4)).add(0, 0.6, 0));
         if (m.t % 20 == 0) {
             p.damage(cfg("leech.drain", 1), m.body);
             m.body.setHealth(Math.min(m.k.health(), m.body.getHealth() + 1));
@@ -1321,7 +1356,7 @@ final class DeepMobs implements Listener {
         if (to == null) return;
         World w = m.body.getWorld();
         w.spawnParticle(Particle.REVERSE_PORTAL, m.body.getLocation(), 30, 0.4, 0.6, 0.4, 0.05);
-        m.body.teleport(to);
+        moveBody(m, to);
         w.spawnParticle(Particle.REVERSE_PORTAL, to, 30, 0.4, 0.6, 0.4, 0.05);
         w.playSound(to, Sound.ENTITY_ENDERMAN_TELEPORT, SoundCategory.HOSTILE, 1f, 0.6f);
     }

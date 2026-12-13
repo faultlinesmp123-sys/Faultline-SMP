@@ -5309,6 +5309,12 @@ Notes:
   swings a second for 3 s (not within 1 s of digging). EXPLOITS (cancelled + ALERT): books over 100 pages / 1024-char page / 60k
   chars / 32-char title, sign lines over 384, creative items over 64 KB serialized, over 12 commands a second or a 2048-char command;
   anvil names over 50 = LOG. `Watch.violation` / `judged` / `cfg` are package-private now. Compiled; not tested in game or MockBukkit.
+- **Sea creatures stay in one piece + lag (Deep, Index; same 2.0.0)**: the owner's screenshot showed Dark Ocean sharks' model
+  pieces floating apart while they swim. Every model piece must RIDE its body: `DeepMobs.keepMounted` (every second per creature)
+  puts any piece whose vehicle isn't the body back on it (teleport + `addPassenger`, then a forced pose; the count is logged every
+  5 min as "[Deep] put N loose model parts back"), and the kelp hide / leech latch / blink move the body through `moveBody`
+  (`RETAIN_PASSENGERS`). Creatures with no player within 110 send no pose packets at all. Index `ClientWatch.espTick` does the
+  cheap crosshair-angle test before its 3 ray traces (only targets within 3x the allowed angle are traced). Not seen in game.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

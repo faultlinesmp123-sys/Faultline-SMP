@@ -236,6 +236,7 @@ final class ClientWatch implements Listener {
         double range = cfg().getDouble("esp.range", 48), minDist = cfg().getDouble("esp.min-distance", 6), maxAngle = cfg().getDouble("esp.max-angle", 7);
         int need = cfg().getInt("esp.follow-samples", 24); // samples are 4 a second: 24 = 6 s of following
         long window = (long) (cfg().getDouble("esp.window-seconds", 120) * 1000);
+        double grace = cfg().getDouble("esp.grace-seconds", 3) * 1000;
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!watch.judged(p) || p.isSleeping() || tracking(p)) continue;
             State s = st(p);
@@ -247,18 +248,21 @@ final class ClientWatch implements Listener {
             for (Player t : p.getWorld().getPlayers()) {
                 if (t == p || ghost(t) || !p.canSee(t)) continue;
                 Location tl = t.getLocation();
-                double dist = tl.distance(eye);
-                if (dist > range || dist < minDist) continue;
+                double d2 = tl.distanceSquared(eye);
+                if (d2 > range * range || d2 < minDist * minDist) continue;
+                double dist = Math.sqrt(d2);
                 UUID tu = t.getUniqueId();
                 BoundingBox b = t.getBoundingBox();
                 Vector to = new Vector(b.getCenterX() - eye.getX(), b.getCenterY() - eye.getY(), b.getCenterZ() - eye.getZ());
                 Vector prevDir = s.lastDir.put(tu, to.clone().normalize());
-                if (visible(p, t)) { s.seen.put(tu, now); continue; }
-                // just went behind a wall: following where you last saw someone is normal
-                if (now - s.seen.getOrDefault(tu, 0L) < cfg().getDouble("esp.grace-seconds", 3) * 1000) continue;
                 double ang = Math.toDegrees(look.angle(to));
                 // the body is wider than the crosshair when they're close: allow half its width on top
                 double allow = maxAngle + Math.toDegrees(Math.atan2(0.4, dist));
+                // (lag: the cheap angle test first; the 3 ray traces only for someone near the crosshair)
+                if (ang > allow * 3) continue;
+                if (visible(p, t)) { s.seen.put(tu, now); continue; }
+                // just went behind a wall: following where you last saw someone is normal
+                if (now - s.seen.getOrDefault(tu, 0L) < grace) continue;
                 if (ang > allow) continue;
                 // following = the target moved across their view AND they turned with it (not staring at one wall spot)
                 boolean moved = prevDir != null && Math.toDegrees(prevDir.angle(to)) > 0.8;

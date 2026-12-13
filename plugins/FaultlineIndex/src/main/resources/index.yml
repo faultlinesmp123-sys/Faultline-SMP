@@ -486,6 +486,14 @@ entries:
      where: "The sky isles and anywhere above y 350: phantoms there are often storm phantoms.",
      does: "Bigger and glowing, doesn't burn in the sun. Its bite comes with a lightning flash, 4 extra damage and Slowness.",
      drops: ["2x XP|100%", "1-2 extra Phantom Membranes|100%"]}
+  - {chapter: enemies, name: "Sea Creeper", icon: stealth_creeper, detect-tag: faultline_sea_creeper,
+     where: "Oceans, rivers and the Great Sea: some of the Drowned that spawn there are Sea Creepers instead.",
+     does: "Breathes water and swims after you fast, trailing bubbles, then blows up right next to you. Out of the water it's a normal creeper.",
+     drops: ["2x XP|100%", "1-3 Prismarine Shards|100%", "Nautilus Shell|5%"]}
+  - {chapter: enemies, name: "Sky Creeper", icon: storm_creeper, detect-tag: faultline_sky_creeper,
+     where: "On the surface at night (rare), and often in the sky isles or above y 350.",
+     does: "A creeper with wings. It circles over your head, then dives at you and lights its fuse on the way down. Hit it and it drops out of the air for a moment. Never takes fall damage.",
+     drops: ["2x XP|100%", "1-2 Phantom Membranes|100%", "1-3 Feathers|100%"]}
   - {chapter: enemies, name: "Dire Wolf", icon: vampire, detect-tag: faultline_dire_wolf,
      where: "At night on the surface of forests, taigas, plains, meadows and hills: a pack of 3-5 and an Alpha can come for you. Gone at dawn.",
      does: "Black wolves that hunt in a pack. 20 health, 5 damage. They can't be tamed.",

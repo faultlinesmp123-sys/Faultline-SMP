@@ -1284,6 +1284,19 @@ wild-mobs:
     alpha-health: 40
     alpha-damage: 8
     alpha-goodie-chance: 0.25
+  sea-creeper:                # Sea Creepers: some natural Drowned in oceans / rivers are creepers that SWIM after you
+    enabled: true
+    chance: 0.08
+    speed: 0.24               # blocks a tick in water
+    range: 24
+    nautilus-chance: 0.05
+  sky-creeper:                # Sky Creepers: winged creepers that circle over you, then dive and blow up
+    enabled: true
+    chance: 0.03              # natural creepers at night on the surface
+    sky-chance: 0.3           # in the sky isles / above min-y
+    min-y: 350
+    speed: 0.3
+    range: 32
 
 # 2.0 CLIMBERS: mountain goats you can ride, the Hang Glider, Grappling Hook upgrades.
 climbers:

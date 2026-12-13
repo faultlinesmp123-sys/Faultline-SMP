@@ -313,9 +313,11 @@ final class WildMobs implements Listener, CommandExecutor, TabCompleter {
                 if (t == null) { s.sendMessage(ChatColor.RED + "Who?"); return true; }
                 if (!spawnPack(t)) { s.sendMessage(ChatColor.RED + "No room for a pack there."); return true; }
             }
+            case "seacreeper", "sea" -> plugin.oddCreepers.makeSea((Creeper) p.getWorld().spawnEntity(at, EntityType.CREEPER, CreatureSpawnEvent.SpawnReason.COMMAND));
+            case "skycreeper", "sky" -> plugin.oddCreepers.makeSky((Creeper) p.getWorld().spawnEntity(at.add(0, 3, 0), EntityType.CREEPER, CreatureSpawnEvent.SpawnReason.COMMAND));
             case "wolf" -> wolf(at, null, false);
             case "alpha" -> wolf(at, null, true);
-            default -> { s.sendMessage(ChatColor.YELLOW + "/" + label + " <jungle|frost|storm|pack [player]|wolf|alpha>"); return true; }
+            default -> { s.sendMessage(ChatColor.YELLOW + "/" + label + " <jungle|frost|storm|seacreeper|skycreeper|pack [player]|wolf|alpha>"); return true; }
         }
         s.sendMessage(ChatColor.GREEN + "Spawned: " + what);
         return true;
@@ -324,7 +326,7 @@ final class WildMobs implements Listener, CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         if (!s.hasPermission("items.wildmobs")) return List.of();
-        if (a.length == 1) return Legendary.filter(List.of("jungle", "frost", "storm", "pack", "wolf", "alpha"), a[0]);
+        if (a.length == 1) return Legendary.filter(List.of("jungle", "frost", "storm", "seacreeper", "skycreeper", "pack", "wolf", "alpha"), a[0]);
         return null;
     }
 }

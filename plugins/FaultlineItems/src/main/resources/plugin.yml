@@ -229,7 +229,7 @@ commands:
     permission: items.mountaingear
   wildmob:
     description: "Admin: spawn a wild mob (Jungle Stalker, Frost Revenant, Storm Phantom, Dire Wolf pack)"
-    usage: /wildmob <jungle|frost|storm|pack [player]|wolf|alpha>
+    usage: /wildmob <jungle|frost|storm|seacreeper|skycreeper|pack [player]|wolf|alpha>
     permission: items.wildmobs
   giveunholy:
     description: "Admin: give Unholy Arrows"

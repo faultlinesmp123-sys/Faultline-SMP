@@ -5435,6 +5435,19 @@ Notes:
   style), sharpness (sword) ALWAYS gets that netherite kit (not their real gear) and `pro-skill` godlike when no skill is named;
   `mimic-player.pro-kits.<name>: <sword|pot|allround|mace|trapper|uhc|none>` and `mace-players: [names]` add more. Never crystals,
   anchors or carts. Tested (scratch `mm/MT`, MockBukkit with `setRemoveWhenFarAway` / `setCanPickupItems` stubbed by `mm/P2`).
+- **Sea Creepers + Sky Creepers (Items, Index; same 2.0.0, `Items/OddCreepers.java`, `wild-mobs.sea-creeper / sky-creeper`)**:
+  SEA CREEPER (tag `faultline_sea_creeper`): a NATURAL Drowned in an ocean / river / great_sea biome rolls `chance` 8% and is
+  replaced (next tick, CUSTOM reason) by a creeper with endless Water Breathing that SWIMS after the nearest survival player
+  in sight within `range` 24 (3D velocity, `speed` 0.24 a tick, bubbles) and `ignite()`s within 2.6; "in water" = isInWater or
+  water / kelp / seagrass / bubble column / waterlogged at its feet or head. Out of water a plain creeper. Drops 2x XP, 1-3
+  prismarine shards, 5% a nautilus shell. SKY CREEPER (tag `faultline_sky_creeper`): a natural creeper at night on the surface
+  rolls `chance` 3% (sky isles / above `min-y` 350: `sky-chance` 30%); 16 hp, gravity off, two flapping PHANTOM_MEMBRANE item
+  displays as wings (tag `faultline_sky_wing` + `faultline_no_bedrock_fx`, non-persistent, swept on start / chunk load, remade
+  for loaded sky creepers). It circles 5 over its target (`range` 32, `speed` 0.3), dives at the head every 3.5-6.5 s (x1.5) and
+  ignites within 3; any entity hit = gravity on + wings folded for 1.5 s; never fall damage. Drops 2x XP, membranes, feathers.
+  Ticked every tick from tracked sets (found again on EntitiesLoadEvent); errors logged "[Creepers]" (first 5). Admin
+  `/wildmob seacreeper|skycreeper`. Index entries (enemies). Bedrock sees the creeper fly but not the wings. Tested (scratch
+  `oc/OT`: wings, flight, hunting + dive to Alice, hit stun + recovery, wings gone on death, swims 16.8 -> 2.8 blocks to Alice).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -482,6 +482,8 @@ public final class FaultlineItems extends JavaPlugin {
         mountainGear = new MountainGear(this); // 2.0: mountain armor, climbing gear, mountain zombies
         wildMobs = new WildMobs(this); // 2.0: Jungle Stalkers, Frost Revenants, Storm Phantoms, Dire Wolf packs
         getServer().getPluginManager().registerEvents(wildMobs, this);
+        oddCreepers = new OddCreepers(this); // 2.0: Sea Creepers (swim), Sky Creepers (fly)
+        getServer().getPluginManager().registerEvents(oddCreepers, this);
         if (getCommand("wildmob") != null) { getCommand("wildmob").setExecutor(wildMobs); getCommand("wildmob").setTabCompleter(wildMobs); }
         climbers = new Climbers(this); // 2.0: mountain goats, the Hang Glider, Grappling Hook upgrades
         getServer().getPluginManager().registerEvents(climbers, this);
@@ -829,6 +831,7 @@ public final class FaultlineItems extends JavaPlugin {
         if (farlandsDread != null) farlandsDread.shutdown();
         if (mountainGear != null) mountainGear.shutdown();
         if (wildMobs != null) wildMobs.shutdown();
+        if (oddCreepers != null) oddCreepers.shutdown();
         if (outerRim != null) outerRim.shutdown();
         if (shroud != null) try { shroud.disable(); } catch (RuntimeException ignored) { }
         if (hiding != null) try { hiding.disable(); } catch (RuntimeException ignored) { }
@@ -1136,6 +1139,7 @@ public final class FaultlineItems extends JavaPlugin {
     Umbrella umbrella;
     MountainGear mountainGear; // 2.0
     WildMobs wildMobs; // 2.0
+    OddCreepers oddCreepers; // 2.0
     Climbers climbers; // 2.0
     CreatorMode creatorMode;
     OfflineTp offlineTp;

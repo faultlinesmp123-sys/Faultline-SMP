@@ -5396,6 +5396,21 @@ Notes:
   spawners / beacons / dragon eggs / portal frames / budding amethyst / conduits broken, world changes, Nether portals lit, and
   `/tpa`-type commands (`discord.logs.travel-commands`) from everyone. PvP kill lines now give the weapon and the killer's health.
   Tested (scratch `dlog/DT`: a local webhook, 8 categories in one message, valid JSON).
+- **Troll Jail (Items, FaultlineSMP.zip; same 2.0.0, `Items/TrollJail.java`, `troll-jail:`, data `troll_jail.yml`)**: staff
+  (`items.trolljail` op) `/trolljail <player> [minutes] [reason]` (aliases tjail, burgerjail), `release <player>`, `list`. The prisoner
+  goes to a sealed 7x6x7 bedrock cell (one per prisoner: `troll-jail.x` + 16 x slot, `y` 480 (Bedrock can't see above y 511),
+  `z`; chunk ticket while used), adventure mode, locked in place (can look round), can't use commands but `allowed-commands`,
+  drop, build, get hurt or be teleported out; logging off = back in on join; their spot and game mode come back on release
+  (`back` cloned). The SCREEN: two fixed invisible glow item frames (tag `faultline_trolljail`) on the north wall holding two maps
+  (ids kept in troll_jail.yml) with a contextual `MapRenderer`; every tick `Player#sendMap` for each prisoner (fps `troll-jail.fps`
+  20, max 20) = the owner's "I want a burger hehe" clip (406 frames, 20.3 s, the TikTok outro cut) from resources
+  `trolljail/video.bin` (5.3 MB; "FLTX" + w/h/fps/count, map-palette bytes XORed frame to frame, zlib; made by
+  `tools/trolljail_video.py`), decoded off the main thread on first use. Maps reach Bedrock players too. The SOUND
+  `faultline:trolljail.burger` (FaultlineSMP.zip `assets/faultline/sounds/trolljail/burger.ogg`, 155 KB, stream) loops with the
+  video, played at the prisoner (`World#playSound(Entity...)`: anyone near the cell hears it), RECORDS category, stopped on release.
+  Chat line "X was sent to TROLL JAIL" (`announce`). FaultlineSMP.zip 25,767,911 bytes (24.6 MiB, under GitHub's 25 MiB), hash in
+  Items config. Tested (scratch `tj/TJT`: 12 checks: in the cell, adventure, 2 screen frames, 406 frames decoded, 20 frames a
+  second, real map colours, locked, /spawn blocked, /msg allowed, released back + game mode). Not checked in a real client.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

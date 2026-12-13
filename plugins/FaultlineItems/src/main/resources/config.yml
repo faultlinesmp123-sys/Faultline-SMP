@@ -396,7 +396,7 @@ wardrobe:
 item-textures:
   enabled: true
   url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineSMP.zip"
-  hash: "1d1a6d61fbe989acbc72990e6423cc1569b1d667"
+  hash: "4afa5ca661c837032cd70a385a030dd3c706762f"
   # The Dark Ocean's music, a second pack sent beside the main one (empty url = not sent)
   music-url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineDeepMusic.zip"
   music-hash: "4811347b03b0b660c71a626754a373e3ec638678"
@@ -1432,3 +1432,16 @@ mobility:
   spurs-speed: 0.15
   zephyr-breeze-chance: 0.03
   fins-drowned-chance: 0.005
+
+# 2.0 TROLL JAIL (/trolljail <player> [minutes] [reason], release <player>, list; perm items.trolljail): a sealed bedrock cell
+# high in the sky, the prisoner locked in front of a 1 x 2 map screen playing the burger video on a loop
+# with its sound (faultline:trolljail.burger in FaultlineSMP.zip). One cell per prisoner, 16 blocks apart along x.
+troll-jail:
+  world: ""                # empty = the main Overworld
+  x: 0
+  y: 480                   # (or 14 under the build limit, whichever is lower: Bedrock can't see above y 511)
+  z: 0
+  fps: 20                  # 1-20 (20 = every frame; lower sends less)
+  volume: 1.0
+  announce: true           # "X was sent to TROLL JAIL" in chat
+  allowed-commands: [msg, tell, w, r, reply, helpop, report]

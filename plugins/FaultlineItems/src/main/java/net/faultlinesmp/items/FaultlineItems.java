@@ -443,6 +443,9 @@ public final class FaultlineItems extends JavaPlugin {
         mobThrottle.check = new SpawnCheck(this); // 2.0: /mobspawns check = why nothing spawns
         getServer().getPluginManager().registerEvents(mobThrottle.check, this);
         if (getCommand("mobspawns") != null) getCommand("mobspawns").setExecutor(mobThrottle);
+        trollJail = new TrollJail(this); // 2.0: /trolljail (the burger video on a loop)
+        getServer().getPluginManager().registerEvents(trollJail, this);
+        if (getCommand("trolljail") != null) { getCommand("trolljail").setExecutor(trollJail); getCommand("trolljail").setTabCompleter(trollJail); }
         if (getCommand("dimlock") != null) { getCommand("dimlock").setExecutor(dimensionLock); getCommand("dimlock").setTabCompleter(dimensionLock); }
         totemLimit = new TotemLimit(this); // 1.2.69: totems popped by players count, 4 max (per life)
         getServer().getPluginManager().registerEvents(totemLimit, this);
@@ -816,8 +819,11 @@ public final class FaultlineItems extends JavaPlugin {
                 + "Golden Ring, Goodie Bag, and 5 Accessory items loaded.");
     }
 
+    TrollJail trollJail;
+
     @Override
     public void onDisable() {
+        if (trollJail != null) trollJail.shutdown();
         if (umbrella != null) umbrella.removeAll(); // 2.0.0
         if (insanity != null) insanity.shutdown();
         if (farlandsDread != null) farlandsDread.shutdown();

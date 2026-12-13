@@ -10,6 +10,10 @@ commands:
   track:
     description: Follow a player with The All-Seeing Eye accessory
     usage: "/track <player|off>"
+  trolljail:
+    description: Send a player to TROLL JAIL (the burger video, looped)
+    usage: /trolljail <player> [minutes] [reason] | release <player> | list
+    aliases: [tjail, burgerjail]
   mobspawns:
     description: Show or set how many natural hostile mob spawns are cut
     usage: /mobspawns [percent|check]
@@ -304,6 +308,9 @@ permissions:
   items.allevents:
     default: op
   items.mobspawns:
+    default: op
+  items.trolljail:
+    description: Use /trolljail
     default: op
   items.dimlock:
     description: Lock / unlock the Nether and the End

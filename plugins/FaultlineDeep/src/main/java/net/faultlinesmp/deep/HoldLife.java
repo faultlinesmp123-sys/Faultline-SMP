@@ -39,7 +39,7 @@ import java.util.concurrent.Executors;
  */
 final class HoldLife implements Listener {
     static final String TAG = "faultline_hold_portal";
-    static final int VERSION = 1;
+    static final int VERSION = 2; // 2 = the statue faces the road (chunks drawn with it turned away are redrawn)
     final FaultlineDeep pl;
     final NamespacedKey doneKey;
     /** Per portal: the sheet / overlay displays while someone is near. */

@@ -14,7 +14,7 @@ import java.util.logging.Logger;
  *  - a superellipse cavern ~360 x 440 with a vaulted roof (high over the builds, low at its edges), its floor top at GF
  *    (y -60), dug into a solid MASSIF of rock that fills the Abyss round it; the Sunlit Sea's floor rises over it (weight())
  *  - the Infernal's CASTLE and the CORPSE BRIDE statue, re-themed for the deep (prismarine, deepslate, sea lanterns,
- *    warped wood, cyan for pink, blue for red; no free valuables), laid out as in the Infernal: the statue turned to face
+ *    warped wood, cyan for pink, blue for red; no free valuables), laid out as in the Infernal: the statue facing
  *    the castle's north gate, the road between them
  *  - THE WAY IN is hidden: a heap of bones and rubble on the TRENCH's floor (west side, at z HZ - 45) with a dark shaft
  *    in its top; at the shaft's foot a door into a dry tunnel that runs ~240 blocks west under the Abyss's floor into the
@@ -149,7 +149,7 @@ final class Hold {
         BlockData[] out = new BlockData[sc.paletteNames.length];
         for (int i = 0; i < out.length; i++) {
             String n = theme(sc.paletteNames[i], isStatue ? STATUE_THEME : THEME);
-            if (isStatue) n = turn(n);
+            // the statue is NOT turned: its front (the schematic's +z) faces the castle and the road
             n = n.replace("waterlogged=true", "waterlogged=false"); // nothing in the dry hold holds water (it would spill)
             out[i] = state(n);
         }
@@ -246,7 +246,7 @@ final class Hold {
         }
         int sx0 = STATUE_X - statue.sx / 2, sz0 = STATUE_Z - statue.sz / 2;
         for (int x = 0; x < statue.sx; x++) for (int z = 0; z < statue.sz; z++) {
-            int lx = statue.sx - 1 - x, lz = statue.sz - 1 - z, c = lx * statue.sz + lz;
+            int lx = x, lz = z, c = lx * statue.sz + lz;
             if (statue.colMax[c] < 0) continue;
             int i = gi(sx0 + x, sz0 + z); if (i >= 0) build[i] = (short) Math.max(build[i], STATUE_Y - GF + statue.colMax[c]);
             if (statue.colMin[c] <= 2) for (int ox = -3; ox <= 3; ox++) for (int oz = -3; oz <= 3; oz++) { int j = gi(sx0 + x + ox, sz0 + z + oz); if (j >= 0) dais[j] = true; }
@@ -303,7 +303,7 @@ final class Hold {
         cavern(p);
         heap(p);
         if (castle != null) {
-            paste(p, statue, statuePal, STATUE_X - statue.sx / 2, STATUE_Y, STATUE_Z - statue.sz / 2, true);
+            paste(p, statue, statuePal, STATUE_X - statue.sx / 2, STATUE_Y, STATUE_Z - statue.sz / 2, false);
             paste(p, castle, castlePal, CASTLE_X0, CASTLE_Y0, CASTLE_Z0, false);
         }
         roads(p);

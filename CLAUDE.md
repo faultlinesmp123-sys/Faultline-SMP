@@ -5456,7 +5456,7 @@ Notes:
   GF), dug into a solid MASSIF (s < 1.2: the Abyss's water and the crust's caves filled to `up` - 7); the Sunlit Sea's floor rises
   to `UP` 108 over it (`Hold.weight` in `upperFloor`, R 262 + 90 blend). Inside, laid out like the Infernal: the CASTLE
   (`/hold/castle.litematic`, corner rel -122, 10, its gate north) and the CORPSE BRIDE statue (`/hold/statue.litematic`, the
-  Infernal's "CorpseBrideSt123", turned to face the castle, on a dais at rel 6, -120), both re-themed for the deep (`THEME` /
+  Infernal's "CorpseBrideSt123", NOT turned (its front = the schematic's +z = toward the castle and the road; the first build turned it, which put its back to the road: `HoldLife.VERSION` 2 redraws those chunks), on a dais at rel 6, -120), both re-themed for the deep (`THEME` /
   `STATUE_THEME`: prismarine / dark prismarine / deepslate / tuff / mud bricks, warped and pale oak wood, sea lanterns, soul lights,
   cyan for pink and blue for red, no free valuables (gold / diamond / emerald / netherite / iron blocks, beacons, conduits, dragon
   heads, TNT replaced); nothing waterlogged; a state the new block doesn't have falls back to the plain block: `Hold.state`).

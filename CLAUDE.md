@@ -5411,6 +5411,12 @@ Notes:
   Chat line "X was sent to TROLL JAIL" (`announce`). FaultlineSMP.zip 25,767,911 bytes (24.6 MiB, under GitHub's 25 MiB), hash in
   Items config. Tested (scratch `tj/TJT`: 12 checks: in the cell, adventure, 2 screen frames, 406 frames decoded, 20 frames a
   second, real map colours, locked, /spawn blocked, /msg allowed, released back + game mode). Not checked in a real client.
+- **The mimic climbs ladders (Items, same 2.0.0)**: on a real server `Material.LADDER.isSolid()` is TRUE (its collision box is
+  full height), so the mimic treated every ladder as a wall: `blocks()` stopped it in front of one, `feetCell` / `standBlock`
+  read a player on a ladder as standing one block higher, the walker's cell cache made ladders floors, and `startDig` /
+  `diggable` mined ladders out of its way. Now ladders / vines (`Tag.CLIMBABLE`) never block, never count as a floor (scaffolding
+  still does), are never mined, don't stop sight; the walker can go DOWN a ladder from the cell over its top (`standable` counts a
+  ladder under you). RULE: never use `isSolid()` for "can the body pass here"; use `MimicPlayer.blocks`.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

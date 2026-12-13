@@ -109,12 +109,14 @@ final class MimicNav {
             org.bukkit.block.data.BlockData bd = plain ? null : b.getBlockData(); // read once (it makes a copy on a real server)
             if (MimicPlayer.HAZARD.contains(t)) v |= 4;
             if (t == Material.WATER || t == Material.BUBBLE_COLUMN || (bd instanceof org.bukkit.block.data.Waterlogged wl && wl.isWaterlogged() && !t.isSolid())) v |= 8 | 1;
-            if (t == Material.LADDER || t == Material.VINE || t == Material.SCAFFOLDING || Tag.CLIMBABLE.isTagged(t)) v |= 16 | 1;
+            // ladders count as SOLID in Bukkit (their collision box is full height): never a wall or a floor to the walker
+            boolean climbable = t == Material.LADDER || t == Material.VINE || t == Material.SCAFFOLDING || Tag.CLIMBABLE.isTagged(t);
+            if (climbable) v |= 16 | 1;
             if (t == Material.COBWEB) v |= (byte) (128 | 1);
             if (Tag.FENCES.isTagged(t) || Tag.WALLS.isTagged(t) || Tag.FENCE_GATES.isTagged(t)) v |= 64;
             if (bd instanceof org.bukkit.block.data.Openable o && t != Material.IRON_DOOR && t != Material.IRON_TRAPDOOR && !(bd instanceof org.bukkit.block.data.type.TrapDoor)) {
                 if (o.isOpen()) v |= 1; else v |= 32;
-            } else if (!t.isSolid()) { if ((v & 4) == 0) v |= 1; }
+            } else if (!t.isSolid() || climbable && t != Material.SCAFFOLDING) { if ((v & 4) == 0) v |= 1; }
             else v |= 2;
         }
         cache.put(k, v);
@@ -132,7 +134,7 @@ final class MimicNav {
     /** Feet here: room for a body and something to stand on (or water / a ladder). */
     boolean standable(int x, int y, int z) {
         if (!passOrDoor(x, y, z) || !passOrDoor(x, y + 1, z)) return false;
-        if (water(x, y, z) || climb(x, y, z)) return true;
+        if (water(x, y, z) || climb(x, y, z) || climb(x, y - 1, z)) return true; // on a ladder, or at the top of one (it grabs it)
         return floor(x, y - 1, z);
     }
 
@@ -290,6 +292,8 @@ final class MimicNav {
         if (climb(x, y, z)) { // ladders / vines
             if (passOrDoor(x, y + 1, z) && passOrDoor(x, y + 2, z) || climb(x, y + 1, z)) out.add(node(c, x, y + 1, z, 1.3, Type.CLIMB, List.of(), null, gx, gy, gz));
             if (climb(x, y - 1, z) || standable(x, y - 1, z)) out.add(node(c, x, y - 1, z, 1.1, Type.CLIMB, List.of(), null, gx, gy, gz));
+        } else if (climb(x, y - 1, z) && pass(x, y, z)) { // standing over the top of a ladder (a hole in a floor): down it
+            out.add(node(c, x, y - 1, z, 1.1, Type.CLIMB, List.of(), null, gx, gy, gz));
         }
         for (int i = 0; i < DIRS.length; i++) {
             int dx = DIRS[i][0], dz = DIRS[i][1];

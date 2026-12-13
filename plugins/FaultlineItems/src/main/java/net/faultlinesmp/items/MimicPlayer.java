@@ -1827,7 +1827,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
     private boolean startDig(Mimic m, LivingEntity tg, Block ahead) {
         if (!worldTechs() || !plugin.getConfig().getBoolean("mimic-player.dig", true)) return false;
         Block head = ahead.getRelative(org.bukkit.block.BlockFace.UP);
-        Block b = head.getType().isSolid() ? head : ahead.getType().isSolid() ? ahead : null;
+        Block b = blocks(head) ? head : blocks(ahead) ? ahead : null;
         if (b == null || !diggable(b)) return false;
         ItemStack tool = toolFor(m, b);
         if (tool == null || liquidNext(b) || breakTicks(m, b) < 0) return false;
@@ -1844,6 +1844,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         if (h < 0 || h > 10) return false; // bedrock, obsidian, reinforced deepslate...
         if (b.getState() instanceof org.bukkit.block.TileState) return false; // never a chest, furnace, sign, spawner...
         if (b.getBlockData() instanceof org.bukkit.block.data.Openable) return false; // doors / trapdoors / gates get OPENED
+        if (Tag.CLIMBABLE.isTagged(t)) return false; // ladders / vines get CLIMBED, never mined
         return t.isSolid();
     }
 
@@ -1851,7 +1852,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         Block b = m.digBlock;
         Vindicator v = m.brain;
         // 1.2.93: a player's reach (4.5 from the eyes, not 3.5 from the feet: it kept giving up on the block over its head)
-        if (!b.getType().isSolid() || b.getWorld() != v.getWorld() || b.getLocation().clone().add(0.5, 0.5, 0.5).distance(v.getEyeLocation()) > 4.6) {
+        if (!b.getType().isSolid() || Tag.CLIMBABLE.isTagged(b.getType()) || b.getWorld() != v.getWorld() || b.getLocation().clone().add(0.5, 0.5, 0.5).distance(v.getEyeLocation()) > 4.6) {
             crack(m, b, 0); m.digBlock = null; return false;
         }
         if (liquidNext(b)) { crack(m, b, 0); m.digBlock = null; m.path = null; return false; } // lava / water showed up beside it: leaves it
@@ -2154,7 +2155,9 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
     /** Solid in the way (an OPEN door / trapdoor / gate isn't: you walk through). */
     static boolean blocks(Block b) {
         if (b.getBlockData() instanceof org.bukkit.block.data.Openable o && o.isOpen()) return false;
-        return b.getType().isSolid();
+        Material t = b.getType();
+        if (t == Material.LADDER || t == Material.VINE || Tag.CLIMBABLE.isTagged(t)) return false; // ladders count as solid in Bukkit; you walk into them
+        return t.isSolid();
     }
 
     static boolean openable(Block b) {
@@ -4269,7 +4272,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         d.multiply(1 / len);
         for (double t = 0.5; t < len - 0.3; t += 0.4) {
             Block x = a.getWorld().getBlockAt((int) Math.floor(a.getX() + d.getX() * t), (int) Math.floor(a.getY() + d.getY() * t), (int) Math.floor(a.getZ() + d.getZ() * t));
-            if (x.getType().isSolid() && !(x.getBlockData() instanceof org.bukkit.block.data.Openable o && o.isOpen())) return false; // vanilla sight stops at collision shapes
+            if (blocks(x)) return false; // vanilla sight stops at collision shapes (not open doors, not ladders)
         }
         return true;
     }
@@ -4867,7 +4870,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
 
     static boolean cellSafe(Block b) {
         if (HAZARD.contains(b.getType()) || HAZARD.contains(b.getRelative(0, 1, 0).getType())) return false;
-        if (b.getType().isSolid()) return true;
+        if (b.getType().isSolid() || Tag.CLIMBABLE.isTagged(b.getType())) return true; // a ladder / vine holds you
         for (int i = 1; i <= 4; i++) {
             Block d = b.getRelative(0, -i, 0);
             if (HAZARD.contains(d.getType())) return false;
@@ -5547,7 +5550,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         // 1.2.93: a planned run (round corners, out of sight, never into a dead end); straight away only when nothing plans
         if (!navFlee(m, tg)) {
             Block ahead = v.getLocation().clone().add(away.getX() * 0.8, 0, away.getZ() * 0.8).getBlock();
-            boolean wall = ahead.getType().isSolid(), tall = ahead.getRelative(0, 1, 0).getType().isSolid();
+            boolean wall = blocks(ahead), tall = blocks(ahead.getRelative(0, 1, 0));
             // CORNERED: nowhere to run and they're on it: turns and fights (a player doesn't run into a wall)
             if (wall && tall && d < 3.5 && !openOut(m)) { m.fleeUntil = 0; m.healRun = false; m.reactAt = m.t; return; }
             Vector vd = voidDir(v.getLocation(), 3.5); // 1.2.98: never runs off the edge: bends the run away from the void

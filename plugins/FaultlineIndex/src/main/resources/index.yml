@@ -250,9 +250,9 @@ entries:
   - {chapter: weapons, name: "Upgraded Grindstone", icon: upgraded_grindstone, detect: "faultlineitems:upgraded_grindstone",
      how: "Craft it: 8 Blue Obsidian around a Grindstone.",
      does: "A blue grindstone that takes enchants off your gear, BOSS ENCHANTS too. Place it and right-click it, put an item in the middle, then click any one enchant to take just that one off, or take off every boss enchant, every normal enchant, or everything. Boss enchants come back to you as their book. Normal enchants give XP like a grindstone. Curses stay on."}
-  - {chapter: weapons, id: ability_frost, name: "Ability: Bedrock Combat", icon: frost_flare, detect: "faultlineitems:ability_frost",
+  - {chapter: weapons, id: ability_frost, name: "Ability: Frostbite", icon: frost_flare, detect: "faultlineitems:ability_frost",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
-     does: "An outlaw ability: Bedrock combat (a shorter attack cooldown, except spears, which keep most of theirs; every 2nd hit is a sprint hit, and a hit while jumping is a crit, x1.25); sneak + F or /ability pvp switches back to normal combat. Outlaws are invisible, but fighting a player (hitting or being hit) shows them for 20 seconds, and a player popping their totem shows them for 10 minutes; killed by a player (or combat logging) with no totem, their real head drops. They aren't in the tab list, and can't be named in other players' commands (only admins can teleport to them). /shroud (or sneak + F looking straight up) hides them even deeper: chat as ???, no join / leave / death lines, nothing on Discord."}
+     does: "An outlaw ability: every hit you land (melee, arrows, tridents) frostbites: the victim is slowed (Slowness I for 2 seconds, refreshed by each hit) and frozen over like in powder snow (no freeze damage). Outlaws are invisible, but fighting a player (hitting or being hit) shows them for 20 seconds, and a player popping their totem shows them for 10 minutes; killed by a player (or combat logging) with no totem, their real head drops. They aren't in the tab list, and can't be named in other players' commands (only admins can teleport to them). /shroud (or sneak + F looking straight up) hides them even deeper: chat as ???, no join / leave / death lines, nothing on Discord."}
   - {chapter: weapons, id: ability_leap, name: "Ability: Juggernaut", icon: windrunner_band, detect: "faultlineitems:ability_leap",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
      does: "An outlaw ability (it replaced Leaping): Strength II forever and you take 1.2x less damage from everything, but you are 1.5x bigger and 5% slower."}
@@ -267,7 +267,7 @@ entries:
      does: "An outlaw ability: Strength II, Swiftness I and Fire Resistance, forever."}
   - {chapter: weapons, id: ability_all, name: "Ability: Sovereign", icon: shrieking_phantom, detect: "faultlineitems:ability_all",
      how: "Owner only. Right-click it and the ability is yours forever (one ability each).",
-     does: "The last outlaw ability: every one of the others at once (each a little weaker): Bedrock Combat, the old Leaping jump, Engineer, Swiftwind, Warlord and a lighter Juggernaut (1.21x your size, take 1.1x less damage, Strength I)."}
+     does: "The last outlaw ability: every one of the others at once (each a little weaker): Frostbite, the old Leaping jump, Engineer, Swiftwind, Warlord and a lighter Juggernaut (1.21x your size, take 1.1x less damage, Strength I)."}
   - {chapter: weapons, id: outlaw_turret, name: "Turret", icon: ship_cannon, detect: "faultlineitems:outlaw_turret",
      how: "Only an Engineer can see and craft it: a bow over 2 iron ingots and a dispenser, on 3 cobblestone.",
      does: "Place it like a block. Every second it turns and fires an arrow at the nearest monster or enemy player within 20 blocks it can see (never its owner, their faction, allies or guests). 4 hits from another player break it; its owner breaks it to pick it back up. Up to 4 each."}

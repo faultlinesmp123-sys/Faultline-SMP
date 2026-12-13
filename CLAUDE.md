@@ -5282,6 +5282,12 @@ Notes:
   natural spawn attempts since start and which listener priority cancelled them, and a conclusion; with players in the main
   world and 0 attempts in 5 min it logs a warning with the likely cause (vanilla never fires a spawn event when difficulty,
   the game rule, a 0 limit or a full mob cap stops it).
+- **Bedrock Combat -> Frostbite (Items, Index; same 2.0.0)**: the owner: the `frost` ability (id kept, holders keep it) is
+  FROSTBITE now: every hit its holder lands (melee, arrows, tridents; mobs too, never armor stands / hitboxes / creative) =
+  Slowness `abilities.frostbite.slowness-level` I for `seconds` 2 (refreshed each hit, never cuts a stronger one) + the powder-snow
+  freeze screen (`freeze-screen`; freeze ticks held one under full = no freeze damage, thaws in ~3 s), snowflakes + a sound at
+  most twice a second per victim (`Abilities.frostbite`). The old Bedrock combat (attack speed, air crits, free sprint knockback,
+  sneak + F / `/ability pvp` toggle) is OFF unless `abilities.frost.bedrock-combat: true`; the Sovereign gets Frostbite too.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

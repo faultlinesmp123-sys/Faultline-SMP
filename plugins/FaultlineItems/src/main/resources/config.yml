@@ -734,7 +734,13 @@ abilities:                         # 2.0: the OUTLAW abilities. Only the owner g
     slam-radius: 4.5               #   a mace slam also hits everything this close to the target
     slam-share: 0.5                #   ... for this share of the hit
     slam-knockback: 0.9
-  frost:                           # Frostbite: Bedrock combat + a chill + Swiftness I
+  frostbite:                       # Frostbite (the "frost" ability; replaced Bedrock Combat): every hit slows + freezes
+    enabled: true
+    slowness-level: 1              #   Slowness I...
+    seconds: 2.0                   #   ...for 2 s, refreshed by each hit
+    freeze-screen: true            #   the powder-snow freeze overlay (never freeze damage)
+  frost:                           # the OLD Bedrock combat settings (off: bedrock-combat false)
+    bedrock-combat: false          #   true = the old Bedrock combat comes back
     bedrock-attack-speed: 10        #   BUFFED: a near-instant attack cooldown (an old 4 / 100 reads as 8)
     bedrock-spear-attack-speed: 0.5 #   ...but with a SPEAR in hand only this much (spears keep a real cooldown)
     crit-multiplier: 1.5           #   air crits (an old 1.25 / 1.5 reads as 1.4)

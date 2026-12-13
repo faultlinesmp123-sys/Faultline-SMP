@@ -62,8 +62,8 @@ import java.util.*;
  * Every holder is an OUTLAW (`abilities.outlaws.*`): invisible until ANOTHER PLAYER pops their totem (visible for
  * `visible-after-pop-seconds` 300, or until they respawn; a fall / mob pop keeps them hidden), a red ??? in the tab list
  * with no skin, and "??? has died" / "??? was slain by X" death lines.
- *  - FROST (Frostbite): Bedrock combat (no attack cooldown); sneak + F or /ability pvp switches to normal combat. Hits
- *                       chill rarely now (12%, Slowness I 1.5 s, 8 s per victim).
+ *  - FROST (Frostbite): every hit (melee or projectile) slows the victim (Slowness I, 2 s) and frosts them over
+ *                       (the powder-snow freeze screen, never freeze damage). Bedrock combat is gone.
  *  - AIM (Engineer):    secret Turret + Wooden Wall recipes (Engineer.java), build x2, mine x1.25.
  *  - SPEED (Swiftwind): 1.2x speed + the old Hawkeye arrows (lock on, curve, bounce off walls).
  *  - HOPS (Warlord):    Strength II, Swiftness II, Fire Resistance forever.
@@ -72,8 +72,8 @@ import java.util.*;
 final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     enum Kind {
-        FROST("frost", "Bedrock Combat", "Star", Material.PAPER, "blue_ice", ChatColor.AQUA,
-                "Bedrock combat: a shorter attack cooldown, sprint hits,", "air crits (x1.25). /ability pvp (or sneak + F) switches."),
+        FROST("frost", "Frostbite", "Star", Material.PAPER, "blue_ice", ChatColor.AQUA,
+                "Every hit frostbites: the victim is a bit slower", "and frozen over for a moment."),
         LEAP("leap", "Juggernaut", "", Material.PAPER, "netherite_sword", ChatColor.DARK_RED, // 2.0: replaced Leaping (id kept, holders keep it)
                 "Strength II forever, and you take 1.2x less damage.", "But you're 1.5x bigger and a bit slower."),
         AIM("aim", "Engineer", "Lucian", Material.PAPER, "dispenser", ChatColor.GOLD,
@@ -83,7 +83,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         HOPS("hops", "Warlord", "Zombie", Material.PAPER, "blaze_powder", ChatColor.RED,
                 "Strength II, Swiftness I and Fire Resistance,", "forever."),
         ALL("all", "Sovereign", "", Material.PAPER, "nether_star", ChatColor.LIGHT_PURPLE,
-                "EVERY outlaw ability in one (each a little weaker):", "Bedrock Combat, Leaping, Engineer, Swiftwind, Warlord, Juggernaut.");
+                "EVERY outlaw ability in one (each a little weaker):", "Frostbite, Leaping, Engineer, Swiftwind, Warlord, Juggernaut.");
 
         final String id, title, owner, model, line1, line2;
         final Material base;
@@ -430,14 +430,14 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             try { apply(p); } catch (RuntimeException ex) { if (tick % 1200 == 0) plugin.getLogger().warning("[Abilities] " + p.getName() + ": " + ex); }
         }
         if (!homing.isEmpty()) steer();
-        if (tick % 1200 == 0) frostReady.values().removeIf(t -> t < tick); // mobs Star hit (they never "quit")
+        if (tick % 1200 == 0) { frostReady.values().removeIf(t -> t < tick); frostFx.values().removeIf(t -> tick - t > 200); } // mobs Star hit (they never "quit")
     }
 
     /** Bedrock Combat's attack speed. A SPEAR in the main hand only gets `frost.bedrock-spear-attack-speed` 0.5 (the full +10
      *  made spears spammable with no cooldown); re-checked the tick after every hotbar change / hand swap. */
     void combatSpeed(Player p, Kind k) {
         double amt = 0;
-        if (is(k, Kind.FROST) && !javaCombat.contains(p.getUniqueId())) {
+        if (is(k, Kind.FROST) && bedrockCombat() && !javaCombat.contains(p.getUniqueId())) {
             org.bukkit.inventory.ItemStack hand = p.getInventory().getItemInMainHand();
             amt = hand != null && hand.getType().name().endsWith("_SPEAR")
                 ? cfg("frost.bedrock-spear-attack-speed", 0.5)
@@ -473,7 +473,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         modifier(p, Attribute.SCALE, scaleKey, jug ? cfg("juggernaut.scale", 1.5) - 1 : sov ? cfg("sovereign.juggernaut-scale", 1.2125) - 1 : 0);
         modifier(p, Attribute.MOVEMENT_SPEED, slowKey, jug ? cfg("juggernaut.speed", 0.9) - 1 : sov ? cfg("sovereign.juggernaut-speed", 1.0) - 1 : 0);
         modifier(p, Attribute.BLOCK_BREAK_SPEED, mineKey, is(k, Kind.AIM) ? tuned("engineer.mine-speed", 2.25, 1.25, 1.5, 1.75) - 1 : 0);
-        // Frostbite: Bedrock combat = no attack cooldown (every click a full hit); /ability pvp switches back
+        // the old Bedrock combat is off (Frostbite); this takes its attack-speed modifier back off
         combatSpeed(p, k);
         Set<PotionEffectType> want = new HashSet<>();
         if (k != null && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
@@ -519,6 +519,11 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     /** The frost chill and its Swiftness are GONE (the owner removed them); `abilities.frost.chill: true` brings them back. */
     private boolean chill() { return plugin.getConfig().getBoolean("abilities.frost.chill", false); }
+    /** Frostbite replaced Bedrock Combat (owner): `abilities.frost.bedrock-combat: true` brings the old combat back. */
+    boolean bedrockCombat() { return plugin.getConfig().getBoolean("abilities.frost.bedrock-combat", false); }
+    /** Every hit frostbites (`abilities.frostbite.enabled`). */
+    private boolean frostbite() { return plugin.getConfig().getBoolean("abilities.frostbite.enabled", true); }
+    private final Map<UUID, Long> frostFx = new HashMap<>();
     private final Map<UUID, Integer> sprintHits = new HashMap<>();
 
     boolean anonymous(Kind k) { return outlaw(k) && plugin.getConfig().getBoolean("abilities.outlaws.anonymous", true); }
@@ -830,7 +835,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onSwap(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
         Player p = e.getPlayer();
-        if (!p.isSneaking() || !is(of(p), Kind.FROST)) return;
+        if (!p.isSneaking() || !is(of(p), Kind.FROST) || !bedrockCombat()) return;
         e.setCancelled(true);
         togglePvp(p);
     }
@@ -859,7 +864,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     public void onBedrockHit(EntityDamageByEntityEvent e) {
         if (!(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || victim.equals(p)) return;
         if (e.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
-        if (!is(of(p), Kind.FROST) || javaCombat.contains(p.getUniqueId())) return;
+        if (!is(of(p), Kind.FROST) || !bedrockCombat() || javaCombat.contains(p.getUniqueId())) return;
         if (victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
         boolean crit = e.isCritical();
         if (!crit && plugin.getConfig().getBoolean("abilities.frost.air-crits", true) && airborne(p)) {
@@ -938,7 +943,8 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     public void onHit(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
         Player p = shooterOf(e.getDamager());
-        if (p == null || p.equals(victim) || !is(of(p), Kind.FROST) || !chill()) return;
+        if (p == null || p.equals(victim) || !is(of(p), Kind.FROST)) return;
+        if (!chill()) { if (frostbite()) frostbite(p, victim); return; }
         long now = tick; // server ticks (lag stretches it like the fight itself)
         Long ready = frostReady.get(victim.getUniqueId());
         if (ready != null && now < ready) return;
@@ -953,6 +959,28 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         Location at = victim.getLocation().add(0, victim.getHeight() * 0.6, 0);
         victim.getWorld().spawnParticle(Particle.SNOWFLAKE, at, 18, 0.3, 0.5, 0.3, 0.02);
         victim.getWorld().playSound(at, Sound.BLOCK_GLASS_BREAK, 0.7f, 1.6f);
+        if (victim instanceof Player v) v.sendActionBar(net.kyori.adventure.text.Component.text("Frostbitten!", net.kyori.adventure.text.format.NamedTextColor.AQUA));
+    }
+
+    /** FROSTBITE (replaced Bedrock Combat): every hit (melee, arrows, tridents) = Slowness `frostbite.slowness-level` I for
+     *  `frostbite.seconds` 2 (refreshed by each hit, never cuts a stronger slowness) and the powder-snow freeze screen
+     *  (freeze ticks kept one under full, so no freeze damage; it thaws over ~3 s). Mobs too, never armor stands / hitboxes. */
+    private void frostbite(Player p, LivingEntity victim) {
+        if (victim instanceof Player vp && (vp.getGameMode() == GameMode.CREATIVE || vp.getGameMode() == GameMode.SPECTATOR)) return;
+        int ticks = (int) (cfg("frostbite.seconds", 2.0) * 20);
+        int amp = Math.max(0, (int) cfg("frostbite.slowness-level", 1) - 1);
+        PotionEffect cur = victim.getPotionEffect(PotionEffectType.SLOWNESS);
+        if (cur == null || cur.getAmplifier() < amp || cur.getAmplifier() == amp && !cur.isInfinite() && cur.getDuration() < ticks)
+            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, amp, false, true, true));
+        if (plugin.getConfig().getBoolean("abilities.frostbite.freeze-screen", true)) {
+            try { victim.setFreezeTicks(Math.max(victim.getFreezeTicks(), victim.getMaxFreezeTicks() - 1)); } catch (Throwable ignored) { }
+        }
+        Long last = frostFx.get(victim.getUniqueId());
+        if (last != null && tick - last < 10) return; // particles / sound at most twice a second per victim
+        frostFx.put(victim.getUniqueId(), tick);
+        Location at = victim.getLocation().add(0, victim.getHeight() * 0.6, 0);
+        victim.getWorld().spawnParticle(Particle.SNOWFLAKE, at, 16, 0.3, 0.5, 0.3, 0.02);
+        victim.getWorld().playSound(at, Sound.BLOCK_POWDER_SNOW_STEP, 1f, 1.4f);
         if (victim instanceof Player v) v.sendActionBar(net.kyori.adventure.text.Component.text("Frostbitten!", net.kyori.adventure.text.format.NamedTextColor.AQUA));
     }
 
@@ -1195,7 +1223,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         }
         // /ability
         if (a.length > 0 && a[0].equalsIgnoreCase("pvp") && s instanceof Player pp) {
-            if (!is(of(pp), Kind.FROST)) pp.sendMessage(ChatColor.GRAY + "Only Bedrock Combat can switch combat.");
+            if (!is(of(pp), Kind.FROST) || !bedrockCombat()) pp.sendMessage(ChatColor.GRAY + "Bedrock combat is gone: Frostbite slows and freezes whoever you hit.");
             else togglePvp(pp);
             return true;
         }

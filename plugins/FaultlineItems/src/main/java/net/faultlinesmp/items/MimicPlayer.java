@@ -117,6 +117,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         int boomStep, boomWait, boomReady, spearReady, lungeUntil, tridentReady, riptideUntil, crossUntil, crossReady;
         int potRunUntil, rushUntil, digTicks, digNeed, detourDeg, detourUntil;
         int comboTaken, comboGiven, breakUntil, followT, baitReady, dodgeReady;
+        boolean pro; int coverEndAt = -1000;
         Location followAt, tgPrev;
         double slamFall; boolean voidMe, voidTg; int voidCheckAt; Vector voidAway; int edgeUntil; // 1.2.98: the void round it / its target (cached 10 ticks)
         final Map<UUID, Integer> hitBy = new HashMap<>(); int teamRetarget, teamWebReady;
@@ -486,6 +487,8 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         m.who = who == null ? null : who.getUniqueId();
         m.skill = skill;
         m.gear = gearFor(who);
+        Gear pro = proKit(m.name);
+        if (pro != null) { m.gear = pro; m.pro = true; if (skill == SKILLS.getOrDefault(plugin.getConfig().getString("mimic-player.skill", "normal").toLowerCase(Locale.ROOT), SKILLS.get("normal"))) m.skill = skill = SKILLS.getOrDefault(plugin.getConfig().getString("mimic-player.pro-skill", "godlike"), skill); }
         if (m.gear == null) m.gear = kitGear();
         Gear arm = m.gear;
         if (plugin.getConfig().getBoolean("mimic-player.kit-when-bare", true) && arm.helmet == null && arm.chest == null && arm.legs == null && arm.boots == null) arm = kitGear(); // no armour at all: the kit's
@@ -498,6 +501,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         m.trident = m.gear.trident == null ? null : m.gear.trident.clone();
         m.buffs.addAll(m.gear.buffs); m.debuffs.addAll(m.gear.debuffs);
         m.style = style(m.gear);
+        if (m.pro) { String id = proKitId(m.name); if ("trapper".equals(id) || "uhc".equals(id)) m.style = "uhc"; }
         m.rods = m.gear.rods; m.eyesLeft = m.gear.eyes;
         m.wind = m.gear.wind; m.lava = m.gear.lava; m.water = m.gear.water; m.webs = m.gear.webs; m.blocks = m.gear.blocks; m.rockets = m.gear.rockets;
         Vindicator v = (Vindicator) w.spawnEntity(at, EntityType.VINDICATOR, false);
@@ -584,23 +588,125 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         return it;
     }
 
-    /** The configured kit, for a player with no snapshot. */
+    /** Enchants by id ("sharpness:5"), unsafe so any level sticks. */
+    static ItemStack ench(Material mat, String... es) {
+        ItemStack it = new ItemStack(mat);
+        for (String e : es) {
+            String[] kv = e.split(":");
+            try {
+                org.bukkit.enchantments.Enchantment en = Registry.ENCHANTMENT.get(NamespacedKey.minecraft(kv[0]));
+                if (en != null) it.addUnsafeEnchantment(en, Integer.parseInt(kv[1]));
+            } catch (RuntimeException ignored) { }
+        }
+        return it;
+    }
+
+    static ItemStack potion(Material kind, PotionType pt) {
+        ItemStack b = new ItemStack(kind);
+        if (b.getItemMeta() instanceof PotionMeta pm) { try { pm.setBasePotionType(pt); } catch (RuntimeException ignored) { } b.setItemMeta(pm); }
+        return b;
+    }
+
+    /** Armour of a tier: Protection IV, Unbreaking III, Mending, Feather Falling IV on the boots. */
+    static void armourSet(Gear g, String pre) {
+        String[] a = {"protection:4", "unbreaking:3", "mending:1"};
+        g.helmet = ench(Material.valueOf(pre + "_HELMET"), a); g.chest = ench(Material.valueOf(pre + "_CHESTPLATE"), a);
+        g.legs = ench(Material.valueOf(pre + "_LEGGINGS"), a);
+        g.boots = ench(Material.valueOf(pre + "_BOOTS"), "protection:4", "unbreaking:3", "mending:1", "feather_falling:4", "depth_strider:3");
+    }
+
+    /** The configured kit, for a player with no snapshot (2.0: a proper PvP kit, not a starter set). */
     Gear kitGear() {
         Gear g = new Gear();
         String pre = tier().toUpperCase(Locale.ROOT);
-        g.helmet = enchanted(Material.valueOf(pre + "_HELMET")); g.chest = enchanted(Material.valueOf(pre + "_CHESTPLATE"));
-        g.legs = enchanted(Material.valueOf(pre + "_LEGGINGS")); g.boots = enchanted(Material.valueOf(pre + "_BOOTS"));
-        g.weapon = new ItemStack(Material.valueOf(pre + "_SWORD"));
-        try { g.weapon.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.SHARPNESS, (int) cfg("sharpness", 2)); } catch (RuntimeException ignored) { }
-        g.axe = new ItemStack(Material.valueOf(pre + "_AXE"));
-        g.bow = new ItemStack(Material.BOW);
-        g.offhand = new ItemStack(Material.SHIELD);
-        g.gaps = (int) cfg("golden-apples", 4); g.pots = (int) cfg("healing-potions", 3); g.pearls = (int) cfg("ender-pearls", 8); g.totems = 1;
-        g.water = 1; g.webs = 4; g.blocks = 32; g.rod = true; g.arrows = 32;
-        for (PotionType pt : new PotionType[]{PotionType.STRONG_STRENGTH, PotionType.STRONG_SWIFTNESS, PotionType.LONG_FIRE_RESISTANCE}) {
-            ItemStack b = new ItemStack(Material.SPLASH_POTION);
-            if (b.getItemMeta() instanceof PotionMeta pm) { try { pm.setBasePotionType(pt); } catch (RuntimeException ignored) { } b.setItemMeta(pm); }
-            g.buffs.add(b);
+        armourSet(g, pre);
+        g.weapon = ench(Material.valueOf(pre + "_SWORD"), "sharpness:" + (int) Balance.num(plugin, "mimic-player.sharpness", 2, 5), "unbreaking:3", "mending:1");
+        g.axe = ench(Material.valueOf(pre + "_AXE"), "sharpness:5", "efficiency:5", "unbreaking:3");
+        g.bow = ench(Material.BOW, "power:4", "unbreaking:3");
+        g.offhand = ench(Material.SHIELD, "unbreaking:3", "mending:1");
+        g.pickaxe = ench(Material.valueOf(pre + "_PICKAXE"), "efficiency:5", "unbreaking:3");
+        g.gaps = (int) Balance.num(plugin, "mimic-player.golden-apples", 4, 16); g.pots = (int) Balance.num(plugin, "mimic-player.healing-potions", 3, 6); g.pearls = (int) Balance.num(plugin, "mimic-player.ender-pearls", 8, 16); g.totems = (int) cfg("totems", 2);
+        g.water = 1; g.webs = 8; g.blocks = 64; g.rod = false; g.arrows = 32; g.wind = 8; g.xpBottles = 32;
+        for (PotionType pt : new PotionType[]{PotionType.STRONG_STRENGTH, PotionType.STRONG_SWIFTNESS, PotionType.STRONG_STRENGTH, PotionType.STRONG_SWIFTNESS, PotionType.LONG_FIRE_RESISTANCE})
+            g.buffs.add(potion(Material.SPLASH_POTION, pt));
+        maceIfAllowed(g, 0);
+        return g;
+    }
+
+    /** A mace (Wind Burst I: the server's rule) when maces are allowed; `wind` = extra wind charges for the slams. */
+    void maceIfAllowed(Gear g, int wind) {
+        if (MaceRules.gone(plugin)) return;
+        if (!plugin.getConfig().getBoolean("mimic-player.kit-mace", true) && wind == 0) return;
+        g.mace = ench(Material.MACE, "wind_burst:1", "unbreaking:3", "mending:1");
+        g.wind += wind;
+        g.rods += wind > 0 ? 4 : 0;
+    }
+
+    /**
+     * PRO KITS: a mimic of one of these players gets the kit that matches how they play (from their videos / tier list
+     * listings), whatever they really carry. `mimic-player.pro-kits.<name>: <kit>` adds or changes one; kits: sword, pot,
+     * allround, mace, trapper, uhc. `mimic-player.mace-players: [names]` = the mace kit. Crystals / anchors / TNT carts
+     * are never in a kit (not allowed on this server).
+     */
+    static final Map<String, String> PRO_DEFAULT = Map.ofEntries(
+            Map.entry("itzrealme", "allround"), Map.entry("flamefrags", "pot"), Map.entry("judelow", "trapper"),
+            Map.entry("sharpness", "sword"), Map.entry("clownpierce", "allround"));
+
+    String proKitId(String name) {
+        if (name == null || !plugin.getConfig().getBoolean("mimic-player.pro-kits-enabled", true)) return null;
+        String n = name.toLowerCase(Locale.ROOT);
+        for (String mp : plugin.getConfig().getStringList("mimic-player.mace-players")) if (mp.equalsIgnoreCase(n)) return "mace";
+        var sec = plugin.getConfig().getConfigurationSection("mimic-player.pro-kits");
+        if (sec != null) for (String k : sec.getKeys(false)) if (k.equalsIgnoreCase(n)) return sec.getString(k, "").toLowerCase(Locale.ROOT);
+        return PRO_DEFAULT.get(n);
+    }
+
+    Gear proKit(String name) {
+        String id = proKitId(name);
+        if (id == null || id.isEmpty() || id.equals("none")) return null;
+        Gear g = new Gear();
+        armourSet(g, "NETHERITE");
+        g.weapon = ench(Material.NETHERITE_SWORD, "sharpness:5", "unbreaking:3", "mending:1");
+        g.axe = ench(Material.NETHERITE_AXE, "sharpness:5", "efficiency:5", "unbreaking:3");
+        g.offhand = ench(Material.SHIELD, "unbreaking:3", "mending:1");
+        g.pickaxe = ench(Material.NETHERITE_PICKAXE, "efficiency:5", "unbreaking:3");
+        g.pearls = 16; g.totems = 3; g.gaps = 32; g.water = 1; g.blocks = 64; g.xpBottles = 64; g.block = Material.OAK_PLANKS;
+        PotionType[] buffs = {PotionType.STRONG_STRENGTH, PotionType.STRONG_SWIFTNESS, PotionType.LONG_FIRE_RESISTANCE};
+        switch (id) {
+            case "pot" -> { // NethPot: Fire Aspect sword, a hotbar of Healing II, buffs kept up
+                g.weapon = ench(Material.NETHERITE_SWORD, "sharpness:5", "fire_aspect:2", "unbreaking:3", "mending:1");
+                g.pots = 14; g.gaps = 8;
+                for (int i = 0; i < 2; i++) for (PotionType pt : buffs) g.buffs.add(potion(Material.SPLASH_POTION, pt));
+                g.debuffs.add(potion(Material.SPLASH_POTION, PotionType.STRONG_SLOWNESS)); g.debuffs.add(potion(Material.SPLASH_POTION, PotionType.WEAKNESS));
+            }
+            case "sword" -> { // pure sword: Sharp V, shield, gaps, a couple of totems; no pots
+                g.gaps = 24; g.totems = 2; g.egaps = 1;
+            }
+            case "mace" -> { // mace PvP: mace + wind charges, sword + axe, shield, breeze rods
+                maceIfAllowed(g, 32);
+                g.totems = 4; g.gaps = 24; g.egaps = 2;
+                for (PotionType pt : buffs) g.buffs.add(potion(Material.SPLASH_POTION, pt));
+            }
+            case "trapper" -> { // a trapper: webs, lava, TNT + flint, a rod, blocks to box you in, debuffs
+                g.webs = 32; g.lava = 3; g.water = 2; g.blocks = 192; g.tnt = 8; g.flint = true; g.rod = true; g.fireCharges = 8;
+                g.bow = ench(Material.BOW, "power:5", "flame:1", "unbreaking:3"); g.arrows = 64;
+                g.debuffs.add(potion(Material.SPLASH_POTION, PotionType.STRONG_SLOWNESS)); g.debuffs.add(potion(Material.SPLASH_POTION, PotionType.WEAKNESS));
+                g.debuffs.add(potion(Material.SPLASH_POTION, PotionType.STRONG_POISON));
+                g.pots = 4;
+                for (PotionType pt : buffs) g.buffs.add(potion(Material.SPLASH_POTION, pt));
+            }
+            case "uhc" -> { // UHC: no netherite, lava + water + webs + rod + bow
+                armourSet(g, "DIAMOND");
+                g.weapon = ench(Material.DIAMOND_SWORD, "sharpness:4"); g.axe = ench(Material.DIAMOND_AXE, "sharpness:3");
+                g.bow = ench(Material.BOW, "power:4"); g.arrows = 48; g.lava = 2; g.water = 2; g.webs = 8; g.rod = true; g.blocks = 128;
+                g.totems = 0; g.gaps = 12; g.pearls = 0; g.block = Material.COBBLESTONE;
+            }
+            default -> { // allround: sword, axe, pots, a mace if maces are on, crossbow
+                g.pots = 8; g.egaps = 2; g.wind = 16;
+                g.crossbow = ench(Material.CROSSBOW, "quick_charge:3", "piercing:4"); g.arrows = 64;
+                for (PotionType pt : buffs) g.buffs.add(potion(Material.SPLASH_POTION, pt));
+                maceIfAllowed(g, 16);
+            }
         }
         return g;
     }
@@ -1128,9 +1234,9 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         // re-pots only with SPACE (a player never pops a Strength right in your face): 6+ blocks, or (hard+) the moment after
         // its hit knocked them back; drinkables (1.6 s) want 10+
         boolean space = dist >= 6 || tier(m) >= 3 && m.t - m.lastHit <= 4 && dist >= 4;
-        if (m.rushUntil <= m.t && dist < 24 && m.t >= m.buffReady && space && v.isOnGround() && buff(m, dist)) { follow(m); return; }
-        if (tier(m) >= 2 && m.rushUntil <= m.t && dist > 2.5 && dist < 8 && sees && m.t >= m.debuffReady && debuff(m, tg)) { follow(m); return; }
-        if (tier(m) >= 2 && m.throwables > 0 && dist > 3.5 && dist < 10 && sees && m.t >= m.throwReady && sprinting(tg) && random.nextDouble() < 0.15) { snowball(m, tg); follow(m); return; }
+        if (!comboing(m) && m.rushUntil <= m.t && dist < 24 && m.t >= m.buffReady && space && v.isOnGround() && buff(m, dist)) { follow(m); return; }
+        if (!comboing(m) && tier(m) >= 2 && m.rushUntil <= m.t && dist > 2.5 && dist < 8 && sees && m.t >= m.debuffReady && debuff(m, tg)) { follow(m); return; }
+        if (!comboing(m) && tier(m) >= 2 && m.throwables > 0 && dist > 3.5 && dist < 10 && sees && m.t >= m.throwReady && sprinting(tg) && random.nextDouble() < 0.15) { snowball(m, tg); follow(m); return; }
         // ---- heal up
         if (hp < cfg("potion-below", 0.45) && m.pots > 0 && m.t - m.lastHit > 4 && (v.isOnGround() || v.isInWater())) { // pots only from the ground: one thrown mid-air (a slam, knocked up) splashes far below it
             // POT RUN (normal+): sprint off, throw the pot down on the run, turn and come straight back in. Easy just pots.
@@ -1148,9 +1254,10 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         if (needHeal && m.healRun && room) { m.healRun = false; m.fleeUntil = 0; } // got its room: eats now
         if (needHeal && (room || m.eatAfterPearl && dist > 7 && m.t - m.lastHurt > 10)) { m.eatAfterPearl = false; eat(m); follow(m); return; }
         // COVER UP (normal+): close, low, food and blocks on it: boxes itself in (their side first), eats inside
-        if (needHeal && dist <= 6 && tier(m) >= 2 && m.t >= m.coverReady && startCover(m, tg)) { follow(m); return; }
+        if (needHeal && hp < cfg("cover-below", 0.3) && dist <= 5 && tier(m) >= 3 && m.pots == 0 && m.t - m.lastHurt <= 30 && m.t >= m.coverReady
+                && plugin.getConfig().getBoolean("mimic-player.cover-up", true) && startCover(m, tg)) { follow(m); return; }
         // low, close, with gaps: pearl away to get room to eat (like a real player)
-        if (hp < cfg("eat-below", 0.4) && food && dist <= 9 && m.pearlsLeft > 0 && m.t >= m.pearlReady && m.pots == 0) {
+        if (hp < cfg("eat-below", 0.4) && food && dist <= 9 && m.pearlsLeft > 0 && m.t >= m.pearlReady && m.pots == 0 && m.t - m.coverEndAt > 100) {
             m.eatAfterPearl = true; pearlOut(m, tg); m.fleeUntil = m.t + 80; m.healRun = true; follow(m); return;
         }
         // HEAL RUN: food but no blocks / pearls to make room: runs (trail of blocks, wind dash) until it has room to eat
@@ -1167,7 +1274,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
             if (flyTo(m, tg.getLocation())) { m.travelNote = "flying to " + tg.getName(); follow(m); return; }
         }
         if (elytraPvp(m, tg, dist, sees)) { follow(m); return; }
-        if (dist > 14 && dist < 60 && m.pearlsLeft > 0 && m.t >= m.pearlReady && sees && m.t >= m.reactAt) { pearl(m, tg); follow(m); return; }
+        if (dist > 18 && dist < 60 && m.pearlsLeft > 0 && m.t >= m.pearlReady && sees && m.t >= m.reactAt && pearl(m, tg)) { follow(m); return; }
         // ---- mid: trident, crossbow
         if (ranged(m, tg, dist, sees)) { follow(m); return; }
         // ---- mid: bow
@@ -1288,7 +1395,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         Vindicator v = m.brain;
         // 1.2.93: hit while eating (or they're right on it): stops eating (keeps the apple, like letting go of right-click)
         // and gets out: a pearl to somewhere safe, else runs
-        if (m.eatUntil > m.t + 1 && tg != null && tg.getWorld() == v.getWorld()) {
+        if (m.eatUntil > m.t + 1 && tg != null && tg.getWorld() == v.getWorld() && !m.covered && !m.covering) {
             double d0 = tg.getLocation().distance(v.getLocation());
             if (m.t - m.lastHurt <= 1 && d0 < 5 || tier(m) >= 2 && d0 < 2.8) {
                 if (m.eatingGod) m.gapples++; else m.apples++;
@@ -2382,7 +2489,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         if (d < 4.5 || d < 10 && walkLine(v, at) && Math.abs(at.getY() - v.getLocation().getY()) < 1.3) { m.followAt = null; return false; }
         // where they are NOW if they've moved on from the landing spot (still in sight), else the landing spot
         Location aim = tg != null && tg.getWorld() == at.getWorld() && tg.getLocation().distance(at) < 6 && sees(v, tg) ? tg.getLocation() : at;
-        if (throwPearl(m, aim, true) || throwPearl(m, at, true)) { m.followAt = null; return true; }
+        if (pearlNear(m, aim, 3.5, 4) || pearlNear(m, at, 3.5, 4)) { m.followAt = null; return true; }
         m.followAt = null;
         return false;
     }
@@ -2420,7 +2527,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
             return true;
         }
         if (m.pearlsLeft > 0 && m.t >= m.pearlReady) {
-            if (tg != null && tg.getLocation().distance(v.getLocation()) > 6) pearl(m, tg); else if (tg != null) pearlAway(m, tg);
+            if (tg != null && tg.getLocation().distance(v.getLocation()) > 12 && pearl(m, tg)) { } else if (tg != null) pearlAway(m, tg);
             else return false;
             m.webTicks = 0;
             return true;
@@ -2442,11 +2549,12 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
     private void melee(Mimic m, LivingEntity tg, double dist, boolean sees) {
         Vindicator v = m.brain;
         Skill s = m.skill;
+        boolean combo = comboing(m) && tier(m) >= 2;
         if (m.lungeUntil > m.t && spearLungeHit(m, tg)) return;
         if (m.gear.mace != null && maceTech(m, tg, dist, sees)) return;
         if (spearTech(m, tg, dist, sees)) return;
-        if (boomStart(m, tg, dist, sees)) return;
-        if (tier(m) >= 2 && uhcTech(m, tg, dist, sees)) return;
+        if (!combo && boomStart(m, tg, dist, sees)) return; // mid-combo it keeps hitting, no gadgets
+        if (!combo && tier(m) >= 2 && uhcTech(m, tg, dist, sees)) return;
         double reach = reachOf(m, tg);
         double ch = charge(m);
         boolean theyBlock = blocking(tg);
@@ -2513,7 +2621,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
                     m.sweepHit = false;
                     return;
                 }
-                if (room && !m.pushing && m.wtapUntil <= m.t && safePath(v, to0, 1.8) && random.nextDouble() < (critStyle ? Math.max(0.6, s.jumpCrit()) : s.jumpCrit() * 0.8)) {
+                if (room && !m.pushing && m.wtapUntil <= m.t && !(combo && !critStyle) && safePath(v, to0, 1.8) && random.nextDouble() < (critStyle ? Math.max(0.6, s.jumpCrit()) : s.jumpCrit() * 0.8)) {
                     // CRIT: jump now, hit on the way down (stays close so they're still in reach)
                     Safe.vel(v, to0.clone().multiply(0.12).setY(0.42));
                     return;
@@ -2590,8 +2698,9 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
                 }
             }
             // SPACING: sit just outside their reach while our hit charges, step in the moment it's ready
-            double keep = ch >= s.hitSelect() - 0.1 ? 2.5 : (m.rushUntil > m.t ? 2.5 : m.style.equals("sword") || m.style.startsWith("neth") || m.style.equals("diamond") || m.style.equals("pot") ? 3.35 : 2.8);
-            Vector fw = to.clone().multiply(dist > keep + 0.3 ? (safeStep(v, to) ? 0.1 : 0) : dist < keep - 0.3 ? (safeStep(v, to.clone().multiply(-1)) ? -0.08 : 0) : 0);
+            if (combo) side.multiply(0.35); // COMBO: chases straight after the knockback instead of circling
+            double keep = combo ? 2.7 : ch >= s.hitSelect() - 0.1 ? 2.5 : (m.rushUntil > m.t ? 2.5 : m.style.equals("sword") || m.style.startsWith("neth") || m.style.equals("diamond") || m.style.equals("pot") ? 3.35 : 2.8);
+            Vector fw = to.clone().multiply(dist > keep + 0.3 ? (safeStep(v, to) ? (combo ? 0.2 : 0.1) : 0) : dist < keep - 0.3 ? (safeStep(v, to.clone().multiply(-1)) ? -0.08 : 0) : 0);
             if (v.isOnGround()) {
                 Vector full = new Vector(cur.getX() * 0.55 + side.getX() + fw.getX(), cur.getY(), cur.getZ() * 0.55 + side.getZ() + fw.getZ());
                 Vector straight = new Vector(cur.getX() * 0.55 + fw.getX(), cur.getY(), cur.getZ() * 0.55 + fw.getZ());
@@ -3421,7 +3530,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
             plan(m, goal);
             // the way round is far longer than the straight line (a long detour round a wall / river): a pearl over it
             double d = tg.getLocation().distance(v.getLocation());
-            if (m.navReach && m.path != null && m.path.size() > d * 2.2 + 8 && d > 10 && d < 50 && m.pearlsLeft > 0 && m.t >= m.pearlReady && sees(v, tg)) { pearl(m, tg); return; }
+            if (m.navReach && m.path != null && m.path.size() > d * 2.2 + 8 && d > 10 && d < 50 && m.pearlsLeft > 0 && m.t >= m.pearlReady && sees(v, tg) && pearl(m, tg)) return;
         }
         if (m.hopUntil > m.t && !v.isOnGround()) { // mid wind-hop: steers onto their ledge
             Vector to = new Vector(tg.getLocation().getX() - v.getLocation().getX(), 0, tg.getLocation().getZ() - v.getLocation().getZ());
@@ -3500,7 +3609,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
             }
         }
         if (m.pearlsLeft <= 0 || m.t < m.pearlReady || dist < 5 || dist > 60) return false;
-        if (sees) { m.reachTechReady = m.t + 40; pearl(m, tg); return true; }
+        if (sees && pearlNear(m, tg.getLocation(), 2.5, 4)) { m.reachTechReady = m.t + 40; return true; }
         if (m.wind > 0 && flat >= 4 && flat <= 22 && !voidRisk(m, tg)) { // over the wall / up the cliff on a charged pearl
             m.reachTechReady = m.t + 60;
             pearlCatch(m, to.clone().multiply(Math.min(1.1, 0.12 + flat * 0.05)).setY(Math.min(1.6, 0.8 + Math.max(0, dy) * 0.09)), false);
@@ -4002,7 +4111,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         }
         // GRAPPLE: rod them in, then the wind-charge mace slam on top of them
         if (tr >= 3 && m.gear.rod && m.gear.mace != null && v.isOnGround() && dist > 5 && dist < 14 && m.t >= m.grappleReady && m.t >= m.maceReady) {
-            m.grappleReady = m.t + 100;
+            m.grappleReady = m.t + 240;
             hold(m, "rod"); swing(m);
             v.getWorld().playSound(v.getLocation(), Sound.ENTITY_FISHING_BOBBER_THROW, 1, 1);
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -4156,20 +4265,6 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
             }
             v.getWorld().playSound(eye, Sound.ENTITY_WIND_CHARGE_THROW, 1, 1);
             Bukkit.getScheduler().runTaskLater(plugin, () -> { if (m.body.isValid()) hold(m, "sword"); }, 4L);
-            return true;
-        }
-        if (m.gear.rod && dist >= 4 && dist <= 20) { // hook + reel: pulls them toward it (vanilla: 0.1 x the gap)
-            m.farShotReady = m.t + 40;
-            hold(m, "rod"); swing(m);
-            v.getWorld().playSound(eye, Sound.ENTITY_FISHING_BOBBER_THROW, 1, 1);
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!tg.isValid() || !v.isValid() || tg.getWorld() != v.getWorld()) return;
-                Vector pull = v.getLocation().toVector().subtract(tg.getLocation().toVector()).multiply(0.1);
-                Safe.vel(tg, tg.getVelocity().add(pull.setY(Math.max(0.1, pull.getY()))));
-                v.getWorld().playSound(v.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 1, 1);
-                combat(tg);
-                if (m.body.isValid()) hold(m, "sword");
-            }, 8L);
             return true;
         }
         if (m.gear.bow != null && (m.arrows > 0 || level(m.gear.bow, "infinity") > 0) && dist >= 5 && dist <= 40) {
@@ -4383,7 +4478,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         if (plan.isEmpty()) return false;
         if (m.blocks < plan.size() - 1) return false; // not enough for (almost) all of it: no half box
         m.coverPlan = plan; m.coverIdx = 0; m.coverTicks = 0; m.coverPlaced.clear(); m.covering = true; m.covered = false; m.coverCell = f;
-        m.coverReady = m.t + 300;
+        m.coverReady = m.t + (int) (20 * cfg("cover-cooldown-seconds", 45));
         hold(m, "block");
         return true;
     }
@@ -4444,7 +4539,7 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
 
     /** Opens up: the blocks on their side (feet + head) go, the rest stay to be put back on their own. */
     private void openCover(Mimic m, LivingEntity tg) {
-        m.covered = false; m.covering = false;
+        m.covered = false; m.covering = false; m.coverEndAt = m.t;
         Location at = m.brain.getLocation();
         for (Block b : m.coverPlaced) {
             if (b.getY() > at.getBlockY() + 1 || b.getY() < at.getBlockY()) continue; // the roof and the supports stay
@@ -4487,9 +4582,9 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
     boolean escape(Mimic m, LivingEntity tg) {
         Vindicator v = m.brain;
         if (m.t < m.escapeReady) return false;
+        if (m.covering || m.covered || m.t - m.coverEndAt < 100) return false; // its own box: it heals in there, it never pearls out of it
         m.escapeReady = m.t + 30;
-        if (tg != null && tg.getWorld() == v.getWorld() && m.pearlsLeft > 0 && m.t >= m.pearlReady && sees(v, tg) && tg.getLocation().distance(v.getLocation()) > 4
-                && throwPearl(m, tg.getLocation(), true)) return true;
+        if (tg != null && tg.getWorld() == v.getWorld() && sees(v, tg) && tg.getLocation().distance(v.getLocation()) > 12 && pearl(m, tg)) return true;
         // mine out: the head then feet block toward them (or toward its step)
         if (worldTechs() && plugin.getConfig().getBoolean("mimic-player.dig", true)) {
             Vector to = tg != null && tg.getWorld() == v.getWorld() ? tg.getLocation().toVector().subtract(v.getLocation().toVector()).setY(0) : v.getLocation().getDirection().setY(0);
@@ -4905,6 +5000,9 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
     }
 
     /** One hit, the way a player's would land. */
+    /** In a COMBO: it landed the last hit within ~0.9 s and they haven't hit back since. */
+    static boolean comboing(Mimic m) { return m.comboGiven >= 1 && m.t - m.lastHit <= 18 && m.t - m.lastHurt > 6; }
+
     private void strike(Mimic m, LivingEntity tg, double charge) {
         Vindicator v = m.brain;
         ItemStack w = weaponHeld(m);
@@ -5293,8 +5391,8 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         Block feet = tg.getLocation().getBlock();
         boolean fireproof = tg.hasPotionEffect(PotionEffectType.FIRE_RESISTANCE);
         // ROD: from 4-9 blocks, a hook hit (a little knockback), then sprint in for the combo
-        if (m.gear.rod && dist > 4 && dist < 9 && m.t >= m.rodReady && random.nextDouble() < 0.06) {
-            m.rodReady = m.t + 50;
+        if (m.gear.rod && tier(m) >= 3 && m.style.equals("uhc") && !comboing(m) && dist > 4.5 && dist < 8 && m.t >= m.rodReady && random.nextDouble() < 0.02) {
+            m.rodReady = m.t + 160;
             hold(m, "rod");
             swing(m);
             Location a = eye(m), b = tg.getLocation().add(0, 1.2, 0);
@@ -5867,7 +5965,35 @@ final class MimicPlayer implements Listener, CommandExecutor, TabCompleter {
         return true;
     }
 
-    private void pearl(Mimic m, LivingEntity tg) { throwPearl(m, tg.getLocation(), true); }
+    private boolean pearl(Mimic m, LivingEntity tg) { return pearlNear(m, tg.getLocation(), Math.max(cfg("pearl-land-gap", 4.5), 0), 6); }
+
+    /**
+     * 2.0: a pearl IN lands `gap` blocks SHORT of them (on their side facing it, or 25 / 45 degrees round), never on top of
+     * them (a player who lands in your face eats a free combo). Needs `minTravel` blocks of throw to be worth it.
+     */
+    private boolean pearlNear(Mimic m, Location at, double gap, double minTravel) {
+        Vindicator v = m.brain;
+        if (at.getWorld() != v.getWorld() || m.pearlsLeft <= 0 || m.t < m.pearlReady) return false;
+        Vector back = v.getLocation().toVector().subtract(at.toVector()).setY(0);
+        double d = back.length();
+        if (d < 1e-3 || d - gap < minTravel) return false;
+        back.multiply(1 / d);
+        MimicNav nav = new MimicNav(v.getWorld(), navRules(m));
+        Location eye = eye(m);
+        for (double off : new double[]{0, 25, -25, 45, -45}) {
+            Vector dir = back.clone().rotateAroundY(Math.toRadians(off)).multiply(gap);
+            int x = (int) Math.floor(at.getX() + dir.getX()), z = (int) Math.floor(at.getZ() + dir.getZ());
+            for (int dy = 3; dy >= -3; dy--) {
+                int y = at.getBlockY() + dy;
+                if (!nav.standable(x, y, z)) continue;
+                Location spot = new Location(v.getWorld(), x + 0.5, y, z + 0.5);
+                Shot sh = solvePearl(v.getWorld(), eye, spot);
+                if (sh != null && sh.err() <= 2.0 && sh.land() != null && sh.land().distance(at) >= gap - 1.5 && throwPearl(m, spot, false)) return true;
+                break;
+            }
+        }
+        return false;
+    }
 
     /** 1.2.93: a pearl to the best place to run to (out of their sight, away from them, not a dead end), else straight away. */
     private void pearlOut(Mimic m, LivingEntity tg) {

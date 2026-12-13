@@ -1026,10 +1026,23 @@ mimic-player:
   eat-below: 0.4
   potion-below: 0.45
   kit: diamond          # no snapshot: iron, diamond or netherite
-  sharpness: 2
-  golden-apples: 4
-  healing-potions: 3
-  ender-pearls: 8
+  sharpness: 5          # the kit: Protection IV / Unbreaking III / Mending armour, Sharpness 5 sword + axe, shield, bow,
+  golden-apples: 16     #   Strength II / Swiftness II / Fire Res splashes, wind charges, webs, blocks, a Wind Burst I mace
+  healing-potions: 6    #   when maces are allowed (kit-mace), no fishing rod. Old 2 / 4 / 3 / 8 read as the new numbers.
+  ender-pearls: 16
+  totems: 2
+  kit-mace: true
+  pearl-land-gap: 4.5   # a pearl IN lands this far short of you (never on top of you); only from 18+ blocks off
+  cover-up: true        # boxing itself in to eat: only hard / godlike, under cover-below health, no pots left, being hit
+  cover-below: 0.3
+  cover-cooldown-seconds: 45
+  # PRO KITS: a mimic of one of these players always gets this kit (whatever they carry) and godlike skill when you
+  # don't name one. Kits: sword, pot, allround, mace, trapper, uhc (none = their real gear). Built in: itzrealme allround,
+  # flamefrags pot, judelow trapper, sharpness sword, clownpierce allround. Crystals / anchors are never in a kit.
+  pro-kits-enabled: true
+  pro-skill: godlike
+  pro-kits: {}          # e.g. {somename: mace, othername: pot}
+  mace-players: []      # names that get the mace kit
   xp: 0
   drops: []             # e.g. ["DIAMOND:2"]
   range: 160            # how far off it finds you (it keeps chasing its target out to 1.5x this)

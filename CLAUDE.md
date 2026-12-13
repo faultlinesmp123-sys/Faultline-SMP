@@ -5417,6 +5417,24 @@ Notes:
   `diggable` mined ladders out of its way. Now ladders / vines (`Tag.CLIMBABLE`) never block, never count as a floor (scaffolding
   still does), are never mined, don't stop sight; the walker can go DOWN a ladder from the cell over its top (`standable` counts a
   ladder under you). RULE: never use `isSolid()` for "can the body pass here"; use `MimicPlayer.blocks`.
+- **Mimic audit: pearls, boxes, rods, combos, pro kits (Items; same 2.0.0)**: PEARLS IN land `mimic-player.pearl-land-gap`
+  4.5 blocks SHORT of the target (`pearlNear`: on its side, or 25 / 45 degrees round, a standable spot the solver really lands
+  near), only from 18+ off (was 14, aimed right on top of you); following your pearl lands 3.5 short; `escape` pearls in only
+  from 12+. THE BOX: only hard / godlike, under `cover-below` 0.3 health, no healing pots left, hit in the last 1.5 s, once every
+  `cover-cooldown-seconds` 45 (`cover-up: false` = never); it NEVER pearls out of its own box (escape refused while covering /
+  covered and 5 s after, eating in the box isn't interrupted by a pearl-out). RODS: gone from `farShot` (it hooked people it
+  couldn't reach); the UHC rod hit only for hard+ uhc-style, 2% a tick, 8 s apart, never mid-combo; the mace grapple every 12 s.
+  COMBOS (`comboing(m)`: it landed a hit in the last 0.9 s and wasn't hit since): no buffs / debuffs / snowballs / UHC techs /
+  TNT, it chases straight after the knockback (strafe x0.35, spacing 2.7, faster step in) and sword styles sprint-hit instead of
+  jumping for crits, so the W-tap chain keeps going. KITS (`kitGear`): Protection IV / Unbreaking III / Mending armour (Feather
+  Falling IV, Depth Strider III boots), Sharpness 5 sword + axe, shield, Power IV bow, pickaxe, 16 gaps, 6 healing pots, 16
+  pearls, 2 totems, Strength / Swiftness / Fire Res splashes, 8 wind charges, webs, blocks, XP bottles, a Wind Burst I mace
+  when maces are allowed (`kit-mace`), NO rod (old 2 / 4 / 3 / 8 config numbers read as the new ones). PRO KITS (`proKit`,
+  `PRO_DEFAULT`): a mimic of itzrealme / clownpierce (allround: sword, axe, crossbow, pots, mace), flamefrags (pot: Fire Aspect
+  sword, 14 Healing II, buffs, debuffs), judelow (trapper: 32 webs, lava, TNT + flint, rod, Flame bow, 192 blocks, debuffs; uhc
+  style), sharpness (sword) ALWAYS gets that netherite kit (not their real gear) and `pro-skill` godlike when no skill is named;
+  `mimic-player.pro-kits.<name>: <sword|pot|allround|mace|trapper|uhc|none>` and `mace-players: [names]` add more. Never crystals,
+  anchors or carts. Tested (scratch `mm/MT`, MockBukkit with `setRemoveWhenFarAway` / `setCanPickupItems` stubbed by `mm/P2`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

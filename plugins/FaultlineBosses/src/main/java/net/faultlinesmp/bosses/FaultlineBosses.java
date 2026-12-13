@@ -7209,7 +7209,7 @@ public final class FaultlineBosses extends JavaPlugin implements Listener {
 
     private boolean isSummonItem(ItemStack item) {
         if (item == null || item.getType() != Material.ENDER_EYE || !item.hasItemMeta()) return false;
-        Byte tag = item.getItemMeta().getPersistentDataContainer().get(summonKey, PersistentDataType.BYTE);
+        Byte tag = item.getPersistentDataContainer().get(summonKey, PersistentDataType.BYTE);
         return tag != null && tag == (byte) 1;
     }
 

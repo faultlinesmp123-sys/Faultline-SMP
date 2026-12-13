@@ -348,7 +348,8 @@ final class Journey implements Listener {
             double d = Math.hypot(c.getX() - o.getLocation().getX(), c.getZ() - o.getLocation().getZ());
             if (d > r) continue;
             o.sendMessage(ChatColor.LIGHT_PURPLE + "A deep roar rolls across the sea. " + ChatColor.GRAY + "The Depths has opened, " + vague(o, c) + ".");
-            Location from = o.getLocation().add(new org.bukkit.util.Vector(c.getX() - o.getLocation().getX(), 0, c.getZ() - o.getLocation().getZ()).normalize().multiply(12));
+            org.bukkit.util.Vector dir = new org.bukkit.util.Vector(c.getX() - o.getLocation().getX(), 0, c.getZ() - o.getLocation().getZ());
+            Location from = dir.lengthSquared() < 1 ? o.getLocation() : o.getLocation().add(dir.normalize().multiply(12));
             o.playSound(from, Sound.ENTITY_ELDER_GUARDIAN_AMBIENT, SoundCategory.AMBIENT, 1.2f, 0.5f);
         }
     }

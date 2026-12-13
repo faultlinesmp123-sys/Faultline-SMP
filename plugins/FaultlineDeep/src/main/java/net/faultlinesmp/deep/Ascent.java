@@ -60,7 +60,16 @@ final class Ascent {
 
     double cfg(String k, double def) { return pl.getConfig().getDouble("ascent." + k, def); }
 
+    private List<int[]> spotCache; private long spotAt;
+    /** The currents (parsed from config at most every 5 s: asked every 2 ticks). */
     List<int[]> spots() {
+        long now = System.currentTimeMillis();
+        if (spotCache != null && now - spotAt < 5000) return spotCache;
+        spotAt = now;
+        return spotCache = parse();
+    }
+
+    private List<int[]> parse() {
         List<String> raw = pl.getConfig().isList("ascent.currents") ? pl.getConfig().getStringList("ascent.currents") : DEFAULTS;
         List<int[]> out = new ArrayList<>();
         for (String s : raw) {

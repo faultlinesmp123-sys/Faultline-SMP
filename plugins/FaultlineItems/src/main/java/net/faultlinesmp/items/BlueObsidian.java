@@ -738,7 +738,7 @@ final class BlueObsidian implements Listener {
     }
 
     private void landed(Player p, World w, int max, int attempt, int x, int z) {
-        if (!p.isOnline()) { travelling.remove(p.getUniqueId()); return; }
+        if (!p.isOnline()) { travelling.remove(p.getUniqueId()); fromDeepNow.remove(p.getUniqueId()); return; }
         Location spot = surface(w, x, z);
         if (spot == null && attempt < 15) { tryAt(p, w, max, attempt + 1); return; }
         if (spot == null) spot = w.getSpawnLocation();

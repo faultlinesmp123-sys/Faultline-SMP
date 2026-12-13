@@ -5372,6 +5372,14 @@ Notes:
   ability; Engineer turrets and Healing Stations stand idle (`Engineer.tick` returns), the recipes are undiscovered on join. The
   OUTLAW part (`of(p)`: invisible, anonymous ???, mask skin, out of the tab list, /shroud, /hide, Outlaw Mirror + Radar,
   reveals) is unchanged. Ability items' lore and /ability say so. `powers: true` brings everything back.
+- **Audit (Kingdoms, Deep, Items, Bosses; same 2.0.0)**: whole-server profile (scratch `prof/Prof`, 11 plugins, 20 players with
+  full shulker inventories) ~0.5 ms/tick in MockBukkit, nothing new on top (MaceRules / NestGuard lead only because the mock has no
+  item data components). Fixed: the PvP Shield menu's YES said "You kept your shield" (closed before ending it); a null top
+  inventory crashed the attack prompt; shielded-chest checks (every container click, hopper move, explosion) now return at once
+  when nobody is shielded (`GraceGuard.anyShielded`, cached 1 s); PvP-kill drop marking only marks unthrown items 6 round;
+  rising currents parse their config at most every 5 s; the Depths roar never builds a NaN direction; Blue Obsidian forgets a
+  quitter's "from the Dark Ocean" flag; one Bosses meta-copy PDC read. New: `/grace who` (who's shielded online). Tested
+  (scratch `gg2/GT`, InventoryMock.getHolder(boolean) patched by ByteBuddy into `gg2/patched`): 10/10.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -89,7 +89,8 @@ final class GraceGuard implements Listener {
         long now = System.currentTimeMillis();
         Long last = asked.get(p.getUniqueId());
         if (last != null && now - last < 1500) return;
-        if (p.getOpenInventory().getTopInventory().getHolder(false) instanceof Menu) return;
+        Inventory openTop = p.getOpenInventory().getTopInventory();
+        if (openTop != null && openTop.getHolder(false) instanceof Menu) return;
         asked.put(p.getUniqueId(), now);
         Bukkit.getScheduler().runTask(plugin, () -> open(p, action)); // not inside the event that's being cancelled
     }
@@ -146,7 +147,7 @@ final class GraceGuard implements Listener {
         if (!(e.getInventory().getHolder(false) instanceof Menu m)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getInventory()) return;
-        if (e.getRawSlot() == 11) { p.closeInventory(); yes(p, m.action); }
+        if (e.getRawSlot() == 11) { yes(p, m.action); p.closeInventory(); } // shield ends first, so closing doesn't say "kept"
         else if (e.getRawSlot() == 15) { p.closeInventory(); }
     }
 
@@ -284,7 +285,15 @@ final class GraceGuard implements Listener {
         try { return UUID.fromString(i < 0 ? v : v.substring(0, i)); } catch (IllegalArgumentException ex) { return null; }
     }
 
-    private boolean chestsOn() { return grace.on() && plugin.getConfig().getBoolean("newbie-grace.protect-chests", true); }
+    private boolean chestsOn() { return grace.on() && anyShielded() && plugin.getConfig().getBoolean("newbie-grace.protect-chests", true); }
+
+    private long anyAt; private boolean any;
+    /** Is anyone on a shield at all (cached a second): every container click, hopper move and explosion asks first. */
+    private boolean anyShielded() {
+        long now = System.currentTimeMillis();
+        if (now - anyAt > 1000) { anyAt = now; any = grace.anyActive(); }
+        return any;
+    }
 
     /** The shielded owner of this inventory's container (either half of a double chest), or null. */
     UUID shieldedOwner(Inventory inv) {
@@ -396,8 +405,8 @@ final class GraceGuard implements Listener {
         Location at = e.getEntity().getLocation();
         // the drops become item entities a moment later: mark everything that lies there next tick
         Bukkit.getScheduler().runTask(plugin, () -> {
-            for (Entity en : at.getWorld().getNearbyEntities(at, 3, 3, 3))
-                if (en instanceof org.bukkit.entity.Item it && it.getTicksLived() < 5)
+            for (Entity en : at.getWorld().getNearbyEntities(at, 6, 6, 6))
+                if (en instanceof org.bukkit.entity.Item it && it.getTicksLived() < 5 && it.getThrower() == null)
                     it.getPersistentDataContainer().set(pvpDrop, PersistentDataType.STRING, id);
         });
     }

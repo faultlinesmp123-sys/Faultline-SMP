@@ -74,6 +74,13 @@ final class NewbieGrace implements Listener, TabExecutor {
         return u != null && u > System.currentTimeMillis();
     }
 
+    /** Anyone on grace right now (online or not). */
+    boolean anyActive() {
+        long now = System.currentTimeMillis();
+        for (long u : until.values()) if (u > now) return true;
+        return false;
+    }
+
     long left(UUID id) { Long u = until.get(id); return u == null ? 0 : Math.max(0, u - System.currentTimeMillis()); }
 
     /** Hash of the player's address, or null for loopback / LAN (Geyser players come from the same box). */
@@ -262,6 +269,12 @@ final class NewbieGrace implements Listener, TabExecutor {
             return true;
         }
         String x = a[0].toLowerCase(Locale.ROOT);
+        if (x.equals("who")) { // who's on a PvP Shield right now (online)
+            List<String> on = new ArrayList<>();
+            for (Player o : Bukkit.getOnlinePlayers()) if (protectedNow(o.getUniqueId()) && !o.hasMetadata("vanished")) on.add(o.getName());
+            p.sendMessage(on.isEmpty() ? ChatColor.GRAY + "Nobody online is on a PvP Shield." : ChatColor.GREEN + "🛡 On a PvP Shield (" + on.size() + "): " + ChatColor.WHITE + String.join(", ", on));
+            return true;
+        }
         if (x.equals("no") || x.equals("decline")) {
             if (until.containsKey(id)) p.sendMessage(ChatColor.RED + "You already made your grace choice."); else decline(p);
             return true;
@@ -282,7 +295,7 @@ final class NewbieGrace implements Listener, TabExecutor {
             if (d < minDays() || d > maxDays()) { p.sendMessage(ChatColor.RED + "Pick " + minDays() + " to " + maxDays() + " days."); return true; }
             choose(p, d);
         } catch (NumberFormatException ex) {
-            p.sendMessage(ChatColor.GRAY + "/grace " + minDays() + "-" + maxDays() + " · /grace no · /grace end");
+            p.sendMessage(ChatColor.GRAY + "/grace " + minDays() + "-" + maxDays() + " · /grace no · /grace end · /grace who");
         }
         return true;
     }
@@ -334,7 +347,7 @@ final class NewbieGrace implements Listener, TabExecutor {
         if (a.length == 1) {
             List<String> out = new ArrayList<>();
             for (int d = minDays(); d <= maxDays(); d++) out.add(String.valueOf(d));
-            out.addAll(List.of("no", "end"));
+            out.addAll(List.of("no", "end", "who"));
             if (s.hasPermission("kingdoms.admin")) out.addAll(List.of("give", "remove", "reset", "list"));
             return out.stream().filter(o -> o.startsWith(a[0].toLowerCase(Locale.ROOT))).toList();
         }

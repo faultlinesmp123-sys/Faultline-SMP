@@ -97,6 +97,16 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         boolean archer() { return has(SPEED); } // 2.0: Swiftwind = the old Hawkeye arrows + the speed
     }
 
+    /**
+     * The ability's POWERS (`abilities.powers`, default false: the owner removed them). Off = holders are still OUTLAWS
+     * (invisible, nameless, out of the tab list, /shroud, /hide) but get nothing else: no Frostbite, Juggernaut, Engineer
+     * builds / speed, Swiftwind speed / arrows, Warlord effects or Sovereign.
+     */
+    boolean powers() { return plugin.getConfig().getBoolean("abilities.powers", false); }
+
+    /** The ability whose POWERS this player gets right now (null while powers are off). */
+    Kind pw(Player p) { return powers() ? of(p) : null; }
+
     /** True when k is that ability (or the Sovereign). Null-safe. */
     static boolean is(Kind k, Kind base) { return k != null && k.has(base); }
 
@@ -381,8 +391,10 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         ItemStack it = new ItemStack(k.base);
         ItemMeta m = it.getItemMeta();
         m.setDisplayName(k.color + "" + ChatColor.BOLD + "Ability: " + k.title);
-        m.setLore(List.of(ChatColor.GRAY + k.line1, ChatColor.GRAY + k.line2, "",
-                ChatColor.YELLOW + "Right-click: it's yours forever (one ability each)."));
+        m.setLore(powers() ? List.of(ChatColor.GRAY + k.line1, ChatColor.GRAY + k.line2, "",
+                ChatColor.YELLOW + "Right-click: it's yours forever (one ability each).")
+                : List.of(ChatColor.GRAY + "Makes you an OUTLAW: invisible, nameless,", ChatColor.GRAY + "out of the tab list. (Abilities are off.)", "",
+                ChatColor.YELLOW + "Right-click: it's yours forever."));
         try { m.setItemModel(NamespacedKey.minecraft(k.model)); } catch (Throwable ignored) { }
         try { m.setEnchantmentGlintOverride(true); } catch (Throwable ignored) { }
         m.setMaxStackSize(1);
@@ -453,13 +465,13 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     public void onSpearSwap(org.bukkit.event.player.PlayerSwapHandItemsEvent e) { recheckCombat(e.getPlayer()); }
 
     private void recheckCombat(Player p) {
-        if (!is(of(p), Kind.FROST)) return;
-        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) combatSpeed(p, of(p)); });
+        if (!is(pw(p), Kind.FROST)) return;
+        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) combatSpeed(p, pw(p)); });
     }
 
     /** Puts this player's ability on (and nothing else). Every second. */
     void apply(Player p) {
-        Kind k = of(p);
+        Kind k = pw(p); // null while powers are off: only the outlaw part below
         // THE SOVEREIGN IS SLIGHTLY WEAKER than each single ability (`abilities.sovereign.*`): x1.12 speed, jump +45%,
         // Strength I (not II), air crits x1.15.
         boolean sov = k == Kind.ALL;
@@ -476,7 +488,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         // the old Bedrock combat is off (Frostbite); this takes its attack-speed modifier back off
         combatSpeed(p, k);
         Set<PotionEffectType> want = new HashSet<>();
-        if (k != null && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
+        if (of(p) != null && p.getGameMode() != GameMode.SPECTATOR && !p.isDead()) {
             if (is(k, Kind.FROST) && chill() && cfg("frost.speed-level", 1) > 0) { // the buff: Swiftness I forever
                 effect(p, PotionEffectType.SPEED, (int) cfg("frost.speed-level", 1) - 1); want.add(PotionEffectType.SPEED);
             }
@@ -835,7 +847,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onSwap(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
         Player p = e.getPlayer();
-        if (!p.isSneaking() || !is(of(p), Kind.FROST) || !bedrockCombat()) return;
+        if (!p.isSneaking() || !is(pw(p), Kind.FROST) || !bedrockCombat()) return;
         e.setCancelled(true);
         togglePvp(p);
     }
@@ -864,7 +876,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     public void onBedrockHit(EntityDamageByEntityEvent e) {
         if (!(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || victim.equals(p)) return;
         if (e.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
-        if (!is(of(p), Kind.FROST) || !bedrockCombat() || javaCombat.contains(p.getUniqueId())) return;
+        if (!is(pw(p), Kind.FROST) || !bedrockCombat() || javaCombat.contains(p.getUniqueId())) return;
         if (victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
         boolean crit = e.isCritical();
         if (!crit && plugin.getConfig().getBoolean("abilities.frost.air-crits", true) && airborne(p)) {
@@ -900,7 +912,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onJuggernautHurt(org.bukkit.event.entity.EntityDamageEvent e) {
         if (!(e.getEntity() instanceof Player p)) return;
-        Kind k = of(p);
+        Kind k = pw(p);
         if (k != Kind.LEAP && k != Kind.ALL) return;
         double r = Math.max(1.0, k == Kind.ALL ? cfg("sovereign.juggernaut-resistance", 1.17) : cfg("juggernaut.resistance", 1.25));
         e.setDamage(e.getDamage() / r);
@@ -910,7 +922,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
      *  target for `leap.slam-share` 0.5 of the hit, and throws it outward. Never the slammer, their pets, or hidden hitboxes. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onLeapSlam(EntityDamageByEntityEvent e) {
-        if (slamming || !(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || of(p) != Kind.ALL) return; // 2.0: only the Sovereign keeps the old Leaping slam (Leaping became the Juggernaut)
+        if (slamming || !(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim) || pw(p) != Kind.ALL) return; // 2.0: only the Sovereign keeps the old Leaping slam (Leaping became the Juggernaut)
         if (e.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
         if (p.getInventory().getItemInMainHand().getType() != Material.MACE || p.getFallDistance() < 1.5f) return;
         double r = cfg("leap.slam-radius", 4.5), dmg = e.getDamage() * (of(p) == Kind.ALL ? cfg("sovereign.slam-share", 0.5525) : cfg("leap.slam-share", 0.5)), push = cfg("leap.slam-knockback", 0.9);
@@ -943,7 +955,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     public void onHit(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand || victim.isInvisible() && !(victim instanceof Player)) return;
         Player p = shooterOf(e.getDamager());
-        if (p == null || p.equals(victim) || !is(of(p), Kind.FROST)) return;
+        if (p == null || p.equals(victim) || !is(pw(p), Kind.FROST)) return;
         if (!chill()) { if (frostbite()) frostbite(p, victim); return; }
         long now = tick; // server ticks (lag stretches it like the fight itself)
         Long ready = frostReady.get(victim.getUniqueId());
@@ -988,7 +1000,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onShoot(ProjectileLaunchEvent e) {
-        if (!(e.getEntity() instanceof AbstractArrow arrow) || !(arrow.getShooter() instanceof Player p) || (of(p) == null || !of(p).archer())) return;
+        if (!(e.getEntity() instanceof AbstractArrow arrow) || !(arrow.getShooter() instanceof Player p) || (pw(p) == null || !pw(p).archer())) return;
         arrow.getPersistentDataContainer().set(arrowKey, PersistentDataType.INTEGER, (int) cfg("aim.bounces", 2));
         Bukkit.getScheduler().runTask(plugin, () -> { // its velocity is set by now
             if (!arrow.isValid()) return;
@@ -1066,7 +1078,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
     public void onArrowHit(ProjectileHitEvent e) {
         if (!(e.getEntity() instanceof AbstractArrow a) || e.getHitBlock() == null || e.isCancelled()) return;
         Integer left = a.getPersistentDataContainer().get(arrowKey, PersistentDataType.INTEGER);
-        if (left == null || left <= 0 || !(a.getShooter() instanceof Player p) || of(p) == null || !of(p).archer()) return;
+        if (left == null || left <= 0 || !(a.getShooter() instanceof Player p) || pw(p) == null || !pw(p).archer()) return;
         BlockFace face = e.getHitBlockFace();
         Vector n = face == null ? new Vector() : face.getDirection();
         Location from = a.getLocation().add(n.clone().multiply(0.35));
@@ -1231,6 +1243,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             if (!(s instanceof Player p)) { s.sendMessage("Usage: /ability list | remove <player> | give <player> <" + ids() + ">"); return true; }
             Kind k = owned.get(p.getUniqueId());
             if (k == null) p.sendMessage(ChatColor.GRAY + "You don't have an ability.");
+            else if (!powers()) p.sendMessage(ChatColor.DARK_RED + "" + ChatColor.BOLD + "Outlaw" + ChatColor.GRAY + ": you're hidden (invisible, nameless, out of the tab list). Abilities are switched off.");
             else p.sendMessage(k.color + "" + ChatColor.BOLD + k.title + ChatColor.GRAY + ": " + k.line1 + " " + k.line2);
             if (admin) s.sendMessage(ChatColor.DARK_GRAY + "Admin: /adminmenu, /ability list | remove <player> | give <player> <" + ids() + ">");
             return true;

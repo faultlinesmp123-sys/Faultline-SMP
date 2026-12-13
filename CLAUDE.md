@@ -5366,6 +5366,12 @@ Notes:
   player threw. HIGHLIGHT (`highlight.*`): shielded players glow green (main-scoreboard team `fl_grace`, only when they're in no
   other team; the glow is cleared when the shield ends, offline included, and on disable) + "🛡 Shielded" after the head tag and
   a green 🛡 in the tab name. Untested in game.
+- **Outlaw abilities OFF, outlaws stay hidden (Items, Index text; same 2.0.0)**: `abilities.powers` (default false). Off =
+  `Abilities.pw(p)` returns null, so every power check (Frostbite, Juggernaut size / Strength / resistance, Engineer recipes /
+  build + mine speed, Swiftwind speed + homing arrows, Warlord effects, the Sovereign's slam / crits, Bedrock combat) sees no
+  ability; Engineer turrets and Healing Stations stand idle (`Engineer.tick` returns), the recipes are undiscovered on join. The
+  OUTLAW part (`of(p)`: invisible, anonymous ???, mask skin, out of the tab list, /shroud, /hide, Outlaw Mirror + Radar,
+  reveals) is unchanged. Ability items' lore and /ability say so. `powers: true` brings everything back.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

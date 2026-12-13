@@ -108,7 +108,7 @@ final class Engineer implements Listener {
         return Abilities.nerf("engineer." + path, v);
     }
 
-    boolean engineer(Player p) { return Abilities.is(abilities.of(p), Abilities.Kind.AIM); }
+    boolean engineer(Player p) { return Abilities.is(abilities.pw(p), Abilities.Kind.AIM); }
     /** Who may set up turrets and walls: the Engineer, and the owner (who hands them out from /adminmenu). */
     boolean builder(Player p) { return engineer(p) || OwnerOnly.is(plugin, p, Abilities.ADMIN); }
 
@@ -383,6 +383,7 @@ final class Engineer implements Listener {
 
     private void tick() {
         tick++;
+        if (!abilities.powers()) return; // abilities switched off: turrets and Healing Stations stand idle
         if (!healers.isEmpty() && tick % Math.max(5, (int) cfg("heal-every-ticks", 20)) == 0) healTick();
         int every = Math.max(5, (int) cfg("fire-ticks", 20));
         if (tick % every != 0 || turrets.isEmpty()) return;
@@ -609,7 +610,7 @@ final class Engineer implements Listener {
     public void onBuild(BlockPlaceEvent e) {
         if (placing) return;
         Player p = e.getPlayer();
-        Abilities.Kind k = abilities.of(p);
+        Abilities.Kind k = abilities.pw(p);
         double speed = Abilities.is(k, Abilities.Kind.AIM) ? cfg("build-speed", 3.0) : 1;
         if (speed <= 1) return;
         ItemStack item = e.getItemInHand();

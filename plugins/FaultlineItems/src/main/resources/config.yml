@@ -708,6 +708,7 @@ owner-only:                        # 2.0: /adminmenu, /itemsmenu and /ability li
   users: [voisethegoat]            #   [] = the old permission rule (items.abilities.admin / items.menu)
 abilities:                         # 2.0: the OUTLAW abilities. Only the owner gets the items (/adminmenu). Right-clicking one = yours forever
   enabled: true
+  powers: false                    # the abilities' powers are OFF: holders are only hidden outlaws (true brings them back)
   outlaws:                         # every ability holder is an outlaw:
     kinds: [frost, leap, aim, speed, hops, all]
     invisible: true                #   invisible until ANOTHER PLAYER pops their totem (a fall / mob pop keeps them hidden)

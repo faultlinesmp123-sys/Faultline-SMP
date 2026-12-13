@@ -164,6 +164,7 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
         discord = new Discord(this);
         getServer().getPluginManager().registerEvents(discord, this);
         getServer().getPluginManager().registerEvents(new Grief(this), this); // 1.6.14: grief logs (staff channel)
+        getServer().getPluginManager().registerEvents(new StaffLog(this), this); // 2.0: more staff logs (logins, kicks, totems, death loot, signs...)
         daily = new Daily(this); // 1.6.20: the daily stats post
         getServer().getPluginManager().registerEvents(daily, this);
         weakness = new Weakness(this); // 1.7.0: boss weaknesses, learned from your deaths

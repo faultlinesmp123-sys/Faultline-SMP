@@ -352,7 +352,7 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
             for (Player s : Bukkit.getOnlinePlayers()) if (s.hasPermission("faultlineindex.alerts") && !muted.contains(s.getUniqueId())) s.sendMessage(msg);
             index.getLogger().warning("[Watch] " + text.replace("**", "").replace("\\", ""));
         } else if (sev == Sev.LOG) {
-            if (d != null) d.log(text);
+            if (d != null) d.log(Discord.watchCat(kind), text);
             if (cfg().getBoolean("ingame-logs", false)) {
                 for (Player s : Bukkit.getOnlinePlayers()) if (s.hasPermission("faultlineindex.alerts") && !muted.contains(s.getUniqueId()))
                     s.sendMessage(ChatColor.DARK_GRAY + "[Watch] " + ChatColor.GRAY + text.replace("**", "").replace("\\", ""));

@@ -59,7 +59,7 @@ final class Grief implements Listener {
         return d != null && d.logs.on() && index.getConfig().getBoolean("discord.logs.grief." + what, true);
     }
 
-    private void log(String text) { index.discord.log(text); }
+    private void log(String text) { index.discord.log(Discord.Cat.GRIEF, text); }
 
     /** One line per player per kind per throttle window; extras are counted into the next line. */
     private void throttled(Player p, String kind, String text) {

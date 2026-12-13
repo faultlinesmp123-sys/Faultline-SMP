@@ -5380,6 +5380,22 @@ Notes:
   rising currents parse their config at most every 5 s; the Depths roar never builds a NaN direction; Blue Obsidian forgets a
   quitter's "from the Dark Ocean" flag; one Bosses meta-copy PDC read. New: `/grace who` (who's shielded online). Tested
   (scratch `gg2/GT`, InventoryMock.getHolder(boolean) patched by ByteBuddy into `gg2/patched`): 10/10.
+- **Staff logs are embeds + more logged (Index; same 2.0.0)**: the logs channel no longer gets plain text. Every queued line is a
+  `Discord.Entry(Cat, text, sec)`; `Discord.Cat` = 18 categories (Alerts, PvP & Totems, Deaths, Explosives, Grief, Watch, Creative
+  & Game Modes, Valuables, Moderation, Whispers, Chat, Signs/Books/Names, Travel, Staff Commands, Console, Joins & Leaves, Server,
+  Other), each with an emoji, title and colour. A batch (every 2.1 s, at most ~4800 characters, at most 10 categories) is one
+  message with one EMBED per category (`embedsBody`: title + count, lines stamped `<t:sec:T>`, footer, timestamp), webhook name
+  `discord.logs.username` "Faultline Staff Logs". Callers pass a Cat (`log(Cat, text)`, `post(Cat, text)`); old `log(text)` goes
+  through `Discord.classify` (first emoji), Watch maps its kind with `Discord.watchCat`, Grief = GRIEF. Alerts, reports and
+  `/discord test` are single cards (`cardBody`, the role ping stays in `content`). The public channel is unchanged (plain).
+  NEW (`Index/StaffLog.java`, `discord.logs.extra.<key>`, all on, `throttle-seconds` 3 per player + kind): failed logins
+  (ban / whitelist / full, AsyncPlayerPreLoginEvent), kicks, first joins, game mode changes back to survival / adventure (the Watch
+  logs creative / spectator), totem pops + who they fought, the valuable gear a player dropped on death (`valuable()`: netherite,
+  diamond gear, elytra, totems, maces, tridents, shulkers, enchants IV+, any faultline* item...), valuables dropped / picked up
+  from another player, trades for valuables, sign text, books signed (title + first page), anvil renames, spawners / trial
+  spawners / beacons / dragon eggs / portal frames / budding amethyst / conduits broken, world changes, Nether portals lit, and
+  `/tpa`-type commands (`discord.logs.travel-commands`) from everyone. PvP kill lines now give the weapon and the killer's health.
+  Tested (scratch `dlog/DT`: a local webhook, 8 categories in one message, valid JSON).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

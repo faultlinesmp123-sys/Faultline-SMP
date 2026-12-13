@@ -12,6 +12,7 @@ import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -63,15 +64,74 @@ final class Discord implements Listener {
             "(?i)ghost ship|wailing mary", "(?i)invasion", "(?i)boss rush", "(?i)whirlpool has opened");
     static final List<String> DEFAULT_WHISPERS = List.of("msg", "tell", "w", "whisper", "r", "reply", "m", "t", "pm", "dm",
             "emsg", "etell", "ewhisper", "er", "ereply", "message", "teammsg", "tm");
+    static final List<String> DEFAULT_TRAVEL = List.of("tpa", "tpahere", "tpaccept", "tpyes", "tpdeny", "home", "homes", "sethome",
+            "delhome", "warp", "setwarp", "spawn", "rtp", "wild", "back", "tpr", "randomtp");
     static final List<String> DEFAULT_IGNORED = List.of("login", "l", "log", "register", "reg", "changepassword", "changepass", "cp");
     static final List<String> DEFAULT_BLOCKS = List.of("TNT", "TNT_MINECART", "END_CRYSTAL", "RESPAWN_ANCHOR");
     static final DateTimeFormatter UTC = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC);
+
+    /**
+     * STAFF LOG CATEGORIES (2.0): every line in the logs channel belongs to one. A batch is posted as EMBEDS, one per
+     * category in it (its emoji, title, colour, a count), each line stamped with the time Discord shows in the reader's
+     * own time zone. The public channel stays plain text.
+     */
+    enum Cat {
+        ALERT("🚨", "Alerts", 0xED4245),
+        PVP("⚔️", "PvP & Totems", 0xE74C3C),
+        DEATH("💀", "Deaths", 0x4E5058),
+        EXPLOSIVE("🧨", "Explosives", 0xE67E22),
+        GRIEF("🪓", "Grief", 0xA84300),
+        WATCH("👁️", "Watch", 0x9B59B6),
+        CREATIVE("🎨", "Creative & Game Modes", 0x1ABC9C),
+        ITEMS("💎", "Valuables", 0x3498DB),
+        MODERATION("👢", "Moderation", 0x992D22),
+        WHISPER("🤫", "Whispers", 0xEB459E),
+        CHAT("💬", "Chat", 0x5865F2),
+        SIGN("✏️", "Signs, Books & Names", 0xF1C40F),
+        TRAVEL("🧭", "Travel", 0x11806A),
+        COMMAND("🛠️", "Staff Commands", 0xFEE75C),
+        CONSOLE("🖥️", "Console", 0x2B2D31),
+        JOIN("🚪", "Joins & Leaves", 0x57F287),
+        SERVER("📢", "Server", 0x95A5A6),
+        OTHER("📋", "Other", 0x7F8C8D);
+        final String emoji, title; final int color;
+        Cat(String emoji, String title, int color) { this.emoji = emoji; this.title = title; this.color = color; }
+    }
+
+    /** One queued line: its category, text and when it happened (epoch seconds). */
+    record Entry(Cat cat, String text, long sec) { }
+
+    /** A category for an untagged line (older callers), from its first emoji / words. */
+    static Cat classify(String t) {
+        if (t == null) return Cat.OTHER;
+        if (t.startsWith("⚔️") || t.startsWith("🗿")) return Cat.PVP;
+        if (t.startsWith("🧨") || t.contains("lit TNT")) return Cat.EXPLOSIVE;
+        if (t.startsWith("💬")) return Cat.WHISPER;
+        if (t.startsWith("🛠️")) return Cat.COMMAND;
+        if (t.startsWith("🖥️")) return Cat.CONSOLE;
+        if (t.startsWith("🪓") || t.startsWith("📦") || t.contains("Wither") || t.startsWith("🌋") || t.startsWith("🔥")) return Cat.GRIEF;
+        if (t.startsWith("💀")) return Cat.DEATH;
+        if (t.startsWith("➕") || t.startsWith("➖")) return Cat.JOIN;
+        if (t.startsWith("📢") || t.startsWith("🟢") || t.startsWith("🔴")) return Cat.SERVER;
+        return Cat.OTHER;
+    }
+
+    /** The Watch's kinds -> a category. */
+    static Cat watchCat(String kind) {
+        if (kind == null) return Cat.WATCH;
+        return switch (kind) {
+            case "creative", "gamemode" -> Cat.CREATIVE;
+            case "value", "pickup", "handoff" -> Cat.ITEMS;
+            case "grief", "tnt", "crystal", "pets", "villager", "frames" -> Cat.GRIEF;
+            default -> Cat.WATCH;
+        };
+    }
 
     /** One webhook: its own queue, one send at a time. */
     final class Channel {
         final String name;
         volatile String url = "";
-        final Deque<String> queue = new ArrayDeque<>();
+        final Deque<Entry> queue = new ArrayDeque<>();
         final AtomicBoolean sending = new AtomicBoolean();
         volatile long waitUntil, warned;
         int dropped;
@@ -80,12 +140,14 @@ final class Discord implements Listener {
 
         boolean on() { return enabled && url != null && (url.startsWith("https://") || url.startsWith("http://127.0.0.1")); }
 
-        void add(String line) {
+        void add(String line) { add(classify(line), line); }
+
+        void add(Cat cat, String line) {
             if (!on() || line == null || line.isBlank()) return;
-            if (line.length() > 1900) line = line.substring(0, 1900);
+            if (line.length() > 1500) line = line.substring(0, 1500) + "…";
             synchronized (queue) {
-                if (queue.size() >= 400) { queue.poll(); dropped++; }
-                queue.add(line);
+                if (queue.size() >= 600) { queue.poll(); dropped++; }
+                queue.add(new Entry(cat == null ? Cat.OTHER : cat, line, Instant.now().getEpochSecond()));
             }
         }
 
@@ -97,15 +159,24 @@ final class Discord implements Listener {
         }
 
         private void sendBatch() {
-            List<String> lines = new ArrayList<>();
-            int len = 0;
+            List<Entry> lines = new ArrayList<>();
+            int len = 0, budget = this == logs ? 4800 : 1900; // (Discord: 6000 characters per message, titles + footers included)
             synchronized (queue) {
-                if (dropped > 0) { String d = "*(" + dropped + " lines skipped: too much at once)*"; lines.add(d); len += d.length() + 1; dropped = 0; }
-                while (!queue.isEmpty() && len + queue.peek().length() + 1 <= 1900) { String s = queue.poll(); lines.add(s); len += s.length() + 1; }
+                if (dropped > 0) { lines.add(new Entry(Cat.SERVER, "*(" + dropped + " lines skipped: too much at once)*", Instant.now().getEpochSecond())); len += 60; dropped = 0; }
+                java.util.Set<Cat> cats = new java.util.HashSet<>();
+                while (!queue.isEmpty()) {
+                    Entry e = queue.peek();
+                    int add = e.text().length() + 24;
+                    if (len + add > budget) break;
+                    if (this == logs && !cats.contains(e.cat()) && cats.size() >= 10) break; // a message holds 10 embeds
+                    cats.add(e.cat());
+                    lines.add(queue.poll()); len += add;
+                }
             }
             if (lines.isEmpty()) return;
-            String content = String.join("\n", lines);
-            int code = send(url, content, 10);
+            int code;
+            if (this == logs) code = sendBody(url, embedsBody(lines, null, null), 10);
+            else { List<String> t = new ArrayList<>(); for (Entry e : lines) t.add(e.text()); code = send(url, String.join("\n", t), 10); }
             if (this == logs) { lastCode = code; lastAt = System.currentTimeMillis(); }
             if (code == 429) {
                 synchronized (queue) { for (int i = lines.size() - 1; i >= 0; i--) queue.addFirst(lines.get(i)); }
@@ -121,7 +192,7 @@ final class Discord implements Listener {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     final Channel pub = new Channel("public"), logs = new Channel("logs");
     private volatile List<Pattern> patterns = new ArrayList<>();
-    private volatile Set<String> whispers = Set.of(), ignored = Set.of();
+    private volatile Set<String> whispers = Set.of(), ignored = Set.of(), travel = Set.of();
     private volatile Set<Material> blocks = Set.of();
     private volatile boolean enabled = true, chat = true, joins = true, deaths = true, logMirror = true, logWhispers = true,
             logAdmin = true, logAll = false, logConsole = true, logTnt = true;
@@ -160,6 +231,7 @@ final class Discord implements Listener {
         }
         suggestUrl = "";   // 2.0.0: /suggest goes to the staff logs channel
         username = c.getString("discord.username", "Faultline SMP");
+        logsName = c.getString("discord.logs.username", "Faultline Staff Logs");
         chat = c.getBoolean("discord.public.chat", true);
         joins = c.getBoolean("discord.public.joins", true);
         deaths = c.getBoolean("discord.public.deaths", true);
@@ -169,6 +241,7 @@ final class Discord implements Listener {
         logAll = c.getBoolean("discord.logs.all-commands", false);
         logConsole = c.getBoolean("discord.logs.console-commands", true);
         logTnt = c.getBoolean("discord.logs.tnt", true);
+        travel = lower(c.isList("discord.logs.travel-commands") ? c.getStringList("discord.logs.travel-commands") : DEFAULT_TRAVEL);
         whispers = lower(c.isList("discord.logs.whisper-commands") ? c.getStringList("discord.logs.whisper-commands") : DEFAULT_WHISPERS);
         ignored = lower(c.isList("discord.logs.ignore-commands") ? c.getStringList("discord.logs.ignore-commands") : DEFAULT_IGNORED);
         Set<Material> b = new HashSet<>();
@@ -254,14 +327,70 @@ final class Discord implements Listener {
     // ---------------------------------------------------------------- posting
 
     /** A line for the public channel (and the logs, which mirror it). */
-    void post(String text) {
+    void post(String text) { post(classify(text), text); }
+
+    void post(Cat cat, String text) {
         text = unname(text);
-        pub.add(text);
-        if (logMirror) logs.add(text);
+        pub.add(cat, text);
+        if (logMirror) logs.add(cat, text);
     }
 
-    /** A line for the logs channel only, stamped with the date and time. */
-    void log(String text) { logs.add(unname(text) + " " + stamp()); }
+    /** A line for the logs channel only (its time goes in the embed). */
+    void log(String text) { log(classify(text), text); }
+
+    void log(Cat cat, String text) { logs.add(cat, unname(text)); }
+
+    /** The logs channel's webhook name (`discord.logs.username`). */
+    private volatile String logsName = "Faultline Staff Logs";
+
+    /**
+     * The JSON body for a batch of log lines: one embed per category (in the order they first came), its lines stamped
+     * `<t:sec:T>`. `content` (a role ping) and its allowed mentions are optional.
+     */
+    String embedsBody(List<Entry> lines, String content, String allowed) {
+        java.util.LinkedHashMap<Cat, List<Entry>> by = new java.util.LinkedHashMap<>();
+        for (Entry e : lines) by.computeIfAbsent(e.cat(), k -> new ArrayList<>()).add(e);
+        StringBuilder embeds = new StringBuilder();
+        for (var g : by.entrySet()) {
+            Cat c = g.getKey();
+            StringBuilder d = new StringBuilder();
+            long last = 0;
+            for (Entry e : g.getValue()) {
+                String line = "<t:" + e.sec() + ":T> " + e.text();
+                if (d.length() + line.length() + 1 > 4000) break;
+                if (d.length() > 0) d.append('\n');
+                d.append(line);
+                last = Math.max(last, e.sec());
+            }
+            int n = g.getValue().size();
+            if (embeds.length() > 0) embeds.append(',');
+            embeds.append("{\"title\":").append(json(c.emoji + "  " + c.title + (n > 1 ? "  ·  " + n : "")))
+                  .append(",\"color\":").append(c.color)
+                  .append(",\"description\":").append(json(d.toString()))
+                  .append(",\"footer\":{\"text\":").append(json("Faultline SMP · Staff Logs")).append('}')
+                  .append(",\"timestamp\":").append(json(Instant.ofEpochSecond(last == 0 ? Instant.now().getEpochSecond() : last).toString()))
+                  .append('}');
+        }
+        return "{\"username\":" + json(logsName) + (content != null && !content.isEmpty() ? ",\"content\":" + json(content) : "")
+                + ",\"allowed_mentions\":" + (allowed == null ? "{\"parse\":[]}" : allowed) + ",\"embeds\":[" + embeds + "]}";
+    }
+
+    /** One embed with fields ({name, value, inline "1"}), for alerts, reports and the test. */
+    String cardBody(String title, String description, int color, List<String[]> fields, String content, String allowed) {
+        StringBuilder f = new StringBuilder();
+        if (fields != null) for (String[] x : fields) {
+            if (x[1] == null || x[1].isEmpty()) continue;
+            if (f.length() > 0) f.append(',');
+            String v = x[1].length() > 1000 ? x[1].substring(0, 1000) : x[1];
+            f.append("{\"name\":").append(json(x[0])).append(",\"value\":").append(json(v)).append(",\"inline\":").append(x.length > 2 ? "true" : "false").append('}');
+        }
+        String desc = description == null ? "" : description.length() > 3900 ? description.substring(0, 3900) : description;
+        return "{\"username\":" + json(logsName) + (content != null && !content.isEmpty() ? ",\"content\":" + json(content) : "")
+                + ",\"allowed_mentions\":" + (allowed == null ? "{\"parse\":[]}" : allowed)
+                + ",\"embeds\":[{\"title\":" + json(title) + ",\"color\":" + color + ",\"description\":" + json(desc)
+                + ",\"fields\":[" + f + "],\"footer\":{\"text\":" + json("Faultline SMP · Staff Logs") + "}"
+                + ",\"timestamp\":" + json(Instant.now().toString()) + "}]}";
+    }
 
     /** Names of SHROUDED outlaws (FaultlineItems /shroud sets the "faultline_shrouded" metadata), refreshed every second on
      *  the main thread so async chat can read it. Every Discord line has their name replaced with ???. */
@@ -313,7 +442,7 @@ final class Discord implements Listener {
         if (!on()) return;
         String text = plain(e.message());
         if (text.isEmpty()) return;
-        for (Pattern p : patterns) if (p.matcher(text).find()) { post("📢 " + esc(text)); return; }
+        for (Pattern p : patterns) if (p.matcher(text).find()) { post(Cat.SERVER, "📢 " + esc(text)); return; }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -321,7 +450,7 @@ final class Discord implements Listener {
         if (!chat || !on()) return;
         String msg = plain(e.message());
         if (msg.isEmpty()) return;
-        post("**" + esc(e.getPlayer().getName()) + "**: " + esc(msg)); // unname() turns a shrouded outlaw's name into ???
+        post(Cat.CHAT, "**" + esc(e.getPlayer().getName()) + "**: " + esc(msg)); // unname() turns a shrouded outlaw's name into ???
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -329,13 +458,13 @@ final class Discord implements Listener {
         String w = e.getPlayer().isOp() ? logsWarning() : null;
         if (w != null) Bukkit.getScheduler().runTaskLater(index, () -> e.getPlayer().sendMessage(ChatColor.RED + "[Faultline] " + w), 60L);
         if (!joins || !on() || vanished(e.getPlayer()) || shrouded(e.getPlayer())) return;
-        post("➕ **" + esc(e.getPlayer().getName()) + "** joined (" + visible(null) + " online)");
+        post(Cat.JOIN, "➕ **" + esc(e.getPlayer().getName()) + "** joined (" + visible(null) + " online)");
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent e) {
         if (!joins || !on() || vanished(e.getPlayer()) || shrouded(e.getPlayer())) return;
-        post("➖ **" + esc(e.getPlayer().getName()) + "** left (" + visible(e.getPlayer()) + " online)");
+        post(Cat.JOIN, "➖ **" + esc(e.getPlayer().getName()) + "** left (" + visible(e.getPlayer()) + " online)");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -345,10 +474,12 @@ final class Discord implements Listener {
         String text = dm == null ? "" : plain(dm);
         if (text.isEmpty()) text = e.getEntity().getName() + " died";
         Player killer = e.getEntity().getKiller();
-        post((killer != null && killer != e.getEntity() ? "⚔️ " : "💀 ") + esc(text));
+        post(killer != null && killer != e.getEntity() ? Cat.PVP : Cat.DEATH, (killer != null && killer != e.getEntity() ? "⚔️ " : "💀 ") + esc(text) + " · " + where(e.getEntity().getLocation()));
         if (killer != null && killer != e.getEntity()) {
             Location l = e.getEntity().getLocation();
-            log("⚔️ PvP: **" + esc(killer.getName()) + "** killed **" + esc(e.getEntity().getName()) + "** at " + where(l));
+            ItemStack w = killer.getInventory().getItemInMainHand();
+            log(Cat.PVP, "🗡️ **" + esc(killer.getName()) + "** (" + (int) Math.ceil(killer.getHealth()) + "❤) killed **" + esc(e.getEntity().getName()) + "** with "
+                    + (w == null || w.getType().isAir() ? "their fists" : pretty(w.getType())) + " at " + where(l));
         }
     }
 
@@ -357,7 +488,7 @@ final class Discord implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent e) {
         if (!logTnt || !logs.on() || !blocks.contains(e.getBlockPlaced().getType())) return;
-        log("🧨 **" + esc(e.getPlayer().getName()) + "** placed " + pretty(e.getBlockPlaced().getType()) + " at " + where(e.getBlockPlaced().getLocation()));
+        log(Cat.EXPLOSIVE, "🧨 **" + esc(e.getPlayer().getName()) + "** placed " + pretty(e.getBlockPlaced().getType()) + " at " + where(e.getBlockPlaced().getLocation()));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -369,7 +500,7 @@ final class Discord implements Listener {
             default -> null;
         };
         if (as == null || !blocks.contains(as)) return;
-        log("🧨 **" + esc(e.getPlayer().getName()) + "** placed " + pretty(as) + " at " + where(e.getEntity().getLocation()));
+        log(Cat.EXPLOSIVE, "🧨 **" + esc(e.getPlayer().getName()) + "** placed " + pretty(as) + " at " + where(e.getEntity().getLocation()));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -378,7 +509,7 @@ final class Discord implements Listener {
         Entity by = e.getPrimingEntity();
         if (by instanceof Projectile pr && pr.getShooter() instanceof Player shooter) by = shooter;
         if (!(by instanceof Player p)) return;
-        log("🔥 **" + esc(p.getName()) + "** lit TNT at " + where(e.getBlock().getLocation()));
+        log(Cat.EXPLOSIVE, "🔥 **" + esc(p.getName()) + "** lit TNT at " + where(e.getBlock().getLocation()));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -389,10 +520,11 @@ final class Discord implements Listener {
         if (label.isEmpty() || ignored.contains(label)) return;
         Player p = e.getPlayer();
         if (whispers.contains(label)) {
-            if (logWhispers) log(whisper(p.getName(), label, line));
+            if (logWhispers) log(Cat.WHISPER, whisper(p.getName(), label, line));
             return;
         }
-        if (logAll || (logAdmin && admin(p))) log("🛠️ **" + esc(p.getName()) + "** ran `/" + code(line) + "`");
+        if (travel.contains(label)) { log(Cat.TRAVEL, "🧭 **" + esc(p.getName()) + "** ran `/" + code(line) + "` at " + where(p.getLocation())); return; }
+        if (logAll || (logAdmin && admin(p))) log(Cat.COMMAND, "🛠️ **" + esc(p.getName()) + "** ran `/" + code(line) + "`");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -405,7 +537,7 @@ final class Discord implements Listener {
         String line = e.getCommand().startsWith("/") ? e.getCommand().substring(1) : e.getCommand();
         String label = label(line);
         if (label.isEmpty() || ignored.contains(label)) return;
-        log("🖥️ " + (s instanceof org.bukkit.command.RemoteConsoleCommandSender ? "RCON" : "CONSOLE") + " ran `/" + code(line) + "`");
+        log(Cat.CONSOLE, "🖥️ " + (s instanceof org.bukkit.command.RemoteConsoleCommandSender ? "RCON" : "CONSOLE") + " ran `/" + code(line) + "`");
     }
 
     /** Replies (/r) go to whoever they last whispered with: remembered here so the log can name them. */
@@ -445,10 +577,10 @@ final class Discord implements Listener {
         if (!logs.on()) return false;
         String role = index.getConfig().getString("discord.logs.report-role", "");
         boolean ping = role != null && role.matches("\\d{5,25}");
-        String content = (ping ? "<@&" + role + "> " : "") + text + " " + stamp();
         String allowed = ping ? "{\"roles\":[\"" + role + "\"]}" : "{\"parse\":[]}";
+        String body = cardBody("🚩  Player Report", unname(text), 0xF39C12, null, ping ? "<@&" + role + ">" : null, allowed);
         String url = logs.url;
-        Bukkit.getScheduler().runTaskAsynchronously(index, () -> sendRaw(url, content.length() > 1900 ? content.substring(0, 1900) : content, allowed));
+        Bukkit.getScheduler().runTaskAsynchronously(index, () -> sendRaw(url, body));
         return true;
     }
 
@@ -465,10 +597,11 @@ final class Discord implements Listener {
         long now = System.currentTimeMillis();
         boolean ping = role != null && role.matches("\\d{5,25}") && now - lastAlertPing > 60000;
         if (ping) lastAlertPing = now;
-        String content = (ping ? "<@&" + role + "> " : "") + text + " " + stamp();
         String allowed = ping ? "{\"roles\":[\"" + role + "\"]}" : "{\"parse\":[]}";
+        String t = unname(text).replaceFirst("^🚨\\s*", "");
+        String body = cardBody("🚨  Watch Alert", t, Cat.ALERT.color, null, ping ? "<@&" + role + ">" : null, allowed);
         String url = logs.url;
-        Bukkit.getScheduler().runTaskAsynchronously(index, () -> sendRaw(url, content.length() > 1900 ? content.substring(0, 1900) : content, allowed));
+        Bukkit.getScheduler().runTaskAsynchronously(index, () -> sendRaw(url, body));
         return true;
     }
 
@@ -531,22 +664,23 @@ final class Discord implements Listener {
     /** /discord test: one message straight to the logs webhook; the answer goes back to whoever asked. */
     void test(String msg, org.bukkit.command.CommandSender to) {
         if (!logs.on()) { to.sendMessage(ChatColor.RED + "The staff logs channel is off: " + (enabled ? logsWarning() : "discord.enabled is false.")); return; }
-        String url = logs.url, content = msg + " " + stamp();
+        String url = logs.url;
+        String body = cardBody("✅  Staff Logs Test", esc(msg), 0x57F287, List.of(new String[]{"Sent by", esc(to.getName()), "1"},
+                new String[]{"Online", String.valueOf(visible(null)), "1"}, new String[]{"Categories", String.valueOf(Cat.values().length), "1"}), null, null);
         Bukkit.getScheduler().runTaskAsynchronously(index, () -> {
-            int code = send(url, content, 10);
+            int code = sendBody(url, body, 10);
             lastCode = code; lastAt = System.currentTimeMillis();
-            String body = lastBody;
+            String answer = lastBody;
             Bukkit.getScheduler().runTask(index, () -> {
                 if (code >= 200 && code < 300) to.sendMessage(ChatColor.GREEN + "Discord got it (" + code + "). Check the staff logs channel.");
                 else if (code == 0) to.sendMessage(ChatColor.RED + "Couldn't reach Discord at all (network / firewall / DNS on the server). See the console.");
                 else if (code == 401 || code == 403 || code == 404) to.sendMessage(ChatColor.RED + "Discord answered " + code + ": that webhook was deleted or the URL is wrong. Make a new webhook in the channel and paste it in discord.logs-webhook-url.");
-                else to.sendMessage(ChatColor.RED + "Discord answered " + code + body);
+                else to.sendMessage(ChatColor.RED + "Discord answered " + code + answer);
             });
         });
     }
 
-    private void sendRaw(String url, String content, String allowedMentions) {
-        String body = "{\"username\":" + json(username) + ",\"content\":" + json(content) + ",\"allowed_mentions\":" + allowedMentions + "}";
+    private void sendRaw(String url, String body) {
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10))
                     .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build();
@@ -582,16 +716,22 @@ final class Discord implements Listener {
         String text = "🔴 The server is stopping.";
         for (Channel c : List.of(pub, logs)) {
             if (!c.on()) continue;
-            List<String> rest = new ArrayList<>();
+            List<Entry> rest = new ArrayList<>();
             synchronized (c.queue) { rest.addAll(c.queue); c.queue.clear(); }
-            rest.add(c == logs ? text + " " + stamp() : text);
-            String all = String.join("\n", rest);
-            send(c.url, all.length() > 1900 ? all.substring(all.length() - 1900) : all, 3);
+            rest.add(new Entry(Cat.SERVER, text, Instant.now().getEpochSecond()));
+            if (c == logs) {
+                while (rest.size() > 40) rest.remove(0); // keep the newest (one message)
+                sendBody(c.url, embedsBody(rest, null, null), 3);
+            } else {
+                List<String> t = new ArrayList<>(); for (Entry e : rest) t.add(e.text());
+                String all = String.join("\n", t);
+                send(c.url, all.length() > 1900 ? all.substring(all.length() - 1900) : all, 3);
+            }
         }
     }
 
     void serverStarted() {
-        post("🟢 The server is online.");
+        post(Cat.SERVER, "🟢 The server is online (" + Bukkit.getVersion().replaceAll(".*MC: ", "MC ").replace(")", "") + ").");
     }
 
     // ---------------------------------------------------------------- helpers
@@ -625,7 +765,11 @@ final class Discord implements Listener {
 
     /** Sends one message; returns the HTTP code (0 = failed to send). */
     private int send(String url, String content, int timeoutSeconds) {
-        String body = "{\"username\":" + json(username) + ",\"content\":" + json(content) + ",\"allowed_mentions\":{\"parse\":[]}}";
+        return sendBody(url, "{\"username\":" + json(username) + ",\"content\":" + json(content) + ",\"allowed_mentions\":{\"parse\":[]}}", timeoutSeconds);
+    }
+
+    /** POSTs a JSON body; returns the HTTP code (0 = failed to send). */
+    private int sendBody(String url, String body, int timeoutSeconds) {
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(timeoutSeconds))
                     .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build();

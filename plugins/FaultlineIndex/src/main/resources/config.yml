@@ -26,7 +26,29 @@ discord:
     joins: true
     deaths: true
   logs:
+    # 2.0: the staff logs are EMBEDS, one per category in each batch (Alerts, PvP & Totems, Deaths, Explosives, Grief, Watch,
+    # Creative, Valuables, Moderation, Whispers, Chat, Signs/Books/Names, Travel, Staff Commands, Console, Joins, Server),
+    # each line with its time (in every reader's own time zone). Alerts and reports are their own cards.
+    username: "Faultline Staff Logs"
     mirror-public: true          # the logs channel also gets everything the public one does
+    travel-commands: [tpa, tpahere, tpaccept, tpyes, tpdeny, home, homes, sethome, delhome, warp, setwarp, spawn, rtp, wild, back, tpr, randomtp]
+    extra:                       # 2.0: more things logged (each can be switched off)
+      failed-logins: true        # banned / not whitelisted / server full
+      kicks: true
+      first-joins: true
+      gamemodes: true            # back to survival / adventure (the Watch logs creative / spectator)
+      totems: true               # totem pops, and who they were fighting
+      death-loot: true           # the valuable gear a player dropped when they died
+      drops: true                # valuables dropped on the ground
+      pickups: true              # valuables picked up that another player dropped
+      trades: true               # villager / wandering trader trades for valuables
+      signs: true                # what's written on signs
+      books: true                # books signed (title + first page)
+      renames: true              # anvil renames
+      rare-blocks: true          # spawners, trial spawners, beacons, dragon eggs, end portal frames, budding amethyst, conduits broken
+      worlds: true               # going to the Nether / End / Dark Ocean
+      portals: true              # Nether portals lit
+      throttle-seconds: 3
     tnt: true
     blocks: [TNT, TNT_MINECART, END_CRYSTAL, RESPAWN_ANCHOR]
     whispers: true

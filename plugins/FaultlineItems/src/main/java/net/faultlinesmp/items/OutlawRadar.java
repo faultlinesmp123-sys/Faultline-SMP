@@ -128,6 +128,7 @@ final class OutlawRadar implements Listener {
                 if (pointing.remove(id)) p.setCompassTarget(p.getWorld().getSpawnLocation());
                 continue;
             }
+            p.setMetadata("faultline_tracker", new org.bukkit.metadata.FixedMetadataValue(plugin, System.currentTimeMillis()));
             List<Player> near = nearest(p, 1);
             if (near.isEmpty()) {
                 p.sendActionBar(net.kyori.adventure.text.Component.text("⌖ Nobody within range", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY));

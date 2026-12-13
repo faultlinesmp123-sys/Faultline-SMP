@@ -110,6 +110,27 @@ watch:
   speed: {blocks-per-second: 16, count: 2, window-seconds: 60}
   nuker: {blocks-per-second: 22}
   scaffold: {places-per-second: 12, max-pitch: 45, count: 6, window-seconds: 30}
+  # 2.0 client checks (ClientWatch): all only LOG / ALERT into the staff logs, nothing kicks. Bedrock + exempt players skipped.
+  hack-clients:                # the game's brand + mod channels vs known cheat clients / x-ray / ESP / freecam mods: ALERT
+    enabled: true
+    spoofed-brand: true        # "vanilla" brand with modded channels = LOG
+    log-every-client: true     # every player's brand + channels go in the watch log file (/watch log) once per join
+    # pattern: "(?i)(wurst|meteor...)"   # leave out to use the built-in list
+  esp: {range: 48, min-distance: 6, max-angle: 7, grace-seconds: 3, follow-samples: 24, window-seconds: 120, count: 2}
+  through-walls: {count: 3, window-seconds: 120}   # opening chests / doors / buttons that aren't in sight
+  block-reach: {tolerance: 1.6, count: 3, window-seconds: 60}
+  timer: {packets-per-second: 26, seconds: 4, count: 2, window-seconds: 120}
+  nofall: {count: 3, window-seconds: 60}
+  jesus: {count: 3, window-seconds: 60}
+  blink: {blocks: 9.5, count: 2, window-seconds: 60}
+  fastbreak: {min-share: 0.6, count: 4, window-seconds: 60}
+  autoclicker: {cps: 22, seconds: 3, count: 2, window-seconds: 120}
+  exploits:                    # these are also BLOCKED: book bombs, huge signs / anvil names / creative items, command floods
+    enabled: true
+    sign-line-max: 384
+    max-item-bytes: 65536
+    commands-per-second: 12
+    command-length-max: 2048
   illegal:
     remove: false              # true = illegal items are taken away (always logged)
     attribute-modifiers: true  # vanilla items with custom attribute modifiers count as illegal

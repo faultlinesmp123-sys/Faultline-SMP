@@ -351,6 +351,9 @@ final class TrackerGear implements Listener, CommandExecutor, TabCompleter {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getGameMode() == GameMode.SPECTATOR || p.isDead()) continue;
             List<String> line = new ArrayList<>();
+            boolean any = false; // 2.0: the Index's ESP check skips players a tracker shows other players to
+            for (Piece pc : Piece.values()) if (wearing(p, pc)) { any = true; break; }
+            if (any) p.setMetadata("faultline_tracker", new org.bukkit.metadata.FixedMetadataValue(plugin, now));
             try { run(p, now, line); } catch (Throwable ex) { lastError = p.getName() + ": " + ex; if (errLogged++ < 5) plugin.getLogger().warning("[Trackers] " + lastError); continue; }
             if (!line.isEmpty()) p.sendActionBar(net.kyori.adventure.text.Component.text(String.join(ChatColor.DARK_GRAY + "  |  ", line)));
         }

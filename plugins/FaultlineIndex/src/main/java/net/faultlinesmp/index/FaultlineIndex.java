@@ -128,6 +128,7 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
     Museum museum;
     Discord discord;
     Watch watch;
+    ClientWatch clientWatch;
     SaveGuard saveGuard;
     DupeGuard dupeGuard;
     Daily daily;
@@ -169,6 +170,9 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(weakness, this);
         watch = new Watch(this); // 1.6.15: x-ray, cheats, dupes, grief, alts
         getServer().getPluginManager().registerEvents(watch, this);
+        clientWatch = new ClientWatch(this, watch); // 2.0: hacked clients, ESP, through-walls, timer, nofall, exploits
+        getServer().getPluginManager().registerEvents(clientWatch, this);
+        watch.clients = clientWatch;
         saveGuard = new SaveGuard(this); // 1.9.7: rollbacks (wiped / duped inventories), unsaveable items, unclean stops
         getServer().getPluginManager().registerEvents(saveGuard, this);
         dupeGuard = new DupeGuard(this); // 1.9.13: serial numbers on valuables, copies deleted + kicked
@@ -200,7 +204,7 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
             if (!sender.hasPermission("faultlineindex.admin")) { sender.sendMessage(ChatColor.RED + "You don't have permission to do that."); return true; }
             String fixed = repairConfig();
             if (fixed != null) sender.sendMessage(ChatColor.GREEN + "Fixed config.yml: " + fixed);
-            reloadConfig(); discord.reload(); watch.reload();
+            reloadConfig(); discord.reload(); watch.reload(); if (clientWatch != null) clientWatch.reload();
             if (!discord.on()) {
                 sender.sendMessage(ChatColor.YELLOW + "The Discord bridge is off. Why:");
                 for (String why : discord.diagnose()) sender.sendMessage(ChatColor.RED + " - " + why);

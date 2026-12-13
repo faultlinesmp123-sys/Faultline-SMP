@@ -265,6 +265,7 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
     private Set<Material> illegal = Set.of();
     private Map<Material, Double> value = Map.of();
     private boolean dirty;
+    ClientWatch clients;
 
     Watch(FaultlineIndex index) {
         this.index = index;
@@ -301,7 +302,7 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
         value = v;
     }
 
-    private ConfigurationSection cfg() {
+    ConfigurationSection cfg() {
         ConfigurationSection c = index.getConfig().getConfigurationSection("watch");
         return c != null ? c : index.getConfig().createSection("watch");
     }
@@ -373,7 +374,7 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
     }
 
     /** A violation: counted; once watch.<kind>.count are inside watch.<kind>.window-seconds, an alert. */
-    private void violation(Player p, String kind, String detail, int defCount) {
+    void violation(Player p, String kind, String detail, int defCount) {
         long now = System.currentTimeMillis();
         int n = vls.computeIfAbsent(p.getUniqueId(), k -> new Vl()).add(kind, now, (long) (cfg().getDouble(kind + ".window-seconds", 60) * 1000));
         String path = "players." + p.getUniqueId() + ".vl." + kind;
@@ -384,7 +385,7 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
                 + (n >= need ? " (" + n + " times in " + cfg().getInt(kind + ".window-seconds", 60) + " s)" : "") + " at " + Discord.where(p.getLocation()));
     }
 
-    private boolean judged(Player p) {
+    boolean judged(Player p) {
         if (p.getGameMode() != GameMode.SURVIVAL && p.getGameMode() != GameMode.ADVENTURE) return false;
         if (p.hasPermission("faultlineindex.watch.exempt")) return false;
         return !(cfg().getBoolean("skip-bedrock", true) && Edition.bedrock(p));
@@ -1428,6 +1429,7 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
             s.sendMessage(ChatColor.YELLOW + "/watch <player>" + ChatColor.GRAY + ": everything on them");
             s.sendMessage(ChatColor.YELLOW + "/watch log [player] [n]" + ChatColor.GRAY + ": the latest lines");
             s.sendMessage(ChatColor.YELLOW + "/watch xray [player]" + ChatColor.GRAY + ": who mines suspiciously / their veins");
+            s.sendMessage(ChatColor.YELLOW + "/watch client <player>" + ChatColor.GRAY + ": their game's brand, mod channels and any known cheat client");
             s.sendMessage(ChatColor.YELLOW + "/watch alts <player>" + ChatColor.GRAY + ", " + ChatColor.YELLOW + "/watch check <player>" + ChatColor.GRAY + " (illegal items now), "
                     + ChatColor.YELLOW + "/watch alerts" + ChatColor.GRAY + " (mute/unmute in game)");
             return true;
@@ -1454,6 +1456,12 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
                 return true;
             }
             case "xray" -> { xray(s, args.length > 1 ? args[1] : null); return true; }
+            case "client" -> {
+                Player t = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
+                if (t == null || clients == null) { s.sendMessage(ChatColor.RED + "/watch client <online player>"); return true; }
+                clients.show(s, t);
+                return true;
+            }
             case "alts" -> {
                 if (args.length < 2) { s.sendMessage(ChatColor.RED + "/watch alts <player>"); return true; }
                 UUID u = find(args[1]);
@@ -1543,7 +1551,7 @@ final class Watch implements Listener, CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender s, Command command, String alias, String[] args) {
         List<String> names = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) names.add(p.getName());
-        if (args.length == 1) { names.addAll(List.of("log", "xray", "alts", "check", "alerts")); return names.stream().filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[0].toLowerCase(Locale.ROOT))).toList(); }
+        if (args.length == 1) { names.addAll(List.of("log", "xray", "client", "alts", "check", "alerts")); return names.stream().filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[0].toLowerCase(Locale.ROOT))).toList(); }
         if (args.length == 2 && !args[0].equalsIgnoreCase("alerts")) return names.stream().filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         return List.of();
     }

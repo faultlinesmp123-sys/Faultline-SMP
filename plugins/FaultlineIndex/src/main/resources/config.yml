@@ -189,5 +189,6 @@ ledger:
 # 2.0: /start = "what to do here" menu. It opens by itself for brand-new players.
 welcome:
   enabled: true
-  open-on-first-join: true
+  # true = the menu also pops open on a first join (off: one title says "/start" instead)
+  auto-open: false
   first-join-delay-seconds: 20

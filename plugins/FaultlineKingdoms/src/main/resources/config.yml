@@ -73,4 +73,6 @@ newbie-grace:
   min-days: 3
   max-days: 7
   eligible-minutes: 120
-  ask-after-seconds: 8
+  ask-after-seconds: 30
+  # true = one Yes / No (yes = max-days); false = pick min-days..max-days
+  simple: true

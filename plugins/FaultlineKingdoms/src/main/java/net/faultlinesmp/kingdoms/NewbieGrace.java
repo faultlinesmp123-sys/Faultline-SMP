@@ -98,12 +98,44 @@ final class NewbieGrace implements Listener, TabExecutor {
             return;
         }
         if (eligible(p)) Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline() && eligible(p)) offer(p); },
-                plugin.getConfig().getLong("newbie-grace.ask-after-seconds", 8) * 20L);
+                askAfter() * 20L);
     }
+
+    /** Asked after the welcome title (an old config's 8 s, which landed on top of it, reads as 30). */
+    private long askAfter() {
+        long v = plugin.getConfig().getLong("newbie-grace.ask-after-seconds", 30);
+        return v == 8 ? 30 : Math.max(1, v);
+    }
+
+    /** One Yes / No (`newbie-grace.simple`, default true): yes = the most days. The old 3-7 day pick is `simple: false`. */
+    private boolean simple() { return plugin.getConfig().getBoolean("newbie-grace.simple", true); }
 
     /** Ask: Bedrock gets a form, Java clickable buttons. */
     void offer(Player p) {
         int lo = minDays(), hi = maxDays();
+        if (simple()) {
+            String text = "Want a PvP shield while you settle in? For " + hi + " real days no player can hurt you, and you "
+                    + "can't hurt players. Mobs still can. You can end it early with /grace end.";
+            if (Edition.bedrock(p)) {
+                boolean sent = BedrockForms.menu(plugin, p, "PvP Shield", text, List.of("Yes, protect me (" + hi + " days)", "No thanks"),
+                        i -> { if (i == 0) choose(p, hi); else decline(p); },
+                        () -> p.sendMessage(ChatColor.GRAY + "Closed. Type /grace any time to choose."));
+                if (sent) return;
+            }
+            p.sendMessage("");
+            p.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "\uD83D\uDEE1 PvP Shield");
+            p.sendMessage(ChatColor.YELLOW + text);
+            TextComponent line = new TextComponent("");
+            TextComponent yes = new TextComponent(ChatColor.GREEN + "" + ChatColor.BOLD + "[Yes, protect me]");
+            yes.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/grace " + hi));
+            yes.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(hi + " real days of no PvP")));
+            TextComponent no = new TextComponent(ChatColor.RED + "" + ChatColor.BOLD + "[No thanks]");
+            no.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/grace no"));
+            no.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text("PvP on from the start")));
+            line.addExtra(yes); line.addExtra("  "); line.addExtra(no);
+            p.spigot().sendMessage(line);
+            return;
+        }
         String text = "Welcome to Faultline! Want a grace period while you settle in? For the days you pick (real time), "
                 + "no player can hurt you, and you can't hurt players. You can end it early, but you only get it once.";
         if (Edition.bedrock(p)) {

@@ -392,10 +392,9 @@ public final class FaultlineIndex extends JavaPlugin implements Listener {
         p.discoverRecipe(new NamespacedKey(this, "index_book"));
         if (gotBook.add(p.getUniqueId())) { // first time: everyone starts with one
             p.getInventory().addItem(indexBook()).values().forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
-            p.sendMessage(ChatColor.GOLD + "You received the " + ChatColor.BOLD + "Faultline Index" + ChatColor.GOLD
-                    + ". Right-click it to see every item, boss, and enemy!");
-            Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline()) p.sendMessage(ChatColor.AQUA + "📖 New here? Type "
-                    + ChatColor.WHITE + "/start" + ChatColor.AQUA + " (what to do here) or " + ChatColor.WHITE + "/guide" + ChatColor.AQUA + ": how the Index, quests, the Black Market, bosses and everything else work."); }, 100L);
+            Bukkit.getScheduler().runTaskLater(this, () -> { if (p.isOnline()) p.sendMessage(ChatColor.GOLD + "Welcome! " + ChatColor.YELLOW
+                    + "The book you got is your " + ChatColor.WHITE + "Faultline Index" + ChatColor.YELLOW + ". New here? Type "
+                    + ChatColor.WHITE + "/start" + ChatColor.YELLOW + " for your first steps."); }, 100L);
             dirty = true;
             if (welcome != null) welcome.firstJoin(p);
         }

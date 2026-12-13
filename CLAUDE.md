@@ -5334,6 +5334,15 @@ Notes:
   (`TeleportManager.startBedTeleport`, same cooldown, refused in combat) to YOUR BED ONLY: `BedMirror.bed(p)` = the respawn point
   in a NORMAL world with a bed block within 2 (no Nether / End / anchors / /spawnpoint / Spawn Pads), checked again at the
   teleport. Index: "Magic Mirror" (id `magic_mirror_bed`) + "Outlaw Mirror" (keeps id `magic_mirror`); /itemsmenu.
+- **Simpler first join (Index, Kingdoms; same 2.0.0)**: "the system is a bit complex for beginners". A new player used to get the
+  Index message, a "/start or /guide" line, the grace question at 8 s and the 15-topic /start menu FORCED open at 20 s (on Bedrock two
+  forms on top of each other). Now: ONE chat line at 5 s ("The book you got is your Faultline Index. New here? Type /start"), a title
+  at 20 s ("Welcome to Faultline / Type /start"; `welcome.auto-open` false = no forced menu; the old `open-on-first-join` key is
+  ignored), and the grace question at 30 s (`newbie-grace.ask-after-seconds`, an old 8 reads as 30) as ONE Yes / No ("PvP Shield",
+  yes = `max-days`; `newbie-grace.simple` false = the old 3-7 day pick). `/start` (`Welcome.open`) is now FIRST STEPS: 5 steps (open the
+  Index, get into a faction (ticked when FaultlineKingdoms.kingdomOf > 0, by reflection), an Easy quest, sleep in a bed + the Magic
+  Mirror, /grace) + "More to do" (`openAll` = the old 15 topics, with a Back arrow at slot 40) + "Full guide". Accessories topic
+  says five slots.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

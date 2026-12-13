@@ -57,11 +57,13 @@ public final class FaultlineDeep extends JavaPlugin implements Listener {
     CoralFarm coralFarm;    // 1.15.0
     Lighthouse lighthouse;  // 1.15.0
     HalcyonCity city;       // 1.17.0: Halcyon, the city under the dome
+    HoldLife hold;          // 2.0: the outlaws' Sunken Hold
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         instance = this;
+        Hold.load(getLogger()); // 2.0: the outlaws' Sunken Hold (its castle + statue), before any chunk generates
         world = loadWorld();
         mobs = new DeepMobs(this);
         journey = new Journey(this);
@@ -74,6 +76,8 @@ public final class FaultlineDeep extends JavaPlugin implements Listener {
         subs = new Submersible(this);
         city = new HalcyonCity(this); // 1.17.0 (after the subs: the Dock Master sells them)
         new Ambience(this);            // 1.17.0: every biome's own particles and far-off sounds
+        hold = new HoldLife(this);     // 2.0: the Sunken Hold's portals, water, old chunks
+        getServer().getPluginManager().registerEvents(hold, this);
         if (getCommand("halcyon") != null) getCommand("halcyon").setExecutor((sender, cmd, label, args) -> city.command(sender, args));
         migration = new Migration(this);
         bloom = new Bloom(this);
@@ -137,6 +141,7 @@ public final class FaultlineDeep extends JavaPlugin implements Listener {
         if (rep != null) rep.save();
         if (subs != null) subs.shutdown();
         if (city != null) city.shutdown();
+        if (hold != null) hold.shutdown();
         if (migration != null) migration.shutdown();
         if (bloom != null) bloom.stop();
         if (outer != null) outer.shutdown();
@@ -247,6 +252,7 @@ public final class FaultlineDeep extends JavaPlugin implements Listener {
                 who.teleport(journey.entry());
                 sender.sendMessage(ChatColor.GREEN + "Sent " + who.getName() + " into the Dark Ocean.");
             }
+            case "hold" -> { return hold.command(sender, args); } // 2.0: the outlaws' Sunken Hold
             case "halcyon", "city" -> { // 1.17.0: Halcyon
                 String what = args.length > 1 ? args[1].toLowerCase() : "info";
                 switch (what) {
@@ -456,7 +462,7 @@ public final class FaultlineDeep extends JavaPlugin implements Listener {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
-        if (args.length == 1) out.addAll(List.of("info", "set", "tp", "halcyon", "town", "sulphur", "trench", "spawn", "egg", "event", "acidrain", "den", "bloom", "migration", "sub", "whirlpool", "eclipse", "redtide", "frenzy", "volcano", "domes", "give", "region", "season"));
+        if (args.length == 1) out.addAll(List.of("info", "set", "tp", "hold", "halcyon", "town", "sulphur", "trench", "spawn", "egg", "event", "acidrain", "den", "bloom", "migration", "sub", "whirlpool", "eclipse", "redtide", "frenzy", "volcano", "domes", "give", "region", "season"));
         else if (args.length == 2 && args[0].equalsIgnoreCase("season")) out.addAll(List.of("start", "stop", "auto", "shoal"));
         else if (args.length == 2 && args[0].equalsIgnoreCase("give")) out.addAll(List.of("coral", "dome_small", "dome_large", "vault_key", "cache_key", "fossil", "chart", "glimmer", "fragment", "lighthouse", "radar"));
         else if (args.length == 2 && args[0].equalsIgnoreCase("region")) out.addAll(List.of("frozen", "city", "glass", "bones"));

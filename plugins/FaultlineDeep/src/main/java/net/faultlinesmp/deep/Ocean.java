@@ -322,6 +322,7 @@ final class Ocean implements Listener {
     }
 
     // =========================================================================================== music
+    static final double RLYEH_SECONDS = 163.5; // the track's length
     void music() {
         if (!pl.getConfig().getBoolean("music.enabled", true)) return;
         long now = System.currentTimeMillis();
@@ -332,10 +333,12 @@ final class Ocean implements Listener {
             String want = "sunken".equals(cur) ? (y < line - 4 ? "abyss" : "sunken") : "abyss".equals(cur) ? (y > line + 4 ? "sunken" : "abyss") : (y >= line ? "sunken" : "abyss");
             if (inSulphur.contains(p.getUniqueId())) want = "acid"; // the Sulphur Sea: "Corrosion" (Theme of the Acid Rain)
             if (pl.city != null && pl.city.inCity(p)) want = "biocenter"; // 1.17.0: Halcyon ("Engineer's Sanctum", the Bio-center Labs)
+            Location hl = p.getLocation();
+            if (Hold.inside(hl.getX(), hl.getY(), hl.getZ())) want = "rlyeh"; // 2.0: the Sunken Hold ("R'lyeh, Theme of the Deep Abyss")
             quietVanilla(p); // vanilla's own underwater / background tracks would play over ours (or over a boss's)
             if (bossMusic(p)) { stopMusic(p); continue; } // a boss's music has the floor: ours stops, and waits
             String have = track.get(p.getUniqueId());
-            double len = cfg("music." + want + "-seconds", want.equals("sunken") ? 362 : want.equals("acid") ? 105 : want.equals("biocenter") ? 442 : 286);
+            double len = cfg("music." + want + "-seconds", want.equals("sunken") ? 362 : want.equals("acid") ? 105 : want.equals("biocenter") ? 442 : want.equals("rlyeh") ? RLYEH_SECONDS : 286);
             if (want.equals(have) && now - trackAt.getOrDefault(p.getUniqueId(), 0L) < len * 1000) continue;
             if (have != null) p.stopSound("faultline:deep." + have, SoundCategory.MUSIC);
             p.stopSound(SoundCategory.MUSIC); // vanilla's background tune too

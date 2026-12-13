@@ -178,7 +178,7 @@ final class OutlawMirror implements Listener {
         return true;
     }
 
-    /** The outlaws' base: `outlaw-mirror.outlaw-base` "world;x;y;z[;yaw]", empty = the Infernal castle's gate in the first Nether. */
+    /** The outlaws' base: `outlaw-mirror.outlaw-base` "world;x;y;z[;yaw]", empty = the Sunken Hold in the Dark Ocean (else the Infernal castle's gate). */
     Location base() {
         String raw = plugin.getConfig().getString("outlaw-mirror.outlaw-base", "");
         try {
@@ -189,6 +189,9 @@ final class OutlawMirror implements Listener {
                         a.length > 4 ? Float.parseFloat(a[4]) : 0f, 0f);
             }
         } catch (RuntimeException ignored) { }
+        // 2.0: the Sunken Hold, the outlaws' base in the Dark Ocean's Abyss (FaultlineDeep's Hold: its plaza, facing the castle)
+        World deep = Bukkit.getWorld(plugin.getConfig().getString("outlaw-mirror.hold-world", "faultline_deep"));
+        if (deep != null) return new Location(deep, -1893.5, -59, -1012.5, 0f, 0f);
         World n = nether();
         return n == null ? null : new Location(n, 4906.5, 35, -4896.5);
     }

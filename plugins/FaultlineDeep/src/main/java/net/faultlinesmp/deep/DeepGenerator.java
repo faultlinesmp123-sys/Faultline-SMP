@@ -140,6 +140,8 @@ final class DeepGenerator extends ChunkGenerator {
         if (bw > 0) h = h * (1 - bw) + BoneFields.floor(n, x, z) * bw;
         double hw = Halcyon.weight(x, z);                       // 1.17.0: Halcyon's dome stands on flat ground
         if (hw > 0) h = h * (1 - hw) + Halcyon.floor() * hw;
+        double ow = Hold.weight(x, z);                          // 2.0: the sea floor rises over the outlaws' Sunken Hold
+        if (ow > 0) h = h * (1 - ow) + Hold.UP * ow;
         return (int) Math.round(h);
     }
 
@@ -191,7 +193,7 @@ final class DeepGenerator extends ChunkGenerator {
         Random r = new Random(h);
         for (int t = 0; t < 60; t++) {
             int lx = 1 + r.nextInt(14), lz = 1 + r.nextInt(14), x = (chunkX << 4) + lx, z = (chunkZ << 4) + lz;
-            if (flatWeight(x, z) > 0 || Trench.near(x, z, 12)) return null;
+            if (flatWeight(x, z) > 0 || Trench.near(x, z, 12) || Hold.near(x, z, 0)) return null;
             int up = upperFloor(n, x, z), ceil = abyssCeiling(n, x, z);
             if (up - ceil < 14) ceil = up - 14;
             if (up - ceil < 20) continue;
@@ -459,6 +461,7 @@ final class DeepGenerator extends ChunkGenerator {
         BoneFields.paint(this, n, p);  // the Bone Fields: the leviathan skeletons and vertebra columns
         Details.paint(this, n, p);     // 1.10.0: landmarks over the open sea, the Abyss, the Trench, the Sulphur Sea and the Den
         Halcyon.paint(this, n, p);     // 1.17.0: Halcyon, the city under the dome (last: nothing draws over it)
+        Hold.paint(this, n, p);        // 2.0: the outlaws' Sunken Hold, a dry cavern in the Abyss (its own chunks only)
     }
 
     /** Bracket mushrooms on the Sulphur Sea's cliffs (Reaches.bracket), from a heightmap reaching 4 blocks past the chunk. */
@@ -907,6 +910,7 @@ final class DeepGenerator extends ChunkGenerator {
         @Override
         public Biome getBiome(WorldInfo info, int x, int y, int z) {
             Noise n = g.noise(info);
+            if (y < 100 && Hold.biome(x, y, z)) return Biome.DEEP_DARK; // 2.0: the Sunken Hold (no mobs spawn in the deep dark)
             if (y < g.abyssCeiling(n, x, z)) return Biome.DEEP_COLD_OCEAN;
             if (Sulphur.weight(n, x, z) > 0.35) return Biome.SWAMP; // murky green water: the Sulphur Sea
             if (MermaidDen.weight(x, z) > 0.35) return Biome.WARM_OCEAN; // clear tropical water: the Mermaid Den
@@ -924,7 +928,7 @@ final class DeepGenerator extends ChunkGenerator {
         @Override
         public List<Biome> getBiomes(WorldInfo info) {
             return List.of(Biome.DEEP_OCEAN, Biome.DEEP_LUKEWARM_OCEAN, Biome.WARM_OCEAN, Biome.DEEP_COLD_OCEAN, Biome.SWAMP, Biome.FROZEN_OCEAN, Biome.COLD_OCEAN,
-                    Biome.OCEAN, Biome.LUKEWARM_OCEAN);
+                    Biome.OCEAN, Biome.LUKEWARM_OCEAN, Biome.DEEP_DARK);
         }
     }
 }

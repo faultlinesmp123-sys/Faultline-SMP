@@ -399,7 +399,7 @@ item-textures:
   hash: "4afa5ca661c837032cd70a385a030dd3c706762f"
   # The Dark Ocean's music, a second pack sent beside the main one (empty url = not sent)
   music-url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineDeepMusic.zip"
-  music-hash: "4811347b03b0b660c71a626754a373e3ec638678"
+  music-hash: "c2966ba0a58138dacc325044f99ea391219d59f1"
   # 1.2.72: the bendy emote body (core shader + body part models), only sent to 26.2 games (emotes.rig-protocols)
   emotes-url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineEmotes.zip"
   emotes-hash: ""             # empty = worked out from the file (auto-hash)
@@ -1419,7 +1419,7 @@ outlaw-mirror:
   # ...or a safe spot of solid ground in the Nether inside this box (nether-world empty = the first Nether). Never their bed.
   nether-world: ""
   nether: {min-x: -500, max-x: 500, min-z: -500, max-z: 500}
-  # ...or home to the outlaws' base: "world;x;y;z;yaw" (empty = the Infernal castle's gate in the first Nether). /mirror setbase
+  # ...or home to the outlaws' base: "world;x;y;z;yaw" (empty = the Sunken Hold in the Dark Ocean's Abyss; else the Infernal castle's gate). /mirror setbase
   outlaw-base: ""
 
 # 2.0 MAP BOARDS (items only in /adminmenu): a wall of maps showing a whole world, with every player's face on it.

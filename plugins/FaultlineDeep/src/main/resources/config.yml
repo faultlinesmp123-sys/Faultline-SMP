@@ -380,3 +380,15 @@ ambience:
   enabled: true
   density: 1.0
   sounds: true
+
+# 2.0 THE SUNKEN HOLD: the outlaws' base, a dry cavern in the Abyss round -1900, -980 (the Infernal's castle and the Corpse
+# Bride statue, re-themed for the deep). Its hidden way in: a heap of bones on the Trench's floor at about -1480, -1025, a shaft
+# down through it, a door, a tunnel west. Two blue portals on its plaza. /deep hold [tp|castle|statue|pit|overworld|nether|build]
+hold:
+  enabled: true
+  portals:
+    overworld: ""      # "world;x;y;z[;yaw]" (empty = the Overworld's spawn, on its surface)
+    nether: ""         # empty = the Infernal castle's gate in the first Nether (4906.5 35 -4896.5)
+  rebuild-old-chunks: true     # chunks of the area made before the hold existed are rebuilt the first time they load
+  skip-inhabited-minutes: 240  # ...unless players spent this long in that chunk (a base)
+  rebuild-ms-per-tick: 8

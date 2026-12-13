@@ -1579,7 +1579,7 @@ public final class FaultlineItems extends JavaPlugin {
             inventory.setItem(SLOT_NETHER, namedItem(Material.NETHERRACK, ChatColor.RED + "The Nether",
                     List.of(ChatColor.GRAY + "A safe spot of solid ground", ChatColor.GRAY + "in the Nether, away from lava.")));
             inventory.setItem(SLOT_BASE, namedItem(Material.CRYING_OBSIDIAN, ChatColor.DARK_RED + "" + ChatColor.BOLD + "The Outlaws' Base",
-                    List.of(ChatColor.GRAY + "Back home to the outlaws' base.")));
+                    List.of(ChatColor.GRAY + "Back home to the Sunken Hold,", ChatColor.GRAY + "deep in the Dark Ocean's Abyss.")));
             return inventory;
         }
 

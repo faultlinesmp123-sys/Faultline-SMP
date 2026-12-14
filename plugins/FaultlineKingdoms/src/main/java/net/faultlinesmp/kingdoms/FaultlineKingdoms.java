@@ -101,6 +101,7 @@ public final class FaultlineKingdoms extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(newbie, this);
         graceGuard = new GraceGuard(this, newbie); // "are you sure?" before attacking / stealing, and the green glow
         getServer().getPluginManager().registerEvents(graceGuard, this);
+        getServer().getPluginManager().registerEvents(new GraceArmor(this), this); // nothing a player sets up can kill someone on grace
         massSet = new MassSet(this);
         getServer().getPluginManager().registerEvents(massSet, this);
         if (getCommand("grace") != null) { getCommand("grace").setExecutor(newbie); getCommand("grace").setTabCompleter(newbie); }

@@ -5489,6 +5489,17 @@ Notes:
   chunks): seeds 12345 + 777: 0 sea leaks, 0 build columns cut by the roof, roof >= 28 thick, no sea water within 30 of the cavern
   wall, a walk from the shaft's top reaches the castle gate, the statue and both portal openings (only through the door).
   Renders hold_top / hold_cut_*.png. NOT RUN ON A REAL SERVER (the portals' travel and the old-chunk rebuild are untested).
+- **Grace really protects (Kingdoms, same 2.0.0, `Kingdoms/GraceArmor.java`, `grace-armor:` enabled / radius 4 / threat-seconds 15)**:
+  players on grace (new-player PvP Shield or faction / server grace, `protectedNow`) were still killed by players through things
+  `blocked()` never saw. Now: any damage with a player behind it (LOWEST and again at HIGHEST, in case another plugin un-cancels)
+  and anything a player sets off with no owner traced (TNT minecarts, end crystals, TNT, fireworks, wind charges, lightning, bed /
+  anchor BLOCK_EXPLOSIONs) is cancelled; knockback from them is cancelled (no knocking off ledges / into lava) and fishing rods
+  can't hook them; for `threat-seconds` 15 after a player went for them, fall / fire / lava / suffocation / drowning / void /
+  falling blocks / potion damage is cancelled too (void = set back on top of the world spawn). Lava / powder snow poured, fire
+  lit, TNT / fire / magma / webs / dripstone / anvils / sand / gravel / beds / anchors / crystals placed within 4 of someone on
+  grace are refused (creative may). Every second each player on grace is taken out of the combat tag (Items' `PvpLink.untag` by
+  reflection), so a combat-log kill can't happen. A grace player still dying to a player logs "[Grace] <name> died while under
+  grace (credited to X): CAUSE by TYPE" in the console. Compiled on both APIs; not run in game.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

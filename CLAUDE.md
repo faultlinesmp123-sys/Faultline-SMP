@@ -5500,6 +5500,10 @@ Notes:
   grace are refused (creative may). Every second each player on grace is taken out of the combat tag (Items' `PvpLink.untag` by
   reflection), so a combat-log kill can't happen. A grace player still dying to a player logs "[Grace] <name> died while under
   grace (credited to X): CAUSE by TYPE" in the console. Compiled on both APIs; not run in game.
+- **No mimics round players on grace (Items, same 2.0.0)**: a Farlands wild mimic (the Hush) never starts for a player who is on
+  grace (FaultlineKingdoms `protectedNow`, read by reflection: `Farlands.onGrace`) or with anyone on grace within
+  `farlands.mimics.grace-radius` 96 (also for `/farlands mimic`); a Hush waiting to bring one ends if someone on grace comes near;
+  a wild mimic already out vanishes in smoke when anyone on grace is within 96 of it (checked every 2 s).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

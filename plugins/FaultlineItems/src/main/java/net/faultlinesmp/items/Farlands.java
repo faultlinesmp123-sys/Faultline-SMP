@@ -789,6 +789,7 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
     boolean wildMimic(Player p, boolean forced) {
         if (plugin.mimics == null || !plugin.getConfig().getBoolean("farlands.mimics.enabled", true)) return false;
         if (hushes.containsKey(p.getUniqueId())) return false;
+        if (graceNear(p)) return false;   // nobody on grace gets a mimic (or is near one)
         if (!forced) {
             if (p.getGameMode() != GameMode.SURVIVAL && p.getGameMode() != GameMode.ADVENTURE) return false;
             if (tick < mimicReady.getOrDefault(p.getUniqueId(), 0)) return false;
@@ -852,6 +853,7 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
             Player p = Bukkit.getPlayer(h.player);
             if (h.mimic == null) {
                 if (p == null || !inCached(p)) { it.remove(); continue; }   // left before it came
+                if (tick % 20 == 0 && graceNear(p)) { it.remove(); continue; }   // someone on grace came near: no mimic
                 if (tick % 20 == 0) clearAround(p);
                 if (tick < h.spawnAt) continue;
                 MimicPlayer.Mimic m = spawnWild(p);
@@ -863,6 +865,28 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
             if (m == null || m.brain == null || !m.brain.isValid() || m.brain.isDead()) { it.remove(); continue; }   // it's over: mobs come back
             if (p != null && tick % 20 == 0 && p.getWorld() == m.brain.getWorld() && p.getLocation().distanceSquared(m.brain.getLocation()) < 160 * 160) clearAround(p);
         }
+    }
+
+    private static java.lang.reflect.Method graceMethod;
+    /** FaultlineKingdoms' grace (new-player PvP Shield, faction / server grace), by reflection. */
+    static boolean onGrace(Player p) {
+        try {
+            org.bukkit.plugin.Plugin k = Bukkit.getPluginManager().getPlugin("FaultlineKingdoms");
+            if (k == null || !k.isEnabled()) return false;
+            if (graceMethod == null || graceMethod.getDeclaringClass().getClassLoader() != k.getClass().getClassLoader()) {
+                graceMethod = k.getClass().getMethod("protectedNow", Player.class);
+            }
+            return Boolean.TRUE.equals(graceMethod.invoke(null, p));
+        } catch (Throwable t) { graceMethod = null; return false; }
+    }
+
+    /** The player, or anyone within `mimics.grace-radius` 96 of them, is on grace. */
+    private boolean graceNear(Player p) {
+        if (onGrace(p)) return true;
+        double r = cfg("mimics.grace-radius", 96);
+        for (Player o : p.getWorld().getPlayers())
+            if (o != p && o.getLocation().distanceSquared(p.getLocation()) < r * r && onGrace(o)) return true;
+        return false;
     }
 
     /** The mimic itself: a random OFFLINE player (their real gear; the fake "joined the game" line), 24-40 blocks off. */
@@ -913,6 +937,14 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
             Map.Entry<UUID, Integer> en = it.next();
             MimicPlayer.Mimic m = mp == null ? null : mp.byBrain.get(en.getKey());
             if (m == null || m.brain == null || !m.brain.isValid()) { it.remove(); continue; }
+            boolean graced = false;
+            double gr = cfg("mimics.grace-radius", 96);
+            for (Player v : m.brain.getWorld().getPlayers())
+                if (v.getLocation().distanceSquared(m.brain.getLocation()) < gr * gr && onGrace(v)) { graced = true; break; }
+            if (graced) {   // someone on grace is near: it leaves
+                m.brain.getWorld().spawnParticle(Particle.LARGE_SMOKE, m.brain.getLocation().add(0, 1, 0), 30, 0.4, 0.8, 0.4, 0.02);
+                it.remove(); mp.remove(m); continue;
+            }
             boolean near = false;
             for (Player v : m.brain.getWorld().getPlayers())
                 if ((v.getGameMode() == GameMode.SURVIVAL || v.getGameMode() == GameMode.ADVENTURE) && v.getLocation().distanceSquared(m.brain.getLocation()) < 128 * 128) { near = true; break; }
@@ -928,7 +960,7 @@ final class Farlands implements Listener, CommandExecutor, TabCompleter {
             if (tick % 20 == 0) inCache.clear();
             if (tick % 4 == 0 && !crawlers.isEmpty()) crawlerTick();
             if (tick % 20 == 0) echoTick();
-            if (tick % 100 == 0 && !wildMimics.isEmpty()) wildMimicUpkeep();
+            if (tick % 40 == 0 && !wildMimics.isEmpty()) wildMimicUpkeep();
             if (!hushes.isEmpty()) hushTick();
             if (tick % 40 == 0) try { musicTick(); } catch (RuntimeException ex) {
                 if (tick - musicErrAt > 1200) { musicErrAt = tick; plugin.getLogger().warning("[Farlands] music: " + ex); }

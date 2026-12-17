@@ -95,6 +95,9 @@ final class Museum implements Listener {
         // boss enchant books (FaultlineItems 1.2.17 decides which and how likely: enchants.boss-drops)
         if (Bukkit.getPluginManager().getPlugin("FaultlineItems") != null && Bukkit.getPluginCommand("fenchant") != null)
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "fenchant bossdrop " + p.getName() + " " + e.id);
+        // 2.0: a rare boss-drop cosmetic (FaultlineCosmetics decides: boss-drops.chance, cosmetics with boss-drop: true)
+        if (Bukkit.getPluginCommand("cosmetic") != null)
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "cosmetic bossdrop " + p.getName() + " " + e.id);
     }
 
     // =====================================================================================================

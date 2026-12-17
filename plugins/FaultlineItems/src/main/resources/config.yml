@@ -396,7 +396,7 @@ wardrobe:
 item-textures:
   enabled: true
   url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineSMP.zip"
-  hash: "4afa5ca661c837032cd70a385a030dd3c706762f"
+  hash: "9cf000b26a55222af467125bd498219fb318b773"
   # The Dark Ocean's music, a second pack sent beside the main one (empty url = not sent)
   music-url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineDeepMusic.zip"
   music-hash: "c2966ba0a58138dacc325044f99ea391219d59f1"
@@ -794,7 +794,7 @@ nest-guard:                        # 1.3.28: no shulker boxes inside shulker box
   enabled: true
   sweep-seconds: 5                 # players' inventories + ender chests are checked this often (also on join, pickup, opening anything)
 pvp-limits:
-  lunge-cooldown-seconds: 20       # spear Lunge (every level, I-V): once every 20 s (on cooldown the jab still hits, without the lunge). 0 = off
+  lunge-cooldown-seconds: 5        # spear Lunge (every level, I-V): once every 5 s (on cooldown the jab still hits, without the lunge). 0 = off
   cobweb-place-cooldown-ms: 250    # one cobweb every 0.25 s per player. 0 = off
   ender-pearl-cooldown-seconds: 5  # one ender pearl every 5 s per player (survival/adventure; was 7 until 1.3.16). 0 = the game's own 1 s
 
@@ -1397,11 +1397,17 @@ boss-armor:
   jacob-chance: 0.15
   prot4-share: 0.4
 
-# The Outlaw Radar: every outlaw carries one. Held = the nearest player (name, distance, arrow, needle); right-click = the 5 nearest.
-outlaw-radar:
+# The two craftable held trackers (not accessories).
+# Seeker's Compass: right-click = one redstone dust: the nearest player in your world within range (rough distance + direction),
+#   the needle points where they were. Vengeance Compass: for `vengeance-minutes` after a player kills you, held = your killer's
+#   distance + direction (any distance, same world); the needle points at your death spot (vanilla recovery compass).
+player-trackers:
   enabled: true
-  range: 1000
-  sweep-cooldown-seconds: 20
+  seeker-range: 1500
+  seeker-cooldown-seconds: 20      # doubled while in combat
+  seeker-round-to: 25
+  vengeance-minutes: 10
+  vengeance-round-to: 10
 
 # 2.0: the Magic Mirror is for OUTLAWS only (it appears in their pack; nobody else can hold one).
 # base: where "The Outlaws' Base" goes (empty world = the first Nether, the Infernal castle's gate).

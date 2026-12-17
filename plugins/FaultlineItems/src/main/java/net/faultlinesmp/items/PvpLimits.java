@@ -21,7 +21,7 @@ import java.util.UUID;
 
 /**
  * PVP LIMITS (Items 1.2.37, config pvp-limits:).
- *  - SPEAR LUNGE: once every lunge-cooldown-seconds (20, any Lunge level) per player. A lunge on cooldown is cancelled (the jab still
+ *  - SPEAR LUNGE: once every lunge-cooldown-seconds (5, any Lunge level) per player. A lunge on cooldown is cancelled (the jab still
  *    hits, you just don't fly forward) and the action bar says when it's back. Paper's EntityLungeEvent only exists in
  *    the 26.x API, and the release jars are built against 1.21.11, so it's registered by name at startup.
  *  - COBWEBS: one placed every cobweb-place-cooldown-ms (250) per player (web spam in fights).
@@ -55,8 +55,8 @@ final class PvpLimits implements Listener {
         lungeHooked = true;
     }
 
-    /** Every Lunge level (I-V) waits this long between lunges (20 s; an old config's 5 reads as 20). */
-    static double lungeSeconds(FaultlineItems plugin) { return Balance.tuned(plugin, "pvp-limits.lunge-cooldown-seconds", 20, 5); }
+    /** Every Lunge level (I-V) waits this long between lunges (5 s; an old config's 20 reads as 5). */
+    static double lungeSeconds(FaultlineItems plugin) { return Balance.tuned(plugin, "pvp-limits.lunge-cooldown-seconds", 5, 20); }
 
     /** May this player lunge now? (true starts the cooldown) */
     boolean lunge(Player p) {

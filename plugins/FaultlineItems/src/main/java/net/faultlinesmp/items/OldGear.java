@@ -52,6 +52,10 @@ final class OldGear implements Listener {
     /** faultlineitems:gear values that are gone. */
     static final Set<String> GEAR_GONE = Set.of("disc_dune", "disc_rocco", "disc_explorer");
 
+    /** faultlineitems keys of the removed tracking system (the ten tracker accessories + the Outlaw Radar): gone whatever the value. */
+    static final Set<String> TRACKERS_GONE = Set.of("hunters_compass", "bloodhound_collar", "scouts_lens", "spider_sense", "owl_feather",
+            "ender_tracker", "echo_bell", "all_seeing_eye", "abyssal_sonar", "leviathans_eye", "outlaw_radar");
+
     /** What a crafted summon gives back (per item). */
     static final Map<String, List<ItemStack>> REFUND = Map.of(
             "rush_sigil", List.of(new ItemStack(Material.NETHERITE_BLOCK, 8), new ItemStack(Material.NETHER_STAR)),
@@ -112,6 +116,7 @@ final class OldGear implements Listener {
                 String v = c.get(GEAR, PersistentDataType.STRING);
                 if (v != null && GEAR_GONE.contains(v)) return "";
             }
+            if (ns.equals("faultlineitems") && TRACKERS_GONE.contains(key)) return "";
             if (k.equals(TROPHY)) return ""; // (2.0: the Ancient Core is back with the Stone Golem)
         }
         return null;
@@ -235,8 +240,15 @@ final class OldGear implements Listener {
             if (top != null && top != p.getInventory() && AccessoryStacks.realStorage(top)) n += strip(top, top.getLocation() != null ? top.getLocation() : at);
         } catch (RuntimeException ignored) { }
         n += strip(p.getEnderChest(), at);
+        try { // the accessory slots (the old tracker accessories)
+            FaultlineItems.AccessoryManager am = plugin.getAccessoryManager();
+            ItemStack[] slots = am.getSlots(p.getUniqueId());
+            boolean ch = false;
+            for (int i = 0; slots != null && i < slots.length; i++) if (why(slots[i]) != null) { n += slots[i].getAmount(); slots[i] = null; ch = true; }
+            if (ch) am.setSlots(p.getUniqueId(), slots);
+        } catch (RuntimeException ignored) { }
         if (n > 0) {
-            p.sendMessage(ChatColor.GOLD + "[Faultline] " + ChatColor.GRAY + "The old land bosses, the Boss Rush and the boss trophies are gone: "
+            p.sendMessage(ChatColor.GOLD + "[Faultline] " + ChatColor.GRAY + "Removed items (old bosses, trophies, the old trackers): "
                     + ChatColor.RED + n + " of their item" + (n == 1 ? " was" : "s were") + " removed" + ChatColor.GRAY + " (crafted summons gave their materials back).");
             report(p.getName(), "inventory/ender chest", n);
         }

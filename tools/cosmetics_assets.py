@@ -22,6 +22,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from jacob_models import Atlas, box, plate, noise_fill, render, set_anchor, C  # shared helpers
 import cosmetics_new as NEW  # the seasonal + achievement cosmetics
+import cosmetics_more as MORE  # 2.0: 50 more cosmetics
 
 GOLD = dict(base=(232, 184, 46), light=(255, 236, 140), dark=(150, 98, 14), hi=(255, 250, 210))
 NS = "faultline"
@@ -244,6 +245,13 @@ def main():
     for k, f in NEW.BACKS.items(): worn[k] = f(next(seeds)); torso_slot[k] = "back"
     bodies = {"rocco_coat": coat_texture(23)}
     for k, f in NEW.BODIES.items(): bodies[k] = f(next(seeds))
+    # 2.0: 50 more (cosmetics_more.py), seeds 200+ so the older ones keep their textures
+    more_seed = iter(range(200, 400))
+    more_view = {}
+    for k, f in MORE.HATS.items(): hats[k] = MORE.build(f, next(more_seed)); more_view[k] = "north"
+    for k, f in MORE.NECKS.items(): worn[k] = MORE.build(f, next(more_seed)); torso_slot[k] = "neck"; more_view[k] = "south"
+    for k, f in MORE.BACKS.items(): worn[k] = MORE.build(f, next(more_seed)); torso_slot[k] = "back"; more_view[k] = "north"
+    for k, f in MORE.BODIES.items(): bodies[k] = f(next(more_seed))
     mappings = {"format_version": 2, "items": {"minecraft:paper": []}}
     item_tex = {"resource_pack_name": "faultline_cosmetics", "texture_name": "atlas.items", "texture_data": {}}
 
@@ -255,7 +263,13 @@ def main():
 
     names = {"rocco_chains": "Rocco's Golden Chains", "rocco_book": "Rocco's Book", "rocco_coat": "Rocco's Coat"}
     names.update(NEW.NAMES)
+    names.update(MORE.NAMES)
     def icon_img(kind):
+        if kind in MORE.NAMES:
+            if kind in bodies: return MORE.body_icon(bodies[kind])
+            if kind == "halo": return MORE.halo_icon()
+            a, el = hats[kind] if kind in hats else worn[kind]
+            return MORE.icon(a, el, more_view[kind])
         return icon(kind) if kind.startswith("rocco_") else NEW.draw(NEW.ICONS[kind])
     # ---- menu icons (both editions)
     for kind in names:

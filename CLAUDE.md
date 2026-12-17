@@ -5504,6 +5504,23 @@ Notes:
   grace (FaultlineKingdoms `protectedNow`, read by reflection: `Farlands.onGrace`) or with anyone on grace within
   `farlands.mimics.grace-radius` 96 (also for `/farlands mimic`); a Hush waiting to bring one ends if someone on grace comes near;
   a wild mimic already out vanishes in smoke when anyone on grace is within 96 of it (checked every 2 s).
+- **Outlaw abilities + trackers removed, 2 held trackers, 50 cosmetics, spear 5 s (Items, Index, Cosmetics, FaultlineSMP.zip,
+  FaultlineCosmetics.mcpack; same 2.0.0)**: `Abilities.powers()` is always false (the config key is ignored): no ability powers
+  ever; the outlaw identity (hiding, ???, /shroud, /hide, the Outlaw Mirror) stays. The Engineer builds and the radar left
+  /adminmenu. TRACKERS: `TrackerGear` (10 accessories) and `OutlawRadar` are DELETED (`/track`, `/radar` gone); OldGear deletes
+  their items (`TRACKERS_GONE` faultlineitems keys) from inventories, ender chests, containers AND the accessory slots;
+  `FarmCheck` keeps the mob-farm marks (`farmed`, tag `faultline_env_hurt`) for MobilityGear. NEW `Items/PlayerTrackers.java`
+  (`player-trackers:`), two HELD items, not accessories: SEEKER'S COMPASS (COMPASS, PDC `seeker_compass`, recipe IRI/RCR/IPI):
+  right-click = 1 redstone dust, the nearest player in your world within 1500 (rough distance to 25, direction, above/below),
+  the item's lodestone needle points where they stood; 20 s cooldown, x2 in combat; never vanished / creative / spectator,
+  hidden outlaws = ???. VENGEANCE COMPASS (RECOVERY_COMPASS, PDC `vengeance_compass`, recipe B/BRB/F): 10 min after a player
+  kills you, held = your killer's live distance + direction (same world); the vanilla needle = your death spot. Index entries
+  (weapons), /itemsmenu. COSMETICS: `tools/cosmetics_more.py` = 50 more (18 hats, 10 neck, 12 back, 10 body; icons drawn from
+  the model; `build()` picks the smallest atlas), hooked into `cosmetics_assets.py` with seeds 200+ (the old ones are
+  byte-for-byte the same). Cosmetics config: 14 Halloween shop, 14 Winter shop, 22 `boss-drop: true`; `cosmetic bossdrop
+  <player> <entry>` (dispatched by the Index's Museum on every boss defeat per fighter) = `boss-drops.chance` 0.05 for one
+  random boss-drop cosmetic they don't own (broadcast). FaultlineSMP.zip 25,969,550 bytes (~240 KB under 25 MiB). SPEAR:
+  `pvp-limits.lunge-cooldown-seconds` 5 for every Lunge level (an old 20 reads as 5). TNT minecarts unchanged (owner).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -679,7 +679,7 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
             else msg(sender, "&cOnly players can open the cosmetics menu.");
             return true;
         }
-        if (args.length > 0 && sender instanceof Player ap && !List.of("unlock", "lock", "list", "reload", "season", "tokens", "shop").contains(args[0].toLowerCase(Locale.ROOT))
+        if (args.length > 0 && sender instanceof Player ap && !List.of("unlock", "lock", "list", "reload", "season", "tokens", "shop", "bossdrop").contains(args[0].toLowerCase(Locale.ROOT))
                 && playerSub(ap, args)) return true;
         if (args.length == 0) { if (sender instanceof Player p) { if (!(forms.use(p) && forms.home(p))) openMenu(p, 0); return true; } usage(sender); return true; }
         switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -707,6 +707,24 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
                 try { n = Math.max(1, Math.min(2304, Integer.parseInt(args.length > 3 ? args[3] : "1"))); } catch (NumberFormatException ignored) { }
                 for (int left = n; left > 0; left -= 64) t.getInventory().addItem(seasons.token(s, Math.min(64, left))).values().forEach(x -> t.getWorld().dropItemNaturally(t.getLocation(), x));
                 msg(sender, "&aGave " + t.getName() + " " + n + " " + s.tokenName() + ".");
+            }
+            case "bossdrop" -> { // cosmetic bossdrop <player> <boss entry>: the Index calls this once per boss defeat per fighter
+                if (args.length < 2) { msg(sender, "&6/cosmetic bossdrop <player> [boss]"); return true; }
+                Player t = Bukkit.getPlayerExact(args[1]);
+                if (t == null || !getConfig().getBoolean("boss-drops.enabled", true)) return true;
+                if (new Random().nextDouble() >= getConfig().getDouble("boss-drops.chance", 0.05)) return true;
+                Data d = data(t.getUniqueId());
+                List<String> pool = new ArrayList<>();
+                for (String id : cosmetics.keySet())
+                    if (getConfig().getBoolean("cosmetics." + id + ".boss-drop", false) && !d.unlocked.contains(id)) pool.add(id);
+                if (pool.isEmpty()) return true;
+                String id = pool.get(new Random().nextInt(pool.size()));
+                d.unlocked.add(id); dirty = true;
+                renderer.refresh(t);
+                msg(t, "&6&lCOSMETIC DROP! &r" + cosmetics.get(id).name() + " &7is yours forever. Wear it from &e/cosmetics&7.");
+                t.playSound(t, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.2f);
+                Bukkit.broadcastMessage(org.bukkit.ChatColor.translateAlternateColorCodes('&', "&6✦ &e" + Anon.name(t) + " &7got the cosmetic " + cosmetics.get(id).name() + " &7from a boss!"));
+                getLogger().info("[BossDrop] " + t.getName() + " got " + id);
             }
             case "reload" -> {
                 reloadConfig(); seasons.load(); loadCosmetics();
@@ -828,7 +846,7 @@ public final class FaultlineCosmetics extends JavaPlugin implements Listener {
             return o;
         }
         List<String> opts = new ArrayList<>();
-        if (args.length == 1) opts.addAll(List.of("unlock", "lock", "list", "reload", "season", "tokens", "shop"));
+        if (args.length == 1) opts.addAll(List.of("unlock", "lock", "list", "reload", "season", "tokens", "shop", "bossdrop"));
         else if (args.length == 2 && args[0].equalsIgnoreCase("season")) { opts.addAll(seasons.seasons.keySet()); opts.add("off"); opts.add("auto"); }
         else if (args.length == 3 && args[0].equalsIgnoreCase("tokens")) opts.addAll(seasons.seasons.keySet());
         else if (args.length == 2 && !args[0].equalsIgnoreCase("reload") && !args[0].equalsIgnoreCase("shop")) Bukkit.getOnlinePlayers().forEach(p -> opts.add(p.getName()));

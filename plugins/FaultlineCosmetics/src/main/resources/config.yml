@@ -94,6 +94,258 @@ cosmetics:
     slot: HAT
     source: "Achievement: Scourge of the Seas (defeat the Skeleton Captain)"
 
+  # ---- 2.0: 50 more. Halloween shop (14), Winter shop (14), and 22 rare boss drops (boss-drop: true; see boss-drops below)
+  devil_horns:
+    name: "&eDevil Horns"
+    slot: HAT
+    season: halloween
+    price: 20
+  cat_ears:
+    name: "&eCat Ears"
+    slot: HAT
+    season: halloween
+    price: 20
+  wizard_hat:
+    name: "&eWizard Hat"
+    slot: HAT
+    season: halloween
+    price: 20
+  mushroom_cap:
+    name: "&eMushroom Cap"
+    slot: HAT
+    season: halloween
+    price: 20
+  frog_hat:
+    name: "&eFrog Hat"
+    slot: HAT
+    season: halloween
+    price: 20
+  bone_necklace:
+    name: "&bBone Necklace"
+    slot: NECK
+    season: halloween
+    price: 15
+  shark_tooth_necklace:
+    name: "&bShark Tooth Necklace"
+    slot: NECK
+    season: halloween
+    price: 15
+  shadow_cloak:
+    name: "&dShadow Cloak"
+    slot: BACK
+    season: halloween
+    price: 30
+  dragon_wings:
+    name: "&dDragon Wings"
+    slot: BACK
+    season: halloween
+    price: 30
+  butterfly_wings:
+    name: "&dButterfly Wings"
+    slot: BACK
+    season: halloween
+    price: 30
+  ninja_gi:
+    name: "&aNinja Gi"
+    slot: BODY
+    season: halloween
+    price: 25
+  pirate_coat:
+    name: "&aPirate Coat"
+    slot: BODY
+    season: halloween
+    price: 25
+  lab_coat:
+    name: "&aLab Coat"
+    slot: BODY
+    season: halloween
+    price: 25
+  astronaut_suit:
+    name: "&aAstronaut Suit"
+    slot: BODY
+    season: halloween
+    price: 25
+  beanie:
+    name: "&eBeanie"
+    slot: HAT
+    season: winter
+    price: 20
+  frost_crown:
+    name: "&eFrost Crown"
+    slot: HAT
+    season: winter
+    price: 20
+  top_hat:
+    name: "&eTop Hat"
+    slot: HAT
+    season: winter
+    price: 20
+  chef_hat:
+    name: "&eChef Hat"
+    slot: HAT
+    season: winter
+    price: 20
+  party_hat:
+    name: "&eParty Hat"
+    slot: HAT
+    season: winter
+    price: 20
+  bow_tie:
+    name: "&bBow Tie"
+    slot: NECK
+    season: winter
+    price: 15
+  pearl_necklace:
+    name: "&bPearl Necklace"
+    slot: NECK
+    season: winter
+    price: 15
+  bell_collar:
+    name: "&bBell Collar"
+    slot: NECK
+    season: winter
+    price: 15
+  angel_wings:
+    name: "&dAngel Wings"
+    slot: BACK
+    season: winter
+    price: 30
+  royal_cape:
+    name: "&dRoyal Cape"
+    slot: BACK
+    season: winter
+    price: 30
+  explorer_pack:
+    name: "&dExplorer Pack"
+    slot: BACK
+    season: winter
+    price: 30
+  tuxedo:
+    name: "&aTuxedo"
+    slot: BODY
+    season: winter
+    price: 25
+  hoodie:
+    name: "&aHoodie"
+    slot: BODY
+    season: winter
+    price: 25
+  knight_tabard:
+    name: "&aKnight Tabard"
+    slot: BODY
+    season: winter
+    price: 25
+  cowboy_hat:
+    name: "&6Cowboy Hat"
+    slot: HAT
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  viking_helm:
+    name: "&6Viking Helm"
+    slot: HAT
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  bunny_ears:
+    name: "&6Bunny Ears"
+    slot: HAT
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  halo:
+    name: "&6Halo"
+    slot: HAT
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  flower_crown:
+    name: "&6Flower Crown"
+    slot: HAT
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  traffic_cone:
+    name: "&6Traffic Cone"
+    slot: HAT
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  headphones:
+    name: "&6Headphones"
+    slot: HAT
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  graduation_cap:
+    name: "&6Graduation Cap"
+    slot: HAT
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  necktie:
+    name: "&6Necktie"
+    slot: NECK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  gold_medal:
+    name: "&6Gold Medal"
+    slot: NECK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  bandana:
+    name: "&6Bandana"
+    slot: NECK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  flower_lei:
+    name: "&6Flower Lei"
+    slot: NECK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  emerald_amulet:
+    name: "&6Emerald Amulet"
+    slot: NECK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  jetpack:
+    name: "&6Jetpack"
+    slot: BACK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  arrow_quiver:
+    name: "&6Arrow Quiver"
+    slot: BACK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  sheathed_greatsword:
+    name: "&6Sheathed Greatsword"
+    slot: BACK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  turtle_shell:
+    name: "&6Turtle Shell"
+    slot: BACK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  guitar:
+    name: "&6Guitar"
+    slot: BACK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  phoenix_wings:
+    name: "&6Phoenix Wings"
+    slot: BACK
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  hawaiian_shirt:
+    name: "&6Hawaiian Shirt"
+    slot: BODY
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  sports_jersey:
+    name: "&6Sports Jersey"
+    slot: BODY
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+  camo_jacket:
+    name: "&6Camo Jacket"
+    slot: BODY
+    source: "Rare drop from any boss (5% each fighter, each defeat)"
+    boss-drop: true
+
 # Seasons come back every year (dates are MM-DD). While one runs, hostile mobs killed by players drop its currency
 # and the Seasonal Shop in /cosmetics sells its cosmetics. "/cosmetic season <id|off|auto>" forces one for testing.
 seasons:
@@ -121,6 +373,10 @@ seasons:
     drop-min: 1
     drop-max: 1
 force-season: ""
+# 2.0: every boss defeat, each fighter rolls `chance` for one random cosmetic marked boss-drop: true that they don't own yet.
+boss-drops:
+  enabled: true
+  chance: 0.05
 # Every Seasonal Shop price in this file is multiplied by this (cosmetics are meant to be hard to get).
 shop-price-multiplier: 4
 

@@ -7,9 +7,6 @@ author: FaultlineSMP
 description: Custom items for Faultline SMP — Magic Mirror, Cloud Potion, Darkness Potion, Golden Ring, Goodie Bag
 
 commands:
-  track:
-    description: Follow a player with The All-Seeing Eye accessory
-    usage: "/track <player|off>"
   trolljail:
     description: Send a player to TROLL JAIL (the burger video, looped)
     usage: /trolljail <player> [minutes] [reason] | release <player> | list
@@ -27,8 +24,6 @@ commands:
   mirror:
     description: "Outlaws - get your Magic Mirror back after dropping (putting away) it; admins: /mirror setbase"
     usage: /mirror [setbase]
-  radar:
-    description: Outlaws - get your Outlaw Radar back after dropping (putting away) it
   hide:
     description: Outlaws - /hide vanish (you start hidden), /hide off show yourself, /hide shroud hide deeper, /hide status
     aliases: [unhide, outlaw]

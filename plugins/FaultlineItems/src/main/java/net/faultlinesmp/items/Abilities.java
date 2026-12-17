@@ -102,7 +102,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
      * (invisible, nameless, out of the tab list, /shroud, /hide) but get nothing else: no Frostbite, Juggernaut, Engineer
      * builds / speed, Swiftwind speed / arrows, Warlord effects or Sovereign.
      */
-    boolean powers() { return plugin.getConfig().getBoolean("abilities.powers", false); }
+    boolean powers() { return false; } // the outlaw abilities are REMOVED (owner): no powers, whatever the config says
 
     /** The ability whose POWERS this player gets right now (null while powers are off). */
     Kind pw(Player p) { return powers() ? of(p) : null; }
@@ -1137,7 +1137,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         ItemMeta im = info.getItemMeta();
         im.setDisplayName(ChatColor.YELLOW + "How it works");
         im.setLore(List.of(ChatColor.GRAY + "Top row: click to get an ability item.", ChatColor.GRAY + "Right-clicking it gives that ability forever.",
-                ChatColor.GRAY + "Row 3: the World Block (areas), faction compasses,", ChatColor.GRAY + "a Turret and a Wooden Wall (Engineer builds).", ChatColor.GRAY + "Heads below: players with an ability.", ChatColor.RED + "Click a head to REMOVE their ability."));
+                ChatColor.GRAY + "Row 3: the World Block (areas), faction compasses,", ChatColor.GRAY + "Heads below: players with an ability.", ChatColor.RED + "Click a head to REMOVE their ability."));
         info.setItemMeta(im);
         m.inv.setItem(8, info);
         // 1.3.38: row 2 = the legendary weapons + the admin-only bosses
@@ -1145,11 +1145,9 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
         if (plugin.chromeRunner != null) { m.inv.setItem(15, plugin.chromeRunner.chip(1)); m.inv.setItem(16, plugin.chromeRunner.spine()); }
         if (plugin.spiderNest != null) m.inv.setItem(17, plugin.spiderNest.menuItem()); // 1.3.44: carve a Spider Nest under you
         if (plugin.outlawMirror != null) m.inv.setItem(13, plugin.outlawMirror.item()); // the Outlaw Mirror (admins may keep one)
-        if (plugin.outlawRadar != null) m.inv.setItem(14, plugin.outlawRadar.item()); // the Outlaw Radar (admins may keep one)
         // 2.0: row 3 = the kingdom compasses (give one to each king: it points to their abandoned kingdom)
         if (plugin.kingdomCompass != null) for (int k = 1; k <= 5; k++) m.inv.setItem(18 + k + 1, plugin.kingdomCompass.item(k));
         if (plugin.worldBlock != null) m.inv.setItem(18, plugin.worldBlock.tool()); // 2.0: the World Block (only here)
-        if (engineer != null) { m.inv.setItem(19, engineer.healer()); m.inv.setItem(25, engineer.turret()); m.inv.setItem(26, engineer.wall()); } // the Engineer's builds
         if (plugin.mapBoard != null) { m.inv.setItem(0, plugin.mapBoard.item("overworld")); m.inv.setItem(1, plugin.mapBoard.item("nether")); m.inv.setItem(9, plugin.mapBoard.item("depths")); } // 2.0: Map Boards (only here)
         int s = 27;
         List<Map.Entry<UUID, Kind>> list = new ArrayList<>(owned.entrySet());
@@ -1204,7 +1202,7 @@ final class Abilities implements Listener, CommandExecutor, TabCompleter {
             for (ItemStack left : p.getInventory().addItem(plugin.kingdomCompass.item(k)).values()) p.getWorld().dropItem(p.getLocation(), left);
             p.sendMessage(ChatColor.GREEN + "Got the " + KingdomCompass.NAMES[k - 1] + " Compass. Give it to their leader.");
             plugin.getLogger().info("[Abilities] " + p.getName() + " took the " + KingdomCompass.NAMES[k - 1] + " Compass from /adminmenu");
-        } else if ((slot == 19 || slot == 25 || slot == 26) && engineer != null) {
+        } else if (false) {
             ItemStack it = slot == 19 ? engineer.healer() : slot == 25 ? engineer.turret() : engineer.wall();
             for (ItemStack left : p.getInventory().addItem(it).values()) p.getWorld().dropItem(p.getLocation(), left);
             String n = slot == 19 ? "Healing Station" : slot == 25 ? "Turret" : "Wooden Wall";

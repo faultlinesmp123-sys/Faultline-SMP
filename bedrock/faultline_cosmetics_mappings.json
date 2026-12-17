@@ -134,6 +134,406 @@
    },
    {
     "type": "definition",
+    "model": "faultline:cosmetic/top_hat_icon",
+    "bedrock_identifier": "faultline:top_hat_icon",
+    "display_name": "Top Hat",
+    "bedrock_options": {
+     "icon": "faultline.top_hat_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/cowboy_hat_icon",
+    "bedrock_identifier": "faultline:cowboy_hat_icon",
+    "display_name": "Cowboy Hat",
+    "bedrock_options": {
+     "icon": "faultline.cowboy_hat_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/wizard_hat_icon",
+    "bedrock_identifier": "faultline:wizard_hat_icon",
+    "display_name": "Wizard Hat",
+    "bedrock_options": {
+     "icon": "faultline.wizard_hat_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/viking_helm_icon",
+    "bedrock_identifier": "faultline:viking_helm_icon",
+    "display_name": "Viking Helm",
+    "bedrock_options": {
+     "icon": "faultline.viking_helm_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/chef_hat_icon",
+    "bedrock_identifier": "faultline:chef_hat_icon",
+    "display_name": "Chef Hat",
+    "bedrock_options": {
+     "icon": "faultline.chef_hat_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/beanie_icon",
+    "bedrock_identifier": "faultline:beanie_icon",
+    "display_name": "Beanie",
+    "bedrock_options": {
+     "icon": "faultline.beanie_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/bunny_ears_icon",
+    "bedrock_identifier": "faultline:bunny_ears_icon",
+    "display_name": "Bunny Ears",
+    "bedrock_options": {
+     "icon": "faultline.bunny_ears_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/cat_ears_icon",
+    "bedrock_identifier": "faultline:cat_ears_icon",
+    "display_name": "Cat Ears",
+    "bedrock_options": {
+     "icon": "faultline.cat_ears_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/halo_icon",
+    "bedrock_identifier": "faultline:halo_icon",
+    "display_name": "Halo",
+    "bedrock_options": {
+     "icon": "faultline.halo_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/devil_horns_icon",
+    "bedrock_identifier": "faultline:devil_horns_icon",
+    "display_name": "Devil Horns",
+    "bedrock_options": {
+     "icon": "faultline.devil_horns_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/flower_crown_icon",
+    "bedrock_identifier": "faultline:flower_crown_icon",
+    "display_name": "Flower Crown",
+    "bedrock_options": {
+     "icon": "faultline.flower_crown_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/frog_hat_icon",
+    "bedrock_identifier": "faultline:frog_hat_icon",
+    "display_name": "Frog Hat",
+    "bedrock_options": {
+     "icon": "faultline.frog_hat_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/mushroom_cap_icon",
+    "bedrock_identifier": "faultline:mushroom_cap_icon",
+    "display_name": "Mushroom Cap",
+    "bedrock_options": {
+     "icon": "faultline.mushroom_cap_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/traffic_cone_icon",
+    "bedrock_identifier": "faultline:traffic_cone_icon",
+    "display_name": "Traffic Cone",
+    "bedrock_options": {
+     "icon": "faultline.traffic_cone_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/party_hat_icon",
+    "bedrock_identifier": "faultline:party_hat_icon",
+    "display_name": "Party Hat",
+    "bedrock_options": {
+     "icon": "faultline.party_hat_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/headphones_icon",
+    "bedrock_identifier": "faultline:headphones_icon",
+    "display_name": "Headphones",
+    "bedrock_options": {
+     "icon": "faultline.headphones_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/graduation_cap_icon",
+    "bedrock_identifier": "faultline:graduation_cap_icon",
+    "display_name": "Graduation Cap",
+    "bedrock_options": {
+     "icon": "faultline.graduation_cap_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/frost_crown_icon",
+    "bedrock_identifier": "faultline:frost_crown_icon",
+    "display_name": "Frost Crown",
+    "bedrock_options": {
+     "icon": "faultline.frost_crown_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/bow_tie_icon",
+    "bedrock_identifier": "faultline:bow_tie_icon",
+    "display_name": "Bow Tie",
+    "bedrock_options": {
+     "icon": "faultline.bow_tie_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/necktie_icon",
+    "bedrock_identifier": "faultline:necktie_icon",
+    "display_name": "Necktie",
+    "bedrock_options": {
+     "icon": "faultline.necktie_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/gold_medal_icon",
+    "bedrock_identifier": "faultline:gold_medal_icon",
+    "display_name": "Gold Medal",
+    "bedrock_options": {
+     "icon": "faultline.gold_medal_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/pearl_necklace_icon",
+    "bedrock_identifier": "faultline:pearl_necklace_icon",
+    "display_name": "Pearl Necklace",
+    "bedrock_options": {
+     "icon": "faultline.pearl_necklace_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/bandana_icon",
+    "bedrock_identifier": "faultline:bandana_icon",
+    "display_name": "Bandana",
+    "bedrock_options": {
+     "icon": "faultline.bandana_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/flower_lei_icon",
+    "bedrock_identifier": "faultline:flower_lei_icon",
+    "display_name": "Flower Lei",
+    "bedrock_options": {
+     "icon": "faultline.flower_lei_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/bone_necklace_icon",
+    "bedrock_identifier": "faultline:bone_necklace_icon",
+    "display_name": "Bone Necklace",
+    "bedrock_options": {
+     "icon": "faultline.bone_necklace_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/emerald_amulet_icon",
+    "bedrock_identifier": "faultline:emerald_amulet_icon",
+    "display_name": "Emerald Amulet",
+    "bedrock_options": {
+     "icon": "faultline.emerald_amulet_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/bell_collar_icon",
+    "bedrock_identifier": "faultline:bell_collar_icon",
+    "display_name": "Bell Collar",
+    "bedrock_options": {
+     "icon": "faultline.bell_collar_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/shark_tooth_necklace_icon",
+    "bedrock_identifier": "faultline:shark_tooth_necklace_icon",
+    "display_name": "Shark Tooth Necklace",
+    "bedrock_options": {
+     "icon": "faultline.shark_tooth_necklace_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/angel_wings_icon",
+    "bedrock_identifier": "faultline:angel_wings_icon",
+    "display_name": "Angel Wings",
+    "bedrock_options": {
+     "icon": "faultline.angel_wings_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/dragon_wings_icon",
+    "bedrock_identifier": "faultline:dragon_wings_icon",
+    "display_name": "Dragon Wings",
+    "bedrock_options": {
+     "icon": "faultline.dragon_wings_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/butterfly_wings_icon",
+    "bedrock_identifier": "faultline:butterfly_wings_icon",
+    "display_name": "Butterfly Wings",
+    "bedrock_options": {
+     "icon": "faultline.butterfly_wings_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/jetpack_icon",
+    "bedrock_identifier": "faultline:jetpack_icon",
+    "display_name": "Jetpack",
+    "bedrock_options": {
+     "icon": "faultline.jetpack_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/arrow_quiver_icon",
+    "bedrock_identifier": "faultline:arrow_quiver_icon",
+    "display_name": "Arrow Quiver",
+    "bedrock_options": {
+     "icon": "faultline.arrow_quiver_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/explorer_pack_icon",
+    "bedrock_identifier": "faultline:explorer_pack_icon",
+    "display_name": "Explorer Pack",
+    "bedrock_options": {
+     "icon": "faultline.explorer_pack_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/sheathed_greatsword_icon",
+    "bedrock_identifier": "faultline:sheathed_greatsword_icon",
+    "display_name": "Sheathed Greatsword",
+    "bedrock_options": {
+     "icon": "faultline.sheathed_greatsword_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/turtle_shell_icon",
+    "bedrock_identifier": "faultline:turtle_shell_icon",
+    "display_name": "Turtle Shell",
+    "bedrock_options": {
+     "icon": "faultline.turtle_shell_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/guitar_icon",
+    "bedrock_identifier": "faultline:guitar_icon",
+    "display_name": "Guitar",
+    "bedrock_options": {
+     "icon": "faultline.guitar_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/royal_cape_icon",
+    "bedrock_identifier": "faultline:royal_cape_icon",
+    "display_name": "Royal Cape",
+    "bedrock_options": {
+     "icon": "faultline.royal_cape_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/shadow_cloak_icon",
+    "bedrock_identifier": "faultline:shadow_cloak_icon",
+    "display_name": "Shadow Cloak",
+    "bedrock_options": {
+     "icon": "faultline.shadow_cloak_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/phoenix_wings_icon",
+    "bedrock_identifier": "faultline:phoenix_wings_icon",
+    "display_name": "Phoenix Wings",
+    "bedrock_options": {
+     "icon": "faultline.phoenix_wings_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
     "model": "faultline:cosmetic/rocco_chains",
     "bedrock_identifier": "faultline:rocco_chains",
     "display_name": "Rocco's Golden Chains",
@@ -246,6 +646,358 @@
    },
    {
     "type": "definition",
+    "model": "faultline:cosmetic/bow_tie",
+    "bedrock_identifier": "faultline:bow_tie",
+    "display_name": "Bow Tie",
+    "bedrock_options": {
+     "icon": "faultline.bow_tie_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/necktie",
+    "bedrock_identifier": "faultline:necktie",
+    "display_name": "Necktie",
+    "bedrock_options": {
+     "icon": "faultline.necktie_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/gold_medal",
+    "bedrock_identifier": "faultline:gold_medal",
+    "display_name": "Gold Medal",
+    "bedrock_options": {
+     "icon": "faultline.gold_medal_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/pearl_necklace",
+    "bedrock_identifier": "faultline:pearl_necklace",
+    "display_name": "Pearl Necklace",
+    "bedrock_options": {
+     "icon": "faultline.pearl_necklace_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/bandana",
+    "bedrock_identifier": "faultline:bandana",
+    "display_name": "Bandana",
+    "bedrock_options": {
+     "icon": "faultline.bandana_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/flower_lei",
+    "bedrock_identifier": "faultline:flower_lei",
+    "display_name": "Flower Lei",
+    "bedrock_options": {
+     "icon": "faultline.flower_lei_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/bone_necklace",
+    "bedrock_identifier": "faultline:bone_necklace",
+    "display_name": "Bone Necklace",
+    "bedrock_options": {
+     "icon": "faultline.bone_necklace_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/emerald_amulet",
+    "bedrock_identifier": "faultline:emerald_amulet",
+    "display_name": "Emerald Amulet",
+    "bedrock_options": {
+     "icon": "faultline.emerald_amulet_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/bell_collar",
+    "bedrock_identifier": "faultline:bell_collar",
+    "display_name": "Bell Collar",
+    "bedrock_options": {
+     "icon": "faultline.bell_collar_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/shark_tooth_necklace",
+    "bedrock_identifier": "faultline:shark_tooth_necklace",
+    "display_name": "Shark Tooth Necklace",
+    "bedrock_options": {
+     "icon": "faultline.shark_tooth_necklace_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/angel_wings",
+    "bedrock_identifier": "faultline:angel_wings",
+    "display_name": "Angel Wings",
+    "bedrock_options": {
+     "icon": "faultline.angel_wings_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/dragon_wings",
+    "bedrock_identifier": "faultline:dragon_wings",
+    "display_name": "Dragon Wings",
+    "bedrock_options": {
+     "icon": "faultline.dragon_wings_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/butterfly_wings",
+    "bedrock_identifier": "faultline:butterfly_wings",
+    "display_name": "Butterfly Wings",
+    "bedrock_options": {
+     "icon": "faultline.butterfly_wings_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/jetpack",
+    "bedrock_identifier": "faultline:jetpack",
+    "display_name": "Jetpack",
+    "bedrock_options": {
+     "icon": "faultline.jetpack_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/arrow_quiver",
+    "bedrock_identifier": "faultline:arrow_quiver",
+    "display_name": "Arrow Quiver",
+    "bedrock_options": {
+     "icon": "faultline.arrow_quiver_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/explorer_pack",
+    "bedrock_identifier": "faultline:explorer_pack",
+    "display_name": "Explorer Pack",
+    "bedrock_options": {
+     "icon": "faultline.explorer_pack_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/sheathed_greatsword",
+    "bedrock_identifier": "faultline:sheathed_greatsword",
+    "display_name": "Sheathed Greatsword",
+    "bedrock_options": {
+     "icon": "faultline.sheathed_greatsword_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/turtle_shell",
+    "bedrock_identifier": "faultline:turtle_shell",
+    "display_name": "Turtle Shell",
+    "bedrock_options": {
+     "icon": "faultline.turtle_shell_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/guitar",
+    "bedrock_identifier": "faultline:guitar",
+    "display_name": "Guitar",
+    "bedrock_options": {
+     "icon": "faultline.guitar_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/royal_cape",
+    "bedrock_identifier": "faultline:royal_cape",
+    "display_name": "Royal Cape",
+    "bedrock_options": {
+     "icon": "faultline.royal_cape_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/shadow_cloak",
+    "bedrock_identifier": "faultline:shadow_cloak",
+    "display_name": "Shadow Cloak",
+    "bedrock_options": {
+     "icon": "faultline.shadow_cloak_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/phoenix_wings",
+    "bedrock_identifier": "faultline:phoenix_wings",
+    "display_name": "Phoenix Wings",
+    "bedrock_options": {
+     "icon": "faultline.phoenix_wings_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
     "model": "faultline:cosmetic/pumpkin_head",
     "bedrock_identifier": "faultline:pumpkin_head",
     "display_name": "Pumpkin Head",
@@ -342,6 +1094,294 @@
    },
    {
     "type": "definition",
+    "model": "faultline:cosmetic/top_hat",
+    "bedrock_identifier": "faultline:top_hat",
+    "display_name": "Top Hat",
+    "bedrock_options": {
+     "icon": "faultline.top_hat_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/cowboy_hat",
+    "bedrock_identifier": "faultline:cowboy_hat",
+    "display_name": "Cowboy Hat",
+    "bedrock_options": {
+     "icon": "faultline.cowboy_hat_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/wizard_hat",
+    "bedrock_identifier": "faultline:wizard_hat",
+    "display_name": "Wizard Hat",
+    "bedrock_options": {
+     "icon": "faultline.wizard_hat_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/viking_helm",
+    "bedrock_identifier": "faultline:viking_helm",
+    "display_name": "Viking Helm",
+    "bedrock_options": {
+     "icon": "faultline.viking_helm_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/chef_hat",
+    "bedrock_identifier": "faultline:chef_hat",
+    "display_name": "Chef Hat",
+    "bedrock_options": {
+     "icon": "faultline.chef_hat_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/beanie",
+    "bedrock_identifier": "faultline:beanie",
+    "display_name": "Beanie",
+    "bedrock_options": {
+     "icon": "faultline.beanie_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/bunny_ears",
+    "bedrock_identifier": "faultline:bunny_ears",
+    "display_name": "Bunny Ears",
+    "bedrock_options": {
+     "icon": "faultline.bunny_ears_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/cat_ears",
+    "bedrock_identifier": "faultline:cat_ears",
+    "display_name": "Cat Ears",
+    "bedrock_options": {
+     "icon": "faultline.cat_ears_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/halo",
+    "bedrock_identifier": "faultline:halo",
+    "display_name": "Halo",
+    "bedrock_options": {
+     "icon": "faultline.halo_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/devil_horns",
+    "bedrock_identifier": "faultline:devil_horns",
+    "display_name": "Devil Horns",
+    "bedrock_options": {
+     "icon": "faultline.devil_horns_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/flower_crown",
+    "bedrock_identifier": "faultline:flower_crown",
+    "display_name": "Flower Crown",
+    "bedrock_options": {
+     "icon": "faultline.flower_crown_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/frog_hat",
+    "bedrock_identifier": "faultline:frog_hat",
+    "display_name": "Frog Hat",
+    "bedrock_options": {
+     "icon": "faultline.frog_hat_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/mushroom_cap",
+    "bedrock_identifier": "faultline:mushroom_cap",
+    "display_name": "Mushroom Cap",
+    "bedrock_options": {
+     "icon": "faultline.mushroom_cap_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/traffic_cone",
+    "bedrock_identifier": "faultline:traffic_cone",
+    "display_name": "Traffic Cone",
+    "bedrock_options": {
+     "icon": "faultline.traffic_cone_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/party_hat",
+    "bedrock_identifier": "faultline:party_hat",
+    "display_name": "Party Hat",
+    "bedrock_options": {
+     "icon": "faultline.party_hat_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/headphones",
+    "bedrock_identifier": "faultline:headphones",
+    "display_name": "Headphones",
+    "bedrock_options": {
+     "icon": "faultline.headphones_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/graduation_cap",
+    "bedrock_identifier": "faultline:graduation_cap",
+    "display_name": "Graduation Cap",
+    "bedrock_options": {
+     "icon": "faultline.graduation_cap_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/frost_crown",
+    "bedrock_identifier": "faultline:frost_crown",
+    "display_name": "Frost Crown",
+    "bedrock_options": {
+     "icon": "faultline.frost_crown_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
     "model": "faultline:cosmetic/rocco_coat_icon",
     "bedrock_identifier": "faultline:rocco_coat",
     "display_name": "Rocco's Coat",
@@ -379,6 +1419,166 @@
     "display_name": "Ugly Sweater",
     "bedrock_options": {
      "icon": "faultline.ugly_sweater_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/tuxedo_icon",
+    "bedrock_identifier": "faultline:tuxedo",
+    "display_name": "Tuxedo",
+    "bedrock_options": {
+     "icon": "faultline.tuxedo_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/knight_tabard_icon",
+    "bedrock_identifier": "faultline:knight_tabard",
+    "display_name": "Knight Tabard",
+    "bedrock_options": {
+     "icon": "faultline.knight_tabard_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/hoodie_icon",
+    "bedrock_identifier": "faultline:hoodie",
+    "display_name": "Hoodie",
+    "bedrock_options": {
+     "icon": "faultline.hoodie_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/hawaiian_shirt_icon",
+    "bedrock_identifier": "faultline:hawaiian_shirt",
+    "display_name": "Hawaiian Shirt",
+    "bedrock_options": {
+     "icon": "faultline.hawaiian_shirt_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/lab_coat_icon",
+    "bedrock_identifier": "faultline:lab_coat",
+    "display_name": "Lab Coat",
+    "bedrock_options": {
+     "icon": "faultline.lab_coat_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/ninja_gi_icon",
+    "bedrock_identifier": "faultline:ninja_gi",
+    "display_name": "Ninja Gi",
+    "bedrock_options": {
+     "icon": "faultline.ninja_gi_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/pirate_coat_icon",
+    "bedrock_identifier": "faultline:pirate_coat",
+    "display_name": "Pirate Coat",
+    "bedrock_options": {
+     "icon": "faultline.pirate_coat_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/astronaut_suit_icon",
+    "bedrock_identifier": "faultline:astronaut_suit",
+    "display_name": "Astronaut Suit",
+    "bedrock_options": {
+     "icon": "faultline.astronaut_suit_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/sports_jersey_icon",
+    "bedrock_identifier": "faultline:sports_jersey",
+    "display_name": "Sports Jersey",
+    "bedrock_options": {
+     "icon": "faultline.sports_jersey_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/camo_jacket_icon",
+    "bedrock_identifier": "faultline:camo_jacket",
+    "display_name": "Camo Jacket",
+    "bedrock_options": {
+     "icon": "faultline.camo_jacket_icon",
      "allow_offhand": false
     },
     "components": {

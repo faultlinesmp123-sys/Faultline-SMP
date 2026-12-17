@@ -354,8 +354,6 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(bedMirror, this);
         bedMirror.addRecipe();
         getServer().getPluginManager().registerEvents(outlawMirror, this);
-        outlawRadar = new OutlawRadar(this); // 2.0: every outlaw carries a radar to find people
-        getServer().getPluginManager().registerEvents(outlawRadar, this);
         if (getCommand("mirror") != null) getCommand("mirror").setExecutor((sender, cmd, label, args) -> {
             if (!(sender instanceof Player pl)) { sender.sendMessage("Players only."); return true; }
             if (args.length > 0 && args[0].equalsIgnoreCase("setbase")) {
@@ -364,9 +362,6 @@ public final class FaultlineItems extends JavaPlugin {
                 return true;
             }
             outlawMirror.command(pl);
-            return true; });
-        if (getCommand("radar") != null) getCommand("radar").setExecutor((sender, cmd, label, args) -> {
-            if (sender instanceof Player pl) outlawRadar.command(pl); else sender.sendMessage("Players only.");
             return true; });
 
         // Cloud Potion
@@ -413,10 +408,9 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(rangerGear, this);
         trinkets = new TrinketGear(this); // 1.2.28: nine more accessories
         getServer().getPluginManager().registerEvents(trinkets, this);
-        trackers = new TrackerGear(this); // 2.0: ten tracking accessories
-        getServer().getPluginManager().registerEvents(trackers, this);
-        getCommand("track").setExecutor(trackers);
-        getCommand("track").setTabCompleter(trackers);
+        getServer().getPluginManager().registerEvents(new FarmCheck(), this); // mob-farm marks (the old trackers are gone: OldGear takes their items)
+        playerTrackers = new PlayerTrackers(this); // the two craftable held trackers
+        getServer().getPluginManager().registerEvents(playerTrackers, this);
         mobility = new MobilityGear(this); // 2.0: eleven movement accessories + the stacking caps
         getServer().getPluginManager().registerEvents(mobility, this);
         sit = new Sit(this);
@@ -1151,7 +1145,6 @@ public final class FaultlineItems extends JavaPlugin {
     Hiding hiding;
     OutlawMirror outlawMirror;
     BedMirror bedMirror;
-    OutlawRadar outlawRadar;
     MapBoard mapBoard;
     Shroud shroud;
     KingdomCompass kingdomCompass;
@@ -1177,7 +1170,7 @@ public final class FaultlineItems extends JavaPlugin {
     RangerGear rangerGear;
     RangerGear getRangerGear() { return rangerGear; }
     TrinketGear trinkets;
-    TrackerGear trackers;
+    PlayerTrackers playerTrackers;
     MobilityGear mobility;
     TrinketGear getTrinkets() { return trinkets; }
     Race race;
@@ -1411,10 +1404,8 @@ public final class FaultlineItems extends JavaPlugin {
                 s.sendMessage(ChatColor.GRAY + " " + (i + 1) + ". " + ChatColor.WHITE + name);
             }
             try { s.sendMessage(ChatColor.YELLOW + "Mobility working: " + ChatColor.WHITE + plugin.mobility.report(p)); } catch (Throwable t) { s.sendMessage(ChatColor.RED + "Mobility: " + t); }
-            try { s.sendMessage(ChatColor.YELLOW + "Trackers working: " + ChatColor.WHITE + plugin.trackers.report(p)); } catch (Throwable t) { s.sendMessage(ChatColor.RED + "Trackers: " + t); }
             if (plugin.mobility != null && plugin.mobility.lastError != null) s.sendMessage(ChatColor.RED + "Mobility error: " + plugin.mobility.lastError);
-            if (plugin.trackers != null && plugin.trackers.lastError != null) s.sendMessage(ChatColor.RED + "Tracker error: " + plugin.trackers.lastError);
-            s.sendMessage(ChatColor.GRAY + "Trackers show in the action bar (most only while sneaking). Saved slots update when /accessories closes.");
+            s.sendMessage(ChatColor.GRAY + "Saved slots update when /accessories closes.");
         }
     }
 
@@ -6830,7 +6821,6 @@ public final class FaultlineItems extends JavaPlugin {
             ACCESSORY_TYPES.put("lostmirror", pl -> pl.getMirrorGear().item()); // (not an accessory since 1.2.66; kept so old give commands still work)
             for (RangerGear.Piece rp : RangerGear.Piece.values()) ACCESSORY_TYPES.put(rp.command, pl -> pl.getRangerGear().item(rp)); ACCESSORY_TYPES.put("scope", pl -> pl.getRangerGear().scopeItem()); // (an anvil attachment, not an accessory) // 1.2.27
             for (TrinketGear.Piece tp : TrinketGear.Piece.values()) ACCESSORY_TYPES.put(tp.command, pl -> pl.getTrinkets().item(tp)); // 1.2.28
-            for (TrackerGear.Piece tp : TrackerGear.Piece.values()) ACCESSORY_TYPES.put(tp.command, pl -> pl.trackers.item(tp)); // 2.0
             for (MobilityGear.Piece mp : MobilityGear.Piece.values()) ACCESSORY_TYPES.put(mp.command, pl -> pl.mobility.item(mp)); // 2.0
             ACCESSORY_TYPES.put("broodeye", pl -> pl.spiderForm.item()); // 1.3.47
 
@@ -6975,17 +6965,9 @@ public final class FaultlineItems extends JavaPlugin {
                 pl -> pl.mobility.item(MobilityGear.Piece.PATHFINDER),
                 pl -> pl.mobility.item(MobilityGear.Piece.SKYWARD),
                 pl -> pl.mobility.item(MobilityGear.Piece.SPURS),
-                // trackers (2.0)
-                pl -> pl.trackers.item(TrackerGear.Piece.COMPASS),
-                pl -> pl.trackers.item(TrackerGear.Piece.COLLAR),
-                pl -> pl.trackers.item(TrackerGear.Piece.LENS),
-                pl -> pl.trackers.item(TrackerGear.Piece.SPIDER),
-                pl -> pl.trackers.item(TrackerGear.Piece.OWL),
-                pl -> pl.trackers.item(TrackerGear.Piece.ENDER),
-                pl -> pl.trackers.item(TrackerGear.Piece.ECHO),
-                pl -> pl.trackers.item(TrackerGear.Piece.EYE),
-                pl -> pl.trackers.item(TrackerGear.Piece.SONAR),
-                pl -> pl.trackers.item(TrackerGear.Piece.LEVIATHAN));
+                // the two held trackers
+                pl -> pl.playerTrackers.item(PlayerTrackers.Kind.SEEKER),
+                pl -> pl.playerTrackers.item(PlayerTrackers.Kind.VENGEANCE));
 
         static Map<String, Function<FaultlineItems, ItemStack>> single(Function<FaultlineItems, ItemStack> factory) {
             return Map.of("", factory);

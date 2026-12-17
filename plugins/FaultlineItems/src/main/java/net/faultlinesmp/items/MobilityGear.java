@@ -190,7 +190,7 @@ final class MobilityGear implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onKill(EntityDeathEvent e) {
         LivingEntity v = e.getEntity();
-        if (v.getKiller() == null || v instanceof Player || TrackerGear.farmed(v, false)) return;
+        if (v.getKiller() == null || v instanceof Player || FarmCheck.farmed(v, false)) return;
         double chance = switch (v.getType()) {
             case BREEZE -> cfg("zephyr-breeze-chance", 0.03);
             case DROWNED -> cfg("fins-drowned-chance", 0.005);

@@ -34,36 +34,6 @@ entries:
   - {chapter: accessories, name: "Alpine Harness", icon: featherfall_charm, detect: "faultlineitems:alpine_harness",
      how: "Craft: 4 Leads and 4 String (LTL / T T / LTL). Mountain Zombies sometimes carry one (10% drop).",
      does: "40% less fall damage, and a fall that would kill you leaves you on 1 heart instead (once a minute)."}
-  - {chapter: accessories, name: "Hunter's Compass", icon: treasure_sense, detect: "faultlineitems:hunters_compass",
-     how: "Craft: Gold Ingots, Redstone Blocks, a Compass and an Eye of Ender (GRG / RCR / GEG).",
-     does: "A tracking accessory. Sneak: the nearest player within 150 blocks, distance rounded to 25. Hidden outlaws show as ???, vanished staff never."}
-  - {chapter: accessories, name: "Bloodhound Collar", icon: wolfcaller_whistle, detect: "faultlineitems:bloodhound_collar",
-     how: "Craft: Leather, Iron Ingots, Bones and a Diamond (LIL / BDB / LIL).",
-     does: "A tracking accessory. Sneak: where the last player who hurt you is, for 60 seconds after the hit."}
-  - {chapter: accessories, name: "Scout's Lens", icon: hawkeye_monocle, detect: "faultlineitems:scouts_lens",
-     how: "Pillagers killed by a player drop it 1% of the time.",
-     does: "A tracking accessory. Look straight at a player within 80 blocks: their name, health and distance."}
-  - {chapter: accessories, name: "Spider Sense Charm", icon: weaver_spider, detect: "faultlineitems:spider_sense",
-     how: "Spiders and Cave Spiders killed by a player drop it 0.6% of the time.",
-     does: "A tracking accessory. Warns you, with a hiss and the direction, when a player within 24 blocks is looking right at you (once every 10 s)."}
-  - {chapter: accessories, name: "Owl Feather", icon: phantom_fletching, detect: "faultlineitems:owl_feather",
-     how: "Phantoms killed by a player drop it 2% of the time.",
-     does: "A tracking accessory. At night in the Overworld, players within 48 blocks get a faint marker over their heads only you can see (not invisible ones)."}
-  - {chapter: accessories, name: "Ender Tracker", icon: ender_anchor, detect: "faultlineitems:ender_tracker",
-     how: "Endermen killed by a player drop it 0.5% of the time.",
-     does: "A tracking accessory. For 5 minutes after a player kills you, sneak: where your killer is (rounded to 50 blocks)."}
-  - {chapter: accessories, name: "Echo Bell", icon: krampus_bell, detect: "faultlineitems:echo_bell",
-     how: "Wardens killed by a player drop it 10% of the time.",
-     does: "A tracking accessory. Double-tap sneak: every player within 40 blocks is traced in light only you see for 3 seconds. 60 s cooldown."}
-  - {chapter: accessories, name: "The All-Seeing Eye", icon: suspicious_eye, detect: "faultlineitems:all_seeing_eye",
-     how: "Really rare: 0.02% from any hostile mob a player kills (no spawner mobs), 2% from Elite Captains, 5% from the Wither.",
-     does: "The tracker with no limits. /track <player> follows anyone online, any distance, any world, until /track off. The target feels something watching them (no name), and switching targets takes 60 s."}
-  - {chapter: accessories, name: "Abyssal Sonar Pearl", icon: umbral_sonar, detect: "faultlineitems:abyssal_sonar",
-     how: "Dark Ocean creatures killed by a player drop it 0.4% of the time.",
-     does: "A tracking accessory. In water: how many players are in the water within 200 blocks, and the nearest one's rough direction."}
-  - {chapter: accessories, name: "Leviathan's Eye", icon: leviathan, detect: "faultlineitems:leviathans_eye",
-     how: "15% for each fighter who beats the Kraken, the Abyssal Kraken or the Leviathan.",
-     does: "A tracking accessory. In water or anywhere in the Dark Ocean: the three nearest players within 400 blocks, by name and distance."}
   - {chapter: accessories, name: "Sprinter's Anklet", icon: sprinters_anklet, detect: "faultlineitems:sprinters_anklet",
      how: "Craft: Sugar, Leather and a Rabbit's Foot (SLS / LRL / SLS).",
      does: "+7% speed while sprinting. Movement accessories stack only so far: speed bonuses from all accessories stop at +15%, jump at +15%."}
@@ -219,9 +189,12 @@ entries:
   - {chapter: weapons, name: "Outlaw Mirror", id: magic_mirror, icon: magic_mirror, detect: "faultlineitems:magic_mirror",
      how: "Can't be crafted. Only outlaws carry one: it appears in their pack by itself.",
      does: "Sets an outlaw down on a random spot of DRY LAND in the Overworld near the middle of the world (x and z between -500 and 500), anywhere or in a corner they pick, or on solid ground in the Nether away from lava, or straight back home to the outlaws' base: the Sunken Hold, deep in the Dark Ocean's Abyss (its other way in is hidden somewhere in the Trench). Never water, lava or leaves, and never their bed. It never breaks and crumbles in anyone else's hands. Drop it to put it away; /mirror brings it back."}
-  - {chapter: weapons, name: "Outlaw Radar", icon: umbral_sonar, detect: "faultlineitems:outlaw_radar",
-     how: "Only outlaws carry one: it appears in their pack by itself.",
-     does: "Held: that someone is near (never who), roughly how far (to the nearest 100 blocks, within 500) and roughly which way; the needle drifts. Right-click (every 60 s): how many players are within 500 blocks. Drop it to put it away; /radar brings it back."}
+  - {chapter: weapons, name: "Seeker''s Compass", icon: treasure_sense, detect: "faultlineitems:seeker_compass",
+     how: "Craft: Iron Ingots, Redstone, a Compass and an Ender Pearl (IRI / RCR / IPI).",
+     does: "A held tracker (not an accessory). Right-click: uses 1 Redstone Dust and finds the nearest player in your world within 1500 blocks: roughly how far (to the nearest 25), which way and if they are above or below you. The needle then points where they stood. 20 s between uses (40 s in combat). Vanished staff and creative players never show; hidden outlaws show as ???."}
+  - {chapter: weapons, name: "Vengeance Compass", icon: wolfcaller_whistle, detect: "faultlineitems:vengeance_compass",
+     how: "Craft: 3 Bones, a Recovery Compass and a Fermented Spider Eye ( B / BRB / F ).",
+     does: "A held tracker (not an accessory). For 10 minutes after a player kills you, hold it: your killer''s distance and direction, live, any distance (same world). The needle points where you died."}
   - {chapter: weapons, name: "Sniper Scope", icon: hawkeye_monocle, detect: "faultlineitems:sniper_scope_item",
      how: "Hard to craft: a Spyglass in the middle, Diamond Blocks left and right, a Netherite Ingot above, an Eye of Ender below, Amethyst Shards in the corners. Or a very rare drop from Pillagers (0.25%).",
      does: "Not an accessory: fit it onto a bow or crossbow in an anvil (10 levels). Sneak with that bow in your hand: the view zooms right in like a sniper scope, the action bar shows your target, its distance and its health, and a full-power shot flies 60% faster and flatter (same damage)."}
@@ -1017,7 +990,7 @@ entries:
      does: "Sells things for diamonds, emeralds and netherite, and he isn't cheap: Goodie Bags, a rare Mythic Goodie Bag, Totems, top enchanted books, smithing templates, a Bait Worm. 4 offers each visit, one of each, and he sells each player only one thing per visit."}
   - {chapter: consumables, name: "Candy", icon: season_candy, detect: "faultlinecosmetics:candy",
      how: "Halloween only (October 1 - November 2): hostile mobs you kill sometimes drop 1-2.",
-     does: "Spend it on Halloween cosmetics in the Seasonal Shop (/cosmetics): Pumpkin Head, Witch Hat, Bat Wings, Skeleton Suit. They're yours forever."}
+     does: "Spend it on Halloween cosmetics in the Seasonal Shop (/cosmetics): Pumpkin Head, Witch Hat, Bat Wings, Skeleton Suit and 14 more (Devil Horns, Dragon Wings, Ninja Gi...). They're yours forever."}
   - {chapter: consumables, name: "Present", icon: season_present, detect: "faultlinecosmetics:present",
      how: "Winter only (December 1 - January 6): hostile mobs you kill sometimes drop 1-2.",
      does: "Spend it on Winter cosmetics in the Seasonal Shop (/cosmetics): Santa Hat, Reindeer Antlers, Winter Scarf, Gift Sack, Ugly Sweater. They're yours forever."}

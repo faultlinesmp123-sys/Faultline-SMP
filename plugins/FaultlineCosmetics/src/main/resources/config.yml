@@ -348,6 +348,87 @@ cosmetics:
 
 # Seasons come back every year (dates are MM-DD). While one runs, hostile mobs killed by players drop its currency
 # and the Seasonal Shop in /cosmetics sells its cosmetics. "/cosmetic season <id|off|auto>" forces one for testing.
+  # ---- 2.0: 20 achievement cosmetics (unlocked by Index achievements)
+  crown_of_embers:
+    name: "&6&lCrown of Embers"
+    slot: HAT
+    source: "Achievement: Hot Streak (kill 5 players in a row without dying)"
+  reaper_scythe:
+    name: "&8&lReaper's Scythe"
+    slot: BACK
+    source: "Achievement: Unstoppable (kill 10 players in a row without dying)"
+  warlord_plate:
+    name: "&4&lWarlord's Plate"
+    slot: BODY
+    source: "Achievement: Warlord (kill 50 players)"
+  vampire_fang_charm:
+    name: "&cVampire Fang Charm"
+    slot: NECK
+    source: "Achievement: Vampire Slayer (kill a vampire)"
+  vampire_wings:
+    name: "&5&lVampire Wings"
+    slot: BACK
+    source: "Achievement: Night Stalker (kill 25 vampires)"
+  raid_horn:
+    name: "&2Raid Breaker's Horn"
+    slot: NECK
+    source: "Achievement: Hold the Village (win a zombie raid)"
+  raider_coat:
+    name: "&2&lRaider's Coat"
+    slot: BODY
+    source: "Achievement: Raid Veteran (win 10 zombie raids)"
+  skull_helm:
+    name: "&fSkull Helm"
+    slot: HAT
+    source: "Achievement: Bone Breaker (win a skeleton raid)"
+  piglin_crown:
+    name: "&6&lPiglin King's Crown"
+    slot: HAT
+    source: "Achievement: Hog Tamer (win a piglin raid)"
+  jacobs_helm:
+    name: "&b&lJacob's Helm"
+    slot: HAT
+    source: "Achievement: Diamond Breaker (defeat diamond jacob)"
+  kraken_tentacles:
+    name: "&c&lKraken Tentacles"
+    slot: BACK
+    source: "Achievement: Release the Kraken (defeat the kraken)"
+  spider_legs:
+    name: "&5&lSpider Queen's Legs"
+    slot: BACK
+    source: "Achievement: Regicide (defeat the queen spider)"
+  golem_core:
+    name: "&6Golem Core Pendant"
+    slot: NECK
+    source: "Achievement: Rock Bottom (defeat the stone golem)"
+  demon_eye_halo:
+    name: "&4&lEye of the Demon"
+    slot: HAT
+    source: "Achievement: An Eye for an Eye (defeat the demon eye)"
+  elite_medal:
+    name: "&5&lElite Hunter's Medal"
+    slot: NECK
+    source: "Achievement: Elite Hunter (kill 100 elite mobs)"
+  angler_hat:
+    name: "&2Champion Angler's Hat"
+    slot: HAT
+    source: "Achievement: Champion Angler (win a fishing tournament)"
+  treasure_pack:
+    name: "&6Treasure Chest Pack"
+    slot: BACK
+    source: "Achievement: X Marks the Spot (dig up 5 pirate treasures)"
+  giant_club:
+    name: "&f&lGiant's Club"
+    slot: BACK
+    source: "Achievement: Giant Slayer (kill a zombie giant)"
+  blood_moon_robe:
+    name: "&4&lBlood Moon Robe"
+    slot: BODY
+    source: "Achievement: Lord of the Blood Moon (kill 500 monsters under blood moons)"
+  rim_amulet:
+    name: "&d&lRim Shard Amulet"
+    slot: NECK
+    source: "Achievement: Hold the Edge (win 3 rim sieges in the farlands)"
 seasons:
   halloween:
     name: "Halloween"

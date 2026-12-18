@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from jacob_models import Atlas, box, plate, noise_fill, render, set_anchor, C  # shared helpers
 import cosmetics_new as NEW  # the seasonal + achievement cosmetics
 import cosmetics_more as MORE  # 2.0: 50 more cosmetics
+import cosmetics_ach as ACH  # 2.0: 20 achievement cosmetics
 
 GOLD = dict(base=(232, 184, 46), light=(255, 236, 140), dark=(150, 98, 14), hi=(255, 250, 210))
 NS = "faultline"
@@ -252,6 +253,11 @@ def main():
     for k, f in MORE.NECKS.items(): worn[k] = MORE.build(f, next(more_seed)); torso_slot[k] = "neck"; more_view[k] = "south"
     for k, f in MORE.BACKS.items(): worn[k] = MORE.build(f, next(more_seed)); torso_slot[k] = "back"; more_view[k] = "north"
     for k, f in MORE.BODIES.items(): bodies[k] = f(next(more_seed))
+    ach_seed = iter(range(400, 500))                                           # 2.0: achievement cosmetics, seeds 400+
+    for k, f in ACH.HATS.items(): hats[k] = MORE.build(f, next(ach_seed)); more_view[k] = "north"
+    for k, f in ACH.NECKS.items(): worn[k] = MORE.build(f, next(ach_seed)); torso_slot[k] = "neck"; more_view[k] = "south"
+    for k, f in ACH.BACKS.items(): worn[k] = MORE.build(f, next(ach_seed)); torso_slot[k] = "back"; more_view[k] = "north"
+    for k, f in ACH.BODIES.items(): bodies[k] = f(next(ach_seed))
     mappings = {"format_version": 2, "items": {"minecraft:paper": []}}
     item_tex = {"resource_pack_name": "faultline_cosmetics", "texture_name": "atlas.items", "texture_data": {}}
 
@@ -264,8 +270,9 @@ def main():
     names = {"rocco_chains": "Rocco's Golden Chains", "rocco_book": "Rocco's Book", "rocco_coat": "Rocco's Coat"}
     names.update(NEW.NAMES)
     names.update(MORE.NAMES)
+    names.update(ACH.NAMES)
     def icon_img(kind):
-        if kind in MORE.NAMES:
+        if kind in MORE.NAMES or kind in ACH.NAMES:
             if kind in bodies: return MORE.body_icon(bodies[kind])
             if kind == "halo": return MORE.halo_icon()
             a, el = hats[kind] if kind in hats else worn[kind]

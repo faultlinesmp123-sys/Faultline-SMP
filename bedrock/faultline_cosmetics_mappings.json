@@ -534,6 +534,176 @@
    },
    {
     "type": "definition",
+    "model": "faultline:cosmetic/crown_of_embers_icon",
+    "bedrock_identifier": "faultline:crown_of_embers_icon",
+    "display_name": "Crown of Embers",
+    "bedrock_options": {
+     "icon": "faultline.crown_of_embers_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/skull_helm_icon",
+    "bedrock_identifier": "faultline:skull_helm_icon",
+    "display_name": "Skull Helm",
+    "bedrock_options": {
+     "icon": "faultline.skull_helm_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/piglin_crown_icon",
+    "bedrock_identifier": "faultline:piglin_crown_icon",
+    "display_name": "Piglin King's Crown",
+    "bedrock_options": {
+     "icon": "faultline.piglin_crown_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/jacobs_helm_icon",
+    "bedrock_identifier": "faultline:jacobs_helm_icon",
+    "display_name": "Jacob's Helm",
+    "bedrock_options": {
+     "icon": "faultline.jacobs_helm_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/demon_eye_halo_icon",
+    "bedrock_identifier": "faultline:demon_eye_halo_icon",
+    "display_name": "Eye of the Demon",
+    "bedrock_options": {
+     "icon": "faultline.demon_eye_halo_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/angler_hat_icon",
+    "bedrock_identifier": "faultline:angler_hat_icon",
+    "display_name": "Champion Angler's Hat",
+    "bedrock_options": {
+     "icon": "faultline.angler_hat_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/vampire_fang_charm_icon",
+    "bedrock_identifier": "faultline:vampire_fang_charm_icon",
+    "display_name": "Vampire Fang Charm",
+    "bedrock_options": {
+     "icon": "faultline.vampire_fang_charm_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/elite_medal_icon",
+    "bedrock_identifier": "faultline:elite_medal_icon",
+    "display_name": "Elite Hunter's Medal",
+    "bedrock_options": {
+     "icon": "faultline.elite_medal_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/golem_core_icon",
+    "bedrock_identifier": "faultline:golem_core_icon",
+    "display_name": "Golem Core Pendant",
+    "bedrock_options": {
+     "icon": "faultline.golem_core_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/rim_amulet_icon",
+    "bedrock_identifier": "faultline:rim_amulet_icon",
+    "display_name": "Rim Shard Amulet",
+    "bedrock_options": {
+     "icon": "faultline.rim_amulet_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/raid_horn_icon",
+    "bedrock_identifier": "faultline:raid_horn_icon",
+    "display_name": "Raid Breaker's Horn",
+    "bedrock_options": {
+     "icon": "faultline.raid_horn_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/reaper_scythe_icon",
+    "bedrock_identifier": "faultline:reaper_scythe_icon",
+    "display_name": "Reaper's Scythe",
+    "bedrock_options": {
+     "icon": "faultline.reaper_scythe_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/vampire_wings_icon",
+    "bedrock_identifier": "faultline:vampire_wings_icon",
+    "display_name": "Vampire Wings",
+    "bedrock_options": {
+     "icon": "faultline.vampire_wings_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/kraken_tentacles_icon",
+    "bedrock_identifier": "faultline:kraken_tentacles_icon",
+    "display_name": "Kraken Tentacles",
+    "bedrock_options": {
+     "icon": "faultline.kraken_tentacles_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/spider_legs_icon",
+    "bedrock_identifier": "faultline:spider_legs_icon",
+    "display_name": "Spider Queen's Legs",
+    "bedrock_options": {
+     "icon": "faultline.spider_legs_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/treasure_pack_icon",
+    "bedrock_identifier": "faultline:treasure_pack_icon",
+    "display_name": "Treasure Chest Pack",
+    "bedrock_options": {
+     "icon": "faultline.treasure_pack_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/giant_club_icon",
+    "bedrock_identifier": "faultline:giant_club_icon",
+    "display_name": "Giant's Club",
+    "bedrock_options": {
+     "icon": "faultline.giant_club_icon",
+     "allow_offhand": false
+    }
+   },
+   {
+    "type": "definition",
     "model": "faultline:cosmetic/rocco_chains",
     "bedrock_identifier": "faultline:rocco_chains",
     "display_name": "Rocco's Golden Chains",
@@ -998,6 +1168,182 @@
    },
    {
     "type": "definition",
+    "model": "faultline:cosmetic/vampire_fang_charm",
+    "bedrock_identifier": "faultline:vampire_fang_charm",
+    "display_name": "Vampire Fang Charm",
+    "bedrock_options": {
+     "icon": "faultline.vampire_fang_charm_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/elite_medal",
+    "bedrock_identifier": "faultline:elite_medal",
+    "display_name": "Elite Hunter's Medal",
+    "bedrock_options": {
+     "icon": "faultline.elite_medal_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/golem_core",
+    "bedrock_identifier": "faultline:golem_core",
+    "display_name": "Golem Core Pendant",
+    "bedrock_options": {
+     "icon": "faultline.golem_core_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/rim_amulet",
+    "bedrock_identifier": "faultline:rim_amulet",
+    "display_name": "Rim Shard Amulet",
+    "bedrock_options": {
+     "icon": "faultline.rim_amulet_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/raid_horn",
+    "bedrock_identifier": "faultline:raid_horn",
+    "display_name": "Raid Breaker's Horn",
+    "bedrock_options": {
+     "icon": "faultline.raid_horn_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "legs"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/reaper_scythe",
+    "bedrock_identifier": "faultline:reaper_scythe",
+    "display_name": "Reaper's Scythe",
+    "bedrock_options": {
+     "icon": "faultline.reaper_scythe_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/vampire_wings",
+    "bedrock_identifier": "faultline:vampire_wings",
+    "display_name": "Vampire Wings",
+    "bedrock_options": {
+     "icon": "faultline.vampire_wings_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/kraken_tentacles",
+    "bedrock_identifier": "faultline:kraken_tentacles",
+    "display_name": "Kraken Tentacles",
+    "bedrock_options": {
+     "icon": "faultline.kraken_tentacles_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/spider_legs",
+    "bedrock_identifier": "faultline:spider_legs",
+    "display_name": "Spider Queen's Legs",
+    "bedrock_options": {
+     "icon": "faultline.spider_legs_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/treasure_pack",
+    "bedrock_identifier": "faultline:treasure_pack",
+    "display_name": "Treasure Chest Pack",
+    "bedrock_options": {
+     "icon": "faultline.treasure_pack_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/giant_club",
+    "bedrock_identifier": "faultline:giant_club",
+    "display_name": "Giant's Club",
+    "bedrock_options": {
+     "icon": "faultline.giant_club_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "feet"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
     "model": "faultline:cosmetic/pumpkin_head",
     "bedrock_identifier": "faultline:pumpkin_head",
     "display_name": "Pumpkin Head",
@@ -1382,6 +1728,102 @@
    },
    {
     "type": "definition",
+    "model": "faultline:cosmetic/crown_of_embers",
+    "bedrock_identifier": "faultline:crown_of_embers",
+    "display_name": "Crown of Embers",
+    "bedrock_options": {
+     "icon": "faultline.crown_of_embers_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/skull_helm",
+    "bedrock_identifier": "faultline:skull_helm",
+    "display_name": "Skull Helm",
+    "bedrock_options": {
+     "icon": "faultline.skull_helm_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/piglin_crown",
+    "bedrock_identifier": "faultline:piglin_crown",
+    "display_name": "Piglin King's Crown",
+    "bedrock_options": {
+     "icon": "faultline.piglin_crown_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/jacobs_helm",
+    "bedrock_identifier": "faultline:jacobs_helm",
+    "display_name": "Jacob's Helm",
+    "bedrock_options": {
+     "icon": "faultline.jacobs_helm_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/demon_eye_halo",
+    "bedrock_identifier": "faultline:demon_eye_halo",
+    "display_name": "Eye of the Demon",
+    "bedrock_options": {
+     "icon": "faultline.demon_eye_halo_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/angler_hat",
+    "bedrock_identifier": "faultline:angler_hat",
+    "display_name": "Champion Angler's Hat",
+    "bedrock_options": {
+     "icon": "faultline.angler_hat_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "head"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
     "model": "faultline:cosmetic/rocco_coat_icon",
     "bedrock_identifier": "faultline:rocco_coat",
     "display_name": "Rocco's Coat",
@@ -1579,6 +2021,54 @@
     "display_name": "Camo Jacket",
     "bedrock_options": {
      "icon": "faultline.camo_jacket_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/warlord_plate_icon",
+    "bedrock_identifier": "faultline:warlord_plate",
+    "display_name": "Warlord's Plate",
+    "bedrock_options": {
+     "icon": "faultline.warlord_plate_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/raider_coat_icon",
+    "bedrock_identifier": "faultline:raider_coat",
+    "display_name": "Raider's Coat",
+    "bedrock_options": {
+     "icon": "faultline.raider_coat_icon",
+     "allow_offhand": false
+    },
+    "components": {
+     "minecraft:equippable": {
+      "slot": "chest"
+     },
+     "minecraft:max_stack_size": 1
+    }
+   },
+   {
+    "type": "definition",
+    "model": "faultline:cosmetic/blood_moon_robe_icon",
+    "bedrock_identifier": "faultline:blood_moon_robe",
+    "display_name": "Blood Moon Robe",
+    "bedrock_options": {
+     "icon": "faultline.blood_moon_robe_icon",
      "allow_offhand": false
     },
     "components": {

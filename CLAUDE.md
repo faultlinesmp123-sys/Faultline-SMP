@@ -5521,6 +5521,43 @@ Notes:
   <player> <entry>` (dispatched by the Index's Museum on every boss defeat per fighter) = `boss-drops.chance` 0.05 for one
   random boss-drop cosmetic they don't own (broadcast). FaultlineSMP.zip 25,969,550 bytes (~240 KB under 25 MiB). SPEAR:
   `pvp-limits.lunge-cooldown-seconds` 5 for every Lunge level (an old 20 reads as 5). TNT minecarts unchanged (owner).
+- **The Vampire model, the loading-screen shield, Zombie Captain nerf, 20 achievement cosmetics (Items, Raids, Bosses, Index,
+  Cosmetics, LimboBlackMarket; FaultlineSMP.zip + FaultlineCosmetics.mcpack; same 2.0.0)**: THE VAMPIRE is a jointed model now
+  (`tools/vampire_models.py <pack> --preview tools/previews`: 8 item models `faultline:vampire/<torso|head|eyes|arm_l|arm_r|leg_l|
+  leg_r|cape>`, each round its own joint = `JOINTS` there = `VampireRig.J_*`; an original gothic noble: pale face, widow's peak,
+  red eyes, fangs, pointed ears, tailcoat with gold scrollwork over a red brocade waistcoat, cravat + pin, gold epaulettes, chain
+  + medallion, red lace cuffs, rings, long black claws, boots, a high red-lined collar, a torn scalloped cape with a bat emblem).
+  `Items/VampireRig.java`: 8 ItemDisplays (tag `faultline_vampire_part`) teleported to the wither skeleton's feet with yaw 0, posed
+  in the world frame (translation = R(yaw) * joint chain, rotation = R(yaw) * joint * rotY(PI)); walk cycle from the distance it
+  covers, lean, cape streaming with speed, breathing, head turned to its prey, hisses, a claws-first lunge on every hit
+  (`onVampireHit` -> `lunge`), death = crumples and shrinks into ash (`dyingRigs`); the eyes are their own display at brightness 15
+  (glow in caves). Only when `packHas("assets/faultline/items/vampire/torso.json")`; the body keeps its leather outfit + head for
+  Bedrock, and Java players get it hidden by `sendEquipmentChange` (on `PlayerTrackEntityEvent` and every 10 ticks). Poses every 2
+  ticks with a player within 96, else every 10. The bat form is unchanged. Killing one = Index stat `vampires`.
+  THE PACK SHIELD (`EventPacks`) let players die on the Blood Moon's loading screen: grace after a pack loads 3 -> 10 s
+  (`pack-shield.grace-seconds`), removals 25 -> 60 s (`Balance.tuned`); `calm(p)` (when a load starts, every second while shielded,
+  when it ends): every mob within 32 targeting them forgets them, monsters within 5 are pushed back, they're taken out of the combat
+  tag (DonutCombat / PvPManager / ours); damage cancelled at LOWEST and again at HIGHEST; a PlayerDeathEvent while shielded is
+  cancelled (health back to full, logged "[Pack shield]"); quitting while shielded untags first (no combat-log kill). Vampires
+  never pick a loading player. ZOMBIE CAPTAIN (Raids, the night one): 40 -> 28 health (`captain.health`), attack 2, speed 0.21,
+  stone sword (was iron), 1-2 soldiers (was 2-3), and it's no longer in Bosses' Overwhelm list (it had x1.5 hits, /1.75 damage
+  taken and the mace counter; `bosses.overwhelm.zombie-captain: true` brings that back). CAPTAIN ROTBEARD: 500 -> 380 health,
+  melee / sweep / flintlock 7, slam 8, 3.4 s between moves (`boss.move-gap-ms`, was 2.5 s). 20 ACHIEVEMENT COSMETICS
+  (`tools/cosmetics_ach.py`, seeds 400+, built by cosmetics_assets.py; old cosmetics byte-identical): Index achievements with
+  `reward: {cosmetic: ...}`: Hot Streak (5 kills in a row, stat `streak_5`) = Crown of Embers, Unstoppable (10, `streak_10`) =
+  Reaper's Scythe, Warlord (50 `pvp_kills`) = Warlord's Plate, Vampire Slayer (defeat `vampire`) = Vampire Fang Charm, Night Stalker
+  (25 `vampires`) = Vampire Wings, Hold the Village (`zombie_raids`) = Raid Breaker's Horn, Raid Veteran (10) = Raider's Coat, Bone
+  Breaker (`skeleton_raids`) = Skull Helm, Hog Tamer (`piglin_raids`) = Piglin King's Crown, Diamond Breaker (Jacob) = Jacob's Helm,
+  Release the Kraken = Kraken Tentacles, Regicide (Queen Spider) = Spider Queen's Legs, Rock Bottom (Stone Golem) = Golem Core
+  Pendant, An Eye for an Eye (Demon Eye) = Eye of the Demon, Elite Hunter (100 `elites`) = Elite Hunter's Medal, Champion Angler
+  (`fishing_wins`) = Champion Angler's Hat, X Marks the Spot (5 `treasure_maps`) = Treasure Chest Pack, Giant Slayer
+  (`zombie_giants`) = Giant's Club, Lord of the Blood Moon (500 `blood_moon_kills`) = Blood Moon Robe, Hold the Edge (3
+  `rim_sieges`) = Rim Shard Amulet. New stats: LimboBlackMarket `pvp_kills` / `streak_5` / `streak_10`, Raids `zombie_raids` /
+  `skeleton_raids` / `piglin_raids` (every defender of a won raid), Items `vampires`. 86 cosmetics, 79 achievements.
+  FaultlineSMP.zip 26,089,878 bytes (124 KB under 25 MiB). Tested (scratch `vt/VT`: 8 parts, finite and following, joint
+  heights, ash + cleanup, shield target clearing, hits + death cancelled, 10 s grace). FACTION HEAD TAG while riding (boats,
+  horses): `display.head-tag-riding-drop` 0.6 comes off its height (it floated a line over a seated player's name); the streak
+  crown drops the same.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

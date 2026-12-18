@@ -38,6 +38,13 @@ public class StatsListener implements Listener {
         this.plugin = plugin;
     }
 
+    private static void indexStat(Player p, String stat) {
+        try {
+            if (Bukkit.getPluginCommand("index") != null)
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index stat " + p.getName() + " " + stat + " 1");
+        } catch (RuntimeException ignored) { }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player victim = event.getEntity();
@@ -51,6 +58,9 @@ public class StatsListener implements Listener {
 
         plugin.getStatsManager().addKill(killer.getUniqueId());
         int newStreak = plugin.getStatsManager().incrementStreak(killer.getUniqueId());
+        indexStat(killer, "pvp_kills");                                             // 2.0: achievement cosmetics
+        if (newStreak == 5) indexStat(killer, "streak_5");
+        if (newStreak == 10) indexStat(killer, "streak_10");
 
         String tier = plugin.getTierManager().getTier(killer.getUniqueId());
         String tierDisplay = plugin.getMarketConfig().getDisplayName(tier);

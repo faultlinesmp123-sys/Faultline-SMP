@@ -74,12 +74,16 @@ final class HeadTags implements Listener {
 
     /** Where it floats: just on top of the name tag (display.head-tag-offset over the hitbox; 1.3.0's 0.78 floated a line too high). */
     static double offset = 0.45;
+    static double ridingDrop = 0.6;
 
     static Location spot(Player p) {
         double h = p.getHeight(); // no BoundingBox copy every tick
         if (!(h > 0) || h > 4) h = p.isSneaking() ? 1.5 : 1.8;
         Location l = p.getLocation();
-        return new Location(l.getWorld(), l.getX(), l.getY() + h + offset, l.getZ());
+        // 2.0: a seated player's name tag is drawn lower than their standing hitbox (boats, horses, minecarts...): the tag
+        // floated a whole line over it. `display.head-tag-riding-drop` comes off while they ride.
+        double drop = p.isInsideVehicle() ? ridingDrop : 0;
+        return new Location(l.getWorld(), l.getX(), l.getY() + h + offset - drop, l.getZ());
     }
 
     void refresh(Player p) {
@@ -146,7 +150,7 @@ final class HeadTags implements Listener {
     /** Every tick: follow everyone who moved; every 10 ticks: who may see it, and the text. */
     void tick() {
         ticks++;
-        if (ticks % 100 == 1) { double o = pl.getConfig().getDouble("display.head-tag-offset", 0.45); offset = Math.abs(o - 0.78) < 1e-9 ? 0.45 : o; }
+        if (ticks % 100 == 1) { double o = pl.getConfig().getDouble("display.head-tag-offset", 0.45); offset = Math.abs(o - 0.78) < 1e-9 ? 0.45 : o; ridingDrop = pl.getConfig().getDouble("display.head-tag-riding-drop", 0.6); }
         if (!on()) { if (!tags.isEmpty()) removeAll(); return; }
         for (Player p : Bukkit.getOnlinePlayers()) {
             TextDisplay d = tags.get(p.getUniqueId());

@@ -38,17 +38,20 @@ mobs:
 
 captain:
   chance-per-night: 0.05       # per player, at nightfall
+  health: 28                   # 2.0 nerf (was 40); stone sword, 1-2 soldiers, no longer treated as a boss (no Overwhelm / mace counter)
+  attack-damage: 2.0
+  speed: 0.21
 
 # Captain Rotbeard, the Zombie Captain: a pirate boss after the last wave of
 # high-level raids. The raid isn't won until he's dead.
 boss:
   min-level: 4                 # Omen IV and V raids
-  health: 500
-  melee-damage: 10
-  sweep-damage: 9              # Cutlass Sweep
-  flintlock-damage: 10         # Flintlock Shot
+  health: 380                  # 2.0 nerf (was 500)
+  melee-damage: 7
+  sweep-damage: 7              # Cutlass Sweep
+  flintlock-damage: 7          # Flintlock Shot
   cannon-power: 2.5            # Cannon Barrage (never breaks blocks)
-  slam-damage: 10              # Anchor Slam
+  slam-damage: 8               # Anchor Slam
   slam-radius: 6
   xp: 300
   # Face textures (textures.minecraft.net hashes, e.g. from minecraft-heads.com)

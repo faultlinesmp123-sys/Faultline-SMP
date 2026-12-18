@@ -59,7 +59,7 @@ final class StreakFx implements Listener {
         double h = p.getBoundingBox().getHeight();
         if (!(h > 0) || h > 4) h = p.isSneaking() ? 1.5 : 1.8;
         Location l = p.getLocation();
-        Location at = new Location(l.getWorld(), l.getX(), l.getY() + h + offset + Math.sin(t * 0.08) * 0.03, l.getZ());
+        Location at = new Location(l.getWorld(), l.getX(), l.getY() + h + offset - (p.isInsideVehicle() ? 0.6 : 0) + Math.sin(t * 0.08) * 0.03, l.getZ());
         at.setYaw((t * 3) % 360);
         return at;
     }

@@ -27,7 +27,7 @@ final class Overwhelm implements Listener {
     static final List<String> DEFAULT_TAGS = List.of(
             "faultline_queen_spider", "faultline_nest_queen", "faultline_abyssal_queen",
             "faultline_bulwark", "faultline_great_hog", "faultline_rotbeard", "faultline_bone_commander", "faultline_bone_champion",
-            "faultline_zombie_captain", "faultline_pirate_son", "faultline_pirate_commander", "faultline_pirate_captain",
+            "faultline_pirate_son", "faultline_pirate_commander", "faultline_pirate_captain",
             "faultline_ghost_captain", "faultline_deep_goblin", "faultline_deep_rimeback", "faultline_deep_drownking",
             "faultline_krampus", "faultline_lantern_wraith", "faultline_crimson_champion", "faultline_chrome_runner",
             "faultline_zombie_giant");
@@ -47,8 +47,9 @@ final class Overwhelm implements Listener {
         if (e == null) return false;
         List<String> tags = pl.getConfig().isList("bosses.overwhelm.other-boss-tags")
                 ? pl.getConfig().getStringList("bosses.overwhelm.other-boss-tags") : DEFAULT_TAGS;
-        for (String t : e.getScoreboardTags()) if (tags.contains(t)) return true;
-        return false;
+        for (String t : e.getScoreboardTags())
+            if (tags.contains(t) && !(t.equals("faultline_zombie_captain") && !pl.getConfig().getBoolean("bosses.overwhelm.zombie-captain", false))) return true;
+        return false; // 2.0: the night Zombie Captain is a mob, not a boss (it had x1.5 hits, /1.75 damage taken and the mace counter)
     }
 
     // ===================== THE MACE COUNTER =====================

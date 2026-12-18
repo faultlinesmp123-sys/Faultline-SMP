@@ -396,7 +396,7 @@ wardrobe:
 item-textures:
   enabled: true
   url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineSMP.zip"
-  hash: "9cf000b26a55222af467125bd498219fb318b773"
+  hash: "bddbd1ca90e7e9be336e332303a45a1f631f9053"
   # The Dark Ocean's music, a second pack sent beside the main one (empty url = not sent)
   music-url: "https://raw.githubusercontent.com/faultlinesmp123-sys/Faultline-SMP/main/FaultlineDeepMusic.zip"
   music-hash: "c2966ba0a58138dacc325044f99ea391219d59f1"
@@ -975,8 +975,8 @@ event-packs:
 pack-shield:
   enabled: true
   radius: 96                  # no natural / spawner / patrol spawns this close to a loading player
-  grace-seconds: 3            # still protected this long after it loaded
-  removal-seconds: 25         # taking a pack off sends no "loaded" answer: protected this long
+  grace-seconds: 10           # still protected this long after it loaded (mobs on you are pushed off and forget you)
+  removal-seconds: 60         # taking a pack off sends no "loaded" answer: protected this long
   max-seconds: 120            # never protected longer than this
 
 # The Blood Moon's red moon drawn with a display instead (1.2.58), used only when event-packs.blood-moon is off.

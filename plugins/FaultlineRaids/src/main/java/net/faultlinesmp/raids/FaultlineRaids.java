@@ -790,6 +790,8 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
                 ankh = ankh && random.nextDouble() < cfg("skeleton-raid.ankh-multiplier", 0.25);
             }
 
+            if (Bukkit.getPluginCommand("index") != null)   // 2.0: raid wins for the achievement cosmetics
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index stat " + p.getName() + " " + (raid.piglin ? "piglin_raids" : raid.skeleton ? "skeleton_raids" : "zombie_raids") + " 1");
             give(p, "givegoodiebag " + goodie + " " + p.getName());
             if (mythic > 0) give(p, "givemythicbag " + mythic + " " + p.getName());
             if (bloodMoon()) {
@@ -1467,12 +1469,12 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
     private void makeBoss(LivingEntity mob) {
         mob.addScoreboardTag(BOSS_TAG);
         mob.setCustomName(ChatColor.GOLD + "" + ChatColor.BOLD + "Captain Rotbeard");
-        double hp = cfg("boss.health", 500);
+        double hp = nerf("boss.health", 500, 380);
         setAttr(mob, Attribute.MAX_HEALTH, hp);
         mob.setHealth(Math.min(hp, mob.getAttribute(Attribute.MAX_HEALTH).getValue())); // the server caps max health at 1024
         setAttr(mob, Attribute.SCALE, 1.3);
         setAttr(mob, Attribute.KNOCKBACK_RESISTANCE, 0.9);
-        setAttr(mob, Attribute.ATTACK_DAMAGE, cfg("boss.melee-damage", 10));
+        setAttr(mob, Attribute.ATTACK_DAMAGE, nerf("boss.melee-damage", 10, 7));
         setAttr(mob, Attribute.MOVEMENT_SPEED, 0.27);
         setAttr(mob, Attribute.FOLLOW_RANGE, 48);
         EntityEquipment gear = mob.getEquipment();
@@ -1544,7 +1546,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             case "cannon" -> { cannonBarrage(boss); cooldown(b, "cannon", 18, speedUp, now); }
             default -> { callCrew(boss, b, player); cooldown(b, "crew", 30, speedUp, now); }
         }
-        b.nextMoveAt = now + (long) (2500 * speedUp);
+        b.nextMoveAt = now + (long) (cfg("boss.move-gap-ms", 3400) * speedUp); // 2.0 nerf: 2.5 s -> 3.4 s between moves
     }
 
     private boolean ready(Boss b, String move, long now) {
@@ -1569,7 +1571,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
                 if (!(e instanceof Player p) || p.isDead()) continue;
                 Vector to = p.getLocation().toVector().subtract(boss.getLocation().toVector()).setY(0);
                 if (to.lengthSquared() > 0.01 && to.normalize().dot(facing) < 0) continue; // only in front of him
-                p.damage(cfg("boss.sweep-damage", 9), boss);
+                p.damage(nerf("boss.sweep-damage", 9, 7), boss);
                 Safe.vel(p, to.multiply(0.9).setY(0.35));
             }
         }, 10L);
@@ -1591,7 +1593,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             Safe.vel(shot, aim.normalize().multiply(speed));
             shot.setGravity(false);
             shot.setCritical(false);
-            shot.setDamage(cfg("boss.flintlock-damage", 10) / speed); // arrow damage scales with speed
+            shot.setDamage(nerf("boss.flintlock-damage", 10, 7) / speed); // arrow damage scales with speed
             shot.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
             boss.getWorld().spawnParticle(Particle.LARGE_SMOKE, boss.getEyeLocation(), 8, 0.2, 0.2, 0.2, 0.02);
             boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.8f);
@@ -1680,7 +1682,7 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
             double radius = cfg("boss.slam-radius", 6);
             for (Entity e : boss.getNearbyEntities(radius, 4, radius)) {
                 if (!(e instanceof Player p) || p.isDead()) continue;
-                unblockable(p, cfg("boss.slam-damage", 10), boss); // a ground slam: dodge it
+                unblockable(p, nerf("boss.slam-damage", 10, 8), boss); // a ground slam: dodge it
                 Vector away = p.getLocation().toVector().subtract(at.toVector()).setY(0);
                 if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
                 Safe.vel(p, away.normalize().multiply(1.2).setY(0.75));
@@ -1868,23 +1870,26 @@ public final class FaultlineRaids extends JavaPlugin implements Listener {
         captain.addScoreboardTag(ARMY_TAG);
         captain.setCustomName(ChatColor.DARK_GREEN + "" + ChatColor.BOLD + "Zombie Captain");
         captain.setCustomNameVisible(true);
-        setAttr(captain, Attribute.MAX_HEALTH, 40);
-        captain.setHealth(40);
-        setAttr(captain, Attribute.FOLLOW_RANGE, 48);
+        double chp = nerf("captain.health", 40, 28);                     // 2.0 nerf: 40 -> 28 health, a stone sword, 1-2 soldiers
+        setAttr(captain, Attribute.MAX_HEALTH, chp);
+        captain.setHealth(Math.min(chp, captain.getAttribute(Attribute.MAX_HEALTH).getValue()));
+        setAttr(captain, Attribute.ATTACK_DAMAGE, cfg("captain.attack-damage", 2.0));
+        setAttr(captain, Attribute.MOVEMENT_SPEED, cfg("captain.speed", 0.21));
+        setAttr(captain, Attribute.FOLLOW_RANGE, 32);
         EntityEquipment gear = captain.getEquipment();
         if (gear != null) {
             gear.setHelmet(captainBanner()); // the banner doubles as sun protection
-            gear.setItemInMainHand(new ItemStack(Material.IRON_SWORD));
+            gear.setItemInMainHand(new ItemStack(Material.STONE_SWORD));
             gear.setHelmetDropChance(0f);
             gear.setItemInMainHandDropChance(0f);
         }
         if (near != null) captain.setTarget(near);
 
-        int army = 2 + random.nextInt(2); // 2-3 soldiers (was 3-5)
+        int army = 1 + random.nextInt(2); // 1-2 soldiers (2.0; was 2-3, before that 3-5)
         for (int i = 0; i < army; i++) {
             Location at = spot.clone().add(random.nextInt(5) - 2, 0, random.nextInt(5) - 2);
             if (!at.getBlock().isPassable()) at = spot;
-            LivingEntity soldier = spawnKind(i == 0 ? Kind.ARCHER : (random.nextBoolean() ? Kind.ZOMBIE : Kind.HUSK), at);
+            LivingEntity soldier = spawnKind(i == 1 ? Kind.ARCHER : (random.nextBoolean() ? Kind.ZOMBIE : Kind.HUSK), at);
             if (soldier != null) tag(soldier, ARMY_TAG);
             if (soldier instanceof Zombie z) {
                 z.setShouldBurnInDay(true); // the army burns at sunrise like normal zombies

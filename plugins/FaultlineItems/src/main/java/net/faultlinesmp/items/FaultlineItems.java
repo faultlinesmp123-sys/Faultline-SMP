@@ -5213,6 +5213,9 @@ public final class FaultlineItems extends JavaPlugin {
         private final Map<UUID, Integer> bleeding = new HashMap<>();
         private final Set<UUID> justHit = new HashSet<>();
         private int ticks = 0;
+        /** Items 2.0: the jointed model on each vampire form (by body UUID), and the ones dying into ash. */
+        private final Map<UUID, VampireRig> rigs = new HashMap<>();
+        private final List<VampireRig> dyingRigs = new ArrayList<>();
 
         VampireManager(FaultlineItems plugin) {
             this.plugin = plugin;
@@ -5347,6 +5350,7 @@ public final class FaultlineItems extends JavaPlugin {
         /** Runs every 2 ticks: bats steer at their target, vampires re-aim or change form. */
         void tick() {
             ticks++;
+            try { rigTick(); } catch (RuntimeException e) { plugin.getLogger().warning("[Vampire] model: " + e); }
             long now = System.currentTimeMillis();
             for (Vampire v : new ArrayList<>(byBody.values())) {
                 if (!v.body.isValid()) { // despawned or chunk unloaded
@@ -5402,11 +5406,59 @@ public final class FaultlineItems extends JavaPlugin {
             }
         }
 
+        /** On a resource pack's loading screen (the Blood Moon's red one): left alone. */
+        private boolean loading(Player p) { return plugin.eventPacks != null && plugin.eventPacks.shielded(p); }
+
+        // ---------- the model (Items 2.0) ----------
+
+        private void rigTick() {
+            for (Iterator<Map.Entry<UUID, VampireRig>> it = rigs.entrySet().iterator(); it.hasNext(); ) {
+                Map.Entry<UUID, VampireRig> e = it.next();
+                Vampire v = byBody.get(e.getKey());
+                if (v == null || !e.getValue().body.isValid()) {
+                    if (!dyingRigs.contains(e.getValue())) e.getValue().remove();
+                    it.remove();
+                    continue;
+                }
+                if (ticks % 5 == 0 || nearPlayer(v.body, 96)) e.getValue().update(validTarget(v)); // nobody near: a pose a second
+                if (ticks % 10 == 0) hideGear(v.body);
+            }
+            dyingRigs.removeIf(r -> { r.update(null); return r.dead(); });
+        }
+
+        private static boolean nearPlayer(LivingEntity e, double r) {
+            for (Player p : e.getWorld().getPlayers()) if (p.getLocation().distanceSquared(e.getLocation()) < r * r) return true;
+            return false;
+        }
+
+        /** Java players see the model, so the outfit the body wears (for Bedrock players, who can't see displays) is hidden from them. */
+        private void hideGear(LivingEntity body) {
+            for (Player p : body.getWorld().getPlayers())
+                if (!Edition.bedrock(p) && p.getLocation().distanceSquared(body.getLocation()) < 80 * 80) hideGearFor(p, body);
+        }
+
+        private static void hideGearFor(Player p, LivingEntity body) {
+            try {
+                Map<EquipmentSlot, ItemStack> none = new java.util.EnumMap<>(EquipmentSlot.class);
+                for (EquipmentSlot s : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.HAND})
+                    none.put(s, new ItemStack(Material.AIR));
+                p.sendEquipmentChange(body, none);
+            } catch (RuntimeException ignored) { }
+        }
+
+        @EventHandler
+        public void onTrack(io.papermc.paper.event.player.PlayerTrackEntityEvent e) {
+            if (!(e.getEntity() instanceof LivingEntity body) || !rigs.containsKey(body.getUniqueId()) || Edition.bedrock(e.getPlayer())) return;
+            Player p = e.getPlayer();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline() && body.isValid()) hideGearFor(p, body); }, 1L);
+        }
+
         private Player validTarget(Vampire v) {
             if (v.target == null) return null;
             Player p = Bukkit.getPlayer(v.target);
             if (p == null || p.isDead() || !p.getWorld().equals(v.body.getWorld())) return null;
             if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) return null;
+            if (loading(p)) return null;
             if (p.getLocation().distanceSquared(v.body.getLocation()) > 48 * 48) return null;
             return p;
         }
@@ -5415,7 +5467,7 @@ public final class FaultlineItems extends JavaPlugin {
             Player best = null;
             double bestDist = range * range;
             for (Player p : loc.getWorld().getPlayers()) {
-                if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR || p.isDead()) continue;
+                if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR || p.isDead() || loading(p)) continue;
                 double d = p.getLocation().distanceSquared(loc);
                 if (d <= bestDist) {
                     bestDist = d;
@@ -5477,6 +5529,10 @@ public final class FaultlineItems extends JavaPlugin {
             puff(loc);
             loc.getWorld().playSound(loc, Sound.ENTITY_EVOKER_CAST_SPELL, 1f, 0.6f);
             replaceBody(v, vamp, false);
+            if (VampireRig.available(plugin)) {
+                rigs.put(vamp.getUniqueId(), new VampireRig(vamp));
+                hideGear(vamp);
+            }
             return true;
         }
 
@@ -5510,6 +5566,8 @@ public final class FaultlineItems extends JavaPlugin {
         }
 
         private void replaceBody(Vampire v, LivingEntity newBody, boolean bat) {
+            VampireRig old = rigs.remove(v.body.getUniqueId());
+            if (old != null) old.remove();
             byBody.remove(v.body.getUniqueId());
             v.body.remove();
             v.body = newBody;
@@ -5560,6 +5618,8 @@ public final class FaultlineItems extends JavaPlugin {
         public void onVampireHit(EntityDamageByEntityEvent event) {
             Vampire v = byBody.get(event.getDamager().getUniqueId());
             if (v == null || v.bat || !(event.getEntity() instanceof LivingEntity victim)) return;
+            VampireRig rig = rigs.get(v.body.getUniqueId());
+            if (rig != null) rig.lunge();
             if (shieldBlocked(event)) return; // blocked with a shield: no bleed
             bleeding.put(victim.getUniqueId(), (int) cfg("bleed-seconds", 3)); // getting hit again restarts it
             justHit.add(victim.getUniqueId());
@@ -5601,11 +5661,14 @@ public final class FaultlineItems extends JavaPlugin {
         public void onDeath(EntityDeathEvent event) {
             if (!isVampire(event.getEntity())) return;
             byBody.remove(event.getEntity().getUniqueId());
+            VampireRig rig = rigs.remove(event.getEntity().getUniqueId());
+            if (rig != null) { rig.die(); dyingRigs.add(rig); }
             event.getDrops().clear(); // no Wither Skeleton loot (bones, coal, skulls)
             event.setDroppedExp(0);
             if (event.getEntity().getKiller() == null) return; // loot only for player kills
 
             event.setDroppedExp((int) cfg("xp", 30));
+            if (Bukkit.getPluginCommand("index") != null) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index stat " + event.getEntity().getKiller().getName() + " vampires 1");
             List<ItemStack> drops = event.getDrops();
             drops.add(new ItemStack(Material.SPIDER_EYE, 1 + random.nextInt(3)));
             if (random.nextDouble() < cfg("gunpowder-chance", 0.5)) {
@@ -5620,6 +5683,8 @@ public final class FaultlineItems extends JavaPlugin {
         }
 
         void removeAll() {
+            rigs.values().forEach(VampireRig::remove); rigs.clear();
+            dyingRigs.forEach(VampireRig::remove); dyingRigs.clear();
             byBody.values().forEach(v -> v.body.remove());
             byBody.clear();
         }
@@ -5629,6 +5694,8 @@ public final class FaultlineItems extends JavaPlugin {
                 for (LivingEntity entity : world.getLivingEntities()) {
                     if (isVampire(entity)) entity.remove();
                 }
+                for (Entity entity : world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class))
+                    if (entity.getScoreboardTags().contains(VampireRig.TAG)) entity.remove();
             }
         }
     }

@@ -5558,6 +5558,14 @@ Notes:
   heights, ash + cleanup, shield target clearing, hits + death cancelled, 10 s grace). FACTION HEAD TAG while riding (boats,
   horses): `display.head-tag-riding-drop` 0.6 comes off its height (it floated a line over a seated player's name); the streak
   crown drops the same.
+- **Bedrock shields on every device (Items, same 2.0.0, `BedrockShield.sneakTick`, `bedrock-shield.sneak` true / `attack-pause-ticks` 8)**:
+  Geyser only sends one "use" when a Bedrock player STARTS sneaking, so the shield stayed down on toggle-sneak (phones,
+  consoles, Switch), when the shield was swapped in while sneaking, after an axe cooldown ran out mid-sneak, after eating, or
+  when that packet was lost. Now every tick a Bedrock player who is sneaking with a shield in either hand (survival /
+  adventure, no shield cooldown, not flying / gliding / swimming / riding / sleeping, not using another item) has it raised
+  server-side (`startUsingItem`); letting go of sneak lowers it (only one we raised). Hitting something lowers it for 8 ticks
+  (Java can't hit and block at once). No fake blocks (right-click raising stays off). Tested (scratch `bsh/BT`, MockBukkit with
+  the use methods stubbed): 10/10.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

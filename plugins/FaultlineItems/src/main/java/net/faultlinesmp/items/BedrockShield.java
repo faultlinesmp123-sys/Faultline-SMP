@@ -36,6 +36,10 @@ final class BedrockShield implements Listener {
     private final FaultlineItems plugin;
     private final Map<UUID, Hold> holds = new HashMap<>();
     private long tick;
+    /** Players whose shield WE raised because they're sneaking (all Bedrock devices: PC, phones, Xbox, PlayStation, Switch). */
+    private final java.util.Set<UUID> sneakRaised = new java.util.HashSet<>();
+    /** A Bedrock sneak-blocker who just attacked: no shield until this tick (Java can't block and hit at once). */
+    private final Map<UUID, Long> pauseUntil = new HashMap<>();
 
     static final class Hold {
         EquipmentSlot hand;
@@ -132,8 +136,66 @@ final class BedrockShield implements Listener {
         h.fake = null;
     }
 
+    boolean sneakOn() { return plugin.getConfig().getBoolean("bedrock-shield.sneak", true); }
+
+    /**
+     * SNEAK TO BLOCK, done by the server. Geyser only sends one "use" the moment a Bedrock player starts sneaking, so the
+     * shield stayed down when they picked it up / swapped it in while already sneaking, when an axe's cooldown ran out
+     * mid-sneak, on toggle-sneak (phones, consoles, Switch), after eating, or whenever that one packet was lost. Every tick a
+     * Bedrock player who is sneaking with a shield in either hand (not flying, gliding, swimming, riding, using something
+     * else) has it raised server-side; letting go of sneak lowers it. No fake blocks.
+     */
+    void sneakTick() {
+        if (!sneakOn()) { if (!sneakRaised.isEmpty()) lowerAllSneak(); return; }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            UUID id = p.getUniqueId();
+            if (holds.containsKey(id)) continue;
+            boolean ours = sneakRaised.contains(id);
+            if (!Edition.bedrock(p)) { if (ours) dropSneak(p); continue; }
+            EquipmentSlot hand = shieldHand(p);
+            Long pause = pauseUntil.get(id);
+            boolean want = hand != null && p.isSneaking() && able(p) && !p.isFlying() && !p.isGliding() && !p.isSwimming()
+                    && !p.isInsideVehicle() && !p.isSleeping() && (pause == null || tick >= pause);
+            if (want && hand == EquipmentSlot.OFF_HAND && p.isHandRaised() && p.getActiveItem().getType() != Material.SHIELD) want = false; // eating / drawing a bow
+            if (want) {
+                try {
+                    if (!p.isHandRaised() || p.getActiveItem().getType() != Material.SHIELD) p.startUsingItem(hand);
+                } catch (Throwable ignored) { }
+                sneakRaised.add(id);
+            } else if (ours) dropSneak(p);
+        }
+        if (tick % 200 == 0) pauseUntil.values().removeIf(t -> t < tick);
+    }
+
+    void dropSneak(Player p) {
+        sneakRaised.remove(p.getUniqueId());
+        try { if (p.isHandRaised() && p.getActiveItem().getType() == Material.SHIELD) p.clearActiveItem(); } catch (Throwable ignored) { }
+    }
+
+    void lowerAllSneak() {
+        for (UUID id : new java.util.ArrayList<>(sneakRaised)) { Player p = Bukkit.getPlayer(id); if (p != null) dropSneak(p); }
+        sneakRaised.clear();
+    }
+
+    /** Hitting someone drops the shield for a moment (a Java player has to lower it to attack too). */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onAttack(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (!(e.getDamager() instanceof Player p) || !Edition.bedrock(p)) return;
+        if (!sneakRaised.contains(p.getUniqueId()) && !holds.containsKey(p.getUniqueId())) return;
+        pauseUntil.put(p.getUniqueId(), tick + Math.max(0, plugin.getConfig().getInt("bedrock-shield.attack-pause-ticks", 8)));
+        dropSneak(p);
+        Hold h = holds.remove(p.getUniqueId());
+        if (h != null) lower(p, h);
+    }
+
+    @EventHandler
+    public void onSneak(org.bukkit.event.player.PlayerToggleSneakEvent e) {
+        if (!e.isSneaking() && sneakRaised.contains(e.getPlayer().getUniqueId())) dropSneak(e.getPlayer());
+    }
+
     void tick() {
         tick++;
+        try { sneakTick(); } catch (Throwable t) { if (tick % 1200 == 1) plugin.getLogger().warning("[BedrockShield] " + t); }
         if (holds.isEmpty()) return;
         int grace = Math.max(2, plugin.getConfig().getInt("bedrock-shield.hold-grace-ticks", 6));
         for (Iterator<Map.Entry<UUID, Hold>> it = holds.entrySet().iterator(); it.hasNext(); ) {
@@ -152,16 +214,20 @@ final class BedrockShield implements Listener {
     public void onHeld(PlayerItemHeldEvent e) {
         Hold h = holds.remove(e.getPlayer().getUniqueId());
         if (h != null) lower(e.getPlayer(), h);
+        if (sneakRaised.contains(e.getPlayer().getUniqueId())) dropSneak(e.getPlayer()); // raised again next tick with the right hand
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         Hold h = holds.remove(e.getPlayer().getUniqueId());
         if (h != null) clearFake(e.getPlayer(), h);
+        sneakRaised.remove(e.getPlayer().getUniqueId());
+        pauseUntil.remove(e.getPlayer().getUniqueId());
     }
 
     void disable() {
         for (Map.Entry<UUID, Hold> en : holds.entrySet()) { Player p = Bukkit.getPlayer(en.getKey()); if (p != null) lower(p, en.getValue()); }
         holds.clear();
+        lowerAllSneak();
     }
 }

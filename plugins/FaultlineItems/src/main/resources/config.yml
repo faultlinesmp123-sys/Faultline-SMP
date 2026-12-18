@@ -1174,6 +1174,10 @@ bedrock-shield:
   # Bedrock players block by sneaking (Geyser). The old `enabled` key is ignored.
   right-click: false
   hold-grace-ticks: 6    # no right-click for this long = the shield comes down
+  # Sneak to block on every Bedrock device (PC, phones, Xbox, PlayStation, Switch), done by the server so it always works
+  # (also toggle-sneak, swapping the shield in while sneaking, after an axe cooldown). No fake blocks.
+  sneak: true
+  attack-pause-ticks: 8  # hitting someone lowers the shield this long (Java can't hit and block at once either)
 
 dragon-egg:
   enabled: true

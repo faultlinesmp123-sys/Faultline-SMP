@@ -5567,7 +5567,10 @@ public final class FaultlineItems extends JavaPlugin {
 
         private void replaceBody(Vampire v, LivingEntity newBody, boolean bat) {
             VampireRig old = rigs.remove(v.body.getUniqueId());
-            if (old != null) old.remove();
+            if (old != null) {
+                if (bat) { old.transform(); dyingRigs.add(old); } // it dissolves into the bats instead of vanishing
+                else old.remove();
+            }
             byBody.remove(v.body.getUniqueId());
             v.body.remove();
             v.body = newBody;
@@ -5610,6 +5613,15 @@ public final class FaultlineItems extends JavaPlugin {
             meta.setPlayerProfile(profile);
             head.setItemMeta(meta);
             return head;
+        }
+
+        /** It flinches away from hits. */
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onVampireHurt(org.bukkit.event.entity.EntityDamageEvent event) {
+            VampireRig rig = rigs.get(event.getEntity().getUniqueId());
+            if (rig == null) return;
+            Location from = event instanceof EntityDamageByEntityEvent by ? by.getDamager().getLocation() : null;
+            rig.hurt(from);
         }
 
         // ---------- bleeding ----------

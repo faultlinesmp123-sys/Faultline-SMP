@@ -5566,6 +5566,16 @@ Notes:
   server-side (`startUsingItem`); letting go of sneak lowers it (only one we raised). Hitting something lowers it for 8 ticks
   (Java can't hit and block at once). No fake blocks (right-click raising stays off). Tested (scratch `bsh/BT`, MockBukkit with
   the use methods stubbed): 10/10.
+- **Vampire animation overhaul (Items; same 2.0.0)**: `VampireRig` rewritten. Every joint is a spring (`S`: stiffness / damping;
+  legs planted, body leads, arms and head lag and overshoot, the cape trails far behind = follow-through; hits kick the springs).
+  Poses blend from what the body does: idle (uneven breathing, idle beats every 5-12 s: glance, neck crack, claw flex, sniffing,
+  cape flourish), a low hunting STALK at walking pace, a RUN (lean, arms swept back, cape streaming, footstep dust, red eye
+  trails), mid-air (arms out, cape billowing), READY (prey within 3.6: claws cocked, cape spread), alternating CLAW STRIKES on each
+  hit (`lunge`: wind-up, slash across with a lunging step, sweep + blood at the hand), HISS (new target or now and then: thrown
+  back, arms + cape wide, snap forward), FLINCH (`hurt(from)`, VampireManager `onVampireHurt`), EMERGE from bats (crouched in its
+  cape, grows, throws the cape open), TRANSFORM into bats (`replaceBody` puts the old rig in `dyingRigs`: crouch, cape like wings,
+  shrinks into smoke), and DEATH (52 updates: thrown back, onto its knees, a trembling claw raised, crumbles to ash, 5 real bats
+  (tag `faultline_vampire_part`, invulnerable, removed 50 ticks later)). Same model parts: no pack change. Tested (scratch `vt/VT2`).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

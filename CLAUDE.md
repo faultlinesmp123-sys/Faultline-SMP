@@ -5576,6 +5576,11 @@ Notes:
   cape, grows, throws the cape open), TRANSFORM into bats (`replaceBody` puts the old rig in `dyingRigs`: crouch, cape like wings,
   shrinks into smoke), and DEATH (52 updates: thrown back, onto its knees, a trembling claw raised, crumbles to ash, 5 real bats
   (tag `faultline_vampire_part`, invulnerable, removed 50 ticks later)). Same model parts: no pack change. Tested (scratch `vt/VT2`).
+- **Enchanted golden apples (Items, Index guide; same 2.0.0)**: allowed, at most `inventory-limits.max-enchanted-golden-apples` 4
+  in an inventory (`CartPvp.Kind.EGAPS`: pickups take only what fits, extras go back into the open container or drop, every
+  10 ticks + on close). Eating one = `setCooldown` on GOLDEN_APPLE and ENCHANTED_GOLDEN_APPLE for `gapple-cooldown.seconds` 72
+  (player PDC `faultlineitems:egap_cooldown_until`, re-applied on join; eating either while it runs is cancelled). Creative /
+  spectator exempt. The skill tree (FaultlineSkills) was already deleted; only its cleanup code remains.
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

@@ -27,7 +27,8 @@ import java.util.function.Predicate;
  *  - a TNT minecart's explosion hurts players x`cart-pvp.damage-multiplier` (0.55 = 45% less);
  *  - one cart can never take a player at full health below `cart-pvp.min-health-left` (2 = 1 heart): no one-shots;
  *  - a player carries at most `inventory-limits.max-per-kind` (5) TNT minecarts, 5 shulker boxes and 5 bundles (each kind
- *    counted on its own; chests / ender chests aren't limited). Extra ones go back into the container they have open, else
+ *    counted on its own; chests / ender chests aren't limited), and at most 4 enchanted golden apples
+ *    (`inventory-limits.max-enchanted-golden-apples`). Extra ones go back into the container they have open, else
  *    drop at their feet. Creative / spectator aren't limited.
  * Crystal and respawn anchor PvP stay banned (server rule).
  */
@@ -70,11 +71,16 @@ final class CartPvp implements Listener {
 
     boolean limitsOn() { return plugin.getConfig().getBoolean("inventory-limits.enabled", true); }
     int max() { return Math.max(1, plugin.getConfig().getInt("inventory-limits.max-per-kind", 5)); }
+    int max(Kind k) {
+        if (k == Kind.EGAPS) return Math.max(0, plugin.getConfig().getInt("inventory-limits.max-enchanted-golden-apples", 4));
+        return max();
+    }
 
     enum Kind {
         CARTS("TNT minecarts", it -> it.getType() == Material.TNT_MINECART),
         SHULKERS("shulker boxes", it -> Tag.SHULKER_BOXES.isTagged(it.getType())),
-        BUNDLES("bundles", it -> it.getType() == Material.BUNDLE || it.getType().name().endsWith("_BUNDLE"));
+        BUNDLES("bundles", it -> it.getType() == Material.BUNDLE || it.getType().name().endsWith("_BUNDLE")),
+        EGAPS("enchanted golden apples", it -> it.getType() == Material.ENCHANTED_GOLDEN_APPLE);
         final String name; final Predicate<ItemStack> is;
         Kind(String name, Predicate<ItemStack> is) { this.name = name; this.is = is; }
         static Kind of(ItemStack it) {
@@ -99,7 +105,7 @@ final class CartPvp implements Listener {
     void enforce(Player p) {
         if (exempt(p)) return;
         for (Kind k : Kind.values()) {
-            int over = count(p, k) - max();
+            int over = count(p, k) - max(k);
             if (over <= 0) continue;
             PlayerInventory inv = p.getInventory();
             Inventory top = p.getOpenInventory().getTopInventory();
@@ -125,7 +131,7 @@ final class CartPvp implements Listener {
                 over -= take;
                 giveBack(p, realTop ? top : null, out);
             }
-            p.sendActionBar(ChatColor.RED + "You can carry at most " + max() + " " + k.name + ".");
+            p.sendActionBar(ChatColor.RED + "You can carry at most " + max(k) + " " + k.name + ".");
         }
     }
 
@@ -146,7 +152,7 @@ final class CartPvp implements Listener {
         ItemStack it = e.getItem().getItemStack();
         Kind k = Kind.of(it);
         if (k == null) return;
-        int room = max() - count(p, k);
+        int room = max(k) - count(p, k);
         if (room <= 0) { e.setCancelled(true); return; }
         if (it.getAmount() > room) {
             e.setCancelled(true);
@@ -155,6 +161,57 @@ final class CartPvp implements Listener {
             int taken = room - left.values().stream().mapToInt(ItemStack::getAmount).sum();
             if (taken > 0) { it.setAmount(it.getAmount() - taken); e.getItem().setItemStack(it); }
         }
+    }
+
+    // ---------------------------------------------------------------- enchanted golden apple cooldown
+
+    static final org.bukkit.NamespacedKey GAP_UNTIL = new org.bukkit.NamespacedKey("faultlineitems", "egap_cooldown_until");
+
+    long gapTicks() { return Math.max(0, Math.round(plugin.getConfig().getDouble("gapple-cooldown.seconds", 72) * 20)); }
+
+    /** Eating an enchanted golden apple = no golden apples of either kind for 1.2 minutes (kept over relogs). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEat(org.bukkit.event.player.PlayerItemConsumeEvent e) {
+        if (!plugin.getConfig().getBoolean("gapple-cooldown.enabled", true)) return;
+        Material m = e.getItem().getType();
+        if (m != Material.GOLDEN_APPLE && m != Material.ENCHANTED_GOLDEN_APPLE) return;
+        Player p = e.getPlayer();
+        if (exempt(p)) return;
+        long left = gapLeftTicks(p);
+        if (left > 0) {
+            e.setCancelled(true);
+            applyGap(p, left);
+            p.sendActionBar(ChatColor.RED + "You can't eat golden apples for " + ((left + 19) / 20) + "s.");
+            return;
+        }
+        if (m != Material.ENCHANTED_GOLDEN_APPLE) return;
+        long t = gapTicks();
+        if (t <= 0) return;
+        p.getPersistentDataContainer().set(GAP_UNTIL, org.bukkit.persistence.PersistentDataType.LONG, System.currentTimeMillis() + t * 50);
+        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) applyGap(p, t); });
+    }
+
+    long gapLeftTicks(Player p) {
+        Long until = p.getPersistentDataContainer().get(GAP_UNTIL, org.bukkit.persistence.PersistentDataType.LONG);
+        if (until == null) return 0;
+        long ms = until - System.currentTimeMillis();
+        return ms <= 0 ? 0 : ms / 50;
+    }
+
+    void applyGap(Player p, long ticks) {
+        int t = (int) Math.min(Integer.MAX_VALUE, ticks);
+        p.setCooldown(Material.GOLDEN_APPLE, t);
+        p.setCooldown(Material.ENCHANTED_GOLDEN_APPLE, t);
+    }
+
+    @EventHandler
+    public void onJoinGap(org.bukkit.event.player.PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline()) return;
+            long left = gapLeftTicks(p);
+            if (left > 0) applyGap(p, left);
+        }, 5L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

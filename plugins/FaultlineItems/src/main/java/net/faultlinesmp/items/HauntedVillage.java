@@ -30,7 +30,7 @@ import java.util.*;
  * without swords, tag faultline_haunt_spirit) and HAUNTED VILLAGERS (zombie villagers with carved-pumpkin heads,
  * faultline_haunt_villager), then the LANTERN WRAITH (a wither skeleton with a jack o'lantern head, 160 hp, scale 1.4,
  * faultline_lantern_wraith: Soul Flames, a Wail (blindness + it calls spirits), Blink behind you). Kill it to lift the
- * haunting: everyone who fought gets reward-candy Candy (FaultlineCosmetics: `cosmetic tokens <p> halloween n`), a
+ * haunting: everyone who fought gets a
  * Goodie Bag and Index stat haunted_villages. Dawn or the timer = the spirits fade, no reward. Nothing in the world is
  * changed (no blocks), every spirit is non-persistent. Admins: /fweather haunt [player] | haunt stop.
  */
@@ -147,17 +147,14 @@ final class HauntedVillage implements Listener {
         for (UUID id : h.cowering) { Entity e = Bukkit.getEntity(id); if (e instanceof LivingEntity le) { le.removePotionEffect(PotionEffectType.SLOWNESS); le.setGlowing(false); } }
         if (h.wraith != null && h.wraith.isValid()) h.wraith.remove();
         if (won) {
-            int candy = (int) cfg("reward-candy", 6);
             for (UUID id : h.fighters) {
                 Player p = Bukkit.getPlayer(id);
                 if (p == null) continue;
-                if (Bukkit.getPluginManager().getPlugin("FaultlineCosmetics") != null)
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "cosmetic tokens " + p.getName() + " halloween " + candy);
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "givegoodiebag 1 " + p.getName());
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "index stat " + p.getName() + " haunted_villages 1");
             }
             Bukkit.broadcastMessage(ChatColor.GOLD + "🎃 The Lantern Wraith is gone and the village is at peace. "
-                    + ChatColor.GRAY + "(" + h.fighters.size() + " defender" + (h.fighters.size() == 1 ? "" : "s") + " got " + candy + " Candy)");
+                    + ChatColor.GRAY + "(" + h.fighters.size() + " defender" + (h.fighters.size() == 1 ? "" : "s") + " each got a Goodie Bag)");
         } else Bukkit.broadcastMessage(ChatColor.DARK_PURPLE + "☠ The spirits fade back into the dark.");
     }
 

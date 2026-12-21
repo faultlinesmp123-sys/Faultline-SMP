@@ -99,6 +99,7 @@ final class Wardrobe implements Listener {
     static int tabOf(String arg) {
         if (arg == null) return 0;
         String a = arg.toLowerCase(java.util.Locale.ROOT);
+        if (!Cosmetics.present()) return 0; // cosmetics removed (2.0)
         if (a.equals("cosmetics") || a.equals("cosmetic")) return 1;
         for (int i = 0; i < TABS.length; i++) if (TABS[i].equals(a)) return i;
         return 0;
@@ -114,7 +115,7 @@ final class Wardrobe implements Listener {
             inv.setItem(i, blank);
         }
         boolean cos = Cosmetics.present();
-        for (int t = 0; t < TABS.length; t++)
+        for (int t = 0; t < (cos ? TABS.length : 1); t++) // cosmetics removed (2.0): only the accessories tab
             inv.setItem(TAB_AT[t], button(bedrock ? (t == m.tab ? Material.LIME_STAINED_GLASS_PANE : tabMaterial(t)) : Material.PAPER, bedrock,
                     (t == m.tab ? ChatColor.GREEN + "▶ " : ChatColor.YELLOW) + TAB_NAMES[t] + (t == 0 ? "" : " cosmetics"),
                     t == 0 ? ChatColor.GRAY + "Your 5 accessory slots." : cos ? ChatColor.GRAY + "Cosmetics show over your armour" : ChatColor.RED + "FaultlineCosmetics isn't installed.",
@@ -148,17 +149,17 @@ final class Wardrobe implements Listener {
         preview(p, m, bedrock);
         // col 8
         boolean hidden = cos && Cosmetics.hidden(p.getUniqueId());
-        inv.setItem(EYE, button(bedrock ? (hidden ? Material.ENDER_PEARL : Material.ENDER_EYE) : Material.PAPER, bedrock,
+        if (cos) inv.setItem(EYE, button(bedrock ? (hidden ? Material.ENDER_PEARL : Material.ENDER_EYE) : Material.PAPER, bedrock,
                 hidden ? ChatColor.RED + "Cosmetics hidden" : ChatColor.GREEN + "Cosmetics shown",
                 ChatColor.GRAY + "Click to " + (hidden ? "show" : "hide") + " everything you wear", ChatColor.GRAY + "(nothing is taken off)."));
-        inv.setItem(SHOP, button(bedrock ? Material.EMERALD : Material.PAPER, bedrock, ChatColor.GOLD + "Seasonal Shop",
+        if (cos) inv.setItem(SHOP, button(bedrock ? Material.EMERALD : Material.PAPER, bedrock, ChatColor.GOLD + "Seasonal Shop",
                 ChatColor.GRAY + "Halloween and Winter cosmetics,", ChatColor.GRAY + "bought with that season's tokens."));
-        inv.setItem(TAKE_ALL, button(bedrock ? Material.BARRIER : Material.PAPER, bedrock, ChatColor.RED + "Take every cosmetic off"));
+        if (cos) inv.setItem(TAKE_ALL, button(bedrock ? Material.BARRIER : Material.PAPER, bedrock, ChatColor.RED + "Take every cosmetic off"));
         if (cos) inv.setItem(MIRROR, button(Material.ARMOR_STAND, true, ChatColor.AQUA + "" + ChatColor.BOLD + "Look at yourself",
                 ChatColor.GRAY + "A copy of you, wearing everything,", ChatColor.GRAY + "turns in front of you for a few seconds.",
                 ChatColor.DARK_GRAY + "(it also shows when you close this", ChatColor.DARK_GRAY + "after changing your cosmetics)"));
         inv.setItem(HELP, button(bedrock ? Material.BOOK : Material.PAPER, bedrock, ChatColor.GOLD + "The Wardrobe",
-                ChatColor.GRAY + "Left: your 5 accessories, and your", ChatColor.GRAY + "cosmetics by slot (the tabs).",
+                ChatColor.GRAY + "Left: your 5 accessories" + (cos ? ", and your" : "."), ChatColor.GRAY + (cos ? "cosmetics by slot (the tabs)." : ""),
                 ChatColor.GRAY + "Middle: your armour; put pieces on", ChatColor.GRAY + "and take them off here.",
                 ChatColor.GRAY + "The black window shows your outfit", ChatColor.GRAY + "from the front and the back.",
                 ChatColor.GRAY + "Accessories don't stack: one of each."));
@@ -256,7 +257,7 @@ final class Wardrobe implements Listener {
         e.setCancelled(true);
         int slot = e.getSlot();
         for (int t = 0; t < TAB_AT.length; t++) if (slot == TAB_AT[t]) {
-            if (t != m.tab) { saveAccessories(p, m); click(p); open(p, t); }
+            if (t != m.tab && (t == 0 || Cosmetics.present())) { saveAccessories(p, m); click(p); open(p, t); }
             return;
         }
         if (m.tab == 0 && FaultlineItems.AccessoryGuiHolder.indexOf(slot) >= 0) { accessoryClick(p, m, e); refreshLater(p, m); return; }

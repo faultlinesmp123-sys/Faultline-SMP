@@ -117,6 +117,7 @@ final class OldGear implements Listener {
                 if (v != null && GEAR_GONE.contains(v)) return "";
             }
             if (ns.equals("faultlineitems") && TRACKERS_GONE.contains(key)) return "";
+            if (ns.equals("faultlinecosmetics")) return ""; // 2.0: cosmetics removed (Candy, Presents)
             if (k.equals(TROPHY)) return ""; // (2.0: the Ancient Core is back with the Stone Golem)
         }
         return null;

@@ -7374,12 +7374,6 @@ public final class FaultlineItems extends JavaPlugin {
                 for (String[] o : outer)
                     list.add(external(icon(Material.PAPER, o[1], ChatColor.AQUA + "" + ChatColor.BOLD + o[2], "FaultlineDeep"), "deep give " + o[0] + " {amount} {player}", "FaultlineDeep"));
             }
-            if (enabled("FaultlineCosmetics")) { // the seasonal currency (Candy at Halloween, Presents in Winter)
-                list.add(external(icon(Material.PAPER, "season_candy", ChatColor.GOLD + "" + ChatColor.BOLD + "Candy " + ChatColor.GRAY + "(Halloween)", "FaultlineCosmetics"),
-                        "cosmetic tokens {player} halloween {amount}", "FaultlineCosmetics"));
-                list.add(external(icon(Material.PAPER, "season_present", ChatColor.AQUA + "" + ChatColor.BOLD + "Present " + ChatColor.GRAY + "(Winter)", "FaultlineCosmetics"),
-                        "cosmetic tokens {player} winter {amount}", "FaultlineCosmetics"));
-            }
             if (enabled("FaultlineBosses")) {
                 list.add(external(icon(Material.GOAT_HORN, "jacob_horn", ChatColor.AQUA + "" + ChatColor.BOLD + "Diamond War Horn", "FaultlineBosses"),
                         "jacob item horn {amount} {player}", "FaultlineBosses"));

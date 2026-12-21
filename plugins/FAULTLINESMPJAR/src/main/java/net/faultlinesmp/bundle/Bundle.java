@@ -29,8 +29,11 @@ public final class Bundle extends JavaPlugin {
 
     /** Load order = dependency order (each one's softdepends come before it). */
     static final List<String> ORDER = List.of(
-            "FaultlineWorld", "FaultlineItems", "FaultlineRaids", "FaultlineCosmetics", "FaultlineBosses", "FaultlineShips",
+            "FaultlineWorld", "FaultlineItems", "FaultlineRaids", "FaultlineBosses", "FaultlineShips",
             "FaultlineKingdoms", "LimboBlackMarket", "FaultlineDeep", "FaultlineEvents", "FaultlineIndex");
+
+    /** Plugins that used to be bundled and were removed: their old jar is deleted on start, and a reload switches a running copy off. */
+    static final List<String> REMOVED = List.of("FaultlineSkills", "FaultlineCosmetics");
 
     /** The main world's generator lives in this one: the world holds its code, so it can only change with a restart. */
     static final Set<String> NO_RELOAD = Set.of("FaultlineWorld");
@@ -41,6 +44,10 @@ public final class Bundle extends JavaPlugin {
     public void onEnable() {
         File jars = new File(getDataFolder(), "jars");
         jars.mkdirs();
+        for (String gone : REMOVED) {
+            File old = new File(jars, gone + ".jar");
+            if (old.exists() && old.delete()) getLogger().info(gone + " was removed from Faultline: deleted its old jar.");
+        }
         List<Plugin> loaded = new ArrayList<>();
         for (String name : ORDER) {
             try {
@@ -173,6 +180,15 @@ public final class Bundle extends JavaPlugin {
         s.sendMessage(ChatColor.GOLD + "Reloading " + names.size() + " Faultline plugins from " + freshSource().getPath() + "...");
         getLogger().info("[Reload] by " + s.getName() + ": " + names);
         for (org.bukkit.entity.Player p : Bukkit.getOnlinePlayers()) p.closeInventory(); // no plugin menu stays open on code that's going away
+        // 0) plugins that were taken out of the bundle: off and forgotten (their jar goes at the next start)
+        for (String gone : REMOVED) {
+            Plugin p = Bukkit.getPluginManager().getPlugin(gone);
+            if (p == null || !ours(p)) continue;
+            try { Bukkit.getPluginManager().disablePlugin(p); } catch (Throwable t) { getLogger().log(java.util.logging.Level.SEVERE, "[Reload] disabling " + gone, t); }
+            forget(p);
+            status.put(gone, "removed");
+            s.sendMessage(ChatColor.YELLOW + gone + " was removed from Faultline and is switched off.");
+        }
         // 1) off, newest first (Index first, Items last), like a shutdown
         List<String> rev = new ArrayList<>(names); Collections.reverse(rev);
         for (String name : rev) {

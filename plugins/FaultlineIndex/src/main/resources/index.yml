@@ -988,12 +988,6 @@ entries:
   - {chapter: friends, id: caravan_merchant, name: "Caravan Merchant", icon: caravan_merchant, detect-tag: faultline_caravan,
      where: "Every 8 hours the Caravan sets up camp 40-100 blocks from a random player for 20 minutes (the whole server is told where; /caravan says where he is or when he's back).",
      does: "Sells things for diamonds, emeralds and netherite, and he isn't cheap: Goodie Bags, a rare Mythic Goodie Bag, Totems, top enchanted books, smithing templates, a Bait Worm. 4 offers each visit, one of each, and he sells each player only one thing per visit."}
-  - {chapter: consumables, name: "Candy", icon: season_candy, detect: "faultlinecosmetics:candy",
-     how: "Halloween only (October 1 - November 2): hostile mobs you kill sometimes drop 1-2.",
-     does: "Spend it on Halloween cosmetics in the Seasonal Shop (/cosmetics): Pumpkin Head, Witch Hat, Bat Wings, Skeleton Suit and 14 more (Devil Horns, Dragon Wings, Ninja Gi...). They're yours forever."}
-  - {chapter: consumables, name: "Present", icon: season_present, detect: "faultlinecosmetics:present",
-     how: "Winter only (December 1 - January 6): hostile mobs you kill sometimes drop 1-2.",
-     does: "Spend it on Winter cosmetics in the Seasonal Shop (/cosmetics): Santa Hat, Reindeer Antlers, Winter Scarf, Gift Sack, Ugly Sweater. They're yours forever."}
 
 
   # ---------------------------------------------------------------- 1.6: the wild update
@@ -1403,7 +1397,7 @@ entries:
 #   defeat: [entry ids] + need: all | any | <total kills across them>
 #   chapter: <chapter id> (everything in it)     found / found-items / found-creatures: <how many entries>
 #   stat: <name> + count: <n>   (other plugins count things with "/index stat <player> <name> [amount]")
-# reward: items ("MATERIAL:amount"), xp, cosmetic (unlocked through FaultlineCosmetics)
+# reward: items ("MATERIAL:amount"), xp
 # ============================================================================
 
   # ---- the Trench (Deep 1.8.0): its creatures, its Titan, and the Leviathan Migration's whales
@@ -1658,19 +1652,19 @@ entries:
   - {chapter: bosses, name: "Krampus", icon: krampus, detect-tag: faultline_krampus, weakness: "Stay spread out so the Switch only catches one of you, hit him hard when he puts a friend in his basket (enough damage frees them), and get away from him when he rears back to howl.",
      where: "Christmas only (December 1 - January 6), at night, out in the SNOW: he may come for anyone in a snowy biome, or ring Krampus' Bell there.",
      does: "A hard winter boss, 1400 health (+30% per extra fighter), a hunched goat demon with curled horns, chains, a birch switch and a basket on his back. Six moves: Birch Switch Flurry (three lashes in front), Chain Lash (drags the farthest fighter to his claws), Into the Basket (carries someone on his back, hurting them, then throws them), Coal Barrage, the Naughty Hunt (whoever hurt him most glows and he pounces on them twice) and Winter's Howl (freezes and throws everyone near, imps pour out). Below half health he's faster and hits harder.",
-     drops: ["Krampus' Tooth|100% top damager, 25% others", "Hungry book (I 40%, II 10%)|per fighter", "12 Presents each|100%", "Mythic Bag + 2 Goodie Bags each|100%", "Coal Blocks, Diamonds|100%"]}
+     drops: ["Krampus' Tooth|100% top damager, 25% others", "Hungry book (I 40%, II 10%)|per fighter", "Mythic Bag + 2 Goodie Bags each|100%", "Coal Blocks, Diamonds|100%"]}
   - {chapter: bosses, id: santa_claus, name: "Santa Claus", icon: season_present, detect-tag: faultline_santa, weakness: "Keep moving: everything he does lands where you STOOD. Jump away from the cane's red circle, and when he opens his sack run out of the storm before it pulls you in.",
      where: "Christmas only (December 1 - January 6), day or night, out in the SNOW: he may come for anyone in a snowy biome.",
      does: "A hard winter boss, 1600 health (+30% per extra fighter): a round giant in red with a sack and a candy cane. Six moves: Candy Cane Slam (a red circle, then the cane comes down), Present Barrage (wrapped presents that burst where they land, coal bursts bigger), Sleigh Charge (three charges with the bells ringing), Reindeer Stampede (reindeer that ram everyone, Rudolph glows), the Naughty List (the two who hurt him most get coal dropped on them) and the Blizzard Sack (a freezing storm pulls you in, then elves pour out). Below half health he's faster and hits harder.",
-     drops: ["Santa's Hat|100% top damager, 25% others", "18 Presents each|100%", "Mythic Bag + 2 Goodie Bags each|100%", "Cookies, Emeralds, Diamonds|100%"]}
+     drops: ["Santa's Hat|100% top damager, 25% others", "Mythic Bag + 2 Goodie Bags each|100%", "Cookies, Emeralds, Diamonds|100%"]}
   - {chapter: bosses, id: the_yule_cat, name: "The Yule Cat", icon: bloodthirst_fang, detect-tag: faultline_yule_cat, weakness: "Wear new clothes: anyone in fewer than 2 armour pieces takes 50% more from it. Look AWAY when its eyes start to glow, and stand back to back when it vanishes.",
      where: "Christmas only (December 1 - January 6), at night, out in the SNOW.",
      does: "A hard winter boss, 1500 health (+30% per extra fighter): a huge black cat with burning yellow eyes, a red collar and a bell. Fast. Six moves: Pounce (crouches, then lands on the circle), Claw Rake (a wide swipe that leaves you withering), the Yule Gaze (anyone looking into its eyes is blinded and frozen), Shadow Prowl (vanishes, then bites someone from behind out of the dark), Hairball Hiss (hisses you back, then spits frozen hairballs) and the Frenzied Maul (bite after bite). Below half health it's faster and hits harder.",
-     drops: ["Disable book (I 50%, II 15%)|per fighter", "12 Presents each|100%", "Mythic Bag + 2 Goodie Bags each|100%", "Diamonds, String|100%"]}
+     drops: ["Disable book (I 50%, II 15%)|per fighter", "Mythic Bag + 2 Goodie Bags each|100%", "Diamonds, String|100%"]}
   - {chapter: bosses, id: gryla, name: "Gryla", icon: troll_zombie, detect-tag: faultline_gryla, weakness: "JUMP her shockwave as it rolls past you, stay out of her long arm's reach, and when she starts pulling everyone in, sprint away: whoever's closest at the end gets eaten and she heals.",
      where: "Christmas only (December 1 - January 6), at night, out in the SNOW.",
      does: "A hard winter boss, 1700 health (+30% per extra fighter): a towering mossy troll hag with long grey hair, tusks, hooves, tails and a sack of naughty children. Six moves: Ladle Smash (a shockwave that rolls outward), Sack Snatch (her long arm puts you in the sack), Troll Stew (poison puddles under everyone), Hoof Stomp (three quakes that throw you up), Call the Yule Lads (her sons come running) and Gryla's Hunger (drags everyone in and eats the closest, healing). Below half health she's faster and hits harder.",
-     drops: ["Hungry book (I 50%, II 15%)|per fighter", "12 Presents each|100%", "Mythic Bag + 2 Goodie Bags each|100%", "Diamonds, Golden Carrots|100%"]}
+     drops: ["Hungry book (I 50%, II 15%)|per fighter", "Mythic Bag + 2 Goodie Bags each|100%", "Diamonds, Golden Carrots|100%"]}
   - {chapter: bosses, id: the_ender_tyrant, name: "The Ender Tyrant", icon: ender_anchor, detect-tag: faultline_ender_tyrant, weakness: "Never stand in front of it when it opens its jaws, watch your back (it blinks behind you), and step out of the violet circles: the spires come up through them.",
      where: "All year, out in the SNOW: it may tear its way up for anyone in a snowy biome. The rarest of the winter bosses.",
      does: "The hardest winter boss, 2600 health (+35% per extra fighter), heavy armour: an armoured end beast with an obsidian hide, glowing violet veins, an end-stone crown, wings and a spiked tail. Six moves: Void Breath (a sweeping cone of withering breath), Tail Sweep (a full turn that throws everyone), Ender Blink (appears behind you and bites; three times in a row below half health), Crystal Spires (spires burst up through violet circles), Wing Gale (three wing beats push you away, then it comes down on you) and the Tyrant's Decree (Endermen answer and void orbs hunt everyone). Below half health it's faster and hits harder.",
@@ -1719,7 +1713,7 @@ entries:
      does: "Kade Voss, a chromed-up merc. 7000 health (+35% per extra fighter), takes 20% less and dodges some hits. Overclock (time slows while he cuts everyone), Gorilla Punch (breaks shields), Monowire, Smart Barrage (homing shots), Missiles, and below 30% Cyberpsychosis.", drops: ["Chrono Spine|top damager 100%, others 25%", "3 Mythic Bags, 6 Goodie Bags, 2 Dark Loot Bags each|100%", "Netherite, Diamond Blocks, God Apples, a Totem each|100%"]}
   - {chapter: bosses, name: "The Lantern Wraith", icon: lantern_wraith, detect-tag: faultline_lantern_wraith, weakness: "When it wails, back off and kill the spirits it calls. Look behind you after it vanishes.",
      where: "Halloween only (October 1 - November 2): the end of a village haunting.",
-     does: "A mini boss, 160 health (+20% per extra defender). Soul Flames along the ground, a Wail that blinds and calls spirits, and it blinks behind you. Beat it and the village is at peace.", drops: ["6 Candy each|100%", "A Goodie Bag each|100%", "Diamonds, Jack o'Lanterns|100%"]}
+     does: "A mini boss, 160 health (+20% per extra defender). Soul Flames along the ground, a Wail that blinds and calls spirits, and it blinks behind you. Beat it and the village is at peace.", drops: ["A Goodie Bag each|100%", "Diamonds, Jack o'Lanterns|100%"]}
   - {chapter: enemies, name: "Restless Spirit", icon: restless_spirit, detect-tag: faultline_haunt_spirit,
      where: "A haunted village (Halloween nights).",
      does: "A spirit that flies through walls. 14 health."}
@@ -1773,7 +1767,7 @@ achievements:
      defeat: [the_abyssal_kraken], need: all, reward: {items: ["NETHERITE_INGOT:1", "HEART_OF_THE_SEA:2"], xp: 1500}}
   - {id: slayer_of_faultline, name: "Slayer of Faultline", icon: slayer_crown, desc: "Defeat every big boss: the Queen Spider, Diamond Jacob, the Abyssal Kraken, the Brine Scourge, the Umbral Leviathan, Coralia and the Abyssal Titan.",
      defeat: [queen_spider, diamond_jacob, the_abyssal_kraken, brine_scourge, umbral_leviathan, coralia, abyssal_titan],
-     need: all, reward: {cosmetic: slayer_crown, items: ["NETHERITE_INGOT:2"], xp: 2000}}
+     need: all, reward: {items: ["NETHERITE_INGOT:2"], xp: 2000}}
   - {id: blood_hunter, name: "Blood Hunter", icon: vampire, desc: "Kill 100 monsters under Blood Moons.",
      stat: blood_moon_kills, count: 100, reward: {items: ["DIAMOND:5", "GOLDEN_APPLE:2"], xp: 500}}
   - {id: champion_slayer, name: "Champion Slayer", icon: elite_mob, desc: "Help bring down the Crimson Champion.",
@@ -1791,7 +1785,7 @@ achievements:
   - {id: pirate_hunter, name: "Pirate Hunter", icon: skeleton_navigator, desc: "Sink 5 skeleton ships.",
      stat: skeleton_ships, count: 5, reward: {items: ["DIAMOND:10"], xp: 500}}
   - {id: scourge_of_the_seas, name: "Scourge of the Seas", icon: pirate_hat, desc: "Defeat the Skeleton Captain, the last boss of the Pirate Invasion.",
-     defeat: [the_skeleton_captain], need: all, reward: {cosmetic: pirate_hat, items: ["DIAMOND:12"], xp: 1000}}
+     defeat: [the_skeleton_captain], need: all, reward: {items: ["DIAMOND:12"], xp: 1000}}
   - {id: collector, name: "Collector", icon: golden_ring, desc: "Collect 40 different items in the Index.",
      found-items: 40, reward: {items: ["DIAMOND:10"], xp: 500}}
   - {id: archivist, name: "Archivist", icon: faultline_index, desc: "Collect every accessory in the Index.",
@@ -1898,44 +1892,44 @@ achievements:
      stat: halcyon, count: 1, reward: {items: ["EMERALD:16"], xp: 300}}
   - {id: most_wanted, name: "Most Wanted", icon: deep_submersible, desc: "Sink one of Halcyon's patrol subs.",
      stat: subs_sunk, count: 1, reward: {items: ["TNT:4", "IRON_BLOCK:2"], xp: 600}}
-  # ---- 2.0: achievement cosmetics (each unlocks a cosmetic)
-  - {id: hot_streak, name: "Hot Streak", icon: slayer_crown, desc: "Kill 5 players in a row without dying. Unlocks the Crown of Embers cosmetic.",
-     stat: streak_5, count: 1, reward: {cosmetic: crown_of_embers, items: ["DIAMOND:4"], xp: 300}}
-  - {id: unstoppable, name: "Unstoppable", icon: slayer_crown, desc: "Kill 10 players in a row without dying. Unlocks the Reaper's Scythe cosmetic.",
-     stat: streak_10, count: 1, reward: {cosmetic: reaper_scythe, items: ["NETHERITE_SCRAP:2"], xp: 800}}
-  - {id: warlord, name: "Warlord", icon: slayer_crown, desc: "Kill 50 players. Unlocks the Warlord's Plate cosmetic.",
-     stat: pvp_kills, count: 50, reward: {cosmetic: warlord_plate, items: ["NETHERITE_INGOT:1"], xp: 1500}}
-  - {id: vampire_slayer, name: "Vampire Slayer", icon: vampire, desc: "Kill a Vampire. Unlocks the Vampire Fang Charm cosmetic.",
-     defeat: [vampire], need: all, reward: {cosmetic: vampire_fang_charm, items: ["DIAMOND:2"], xp: 200}}
-  - {id: night_stalker, name: "Night Stalker", icon: vampire, desc: "Kill 25 Vampires. Unlocks the Vampire Wings cosmetic.",
-     stat: vampires, count: 25, reward: {cosmetic: vampire_wings, items: ["DIAMOND:8", "GOLDEN_APPLE:2"], xp: 800}}
-  - {id: raid_breaker_horn, name: "Hold the Village", icon: great_hog, desc: "Win a Zombie Raid. Unlocks the Raid Breaker's Horn cosmetic.",
-     stat: zombie_raids, count: 1, reward: {cosmetic: raid_horn, items: ["DIAMOND:3"], xp: 300}}
-  - {id: raid_veteran, name: "Raid Veteran", icon: great_hog, desc: "Win 10 Zombie Raids. Unlocks the Raider's Coat cosmetic.",
-     stat: zombie_raids, count: 10, reward: {cosmetic: raider_coat, items: ["NETHERITE_SCRAP:2"], xp: 1000}}
-  - {id: bone_breaker, name: "Bone Breaker", icon: great_hog, desc: "Win a Skeleton Raid. Unlocks the Skull Helm cosmetic.",
-     stat: skeleton_raids, count: 1, reward: {cosmetic: skull_helm, items: ["DIAMOND:2"], xp: 300}}
-  - {id: hog_tamer, name: "Hog Tamer", icon: great_hog, desc: "Win a Piglin Raid. Unlocks the Piglin King's Crown cosmetic.",
-     stat: piglin_raids, count: 1, reward: {cosmetic: piglin_crown, items: ["GOLD_BLOCK:4"], xp: 500}}
-  - {id: diamond_breaker, name: "Diamond Breaker", icon: diamond_jacob, desc: "Defeat Diamond Jacob. Unlocks the Jacob's Helm cosmetic.",
-     defeat: [diamond_jacob], need: all, reward: {cosmetic: jacobs_helm, items: ["DIAMOND:8"], xp: 1000}}
-  - {id: kraken_slayer, name: "Release the Kraken", icon: kraken, desc: "Defeat the Kraken. Unlocks the Kraken Tentacles cosmetic.",
-     defeat: [the_kraken], need: all, reward: {cosmetic: kraken_tentacles, items: ["HEART_OF_THE_SEA:1"], xp: 800}}
-  - {id: queen_slayer, name: "Regicide", icon: queen_spider, desc: "Defeat the Queen Spider. Unlocks the Spider Queen's Legs cosmetic.",
-     defeat: [queen_spider], need: all, reward: {cosmetic: spider_legs, items: ["DIAMOND:6"], xp: 800}}
-  - {id: golem_breaker, name: "Rock Bottom", icon: stone_golem, desc: "Defeat the Stone Golem. Unlocks the Golem Core Pendant cosmetic.",
-     defeat: [stone_golem], need: all, reward: {cosmetic: golem_core, items: ["AMETHYST_SHARD:16"], xp: 500}}
-  - {id: eye_for_an_eye, name: "An Eye for an Eye", icon: demon_eye, desc: "Defeat the Demon Eye. Unlocks the Eye of the Demon cosmetic.",
-     defeat: [demon_eye], need: all, reward: {cosmetic: demon_eye_halo, items: ["DIAMOND:6"], xp: 800}}
-  - {id: elite_hunter, name: "Elite Hunter", icon: elite_mob, desc: "Kill 100 Elite mobs. Unlocks the Elite Hunter's Medal cosmetic.",
-     stat: elites, count: 100, reward: {cosmetic: elite_medal, items: ["DIAMOND:8"], xp: 1000}}
-  - {id: champion_angler, name: "Champion Angler", icon: golden_ring, desc: "Win a fishing tournament. Unlocks the Champion Angler's Hat cosmetic.",
-     stat: fishing_wins, count: 1, reward: {cosmetic: angler_hat, items: ["DIAMOND:3"], xp: 400}}
-  - {id: treasure_hunter, name: "X Marks the Spot", icon: skeleton_navigator, desc: "Dig up 5 pirate treasures. Unlocks the Treasure Chest Pack cosmetic.",
-     stat: treasure_maps, count: 5, reward: {cosmetic: treasure_pack, items: ["GOLD_BLOCK:3", "DIAMOND:3"], xp: 600}}
-  - {id: giant_slayer, name: "Giant Slayer", icon: vampire, desc: "Kill a Zombie Giant. Unlocks the Giant's Club cosmetic.",
-     stat: zombie_giants, count: 1, reward: {cosmetic: giant_club, items: ["DIAMOND:6"], xp: 800}}
-  - {id: blood_moon_lord, name: "Lord of the Blood Moon", icon: vampire, desc: "Kill 500 monsters under Blood Moons. Unlocks the Blood Moon Robe cosmetic.",
-     stat: blood_moon_kills, count: 500, reward: {cosmetic: blood_moon_robe, items: ["NETHERITE_INGOT:1", "GOLDEN_APPLE:4"], xp: 2000}}
-  - {id: rim_defender, name: "Hold the Edge", icon: elite_mob, desc: "Win 3 Rim Sieges in the Farlands. Unlocks the Rim Shard Amulet cosmetic.",
-     stat: rim_sieges, count: 3, reward: {cosmetic: rim_amulet, items: ["DIAMOND:8"], xp: 1000}}
+  # ---- 2.0: more achievements
+  - {id: hot_streak, name: "Hot Streak", icon: slayer_crown, desc: "Kill 5 players in a row without dying.",
+     stat: streak_5, count: 1, reward: {items: ["DIAMOND:4"], xp: 300}}
+  - {id: unstoppable, name: "Unstoppable", icon: slayer_crown, desc: "Kill 10 players in a row without dying.",
+     stat: streak_10, count: 1, reward: {items: ["NETHERITE_SCRAP:2"], xp: 800}}
+  - {id: warlord, name: "Warlord", icon: slayer_crown, desc: "Kill 50 players.",
+     stat: pvp_kills, count: 50, reward: {items: ["NETHERITE_INGOT:1"], xp: 1500}}
+  - {id: vampire_slayer, name: "Vampire Slayer", icon: vampire, desc: "Kill a Vampire.",
+     defeat: [vampire], need: all, reward: {items: ["DIAMOND:2"], xp: 200}}
+  - {id: night_stalker, name: "Night Stalker", icon: vampire, desc: "Kill 25 Vampires.",
+     stat: vampires, count: 25, reward: {items: ["DIAMOND:8", "GOLDEN_APPLE:2"], xp: 800}}
+  - {id: raid_breaker_horn, name: "Hold the Village", icon: great_hog, desc: "Win a Zombie Raid.",
+     stat: zombie_raids, count: 1, reward: {items: ["DIAMOND:3"], xp: 300}}
+  - {id: raid_veteran, name: "Raid Veteran", icon: great_hog, desc: "Win 10 Zombie Raids.",
+     stat: zombie_raids, count: 10, reward: {items: ["NETHERITE_SCRAP:2"], xp: 1000}}
+  - {id: bone_breaker, name: "Bone Breaker", icon: great_hog, desc: "Win a Skeleton Raid.",
+     stat: skeleton_raids, count: 1, reward: {items: ["DIAMOND:2"], xp: 300}}
+  - {id: hog_tamer, name: "Hog Tamer", icon: great_hog, desc: "Win a Piglin Raid.",
+     stat: piglin_raids, count: 1, reward: {items: ["GOLD_BLOCK:4"], xp: 500}}
+  - {id: diamond_breaker, name: "Diamond Breaker", icon: diamond_jacob, desc: "Defeat Diamond Jacob.",
+     defeat: [diamond_jacob], need: all, reward: {items: ["DIAMOND:8"], xp: 1000}}
+  - {id: kraken_slayer, name: "Release the Kraken", icon: kraken, desc: "Defeat the Kraken.",
+     defeat: [the_kraken], need: all, reward: {items: ["HEART_OF_THE_SEA:1"], xp: 800}}
+  - {id: queen_slayer, name: "Regicide", icon: queen_spider, desc: "Defeat the Queen Spider.",
+     defeat: [queen_spider], need: all, reward: {items: ["DIAMOND:6"], xp: 800}}
+  - {id: golem_breaker, name: "Rock Bottom", icon: stone_golem, desc: "Defeat the Stone Golem.",
+     defeat: [stone_golem], need: all, reward: {items: ["AMETHYST_SHARD:16"], xp: 500}}
+  - {id: eye_for_an_eye, name: "An Eye for an Eye", icon: demon_eye, desc: "Defeat the Demon Eye.",
+     defeat: [demon_eye], need: all, reward: {items: ["DIAMOND:6"], xp: 800}}
+  - {id: elite_hunter, name: "Elite Hunter", icon: elite_mob, desc: "Kill 100 Elite mobs.",
+     stat: elites, count: 100, reward: {items: ["DIAMOND:8"], xp: 1000}}
+  - {id: champion_angler, name: "Champion Angler", icon: golden_ring, desc: "Win a fishing tournament.",
+     stat: fishing_wins, count: 1, reward: {items: ["DIAMOND:3"], xp: 400}}
+  - {id: treasure_hunter, name: "X Marks the Spot", icon: skeleton_navigator, desc: "Dig up 5 pirate treasures.",
+     stat: treasure_maps, count: 5, reward: {items: ["GOLD_BLOCK:3", "DIAMOND:3"], xp: 600}}
+  - {id: giant_slayer, name: "Giant Slayer", icon: vampire, desc: "Kill a Zombie Giant.",
+     stat: zombie_giants, count: 1, reward: {items: ["DIAMOND:6"], xp: 800}}
+  - {id: blood_moon_lord, name: "Lord of the Blood Moon", icon: vampire, desc: "Kill 500 monsters under Blood Moons.",
+     stat: blood_moon_kills, count: 500, reward: {items: ["NETHERITE_INGOT:1", "GOLDEN_APPLE:4"], xp: 2000}}
+  - {id: rim_defender, name: "Hold the Edge", icon: elite_mob, desc: "Win 3 Rim Sieges in the Farlands.",
+     stat: rim_sieges, count: 3, reward: {items: ["DIAMOND:8"], xp: 1000}}

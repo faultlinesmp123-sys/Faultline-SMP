@@ -1620,7 +1620,6 @@ final class WinterBosses implements Listener, TabExecutor {
             run("givegoodiebag 2 " + n);
             run("index stat " + n + " " + b.kind.entry + " 1");
             run("index stat " + n + " winter_bosses 1");
-            if (b.kind.winter) run("cosmetic tokens " + n + " winter " + (b.kind == Kind.SANTA ? 18 : 12));
             WinterGear g = plugin.winterGear;
             switch (b.kind) {
                 case KRAMPUS -> {

@@ -547,6 +547,11 @@ public final class FaultlineItems extends JavaPlugin {
         getServer().getPluginManager().registerEvents(haunted, this);
         krampus = new Krampus(this);
         getServer().getPluginManager().registerEvents(krampus, this);
+        winterBosses = new WinterBosses(this); // 2.0: Krampus, Santa, the Yule Cat, Gryla, the Ender Tyrant (snow only)
+        getServer().getPluginManager().registerEvents(winterBosses, this);
+        if (getCommand("winterboss") != null) { getCommand("winterboss").setExecutor(winterBosses); getCommand("winterboss").setTabCompleter(winterBosses); }
+        winterGear = new WinterGear(this); // 2.0: Hungry / Disable / Dragon, Krampus' Tooth, Santa's Hat, Dragon's Will
+        getServer().getPluginManager().registerEvents(winterGear, this);
         holidays = new Holidays(this);
         getServer().getPluginManager().registerEvents(holidays, this);
         if (getCommand("holiday") != null) { getCommand("holiday").setExecutor(holidays); getCommand("holiday").setTabCompleter(holidays); }
@@ -842,6 +847,8 @@ public final class FaultlineItems extends JavaPlugin {
         if (mimics != null) try { mimics.removeAll(); } catch (RuntimeException ignored) { }
         if (haunted != null) try { haunted.shutdown(); } catch (RuntimeException ignored) { }
         if (krampus != null) try { krampus.shutdown(); } catch (RuntimeException ignored) { }
+        if (winterBosses != null) try { winterBosses.shutdown(); } catch (RuntimeException ignored) { }
+        if (winterGear != null) try { winterGear.shutdown(); } catch (RuntimeException ignored) { }
         if (caveTrader != null) caveTrader.removeAll();
         if (weather != null) weather.shutdown();
         if (bloodMoonSky != null) bloodMoonSky.shutdown();
@@ -1159,6 +1166,8 @@ public final class FaultlineItems extends JavaPlugin {
     FarlandsDread farlandsDread; // 2.0
     HauntedVillage haunted;
     Krampus krampus;
+    WinterBosses winterBosses;
+    WinterGear winterGear;
     Holidays holidays;
     LifeJellyListener getLifeJellyListener() { return lifeJellyListener; }
 
@@ -6901,6 +6910,7 @@ public final class FaultlineItems extends JavaPlugin {
             for (RangerGear.Piece rp : RangerGear.Piece.values()) ACCESSORY_TYPES.put(rp.command, pl -> pl.getRangerGear().item(rp)); ACCESSORY_TYPES.put("scope", pl -> pl.getRangerGear().scopeItem()); // (an anvil attachment, not an accessory) // 1.2.27
             for (TrinketGear.Piece tp : TrinketGear.Piece.values()) ACCESSORY_TYPES.put(tp.command, pl -> pl.getTrinkets().item(tp)); // 1.2.28
             for (MobilityGear.Piece mp : MobilityGear.Piece.values()) ACCESSORY_TYPES.put(mp.command, pl -> pl.mobility.item(mp)); // 2.0
+            for (WinterGear.Piece wp : WinterGear.Piece.values()) ACCESSORY_TYPES.put(wp.command, pl -> pl.winterGear.item(wp)); // 2.0: winter boss accessories
             ACCESSORY_TYPES.put("broodeye", pl -> pl.spiderForm.item()); // 1.3.47
 
             DARKNESS_TYPES.put("final", DarknessPotionItem::createFinal);
@@ -7003,6 +7013,13 @@ public final class FaultlineItems extends JavaPlugin {
                 pl -> pl.spawnPad.item(org.bukkit.DyeColor.WHITE, 1), // 1.3.41
                 pl -> pl.backpack.item(), // 1.2.78
                 pl -> pl.krampus.bell(1), // 1.2.78: summons Krampus
+                pl -> pl.winterBosses.summonItem(WinterBosses.Kind.SANTA), // 2.0: the winter bosses (admin summons)
+                pl -> pl.winterBosses.summonItem(WinterBosses.Kind.YULE_CAT),
+                pl -> pl.winterBosses.summonItem(WinterBosses.Kind.GRYLA),
+                pl -> pl.winterBosses.summonItem(WinterBosses.Kind.ENDER_TYRANT),
+                pl -> pl.winterGear.item(WinterGear.Piece.TOOTH),
+                pl -> pl.winterGear.item(WinterGear.Piece.SANTA_HAT),
+                pl -> pl.winterGear.item(WinterGear.Piece.DRAGONS_WILL),
                 pl -> pl.chromeRunner.chip(1), // 1.3.38: summons the Chrome Runner (admins)
                 pl -> pl.chromeRunner.spine(),
                 pl -> pl.farlandsNight.sigil(1), // 2.0: starts a Blood Rain (in the Farlands)

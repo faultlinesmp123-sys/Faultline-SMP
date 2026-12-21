@@ -5581,6 +5581,45 @@ Notes:
   10 ticks + on close). Eating one = `setCooldown` on GOLDEN_APPLE and ENCHANTED_GOLDEN_APPLE for `gapple-cooldown.seconds` 72
   (player PDC `faultlineitems:egap_cooldown_until`, re-applied on join; eating either while it runs is cancelled). Creative /
   spectator exempt. The skill tree (FaultlineSkills) was already deleted; only its cleanup code remains.
+- **THE WINTER BOSSES (Items, Index; same 2.0.0, `Items/WinterBosses.java` + `WinterGear.java`, config `winter-bosses:` /
+  `winter-gear:`)**: KRAMPUS (rebuilt), SANTA CLAUS, THE YULE CAT, GRYLA and THE ENDER TYRANT. Each is an invisible body mob
+  (ZOMBIE, or RAVAGER for the cat and the Tyrant; tags `faultline_winter_boss` + `faultline_<kind>`, scaled to the model, BigHealth)
+  carrying a jointed model of 36-43 BlockDisplays (tag `faultline_winter_part`, vanilla blocks, no pack change; Bedrock sees
+  BedrockFx's mirrors). `Model` / `Spec` = parts with a role, parent, joint, box and base rotation; `pose()` builds each part's matrix
+  root (yaw, crouch, leap) -> parent -> joint -> role rotation (walk cycle from distance moved, breathing, eased gesture slots
+  AL/AR/SPREAD/TP/HP/CR/WG/JW/SP/TL that each move sets) -> box; sent every 2 ticks, interpolation 2. Six moves each (picked at
+  random, never twice in a row; the 6th is rare in phase 1), phase 2 below 50% = Speed I, moves x0.65 apart, x1.15 damage. All
+  move damage goes through `hit()` = `p.damage(amount, body)` (armour counts). Health 1400 / 1600 / 1500 / 1700 / 2600 (+30%, the
+  Tyrant +35% per extra fighter). Krampus: Switch Flurry, Chain Lash, Into the Basket (`grab`: held on its back 3 s, 5% of its
+  health in hits frees you), Coal Barrage, Naughty Hunt, Winter's Howl (+3 imps). Santa: Candy Cane Slam, Present Barrage (snowballs
+  showing shulker boxes / coal, PDC `faultlineitems:winter_shot` "kind;dmg;effect", burst on landing), Sleigh Charge x3, Reindeer
+  Stampede (goats rammed along by `rudolph`), the Naughty List (falling coal on the top 2 damagers), Blizzard Sack (pull + freeze +
+  4 elves). Yule Cat: Pounce, Claw Rake, Yule Gaze (looking at it = blind + slow), Shadow Prowl (model shrunk to nothing, then a bite
+  from behind), Hairball Hiss, Frenzied Maul; fewer than 2 armour pieces = x1.5 from it (`no-clothes-multiplier`). Gryla: Ladle
+  Smash (a rolling shockwave, jump it), Sack Snatch (reach 6.5), Troll Stew (poison + hunger clouds), Hoof Stomp x3, Call the Yule
+  Lads (4 named zombie villagers), Gryla's Hunger (pull, eat the closest for 18, heals 3% each). Ender Tyrant: Void Breath (sweeping
+  cone, DRAGON_BREATH particles with 1.0f data), Tail Sweep, Ender Blink (x3 in phase 2), Crystal Spires, Wing Gale (+ slam), the
+  Tyrant's Decree (3 Endermen + shulker bullets). Only players can hurt them (other damage cancelled); they never break blocks.
+  NATURAL SPAWNS ONLY IN THE SNOW (`inSnow` = `WildMobs.snowy` + sky light 12+): every minute each survival player out there rolls
+  each boss's `natural-chance` (Krampus / Santa 0.0015, cat / Gryla 0.0012, Tyrant 0.0008), `max-alive` 2, one natural spawn every
+  `natural-gap-minutes` 40, never for players on grace or while /allevents is off. Krampus, Santa, the cat and Gryla only in the
+  Christmas window (`krampus.start/end`; Krampus, the cat and Gryla only at night); the Tyrant all year. Krampus' Bell (Krampus.java,
+  now only the bell + the window) works only out in the snow; Santa's Sleigh Bell, the Yule Candle, Gryla's Bone and the Tyrant's Eye
+  (PDC `faultlineitems:winter_summon` = kind) are admin summons (/itemsmenu). Leaves after 90 s with nobody within 48. Rewards to
+  everyone who did 1%+: Mythic Bag, 2 Goodie Bags, Presents (Christmas bosses), Index stats `<entry>` + `winter_bosses`; Krampus'
+  Tooth / Santa's Hat / Dragon's Will to the top damager (25% / 25% / 20% the rest). BOOKS through `Enchants.DROPS` (the Index's
+  bossdrop hook): krampus Hungry, gryla Hungry, the_yule_cat Disable, the_ender_tyrant Dragon. NEW ENCHANT KINDS: HEAD_CHEST,
+  WEAPON (swords, axes, bows), WEAPON_PLUS (+ spears, crossbows). HUNGRY 3%/level per piece, max 12% (pearls / wind charges half;
+  never egaps / totems), DISABLE 7%/level on a PLAYER (charged / crit arrow): pearl + wind charge cooldown 2 + level s, 12 s per
+  victim; DRAGON 4%/level: dragon's breath under the target, 3 pulses of 3 (not the attacker), 12 s per attacker. Bow / crossbow
+  shots carry them in arrow PDC `faultlineitems:winter_ench` "disable;dragon". ACCESSORIES (PAPER + vanilla models bone / red_wool /
+  dragon_breath, `/giveaccessory krampustooth|santahat|dragonswill`): the Tooth = a player kill fills food + saturation + Saturation
+  6 s; Santa's Hat = no fall damage, fake leather boots sent to yourself near powder snow (the client then walks on it) + no freezing,
+  a cookie = Regeneration II 5 s + Absorption 2 min every 12 s (not during the golden apple cooldown); Dragon's Will = endless
+  ambient Strength II (removed when taken off) + Slowness I 1.5 s on hit (3 s per target). Index: 5 bosses, 4 minions, 3
+  accessories, 4 summons, 5 achievements (Ho Ho No, New Clothes, Troll Hunter, Tyrant's Fall, Winter Is Over). Tested (scratch
+  `wb2/WBT`: all 5 summon with 36-43 parts, every one of the 30 moves runs and ends with finite transforms, death removes every part,
+  the top damager's accessory, Strength II on / off, no fall damage).
 - Soft dependencies: Bosses → Items, Raids; Raids → Items; Deep → Items, Bosses, Index (Halcyon's lab specimens need Bosses); Events → Items, Index; Index → all the others.
 - Past bugs already fixed: resource-pack race conditions, gateway teleport cross-world
   exceptions, pom.xml API version bumps.

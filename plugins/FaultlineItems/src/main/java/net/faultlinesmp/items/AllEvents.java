@@ -75,7 +75,6 @@ final class AllEvents implements TabExecutor, Listener {
         quietly(() -> { if (plugin.caravan != null && plugin.caravan.camp() != null) plugin.caravan.leave(true); });
         quietly(() -> { if (plugin.outerRim != null) plugin.outerRim.quiet(); });
         quietly(() -> { if (plugin.haunted != null && plugin.haunted.haunt != null) plugin.haunted.stop(false); });
-        quietly(() -> { if (plugin.krampus != null && plugin.krampus.fight != null) plugin.krampus.leave(plugin.krampus.fight, false); });
     }
 
     private void quietly(Runnable r) {

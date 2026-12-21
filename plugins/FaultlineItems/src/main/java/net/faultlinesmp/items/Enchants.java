@@ -68,7 +68,7 @@ import java.util.UUID;
  */
 final class Enchants implements Listener, CommandExecutor, TabCompleter {
 
-    enum Kind { MELEE, CHEST, BOOTS, PICKAXE, LEGS, HELMET }
+    enum Kind { MELEE, CHEST, BOOTS, PICKAXE, LEGS, HELMET, HEAD_CHEST, WEAPON, WEAPON_PLUS }
 
     record Def(String id, String name, int max, Kind kind, ChatColor color, String desc) { }
 
@@ -90,6 +90,10 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
         add(new Def("swiftstride", "Swiftstride", 2, Kind.BOOTS, ChatColor.AQUA, "You move faster."));
         add(new Def("tidecaller", "Tidecaller", 1, Kind.BOOTS, ChatColor.DARK_AQUA, "Swim a little faster."));
         add(new Def("autosmelt", "Autosmelt", 1, Kind.PICKAXE, ChatColor.GOLD, "Raw iron, gold and copper come out as ingots."));
+        // 2.0: the winter bosses
+        add(new Def("hungry", "Hungry", 2, Kind.HEAD_CHEST, ChatColor.GOLD, "A chance that food, potions and throwables aren't used up."));
+        add(new Def("disable", "Disable", 2, Kind.WEAPON, ChatColor.DARK_GRAY, "A chance to lock a player's ender pearls and wind charges."));
+        add(new Def("dragon", "Dragon", 2, Kind.WEAPON_PLUS, ChatColor.DARK_PURPLE, "A chance to leave dragon's breath under what you hit."));
         add(new Def("clearsight", "Clearsight", 1, Kind.HELMET, ChatColor.YELLOW, "Blindness and Darkness can't touch you (the Abyss's own dark still can)."));
     }
     private static void add(Def d) { DEFS.put(d.id, d); }
@@ -125,6 +129,10 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
         DROPS.put("deep_goblin", List.of("autosmelt:1:0.2"));
         DROPS.put("deep_rimeback", List.of("frostbite:2:0.3", "arrowguard:1:0.2"));
         DROPS.put("deep_drownking", List.of("lifesteal:1:0.25", "tidecaller:1:0.25"));
+        DROPS.put("krampus", List.of("hungry:1:0.4", "hungry:2:0.1")); // 2.0: the winter bosses
+        DROPS.put("gryla", List.of("hungry:1:0.5", "hungry:2:0.15"));
+        DROPS.put("the_yule_cat", List.of("disable:1:0.5", "disable:2:0.15"));
+        DROPS.put("the_ender_tyrant", List.of("dragon:1:0.5", "dragon:2:0.2"));
         DROPS.put("abyssal_titan", List.of("executioner:2:0.4", "cleave:2:0.4", "thornhide:2:0.4", "swiftstride:2:0.35", "vitality:2:0.4"));
     }
 
@@ -202,7 +210,7 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
         m.setDisplayName(d.color + "" + ChatColor.BOLD + d.name + " " + roman(level) + ChatColor.GRAY + " (Boss Enchant)");
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.GRAY + d.desc);
-        lore.add(ChatColor.DARK_GRAY + "For: " + switch (d.kind) { case MELEE -> d.id.equals("cleave") ? "swords, axes, tridents" : "swords, axes, tridents, bows"; case CHEST -> "chestplates"; case BOOTS -> "boots"; case PICKAXE -> "pickaxes"; case LEGS -> "leggings"; case HELMET -> "helmets"; });
+        lore.add(ChatColor.DARK_GRAY + "For: " + switch (d.kind) { case MELEE -> d.id.equals("cleave") ? "swords, axes, tridents" : "swords, axes, tridents, bows"; case CHEST -> "chestplates"; case BOOTS -> "boots"; case PICKAXE -> "pickaxes"; case LEGS -> "leggings"; case HELMET -> "helmets"; case HEAD_CHEST -> "helmets, chestplates"; case WEAPON -> "swords, axes, bows"; case WEAPON_PLUS -> "swords, axes, bows, spears, crossbows"; });
         lore.add(ChatColor.DARK_GRAY + "Item on the left of an anvil, this book on the right.");
         if (level < d.max) lore.add(ChatColor.DARK_GRAY + "Two of these make " + d.name + " " + roman(level + 1) + ".");
         m.setLore(lore);
@@ -237,6 +245,9 @@ final class Enchants implements Listener, CommandExecutor, TabCompleter {
             case PICKAXE -> n.endsWith("_PICKAXE");
             case LEGS -> n.endsWith("_LEGGINGS");
             case HELMET -> n.endsWith("_HELMET");
+            case HEAD_CHEST -> n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE");
+            case WEAPON -> n.endsWith("_SWORD") || n.endsWith("_AXE") || m == Material.BOW;
+            case WEAPON_PLUS -> n.endsWith("_SWORD") || n.endsWith("_AXE") || m == Material.BOW || n.endsWith("_SPEAR") || m == Material.CROSSBOW;
         };
     }
 

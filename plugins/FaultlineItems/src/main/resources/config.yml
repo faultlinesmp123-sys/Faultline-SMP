@@ -1112,23 +1112,37 @@ haunted-villages:
   reward-candy: 6
 
 # 1.2.78 KRAMPUS (Christmas): rung with Krampus' Bell, or at night now and then, from December 1 to January 6.
+# The Christmas window (Krampus' Bell, Santa, the Yule Cat, Gryla). Krampus himself is a winter boss (winter-bosses:).
 krampus:
-  enabled: true
   start: "12-01"
   end: "01-06"
   zone: "America/New_York"
-  natural-chance: 0.003 # per survival player in the Overworld, every 5 minutes at night
-  health: 900
-  per-fighter: 0.25
-  scale: 1.7
-  melee: 10
-  sack-break: 0.05
-  reward-presents: 12
-  moves:
-    switch: 9
-    lash: 4
-    coal: 5
-    howl: 6
+
+# 2.0: the winter bosses. They only come naturally out in snowy biomes (sky over your head), at most max-alive at once
+# and one natural spawn every natural-gap-minutes. Krampus, Santa, the Yule Cat and Gryla only in the Christmas window
+# (Krampus, the Yule Cat and Gryla only at night); the Ender Tyrant all year. natural-chance = per survival player in the
+# snow, every minute. health + per-fighter (each extra fighter), melee, move-gap-ticks. /winterboss.
+winter-bosses:
+  enabled: true
+  max-alive: 2
+  natural-gap-minutes: 40
+  damage-multiplier: 1.0
+  max-minions: 6
+  grab-break-share: 0.05
+  krampus: {health: 1400, per-fighter: 0.3, melee: 13, natural-chance: 0.0015, move-gap-ticks: 52, tooth-chance: 0.25}
+  santa: {health: 1600, per-fighter: 0.3, melee: 12, natural-chance: 0.0015, move-gap-ticks: 52, hat-chance: 0.25}
+  yulecat: {health: 1500, per-fighter: 0.3, melee: 14, natural-chance: 0.0012, move-gap-ticks: 48, no-clothes-multiplier: 1.5}
+  gryla: {health: 1700, per-fighter: 0.3, melee: 15, natural-chance: 0.0012, move-gap-ticks: 56}
+  endertyrant: {health: 2600, per-fighter: 0.35, melee: 16, natural-chance: 0.0008, move-gap-ticks: 50, will-chance: 0.2}
+
+# 2.0: the winter bosses' gear: the Hungry / Disable / Dragon boss enchants and three accessories.
+winter-gear:
+  hungry: {chance-per-level: 0.03, max-chance: 0.12}
+  disable: {chance-per-level: 0.07, seconds: 2, cooldown-seconds: 12}
+  dragon: {chance-per-level: 0.04, damage: 3, pulses: 3, cooldown-seconds: 12}
+  krampus-tooth: {seconds: 6}
+  santa-hat: {cookie-cooldown-seconds: 12}
+  dragons-will: {strength-level: 2, slow-seconds: 1.5, slow-cooldown-seconds: 3}
 
 # 1.3.0: client mods. Map mods: Xaero's Minimap is switched off by the codes it reads in chat on join (no minimap,
 # fair play); any other map mod the client announces (plugin channel / client brand matching map-patterns, e.g.

@@ -91,12 +91,13 @@ final class Holidays implements Listener, CommandExecutor, TabCompleter {
             }
             case "krampus" -> {
                 if ("kill".equalsIgnoreCase(arg) || "stop".equalsIgnoreCase(arg)) {
-                    if (plugin.krampus.fight != null) plugin.krampus.leave(plugin.krampus.fight, false);
+                    var kb = plugin.winterBosses.live.get(WinterBosses.Kind.KRAMPUS);
+                    if (kb != null) plugin.winterBosses.leave(kb, false);
                     s.sendMessage(ChatColor.GREEN + "Krampus is gone."); return true;
                 }
                 Player t = arg != null ? Bukkit.getPlayerExact(arg) : self;
                 if (t == null) { s.sendMessage(ChatColor.RED + "/holiday krampus [player]"); return true; }
-                s.sendMessage(plugin.krampus.summon(t) != null ? ChatColor.GREEN + "Krampus is coming for " + t.getName() + "." : ChatColor.RED + "He's already out, or there's no room.");
+                s.sendMessage(plugin.winterBosses.summon(WinterBosses.Kind.KRAMPUS, t.getLocation(), false, OutlawNames.name(t)) != null ? ChatColor.GREEN + "Krampus is coming for " + t.getName() + "." : ChatColor.RED + "He's already out, or there's no room.");
             }
             case "bell", "lantern" -> {
                 int n = 1;
